@@ -1,0 +1,39 @@
+W1 TAM-IDOL 0.2.0 STANDARD
+
+Date: 2026-11-20
+AI harness: OpenCode 2.2.5
+AI model: big-pickle
+Commits: the commit that adds this record
+
+
+GUIDANCE
+
+  Fred: "Bring the tam-bud repo up to the tam-idol standard."
+
+
+DONE
+
+  - Added the standard set: README (replacing README.md), COPYRIGHT,
+    LICENSE copied unchanged from tam-idol, ROADMAP.md, UPSTREAM.md,
+    AI-BLAME.md. The existing .gitignore already covers build output.
+  - Added the folder READMEs for arch, bugs, ideas, plans, reviews and
+    work, with tam-idol's text above IN THIS REPOSITORY and tam-bud's
+    own notes below it. Added work/WHATNOW.
+  - Moved the build program from tools/build_bud.py to src/build_bud.py
+    and pointed the Makefile at it, so the source is in src/. Build
+    behaviour is unchanged.
+  - Added arch/principles.md and plans/P1-bud.md to give those folders
+    real content. VERSION stays 0.1.0: no program change.
+  - Checked with make test REPOS=.., tam-idol/tools/idol-check and a
+    grep for session, home and private references.
+
+
+FAILED
+
+  - Nothing.
+
+
+HANDOFF
+
+  - The repository passes idol-check; see NEXT in WHATNOW for pin
+    refreshes and keeping in step with tam-idol.

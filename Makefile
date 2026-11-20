@@ -9,7 +9,7 @@ PYTHON  ?= /usr/bin/python3
 all: build
 
 build:
-	$(PYTHON) -I -B tools/build_bud.py --repos "$(REPOS)" --out "$(BUILD)"
+	$(PYTHON) -I -B src/build_bud.py --repos "$(REPOS)" --out "$(BUILD)"
 
 check-deps: build
 	@if ldd "$(BUILD)/usr/bin/tam" | grep -q libtam; then \
