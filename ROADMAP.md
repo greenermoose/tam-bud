@@ -1,53 +1,43 @@
 # tam-bud roadmap
 
-Each milestone has a version number. VERSION tracks the program, not the
-repository's documents: a layout or documentation change leaves it as it
-is. Work happens on branch `dev`; `test` and `main` move only on Fred's
-word.
+`tam-bud` is Tamlinux's rootstock-agnostic bootstrap installer staging
+standalone `/usr/bin/tam` and `/usr/share/doc/tamlinux/` on a bare
+rootstock.
 
-**Current version:** 0.1.0 (the non-pacman bud; development continues on
-`dev`).
+- **Current version:** `0.1.0` (branch `dev`)
+- **Progress:** 1 phase in progress (P1: 0.1.0–0.2.0 done; 0.3.0 and 1.0.0 planned)
+- **Versioning:** `VERSION` tracks the program, not repository layout or
+  documentation changes. `test` and `main` move only on Fred's word.
+
+## Phase summary
+
+| Phase | Versions | Goal | Plan | Status |
+| --- | --- | --- | --- | --- |
+| **P1** | 0.1.0–1.0.0 | Static two-path rootstock bootstrap, standard repo layout, pin refreshes, and Tamlinux release adoption | [P1-bud.md](plans/P1-bud.md) | In progress |
 
 ## Decided
 
 - The bud installs only `/usr/bin/tam` and `/usr/share/doc/tamlinux/` on
-  a bare rootstock. No package manager, and no `/usr/lib/libtam*` files.
+  a bare rootstock (no package manager, no `/usr/lib/libtam*`).
 - The grown scion lives in one immutable tree under `/usr/lib/tamlinux/`,
-  exposed through four atomic symlinks so rollbacks are fast.
-- The build inputs are libtam and tam at the commits pinned in
-  `components.lock`; the initial docs subset is named by `bud-docs.list`.
+  exposed through four atomic symlinks for fast rollbacks.
+- Build inputs are `libtam` and `tam` pinned in `components.lock`; the
+  initial docs subset is listed in `bud-docs.list`.
 
-## Milestones
+## Phases and milestones
 
-### 0.1.0: the bud (done)
+### Phase P1: The bud and its repository (0.1.0–1.0.0) — [P1-bud.md](plans/P1-bud.md)
 
-- Stage a standalone `/usr/bin/tam` with `libtam.a` linked in statically.
-- Stage the initial Tamlinux documentation under
-  `/usr/share/doc/tamlinux/`.
-- Pass the bare-rootstock lifecycle test: install, read docs, grow,
-  upgrade, roll back, uninstall the scion, then `tam uninstall --self`.
-
-### 0.2.0: the repository follows the standard (done, documents only)
-
-- README, COPYRIGHT, LICENSE, ROADMAP.md, UPSTREAM.md, AI-BLAME.md, the
-  folder READMEs and `work/WHATNOW`, with the build source in `src/`.
-- `tools/idol-check` passes. No program change, so VERSION stays 0.1.0.
-- Done 2026-11-20; recorded in `work/W1-tam-idol-standard`.
-
-### 0.3.0: keep the bud current (planned)
-
-- Refresh `components.lock` when libtam or tam reach a suitable commit,
-  and extend `bud-docs.list` as the knowledge corpus grows.
-- Acceptance: `make test REPOS=..` passes on the new pins, and the bud
-  still installs only its two artifacts.
-
-### 1.0.0: a release that uses the bud (planned)
-
-- The bud is used by a Tamlinux release. Moving `main`, tagging and
-  releasing need Fred's word; nothing here grants it.
+| Version | Milestone | Status |
+| --- | --- | --- |
+| **0.1.0** | Standalone `/usr/bin/tam` with static `libtam.a`, initial docs subset, and bare-rootstock lifecycle test (grow, upgrade, rollback, uninstall) | Done |
+| **0.2.0** | Repository follows `tam-idol` standard (layout/docs only; program `VERSION` stays `0.1.0`) | Done (2026-11-20) |
+| **0.3.0** | Refresh `components.lock` pins and `bud-docs.list` as `libtam`, `tam`, and the corpus evolve | Planned |
+| **1.0.0** | A Tamlinux release uses `tam-bud` (moving `main`, tagging, and releasing require Fred's word) | Planned |
 
 ## How a milestone is done
 
-A milestone is done when its acceptance checks pass and Fred has tried
-the build. When a milestone changes the program, bump VERSION in the
-same change and update the current version here.
+A milestone is done when its acceptance checks in the phase plan pass and
+Fred has tried the build. When a milestone changes the program, bump
+`VERSION`, update the phase plan's status, and update this roadmap in the
+same change.
