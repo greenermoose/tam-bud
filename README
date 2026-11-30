@@ -48,6 +48,7 @@ WHERE THINGS ARE
 
   src/             the build program (build_bud.py)
   tests/           the bare-rootstock lifecycle test run by make test
+  playpen/         interactive demos and sample inputs for playing with tam-bud
   bud-docs.list    which tam/knowledge files go into the initial docs
   components.lock  the pinned libtam and tam commits used by the build
   arch/            why the bud is built this way
