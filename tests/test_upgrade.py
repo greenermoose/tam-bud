@@ -61,6 +61,12 @@ class UpgradeMetadataTests(unittest.TestCase):
             with self.assertRaises(module.CheckError):
                 module.source_build_manifest("c" * 40, 0)
 
+    def test_release_is_absent_before_main_exists(self):
+        with mock.patch.object(module, "api_json", return_value=None) as api:
+            release = module.resolve_release(None, None, 100)
+        self.assertEqual(release["status"], "absent")
+        api.assert_called_once_with("/git/ref/heads/main", 100, allow_404=True)
+
     def test_release_pair_discovery_and_conflicting_alias(self):
         sha1, sha2, main = "1" * 40, "2" * 40, "3" * 40
         refs = [{"ref":"refs/tags/tam-0.30.0-corpus-0.31.0", "object":{"type":"commit", "sha":sha1}},

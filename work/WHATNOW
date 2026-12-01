@@ -2,10 +2,10 @@ WHATNOW
 
 STATE
 
-  Tam-bud owns command 0.74.0 and the essential Guide. The matching
+  Tam-bud owns command 0.74.1 and the essential Guide. The matching
   tam-alot pin completes the offline Guide at corpus 0.147.1.
+  The updater reports Release as unavailable before the first Run branch.
 
 NEXT
 
   1. Verify the paired source-install delivery on an exact candidate.
-  2. After the cutover, retire the old tam development repository.

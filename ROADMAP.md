@@ -4,17 +4,17 @@
 standalone `/usr/bin/tam` and `/usr/share/doc/tamlinux/` on a bare
 rootstock.
 
-- **Current version:** `0.74.0` (branch `dev`)
+- **Current version:** `0.74.1` (branch `dev`)
 - **Progress:** 1 phase in progress (PH01: bootstrap and Guide split)
 - **Versioning:** `VERSION` tracks the program, not repository layout or
   documentation changes. `test` and `main` move only on Fred's word.
 
-**Current Command Version:** `0.74.0`.
+**Current Command Version:** `0.74.1`.
 **Current Corpus Version:** `0.147.1`.
 
 | Branch | Command / corpus |
 | --- | --- |
-| `dev` | 0.74.0 / 0.147.1 |
+| `dev` | 0.74.1 / 0.147.1 |
 
 ## Phase summary
 
@@ -43,6 +43,7 @@ rootstock.
 | **1.0.0** | A Tamlinux release uses `tam-bud` (moving `main`, tagging, and releasing require Fred's word) | Planned |
 
 | **0.74.0 command** | Command and bootstrap move to tam-bud | In progress |
+| **0.74.1 command** | Report Release as unavailable before tam-bud has a Run branch | Done |
 | **0.147.1 corpus** | Volume 0 and the full Guide build from separate sources | In progress |
 
 ## How a milestone is done

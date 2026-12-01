@@ -1,0 +1,21 @@
+W4 UPGRADE AFTER THE SOURCE SPLIT
+
+Date: 2026-12-01
+AI harness: Codex 0.172.0
+AI model: gpt-6.2-sol
+Transcript: Retained privately by the author.
+
+GUIDANCE
+
+  Fred: "Fix tam-upgrade so it knows where to look for tam now."
+
+DONE
+
+  The source helper already used tam-bud and the selected tam-alot pin.
+  Refreshed the installed user-local helper and handled the missing Run
+  branch so Release discovery reports an unavailable stage.
+
+VERIFICATION
+
+  All 16 updater tests passed. The installed check found Development
+  on GitHub and reported Test, Run and Release as unavailable.

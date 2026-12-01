@@ -275,7 +275,9 @@ def _tag_commit(ref, deadline):
 
 
 def release_inventory(deadline):
-    main_ref = api_json("/git/ref/heads/main", deadline)
+    main_ref = api_json("/git/ref/heads/main", deadline, allow_404=True)
+    if main_ref is None:
+        return []
     try:
         main_sha = main_ref["object"]["sha"]
         if not re.fullmatch(r"[0-9a-f]{40}", main_sha): raise ValueError()
