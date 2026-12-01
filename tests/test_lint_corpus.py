@@ -150,6 +150,10 @@ class LintCorpus(unittest.TestCase):
         self.check("<p>see config-fred-tamlinux</p>",
                    [self.finding("PRIVATE", "private reference: config-fred-tamlinux")], 1)
 
+    def test_c3b_tamlinux_private_repository(self):
+        self.check("<p>see tamlinux-private</p>",
+                   [self.finding("PRIVATE", "private reference: tamlinux-private")], 1)
+
     def test_c4_public_repository_passes(self):
         self.check("<p>ecosystem-fred-tamlinux registry</p>", [], 0)
 
