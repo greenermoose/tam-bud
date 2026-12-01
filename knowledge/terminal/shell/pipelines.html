@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Connecting programs</title>
+<meta name="topic" content="pipelines">
+<meta name="summary" content="Connect, filter and diagnose streams with shell pipelines">
+<meta name="keywords" content="pipelines, pipeline, pipe, pipes, redirection, redirect, redirect stderr, |, &gt;, &gt;&gt;, 2&gt;&amp;1, &lt;, grep, sort, uniq, wc, cat, pipefail">
+<meta name="level" content="novice, learner, expert">
+<meta name="track" content="terminal">
+<meta name="parent" content="terminal/shell/index.html">
+<meta name="prereqs" content="shell">
+<meta name="kind" content="tutorial">
+<meta name="skills" content="shell.novice, shell.learner, shell.expert">
+<meta name="paths" content="first-steps:7, command-line-fluency:6">
+</head>
+<body>
+<nav aria-label="Breadcrumb"><p><a href="index.html">Guide</a> / <a href="terminal/index.html">Terminals and shells</a> / <a href="terminal/shell/index.html">Giving your computer written instructions</a> / Connecting programs</p></nav>
+
+<p>A pipeline connects the printed output of one program to the input of the next, letting small filters answer a question together.</p>
+<h2>Before this</h2><p><a href="terminal/shell/index.html">Giving your computer written instructions</a></p>
+
+<section data-level="novice">
+<h2>What is a pipeline?</h2>
+<p>When you use a computer from the <a href="glossary/c/command.html">command</a> line, programs are like small, specialized tools in a workshop. One tool might list names, another tool might search for a word, and a third tool might count lines. A pipeline is the way you connect these tools together in a row: the text produced by the first tool flows directly into the second tool as its input, without you needing to copy and paste or save a temporary file.</p>
+
+<h3>Why it matters</h3>
+<p>Instead of needing one massive program that does everything, Linux gives you hundreds of small, reliable tools that do one job well. Pipelines let you combine them to solve problems that no single tool could handle alone.</p>
+
+<h3>How to think about it</h3>
+<p>Think of an assembly line or a series of connected water pipes. Water flows from a pump, through a filter that cleans it, and finally into a tap. In the terminal, text flows from the first program, through a filtering program that discards what you do not want, and into a final program that formats or displays the result.</p>
+
+<h3>New words</h3>
+<dl>
+<dt><dfn><a href="glossary/s/stream.html">Stream</a></dfn></dt><dd>A continuous flow of text or data traveling between programs.</dd>
+<dt><dfn><a href="glossary/f/filter.html">Filter</a></dfn></dt><dd>A program that takes text in, removes or changes parts of it, and sends the remaining text onward.</dd>
+</dl>
+</section>
+
+<section data-level="learner">
+<h2>Filter before counting</h2>
+<p><strong>Goal:</strong> count the pear lines in a fixed fruit stream</p>
+<p><strong>Before this:</strong> <a href="terminal/shell/index.html">Giving your computer written instructions</a>.</p>
+<tam-sandbox
+  title="Try it: filter with pipes"
+  prompt="you@tamlinux:~ $ "
+  cwd="/home/alex"
+  lesson="pipes"
+  goal="Count lines matching pear in the fruit stream">
+   <tam-fs>
+    <dir name="/home/alex">
+      <file name="fruit.txt" size="18">apple
+pear
+apple</file>
+    </dir>
+  </tam-fs>
+   <tam-cmd match="grep &#x27;^pear$&#x27; fruit.txt | wc -l" goal="true" hint="The pipe carries only the surviving pear line to wc -l.">
+    <out>1</out>
+  </tam-cmd>
+  <tam-cmd match="grep &#x27;^apple$&#x27; fruit.txt | wc -l" hint="Changing the pattern changes the surviving lines.">
+    <out>2</out>
+  </tam-cmd>
+  <tam-cmd match="cat fruit.txt" hint="Read the input when a count surprises you.">
+    <out>apple
+pear
+apple</out>
+  </tam-cmd>
+  <tam-init>Three fruit lines wait in fruit.txt; one is pear.</tam-init>
+   <tam-hint after="1">The pipe carries only the surviving pear line to wc -l.</tam-hint>
+  <tam-hint after="2">Changing the pattern changes the surviving lines.</tam-hint>
+  <tam-fallback>Try grep '^pear$' fruit.txt | wc -l, or type help.</tam-fallback>
+</tam-sandbox>
+<h3>What just happened</h3>
+<p>grep discards the apple lines, and wc -l counts the one line that remains. A pipe moves bytes, not a filename or a command argument.</p>
+<h3>Try it</h3>
+<p>Predict the apple count before running the second rule, then read fruit.txt to check your reasoning.</p>
+<h3>If it goes wrong</h3>
+<p>A continuation prompt means a quote or pipe was left unfinished; cancel the line and retype it.</p>
+<section class="quiz">
+<h3>Check yourself</h3>
+<details class="q"><summary><i>Does the pipe pass a filename or printed bytes?</i></summary><p>It passes the bytes printed by the left-hand program.</p></details>
+</section>
+</section>
+
+<section data-level="expert">
+<h2>Descriptor order and pipeline status</h2>
+<p><strong>Reference:</strong> descriptor 0 is standard input, 1 standard
+output and 2 standard error. Bash establishes pipe connections before
+command redirections, then applies redirections from left to right.</p>
+<table><tr><th>Expression</th><th>Effect</th></tr>
+<tr><td><code>&gt;file 2&gt;&amp;1</code></td><td>Open file on 1, then duplicate 1 onto 2</td></tr>
+<tr><td><code>2&gt;&amp;1 &gt;file</code></td><td>Duplicate the old 1 onto 2, then replace 1</td></tr>
+<tr><td><code>|&amp;</code></td><td>Bash shorthand for a pipe with stderr merged after explicit redirections</td></tr>
+<tr><td><code>PIPESTATUS</code></td><td>Bash array of statuses from the last foreground pipeline; inspect immediately</td></tr></table>
+
+<h3>How it works</h3>
+<p>A Linux pipe is a finite byte <a href="glossary/b/buffer.html">buffer</a>, without message boundaries. Writers
+may block when it is full; readers see <a href="glossary/e/eof.html">EOF</a> only when all write descriptors
+are closed. Writes up to <code>PIPE_BUF</code> have an atomicity guarantee;
+that limit is distinct from capacity. Do not assume a fixed capacity.</p>
+
+
+
+
+
+<h3>Edge cases and cost</h3>
+<p>Bash normally runs pipeline elements in subshell environments; the
+<code>lastpipe</code> option can change the last element's environment when
+job control is inactive. A consumer that exits early can give a writer
+<a href="glossary/s/sigpipe.html">SIGPIPE</a>. Extra filters create processes and move bytes; prefer a direct
+file argument when it expresses the task clearly. Avoid polling pipelines
+when a single query answers the question.</p>
+
+
+<h3>Sources</h3>
+<ul><li><a href="man:pipe(7)">pipe(7)</a>: buffering, atomicity and limits.</li>
+<li><a href="man:dup2(2)">dup2(2)</a>: descriptor duplication.</li>
+<li><a href="man:bash(1)">bash(1)</a>: shell-specific execution semantics.</li></ul>
+
+</section>
+
+<h2>Next</h2>
+<p><a href="terminal/shell/jobs.html">Processes and signals</a> explains running programs; switch to level 2 for the step-by-step learning path.</p>
+
+<h2>Sources and further reading</h2>
+<p>See the <a href="bibliography/index.html">bibliography</a> for external sources and background reading.</p>
+</body>
+</html>

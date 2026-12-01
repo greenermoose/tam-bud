@@ -1,0 +1,321 @@
+TAM PLAN INDEX
+
+Command 0.53.0 integrates the shared bundle startup barrier. Delivery follows
+the public bundle plan
+<https://github.com/greenermoose/tamlinux-tools/blob/dev/docs/plans/tam-bundle.md>.
+
+Reviewed 2026-10-27 (current work and branch handoff) under the plan
+maintenance procedure <../plan-maintenance.md>. This is the complete inventory
+of plans and corpus notes in this directory. Read status/disposition before a
+historical body. A closed plan is not a task queue. ROADMAP.md gives priority;
+development.md gives the current contract.
+
+
+CURRENT WORK
+
+Plan: Media sanitisation curriculum <media-sanitization-curriculum.md>
+  Status: Completed
+  Disposition: Delivered 2026-11-30 at corpus 0.142.0. Security > Media
+  sanitisation hub, ten teaching pages, stay-safe path, glossary and
+  bibliography for NIST SP 800-88 Rev. 2 practice. Compudopt named only as
+  the Blancco example. TCK38 closed with corpus checks, coverage and reader
+  evidence in W165. Learner review and packaged acceptance remain
+  developer-directed.
+
+Plan: Typography curriculum from marks to research <typography-curriculum.md>
+  Status: Completed
+  Disposition: Delivered 2026-11-28 at corpus 0.140.0. The developer asked for a
+  Desktop > Typography series from the beginning of writing to research, full
+  font-format and kernel-font coverage, foundries, printing history, and
+  glossary pages for the requested terms and the practical full set. He chose
+  Desktop > Typography, major writing families plus a worldwide catalogue, and
+  three linked paths. TCK37 is closed with corpus, repository, coverage, reader
+  and `whatis` evidence in the plan. Learner review and packaged acceptance
+  remain developer-directed.
+
+Plan: Electronic waste and recycling curriculum <electronic-waste-and-recycling-curriculum.md>
+  Status: Completed
+  Disposition: Delivered 2026-11-26 at corpus 0.135.0. The developer asked for a
+  materials discussion in From atoms to bits, a detailed series on manufacture,
+  repair and recycling, and glossary coverage for RoHS, ENERGY STAR and other
+  environmental standards. TCK36 produced the Hardware / Lifecycle and
+  environment hub, eight three-level teaching pages, the five-stage
+  `hardware-lifecycle` goal path, the Computer materials page, 29 new and one
+  revised glossary entry, 26 sources and the `lifecycle.*` skills. Corpus,
+  repository, reader and `whatis` checks pass; exercises are paper decisions
+  and no device is opened or setting changed. Test, Run, Release and push need
+  his word.
+
+Plan: Texting and mobile messaging curriculum <texting-curriculum.md>
+  Status: Completed
+  Disposition: Delivered 2026-11-25 at corpus 0.133.0. The developer chose
+  Systems > Mobile communications as the subject home and the full practical
+  messaging set as the scope. TCK35 produced the mobile communications and
+  texting hubs, twelve three-level teaching pages, the six-stage `texting`
+  goal path, 47 new and one revised glossary entry, 28 sources, `texting.*`
+  skills and contextual cross-links. Corpus, repository and reader checks
+  pass; the requested names resolve in live `whatis`. Examples stay in
+  labelled sandboxes; no phone service or messaging app is configured. Test,
+  Run, Release and push need his word.
+
+Plan: Email systems curriculum <email-systems-curriculum.md>
+  Status: Completed
+  Disposition: Delivered 2026-11-25 at corpus 0.132.0. The developer chose
+  Networking > Email as the subject home and the practical full set of
+  related standards. TCK34 produced a hub, ten three-level teaching pages,
+  the five-stage `email` goal path, 37 new and one revised glossary entry,
+  24 sources, `mail.*` skills and contextual cross-links. Corpus, repository
+  and reader checks pass; the requested names resolve in live `whatis`.
+  Examples stay in labelled sandboxes; no mail software is installed. Test,
+  Run, Release and push still need his word.
+
+Plan: Databases and data storage curriculum <database-systems-curriculum.md>
+  Status: Completed
+  Disposition: Approved and delivered 2026-11-25 at corpus 0.130.0: a
+  Programming > Databases and data storage hub with ten three-level teaching
+  pages, the five-stage `databases` goal path, thirty-three glossary pages,
+  twelve bibliography entries and the `data.*` skills. SQLite, PostgreSQL and
+  MySQL have their own glossary entries for pager `whatis` lookup. TCK33 done;
+  examples are sandboxes with labelled sample output. Learner review and
+  packaged acceptance remain developer-directed.
+
+Plan: Welcome page and intro-first layout <welcome-page-layout.md>
+  Status: Completed
+  Disposition: Approved and delivered 2026-11-24 at corpus 0.124.0: the
+  welcome page opens with the requested breadcrumb, Hello!, performance
+  sentence and get started / get help links; the 1,442 non-root corpus pages
+  no longer repeat their breadcrumb as a body heading. Templates, authoring
+  rules, the glossary generator and the guide test were updated with the
+  standard. TCK32 done; make corpus, corpus-and-test and check-repo pass.
+  Learner review and packaged acceptance remain developer-directed.
+
+Plan: JavaScript and web development curriculum <javascript-web-development-curriculum.md>
+  Status: Completed
+  Disposition: Approved and delivered 2026-11-24 at corpus 0.123.0: a
+  Programming > Web development hub with ten three-level teaching pages, the
+  five-stage `web-development` goal path, thirty glossary pages, five
+  bibliography entries and the `web.*` skills. TCK31 done; make corpus,
+  corpus-and-test and check-repo pass. Learner review and packaged acceptance
+  remain developer-directed.
+
+Plan: Internet protocol stack curriculum <internet-protocol-stack-curriculum.md>
+  Status: Completed
+  Disposition: Delivered 2026-11-21 at corpus 0.106.0: IPv4 and IPv6 glossary
+  pages, a six-page stack series and hub, the `internet-protocol-stack` goal
+  path, four RFC entries, and linked IPv4/IPv6 prose across the guide. Corpus
+  and repository checks pass. Learner review and packaged acceptance remain
+  developer-directed.
+
+Plan: Network setup and discovery curriculum <network-setup-curriculum.md>
+  Status: Completed
+  Disposition: Approved and delivered 2026-11-21 at corpus 0.105.0 for the
+  "Foundations + Avahi" scope: an Avahi/Zeroconf page, a five-page setup
+  series, a goal path, seven glossary pages and two RFC entries. TCK28–TCK30
+  done; make corpus-and-test and make check-repo pass. Learner review and
+  packaged acceptance remain developer-directed.
+
+Plan: Fast independent command and corpus builds <incremental-corpus-build.md>
+  Status: Completed
+  Disposition: Five-run medians: unchanged 0.214s, one-page checks 0.583s,
+  100-page checks 1.443s; artifact parity and integrated checks pass with the
+  existing journal coverage gap recorded.
+
+Plan: Test suite speedup under 15 seconds <test-suite-speedup.md>
+  Status: Completed
+  Disposition: Historical 106.19s → 14.51s result recorded in the plan;
+  current corpus workflow performance is owned by the incremental build plan.
+
+Plan: Absolute-beginner task coverage <https://github.com/greenermoose/tam-alot/blob/dev/docs/plans/corpus/absolute-beginner-coverage.md>
+  Status: Completed
+  Disposition: Approved 2026-11-02; all 28 pages delivered at corpus 0.61.0
+  and 0.79.0–0.81.0, with the devices, security and accounts domains and no
+  coverage gaps. Learner review and packaged acceptance remain pending.
+
+Plan: Corpus 0.82: trustworthy paths <https://github.com/greenermoose/tam-alot/blob/dev/docs/plans/corpus/trustworthy-paths.md>
+  Status: In progress
+  Disposition: Approved 2026-11-13. Phases 0–2 delivered at corpus 0.82.0: the
+  six thin topic paths rewritten to the path template, older hubs normalized,
+  and validate_path_pages plus step-contiguity checks added with fixture
+  tests. Corpus 0.82.1 links all 164 indexed steps as levelled stage links
+  from their 23 hubs. Phase 3 (independent Claude Code audit) waits for the
+  developer's word; learner review and packaged acceptance remain pending.
+
+Plan: Learning levels, goal paths and self-quizzes <learning-levels.md>
+  Status: In progress
+  Disposition: D221 approved 2026-10-20/21 (Tamlinux decision D184; planning
+  record <../../work/history/2026-10-21-tam-learning-levels-plan.md>). TCK20–TCK25 and the
+  D221 level/path migration are delivered through corpus 0.81.0, which
+  replaced the level hubs with <meta name="paths"> topic paths. Only learner
+  review and packaged acceptance remain.
+
+Plan: External links in the reader’s browser <external-links.md>
+  Status: In progress
+  Disposition: Command 0.44.0 source integrated from feature/external-links at
+  abf0262; automated verification recorded in the plan. Fred reports that
+  external links work; the candidate, environments and full acceptance matrix
+  remain unrecorded.
+
+Plan: The Meta key and desktop modifiers <https://github.com/greenermoose/tam-alot/blob/dev/docs/plans/corpus/keyboard-modifiers.md>
+  Status: Completed
+  Disposition: Shipped in corpus 0.56.0 (desktop/meta-key.html,
+  learn/glossary/meta.html); closed 2026-11-02 (stale Ready).
+
+Plan: Common pitfall → Best practice <common-pitfall-to-best-practice.md>
+  Status: Completed
+  Disposition: Corpus 0.35.2: 16 pages lead with the correct action (ae1fa41,
+  index ca25c8f); audit report
+  <../../work/history/2026-10-20-common-pitfall-to-best-practice-audit.md> and session
+  record <../../work/history/2026-10-20-tam-common-pitfall-best-practice.md>. Corpus only;
+  package stages remain developer-directed.
+
+Plan: Pager quick keys, address display and status row <pager-quick-keys.md>
+  Status: Completed
+  Disposition: Approved and completed 2026-10-20 (Tamlinux decision D176;
+  planning record <../../work/history/2026-10-20-tam-pager-quick-keys-plan.md>; session
+  record <../../work/history/2026-10-20-tam-pager-quick-keys.md>). TCK15–TCK19 delivered in
+  command 0.34.0 / corpus 0.35.1.
+
+Plan: Developer loop: make dev and drift checks <dev-loop.md>
+  Status: Completed
+  Disposition: Approved and closed 2026-10-20 (planning record
+  <../../work/history/2026-10-20-tam-dev-loop-plan.md>). TCK11 (make dev, ce4b617), TCK12
+  (make check-repo, docs/repo-map.md), TCK13 (pager tests on
+  tests/fixtures/guide/, ee845af) and TCK14 (make dev names the failing check,
+  e8da257); developer acceptance by the corpus 0.34.1 run (98222ff, 4d41d84).
+  Non-interactive live-corpus assertions are on hold (roadmap section 4).
+  Tooling and tests only; no component version change.
+
+Plan: Home-row pager keys and attention column <pager-home-row-keys.md>
+  Status: Completed
+  Disposition: TCK10 (home-row pager keys), command 0.32.0 / corpus 0.33.5,
+  decided in D175. Full suite passed; see the session record
+  <../../work/history/2026-10-20-tam-pager-home-row-keys.md>. Interactive review by the
+  developer and packaged acceptance remain developer-directed.
+
+Plan: Reliable corpus builds <corpus-build.md>
+  Status: Completed
+  Disposition: TCK9 (reliable corpus builds), corpus 0.32.2: pages/Git
+  metadata rechecked; corpus-and-test replaces test-corpus. Focused, parallel
+  and integrated checks passed; see the session record
+  <../../work/history/2026-10-19-tam-corpus-build.md>.
+
+Plan: Version checks, source upgrade and stage switching <upgrade.md>
+  Status: Completed
+  Disposition: TCK6–TCK8, full source tests, isolated source build, live
+  metadata check and developer-directed first activation completed. The
+  development prefix was first activated at command 0.31.1 / corpus 0.32.0 and
+  now holds later developer builds (tam --version reports them); package-stage
+  acceptance remains developer-directed. See the Luna handoff
+  <../handoffs/tam-upgrade-luna.md> for the historical implementation record.
+
+Plan: Knowledge system, corpus 0.31.0 <knowledge-system-0.31.0.md>
+  Status: Completed
+  Disposition: Command 0.30.0 / corpus 0.31.0; TCK1–TCK5 completed in e0215fd,
+  0b3f008, 52e71f7, 597cb71, f4fa539. Automated acceptance passed; package and
+  physical review remain developer-directed.
+
+Plan: Development contract <development.md>
+  Status: Active
+  Disposition: Living ownership, behavior and integration contract;
+  incorporate each overhaul slice without rewriting historical decisions.
+
+Plan: Pager display portability <pager-display-portability.md>
+  Status: In progress
+  Disposition: Command 0.38.1 fixes text/blank cursor drift on resize with PTY
+  coverage; real Linux-console/Foot acceptance of an exact packaged candidate
+  remains pending on the developer's instruction.
+
+
+CLOSED PLANS RETAINED AT STABLE ADDRESSES
+
+Plan: Offline guide <offline-guide.md>
+  Status: Completed
+  Disposition: Command 0.1.0, 51f43f6; native renderer survives. New
+  organization/navigation follows the overhaul.
+
+Plan: Orientation and explanation <orientation-and-explanation.md>
+  Status: Completed
+  Disposition: Command 0.4.0, b01faf9; current explain semantics are in the
+  development contract.
+
+Plan: Installation inspection <installation-inspection.md>
+  Status: Completed
+  Disposition: Command 0.5.0, dd2793a; installer execution remains separately
+  deferred.
+
+Plan: Explain topic scaling <explain-topic-scaling.md>
+  Status: Superseded
+  Disposition: Replace obsolete phases/domain proposals with the corpus 0.31.0
+  plan. Preserve implemented index/search, retire unimplemented flags and
+  thresholds as assignments.
+
+Plan: Grounded ask <grounded-ask.md>
+  Status: Completed
+  Disposition: Command 0.17.0, e929ee5; existing opt-in/corpus-grounding
+  contract survives.
+
+Plan: User Guide and man page <user-guide-and-man-page.md>
+  Status: Superseded
+  Disposition: Delivered originally in command/corpus 0.20.0, a1a08ab; replace
+  seven parts and three-track organization with the corpus 0.31.0 plan.
+
+Plan: Help message redesign <help-message-redesign.md>
+  Status: Completed
+  Disposition: 9464b0f; final developer decisions in the linked verification
+  record override draft examples.
+
+Plan: Info subsystem <info-subsystem.md>
+  Status: Completed
+  Disposition: Command 0.22.0, a5a3b4f; parser/URI behavior survives; new
+  common navigation follows the overhaul.
+
+Plan: Topic guides and tam page <topic-guides-and-tam-page.md>
+  Status: Completed
+  Disposition: Command 0.23.0, a32f983; show/explain separation survives;
+  track labels and user guidance follow the overhaul.
+
+Plan: Independent versions and corpus alignment <decoupled-versioning-and-corpus-alignment.md>
+  Status: Completed
+  Disposition: Command/corpus 0.24.0, a8cc06a; independent versions survive.
+
+Plan: TTYs and virtual consoles <corpus-ttys-and-vts.md>
+  Status: Completed
+  Disposition: Corpus 0.27.0, 8458674, corrected in 91d2c47; page exists, new
+  home is Learning.
+
+Plan: Boot fallback and rescue <https://github.com/greenermoose/tam-alot/blob/dev/docs/plans/corpus/linux-fallback-rescue.md>
+  Status: Completed
+  Disposition: Corpus 0.29.0, b9c17ed, index 9de0735; remains Maintaining.
+
+Plan: Snapper <https://github.com/greenermoose/tam-alot/blob/dev/docs/plans/corpus/snapper.md>
+  Status: Completed
+  Disposition: Corpus 0.30.0, d13c1f6; remains Maintaining. The previously
+  open note is closed.
+
+Each closed plan's preamble links its verification/evidence and defines
+exactly what survives. The overhaul owns all new organizational work; none of
+these historical plans creates an additional corpus release assignment.
+
+
+TEMPLATES
+
+Plan: Feature plan template <TEMPLATE.md>
+  Status: Template
+  Disposition: A new proposal with explicit scope, evidence and disposition.
+
+Plan: Corpus note template <https://github.com/greenermoose/tam-alot/blob/dev/docs/plans/corpus/TEMPLATE.md>
+  Status: Template
+  Disposition: A small missing-content request; same maintenance rules.
+
+The index itself is the inventory, not a feature plan. Future ideas such as
+installer execution, stateful progression and syntax dissection are deferred
+in the roadmap; their presence in an old design is not implementation
+approval.
+
+Plan: Subject library and discovery <subject-library.md>
+  Status: Completed
+  Disposition: Command 0.57.0 and corpus 0.90.0; subject-first library, descriptive hubs, and unified discovery. Command 0.68.0 moved the hub browser to `tam:hubs` and restored `tam:topics` as the full topic catalog; corpus 0.108.2 repointed guide links.
+
+Plan: Optional host documentation and native identity <optional-documentation.md>
+  Status: Source complete; packaged acceptance pending
+  Disposition: Command 0.61.0 and corpus 0.95.0; command and corpus checks pass.

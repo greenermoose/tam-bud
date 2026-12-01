@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>The start menu (tam-start)</title>
+<meta name="kind" content="reference">
+<meta name="skills" content="desktop.novice, desktop.learner, shell.novice">
+<meta name="topic" content="tam-start">
+<meta name="summary" content="Choose what to do after logging into a text console with start (tam-start), without starting graphics automatically">
+<meta name="keywords" content="start, tam-start, workstation menu, text login, activities menu, tam-desktop, console">
+<meta name="level" content="novice, learner, expert">
+<meta name="track" content="desktop">
+<meta name="parent" content="desktop/session/index.html">
+</head>
+<body>
+<nav aria-label="Breadcrumb"><p><a href="index.html">Guide</a> / <a href="desktop/index.html">Desktop and applications</a> / <a href="desktop/session/index.html">Login, input and sessions</a> / The start menu (tam-start)</p></nav>
+
+
+<p>The <code>start</code> <a href="glossary/c/command.html">command</a> (installed as <code>tam-start</code>) opens a keyboard-driven menu after you sign in at a text console so you can choose what to run next.</p>
+
+<section data-level="novice">
+<h2>Choosing what to do from a text screen</h2>
+<p>When you sign in at a plain text <dfn><a href="glossary/t/terminal.html">terminal</a></dfn> instead of a graphical login screen, the start menu gives you a simple list of workstation activities—such as launching the graphical desktop, reading this offline Guide, opening an AI assistant, or checking power and boot status.</p>
+<h3>Why it matters</h3>
+<p>Starting in text mode keeps the machine fast and predictable, and lets you read documentation or run diagnostics without loading the full graphical desktop first.</p>
+<h3>How to think about it</h3>
+<p>Think of the start menu as a hotel lobby directory right inside the front door. Opening the directory does not commit you to taking the elevator; you stay in the lobby until you pick the graphical desktop or another activity.</p>
+<h3>New words</h3>
+<dl>
+<dt><a href="glossary/t/terminal.html">Terminal</a></dt>
+<dd>A text screen where you interact with the computer using the keyboard.</dd>
+<dt><a href="glossary/s/shell.html">Shell</a></dt>
+<dd>The command-line program that accepts typed instructions when you are not in a menu.</dd>
+</dl>
+</section>
+
+<section data-level="learner">
+<h2>Checking which activities are available</h2>
+<p><code>tam-start</code> reads its menu from a catalog <a href="glossary/f/file.html">file</a> (<code>menu.json</code>) and checks whether each item's command is present on your <code>PATH</code>. You can inspect the catalog from any terminal without opening the interactive screen.</p>
+
+<tam-sandbox
+  title="Try it: New words"
+  prompt="alex@tamlinux:~ $ "
+  cwd="/home/alex"
+  lesson="plain"
+  goal="New words">
+  <tam-cmd match="tam-start --check" goal="true" hint="Look for the value that answers the task.">
+    <out> ✗ [a] Start graphical desktop shell (tam-desktop)
+ ✗ [b] Tamlinux Guide (tam)
+ ✗ [c] Keyword Index (tam)
+ ✗ [d] Glossary (tam)
+ ✗ [e] Manual Pages (tam)
+ ✗ [f] Info Manuals (tam)
+ ✗ [g] TLDR Pages (tam)
+ ✗ [h] Claude Code (claude)
+ ✗ [i] Codex (codex)
+ ✓ [j] Antigravity CLI (agy)
+ ✗ [k] OpenCode (opencode)
+ ✗ [l] Grok CLI (grok)
+ ✗ [m] See what's using power (tam-meter)
+ ✗ [n] Explain this boot (tam-boot)
+
+1/14 activities installed on this system.
+v0.3.0</out>
+  </tam-cmd>
+  <tam-init>Try: tam-start --check</tam-init>
+  <tam-hint after="1">Read the output and connect it to the task above.</tam-hint>
+  <tam-hint after="2">The output is fixed teaching data; compare it with the command.</tam-hint>
+  <tam-fallback>Try tam-start --check (or type help).</tam-fallback>
+</tam-sandbox>
+<p>The sandbox shows fixed sample output; it does not read or change your system.</p>
+
+<p>The <code>--list</code> option prints the full table with each item's shortcut letter, internal ID, exact command, installation status, and description:</p>
+
+<tam-sandbox
+  title="Try it: New words"
+  prompt="alex@tamlinux:~ $ "
+  cwd="/home/alex"
+  lesson="plain"
+  goal="New words">
+  <tam-cmd match="tam-start --list" goal="true" hint="Look for the value that answers the task.">
+    <out>Letter   ID               Command                   Installed  Description
+──────────────────────────────────────────────────────────────────────────────────────────
+a        desktop          tam-desktop               no         Leave the text shell and start the Tamlinux tam-pane desktop
+b        tam-guide        tam show                  no         Browse the offline Tamlinux knowledge guide in the terminal pager
+...</out>
+  </tam-cmd>
+  <tam-init>Try: tam-start --list</tam-init>
+  <tam-hint after="1">Read the output and connect it to the task above.</tam-hint>
+  <tam-hint after="2">The output is fixed teaching data; compare it with the command.</tam-hint>
+  <tam-fallback>Try tam-start --list (or type help).</tam-fallback>
+</tam-sandbox>
+
+
+<aside class="peek">
+<p><code>--list</code> and <code>--check</code> are read-only queries: they never activate a pending system switch and never launch an interactive screen.</p>
+</aside>
+
+<section class="quiz">
+<h3>Check yourself</h3>
+<p>Decide your answer before you reveal it.</p>
+<details class="q">
+<summary><i>If you open <code>tam-start</code> on a text console and decide you just want a shell prompt, what happens?</i></summary>
+<p>Press <code>Esc</code>, <code>Backspace</code>, or <code>Delete</code>. The menu restores the terminal and returns to your shell without starting the graphical desktop.</p>
+</details>
+</section>
+</section>
+
+<section data-level="expert">
+<h2>Implementation, bundle activation, and options</h2>
+<p><code>start</code> is a pure C program linked only against <code>libtam</code> and <code>libc</code>, with no Python runtime dependency. In the workstation layout it is installed as <code>tam-start</code>.</p>
+
+<table>
+<tr><th>Option</th><th>Behavior</th></tr>
+<tr><td><code>--list</code></td><td>Print the catalog table (letter, ID, argv, <code>PATH</code> check, description) and exit</td></tr>
+<tr><td><code>--check</code></td><td>Print per-activity availability, installed count, and version</td></tr>
+<tr><td><code>--version</code>, <code>-V</code></td><td>Print <code>start &lt;version&gt;</code> and exit</td></tr>
+<tr><td><code>--help</code>, <code>-h</code></td><td>Print usage summary and exit</td></tr>
+</table>
+
+<p>When invoked as <code>tam-start</code> in interactive mode (without <code>--list</code> or <code>--check</code>), it checks <code>tam_install_pending()</code> from <code>libtam</code> (and completes legacy <dfn><a href="glossary/b/bundle.html">bundle</a></dfn> activation on transitional hosts) before drawing the menu, re-executing if the active version changes and exiting with a recovery message if an interrupted transaction needs attention.</p>
+
+<p>Interactive mode requires a <dfn><a href="glossary/t/tty.html">TTY</a></dfn> on both standard input and standard output; otherwise it exits with an error. Selecting an item restores terminal attributes before running the chosen command.</p>
+</section>
+
+<h2>Where next</h2>
+<ul>
+<li><a href="welcome.html">Welcome</a> &mdash; Return to the Tamlinux orientation page</li>
+<li><a href="desktop/session/sddm.html">Display Managers: SDDM</a> &mdash; Graphical login, text login, and session inspection</li>
+<li><a href="systems/packages/tam-bundle.html">How tam-bundle installs and rolls back files</a> &mdash; How bundle switching and recovery work</li>
+</ul>
+
+
+<h2>Sources and further reading</h2>
+<p>See the <a href="bibliography/index.html">bibliography</a> for external sources and background reading.</p>
+</body>
+</html>

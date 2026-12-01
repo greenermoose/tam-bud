@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html><head>
+<title>File</title>
+<meta name="topic" content="glossary-file">
+<meta name="summary" content="File: a plain definition and further detail">
+<meta name="keywords" content="glossary-file, file">
+<meta name="level" content="novice, learner, expert">
+<meta name="track" content="glossary">
+<meta name="parent" content="glossary/f/index.html">
+<meta name="kind" content="glossary">
+<meta name="skills" content="">
+</head><body>
+<nav aria-label="Breadcrumb"><p><a href="index.html">Guide</a> / <a href="glossary/index.html">Glossary A–Z</a> / <a href="glossary/f/index.html">Terms beginning with F</a> / File</p></nav>
+
+<p>A named collection of data stored in a filesystem, such as a document, image, or program.</p>
+<section data-level="novice"><p>Think of a file like a single sheet or folder of paper with a name written on the tab. Whether it holds a letter, a song, or a photo, giving it a name lets you save it, find it later, copy it, or delete it without mixing it up with anything else on your computer.</p></section>
+<section data-level="learner"><p>In Linux, files live inside directories, and a file’s name is separate from its actual data: a directory simply maps a name to the underlying file object. Following <a href="glossary/u/unix.html">Unix</a>’s “everything is a file” model, not only documents and programs are accessed as files, but also hardware devices (<code>/dev/sda</code>), kernel status (<code>/proc/cpuinfo</code>), and named pipes. Running <code>ls -l</code> shows the object type in the very first character (<code>-</code> for a regular file, <code>d</code> for a directory, <code>l</code> for a symbolic link).</p><details class="q"><summary><i>If you delete a file name with <code>rm</code> while a running program still has that file open, what happens to the program’s access?</i></summary><p>The program can keep reading and writing the file until it closes it. <code>rm</code> only unlinks the directory entry (the name); the filesystem keeps the underlying data alive until both the link count and all open file-descriptor references drop to zero.</p></details></section>
+<section data-level="expert"><p>In <a href="glossary/p/posix.html">POSIX</a> and the Linux <a href="glossary/v/vfs.html">VFS</a>, a regular file (<code>S_IFREG</code>) is represented by an <code>inode</code> storing metadata (<a href="glossary/u/uid.html">UID</a>/<a href="glossary/g/gid.html">GID</a>, mode, timestamps, size, block extents) and an <code>i_nlink</code> reference count, decoupled from directory entries (<code>dentry</code> objects). Multiple hard links can point to the same inode, and storage reclamation occurs only when <code>i_nlink == 0</code> and all kernel <code>struct file</code> references are released. Other <code>inode</code> types—directories (<code>S_IFDIR</code>), symbolic links (<code>S_IFLNK</code>), character/block devices (<code>S_IFCHR</code>/<code>S_IFBLK</code>), FIFOs (<code>S_IFIFO</code>), and Unix domain sockets (<code>S_IFSOCK</code>)—share the same namespace and permission model while routing I/O through distinct VFS <code>file_operations</code> tables.</p></section>
+<p><a href="glossary/index.html">All glossary terms</a>; <a href="bibliography/index.html">reference sources</a>.</p>
+<h2>Learn more</h2><ul><li><a href="systems/storage/archives.html">Creating and opening archives (.tar.gz and .zip)</a></li><li><a href="systems/storage/hierarchy.html">Files and folders</a></li><li><a href="systems/storage/finding-files.html">Finding and opening files</a></li><li><a href="desktop/apps/tam-journal.html">Keeping plain-text daily journals with tam-journal</a></li><li><a href="desktop/apps/editor.html">Opening and editing text files</a></li></ul>
+</body></html>

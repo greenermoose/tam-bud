@@ -28,9 +28,8 @@ def read_pins(lock_path):
         if not re.fullmatch("[0-9a-f]{40}", rev):
             raise ValueError(f"invalid commit pin: {line}")
         pins[name] = rev
-    for req in ("libtam", "tam"):
-        if req not in pins:
-            raise ValueError(f"missing {req} pin in {lock_path}")
+    if "libtam" not in pins:
+        raise ValueError(f"missing libtam pin in {lock_path}")
     return pins
 
 
@@ -73,42 +72,22 @@ def main():
         )
 
         # 2. Build tam command linked statically against libtam.a.
-        tam_src = tmp_path / "tam-src"
-        snapshot(repos / "tam", pins["tam"], tam_src)
+        tam_build = tmp_path / "tam-build"
         subprocess.run(
-            [
-                "/usr/bin/make", "-C", tam_src, jobs, "command",
-                f"LIBTAM_PREFIX={libtam_prefix}",
-                "PREFIX=/usr/lib/tamlinux/current",
-                "CULTIVAR_ROOT=/usr/lib/tamlinux/current",
-                "DATADIR=/usr/lib/tamlinux/current/share/tamlinux/knowledge",
-                "DOCDIR=/usr/share/doc/tamlinux",
-            ],
+            ["/usr/bin/make", "-C", ROOT, jobs, "command",
+             f"BUILD={tam_build}", f"LIBTAM_PREFIX={libtam_prefix}",
+             "CULTIVAR_ROOT=/usr/lib/tamlinux/current",
+             "DATADIR=/usr/lib/tamlinux/current/share/tamlinux/knowledge",
+             "DOCDIR=/usr/share/doc"],
             env=env, check=True,
         )
-
-        # 3. Stage the two tam-bud artifacts ONLY: /usr/bin/tam and /usr/share/doc/tamlinux/.
-        bin_dir = out / "usr/bin"
-        bin_dir.mkdir(parents=True)
-        shutil.copy2(tam_src / "build/tam", bin_dir / "tam")
-        (bin_dir / "tam").chmod(0o755)
-
-        doc_dir = out / "usr/share/doc/tamlinux"
-        doc_dir.mkdir(parents=True)
-        knowledge_src = tam_src / "knowledge"
-        for raw in (ROOT / "bud-docs.list").read_text().splitlines():
-            item = raw.split("#", 1)[0].strip()
-            if not item:
-                continue
-            src = knowledge_src / item
-            dst = doc_dir / item
-            if src.is_dir():
-                shutil.copytree(src, dst)
-            elif src.is_file():
-                dst.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copy2(src, dst)
-            else:
-                raise ValueError(f"bud-docs.list entry missing from tam/knowledge: {item}")
+        command = out / "usr/bin/tam"
+        command.parent.mkdir(parents=True)
+        shutil.copy2(tam_build / "tam", command)
+        subprocess.run(
+            ["/usr/bin/python3", "-B", ROOT / "tools/assemble-corpus.py",
+             "--output", out / "usr/share/doc/tamlinux"], env=env, check=True,
+        )
 
     print(f"Built tam-bud in {out} (/usr/bin/tam + /usr/share/doc/tamlinux/)")
 

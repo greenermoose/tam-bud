@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html><head>
+<title>Safe practice and self-checks</title>
+<meta name="topic" content="practice"><meta name="summary" content="Practice guide navigation, shell pipelines, and inspection safely"><meta name="keywords" content="practice, exercises, self-check, scratch, safe, learning"><meta name="level" content="novice, learner, expert"><meta name="track" content="help">
+<meta name="parent" content="help/index.html">
+<meta name="kind" content="how-to">
+<meta name="skills" content="shell.novice">
+<meta name="paths" content="first-steps:8">
+</head><body>
+<nav aria-label="Breadcrumb"><p><a href="index.html">Guide</a> / <a href="help/index.html">Navigation Help</a> / Safe practice and self-checks</p></nav>
+
+
+<p>This page helps you practice using your computer without changing its system settings.</p>
+<section data-level="novice">
+<h2>How do you practice safely?</h2>
+<p>Safe practice means trying new <a href="glossary/c/command.html">commands</a> in an isolated temporary folder—called a scratch <a href="glossary/d/directory.html">directory</a>—so experiments cannot touch your personal documents or system settings.</p>
+<h3>Why it matters</h3>
+<p>Fear of breaking something keeps newcomers from experimenting. Giving every practice exercise its own disposable workspace lets you test commands freely and clean up afterward with confidence.</p>
+<h3>How to think about it</h3>
+<p>Think of a scratch directory like a whiteboard or a sheet of scrap paper beside your ledger: you can sketch, erase, and start over as many times as you like without risking a single permanent record.</p>
+<h3>New words</h3>
+<dl>
+<dt><a href="glossary/c/command.html">Command</a></dt>
+<dd>An instruction typed at a shell prompt.</dd>
+<dt><a href="glossary/t/terminal.html">Terminal</a></dt>
+<dd>The text interface where you run practice commands.</dd>
+</dl>
+</section>
+
+<section data-level="learner">
+<h2>Practice without system changes</h2>
+<p><strong>Goal:</strong> navigate the Guide and connect commands using a temporary file.</p>
+<p><strong>Before you start:</strong> The pipeline exercise writes only its newly created temporary directory.</p>
+<aside class="first-time"><p><strong>New to this?</strong> Start in the Guide; follow links with the reader and press Left Arrow to return through history. At a terminal, do not type a leading dollar sign shown as a prompt.</p></aside>
+<h3>Try the idea in a sandbox</h3>
+<tam-sandbox title="Try it: Find which reader views are available"
+  prompt="alex@tamlinux:~ $ " cwd="/home/alex" lesson="plain"
+  goal="Find which reader views are available">
+  <tam-cmd match="tam --help" goal="true">
+    <out>Sample: Guide, Search, Man, Info and Topics</out>
+  </tam-cmd>
+  <tam-init>Try: tam --help</tam-init>
+  <tam-hint after="1">The help output lists entry points.</tam-hint>
+  <tam-hint after="2">Choose the view that matches the information you need.</tam-hint>
+  <tam-fallback>Try the command shown above (or type help).</tam-fallback>
+</tam-sandbox>
+<p>The output is fixed teaching data; the sandbox does not inspect or alter your system.</p>
+<h2>Exercise: navigate documentation</h2>
+<ol><li>Open <a href="tam:search">Guide Search</a> and search for <code>streams</code>.</li><li>Open a result and follow its breadcrumb parent.</li><li>Open <a href="tam:man">Man pages</a>, look up <code>printf</code>, then press Left Arrow.</li></ol>
+<p><strong>Check:</strong> you can name which action returned through history and which key opens the Guide root. Hint: history and Guide are separate actions.</p>
+<h2>Exercise: a pipeline in a temporary directory</h2>
+<p>A <a href="glossary/d/directory.html">directory</a> holds files. This exercise creates a temporary one and a file inside it. A <a href="terminal/shell/pipelines.html">pipeline</a> passes one command's output to another. Type or paste the whole block into a shell, then press Enter.</p>
+<pre data-risk="scratch">if scratch=$(mktemp -d); then
+    printf '%s\n' pear apple pear &gt; "$scratch/fruit.txt"
+    sort "$scratch/fruit.txt" | uniq -c
+    rm -- "$scratch/fruit.txt"
+    rmdir -- "$scratch"
+else
+    printf '%s\n' 'Could not create a temporary directory.'
+fi</pre>
+<p><code>mktemp -d</code> creates a new directory and puts its name in <code>scratch</code>. The quotes keep that name together if it contains spaces. The <code>if</code> runs the exercise only if creation succeeds. Expect one apple and two pears; spacing can vary.</p>
+<p>Cleanup removes the named file, then <code>rmdir</code> removes the directory only if it is empty. If cleanup reports an error, read it and inspect the directory before deciding what to remove. Do not use recursive removal to clear unexpected contents.</p>
+<p><strong>Check:</strong> explain which command reads the file, which sorts its lines, and why <code>uniq</code> follows <code>sort</code>. If the output differs, check the commands you entered and try again.</p>
+<h2>Choose another step</h2>
+<ul><li><a href="paths/first-steps.html">First steps</a></li><li><a href="paths/command-line-fluency.html">Command-line fluency</a></li><li><a href="tam:paths">All topic paths</a></li><li><a href="terminal/shell/pipelines.html">Pipeline lesson</a></li></ul>
+<h3>Try it</h3>
+<p>Repeat with a different fruit and predict the counts before you run the block.</p>
+<h3>If it goes wrong</h3>
+<p>If temporary-directory creation or cleanup fails, read the message and inspect the named directory before deciding what to remove.</p>
+<section class="quiz"><h3>Check yourself</h3><details class="q"><summary><i>Why does the exercise remove a named file before using rmdir?</i></summary><p>The file is the known exercise output; rmdir then refuses to remove a directory with unexpected contents.</p></details><details class="q"><summary><i>What should you do when a result differs from the example?</i></summary><p>Read the result and the relevant documentation, then check the input and prerequisites before changing anything.</p></details></section>
+</section>
+<section data-level="expert">
+<h2>Expert reference</h2>
+<p>The reader separates authored Guide pages from installed man and Info sources.</p>
+</section>
+<h2>Sources and further reading</h2>
+<p>See the <a href="bibliography/index.html">bibliography</a> for external sources and background reading.</p>
+</body></html>

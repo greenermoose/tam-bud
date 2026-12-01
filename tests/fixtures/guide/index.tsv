@@ -1,0 +1,13 @@
+topic	path	title	summary	keywords	level	track	prereqs	rev	updated
+guide	index.html	Fixture Guide	Fixture guide root	guide, index	novice			1	2026-10-20 12:00
+learning	learn/index.html	Fixture Learning	Fixture learning section	learning, learn	novice	learn		1	2026-10-20 12:00
+pipelines	shell/pipelines.html	Fixture pipelines	Fixture pipelines and redirection	pipelines, pipeline, pipe, redirection, volt	novice,learner,expert	use		1	2026-10-20 12:00
+glossary-argument	learn/glossary/argument.html	Fixture Argument	Fixture argument definition	glossary-argument, argument, bus, pipelines, volt, potential difference, electric concept	novice,learner,expert	learn		1	2026-11-01 12:00
+glossary-volt	learn/glossary/volt.html	Volt - Potential Difference	A fixture for the "volt" lookup.	glossary-volt, volt, potential difference, electric concept, voltage-unit	novice,learner,expert	learn		1	2026-11-20 12:00
+welcome	welcome.html	Fixture Welcome	Fixture welcome page	welcome	novice	learn		1	2026-10-20 12:00
+b4-same-href	b4-same-href.html	B4 same href	Fixture for B4 resize same-href link selection	b4, test	novice	learn		1	2026-11-23 12:00
+shadow-path	stable-id.html	Fixture Stable ID	Stable ID wins over a same-named path	shadow-path, stable-id	novice	learn		1	2026-11-26 12:00
+shadow-path-file	shadow-path.html	Fixture Shadow Path	Path shadowed by a stable ID	shadow-path-file, shadow-path	novice	learn		1	2026-11-26 12:00
+keyword-shadow-topic	keyword-shadow.html	Fixture Keyword Shadow	Keyword does not act as a stable ID	keyword-shadow	novice	learn		1	2026-11-26 12:00
+ambiguous-id	ambiguous-a.html	Fixture Ambiguous A	First page for an ambiguous ID	ambiguous-id	novice	learn		1	2026-11-26 12:00
+ambiguous-id	ambiguous-b.html	Fixture Ambiguous B	Second page for an ambiguous ID	ambiguous-id	novice	learn		1	2026-11-26 12:00

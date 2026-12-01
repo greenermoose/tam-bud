@@ -1,0 +1,681 @@
+.TH TAM 1 "October 2026" "Tamlinux" "User Commands"
+.SH NAME
+tam \- terminal entry point, offline guide, and system inspector for Tamlinux
+.SH SYNOPSIS
+.B tam
+.br
+.B tam hi
+.RI [ --pipe ]
+.br
+.B tam show
+.RI [ PAGE | \- ]
+.RI [ --level \ LEVEL ]
+.RI [ --pipe ]
+.br
+.B tam search
+.RI [ --json | --pipe ]
+.RI [ -- ]
+.IR TERM ...
+.br
+.B tam explain
+.RI [ --level \ LEVEL ]
+.RI [ TOPIC ]
+.RI [ --pipe ]
+.br
+.B tam whatis
+.RI [ --level \ LEVEL ]
+.RI [ TOPIC ]
+.RI [ --pipe ]
+.br
+.B tam explain topics
+.RI [ --pipe ]
+.RI [ --terse | --verbose ]
+.RI [ --level \ LEVEL ]
+.br
+.B tam man
+.RI [ SECTION ]
+.IR PAGE
+.RI [ --pipe ]
+.br
+.B tam man
+.RI [ --help ]
+.br
+.B tam info
+.RI [ MANUAL \ [ NODE ]]
+.RI [ --pipe ]
+.br
+.B tam tldr
+.RI [ COMMAND \ [ SUBCOMMAND... ]]
+.RI [ --platform \ OS ]
+.RI [ --list ]
+.RI [ --search \ KEYWORD ]
+.RI [ --pipe ]
+.br
+.B tam inspect
+.RI [ --json | --check \ [ ID ]]
+.RI [ --terse ]
+.br
+.B tam check
+.RI [ ID ]
+.RI [ --json | --terse ]
+.br
+.B tam install
+.RI [ --help ]
+.br
+.B tam where
+.I PATH
+.br
+.B tam ask
+.RI [ --json ]
+.RI [ --model \ MODEL ]
+.RI [ --server \ URL ]
+.IR QUESTION
+.br
+.B tam wipe
+.RI [ --list | --review \ RUN_DIR ]
+.br
+.B tam upgrade
+.RI [ --check | --apply ]
+.RI [ --channel \ STAGE ]
+.RI [ --json ]
+.br
+.B tam switch
+.IR STAGE
+.RI [ --version \ X.Y.Z \ --corpus-version \ A.B.C ]
+.br
+.B tam switch --rollback
+.br
+.BR "tam \-\-help" " | " "tam help"
+.br
+.B tam \-\-version
+.SH DESCRIPTION
+.B tam
+is the offline terminal entry point, documentation browser, and health inspection command for Tamlinux workstations. It starts in under 5 milliseconds, consumes negligible memory (<4 MB RSS), makes zero network calls by default, and runs without background polling daemons.
+.PP
+.B tam
+renders the bundled semantic HTML knowledge corpus through a built-in ANSI terminal pager or as clean plain text when redirected or invoked with
+.BR \-\-pipe .
+It operates identically on minimal recovery systems, legacy hardware, and modern graphical desktops.
+.SH SUBCOMMANDS
+.TP
+.BI "where " PATH
+Show the bundle owning a file, or ask the native package manager when the
+file is outside bundle ownership. Paths are passed as arguments, without
+shell expansion. A bundled tam reads its own BUNDLE version and cultivar
+before legacy per-user identity files.
+.TP
+.B tam
+Print a concise introduction to the command and exit.
+.TP
+.BR "tam hi" " | " "tam hello" " | " "tam welcome" " [\fB\-\-pipe\fR]"
+Open the first-run Tamlinux welcome orientation. When displayed successfully to completion in an interactive terminal, atomically records state in
+.I $XDG_STATE_HOME/tamlinux/tam/welcome_seen
+to prevent repeated display on subsequent logins.
+.TP
+.B tam show \fR[\fIPAGE\fR|\fB\-\fR] [\fB\-\-level\fR \fILEVEL\fR] [\fB\-\-pipe\fR]
+Open the offline user guide in the built-in interactive pager, or stream plain text. Directly view a specific page or index. If
+.I PAGE
+is omitted, opens the root User Guide index (
+.I index.html
+). If
+.I PAGE
+is
+.BR topics ,
+displays the complete Topics A to Z catalog; if
+.BR hubs ,
+displays the eight subject hubs.
+.I PAGE
+may be a bare guide path, a
+.BI page: PATH
+address (e.g.
+.BR page:shell/pipelines.html ),
+or an address beginning with
+.BR man: ,
+.BR info: ,
+.BR tldr: ,
+or
+.BR tam: .
+A one-word lowercase slug is looked up first as a stable topic ID from the
+corpus index, before guide-path suffixes. An exact match opens that page;
+an ambiguous match opens a choice view. If neither a page nor a stable ID
+matches, the command prints suggestions and exits 3.
+Manual page addresses contain parentheses (such as
+.BR 'man:ls(1)' )
+and must be quoted in the shell. If
+.B \-
+is specified, reads semantic HTML from standard input and displays it in the pager. Supports level filtering via
+.BI \-\-level \ LEVEL
+or
+.BI ?level= LEVEL
+(where
+.I LEVEL
+is
+.BR all " (" 0 ),
+.BR novice " (" 1 ),
+.BR learner " (" 2 ),
+or
+.BR expert " (" 3 );
+.B beginner
+and
+.B intermediate
+remain accepted as aliases).
+A level named this way applies to this run only. Without one, the pager
+opens at the reader's saved level (see
+.BR "Level lens" );
+piped output shows every level. A page without the selected level is shown
+whole, and its level line says so, such as
+.BR "Novice text on Expert path (no Expert text)" .
+A second line links up to three related pages at that level: the page's
+children, then its siblings, then its parent in the Guide, such as
+.BR "See also \-> Shells | Pipelines" .
+With none, the level line's path link is the way on.
+.TP
+.B tam search \fR[\fB\-\-json\fR | \fB\-\-pipe\fR] [\fB\-\-\fR] \fITERM...\fR
+Search the bundled offline corpus index using field-weighted ranking (topic slugs, titles, keywords, and summaries) and weighted terms derived from each page's text at build time. Authored boost and exclude metadata can tune those terms. Tokenisation is CLI-aware: flags, dotted IDs, version strings, paths and hyphenated IDs stay whole. Put
+.B \-\-
+before the terms when searching for a flag such as
+.BR \-\-pipe " or " \-h ,
+so it is read as query text rather than as an option. Supports multi-term prefix queries and bounded fuzzy suggestions ("Did you mean?"). On a terminal, the results open in the pager at the
+.B tam:search
+route, where each result links directly to its guide page and
+.B Search again
+starts a new guide search. With
+.BR \-\-pipe ,
+or when output is not a terminal, the results print as plain text;
+.B \-\-json
+prints them as JSON. If no guide page matches, the command stays on the terminal, prints suggestions (including
+.B "tam man"
+when a manual page exists) and exits 1.
+.TP
+.BR "tam explain" " | " "tam whatis" " [\fB\-\-level\fR \fILEVEL\fR] [\fITOPIC\fR] [\fB\-\-pipe\fR]"
+Display a topic guide to concepts and keywords in the Tamlinux guide (\fBtam whatis\fR is an exact synonym).
+.B tam explain
+always displays a topic guide listing relevant pages with explanations, never jumping directly to a single page (use
+.B tam show
+to directly view a page). Bare
+.B tam explain
+presents a dynamically generated catalog of all topic keywords from page metadata in the built-in pager. Input containing shell characters (pipes, redirections, subshells) is treated purely as data and is never executed. Multi-word queries fall back to ranked index search.
+.TP
+.B tam explain topics \fR[\fB\-\-pipe\fR] [\fB\-\-terse\fR|\fB\-\-verbose\fR] [\fB\-\-level\fR \fILEVEL\fR]
+Display the complete catalog of curated explanation topics, the same list as
+.BR "tam show tam:topics" .
+Interactively opens a hyperlinked table in the built-in pager, allowing immediate selection and navigation. Subject hubs are browsed with
+.BR "tam show tam:hubs" .
+Under
+.BR \-\-pipe ,
+emits clean plain text. Supports
+.B \-\-terse
+(one topic slug per line) and
+.B \-\-verbose
+(exhaustive metadata including paths, levels, and keyword arrays).
+.TP
+.B tam man \fR[\fISECTION\fR] \fIPAGE\fR [\fB\-\-pipe\fR]
+Display a hyperlinked manual page. Bare
+.B tam man
+opens a discovery landing page with actions to open a page, find by keyword, or browse a section. Keyword and section results use the installed manual index with bounded output and no shell command construction; page-name input is treated as data. Selecting a manual result opens it in the same reader. Noninteractive bare invocation prints the landing page without prompting, and
+.B tam man --help
+continues to print usage.
+.PP
+System roff manual pages are converted to semantic HTML and displayed in the built-in pager. Cross-references (e.g.
+.BR ls (1))
+and section headings are automatically turned into active hyperlinks that can be followed with
+.B Tab
+and
+.BR Enter .
+.TP
+.B tam info \fR[\fIMANUAL\fR [\fINODE\fR]] [\fB\-\-pipe\fR]
+Browse system-wide GNU Texinfo reference manuals with hyperlinked menus, cross-references, and node navigation. Bare
+.B tam info
+opens the top-level Info directory catalog (\fI(dir)Top\fR), categorizing all installed manuals on the host. Specifying
+.I MANUAL
+opens that manual's \fITop\fR node; specifying
+.I NODE
+navigates directly to that specific section (e.g. \fBtam info coreutils "head invocation"\fR). In interactive mode, dedicates keys \fBn\fR (next node), \fBp\fR (previous node), \fBu\fR (parent node), \fBt\fR (top node), and \fBd\fR (directory catalog).
+.TP
+.B tam tldr \fR[\fICOMMAND\fR [\fISUBCOMMAND...\fR]] [\fB\-\-platform\fR \fIOS\fR] [\fB\-\-list\fR] [\fB\-\-search\fR \fIKEYWORD\fR] [\fB\-\-pipe\fR]
+Browse or display concise, example-first command cheat sheets from the curated offline
+.B tldr-pages
+corpus. Bare
+.B tam tldr
+opens the discovery and index page (\fBtam:tldr\fR) with actions to open a page by name, find pages by keyword, or browse the A\(enZ and platform directory index. Multi-word command names (such as \fBtam tldr git commit\fR) normalize automatically to hyphenated page names (\fBgit-commit\fR). Option placeholders (\fI{{[-s|--long]}}\fR) render both short and long forms (\fB[-s|--long]\fR), and cross-references in \fBSee also:\fR lines, alias notices, subcommand \fBtldr\fR invocations, and companion \fBman:\fR pages are rendered as live hyperlinks.
+.TP
+.B tam archwiki \fR[\fIPAGE...\fR] [\fB\-\-list\fR] [\fB\-\-search\fR \fIKEYWORD\fR] [\fB\-\-pipe\fR]
+Browse or display offline Arch Wiki documentation from
+.BR arch-wiki-docs .
+Bare
+.B tam archwiki
+opens the discovery and index page (\fBtam:archwiki\fR) with actions to open a page by title, find pages by keyword, or browse the A\(enZ index. Internal wiki links rewrite to live \fBarchwiki:\fR addresses.
+.TP
+.B tam inspect \fR[\fB\-\-json\fR|\fB\-\-check\fR [\fIID\fR]] [\fB\-\-terse\fR]
+Inspect host state, kernel version, hardware architecture, mount points, DRM graphics devices, package managers, and privilege escalation. The operating system row names the installed distribution from os-release; the Tamlinux cultivar row shows the cultivar name and version deployed for the invoking user (under \fBpkexec\fR, the user who ran it). With
+.BR \-\-check ,
+evaluates system health findings according to the offline Check Contract.
+.TP
+.B tam check \fR[\fIID\fR] [\fB\-\-json\fR|\fB\-\-terse\fR]
+Run system progression and workstation health checks according to the offline Check Contract.
+.TP
+.B tam install \fR[\fB\-\-help\fR]
+Tamlinux installation framework overview. Component installation commands will be available in future releases.
+.TP
+.B tam ask \fR[\fB\-\-json\fR] [\fB\-\-model\fR \fIMODEL\fR] [\fB\-\-server\fR \fIURL\fR] \fIQUESTION\fR
+Ask a grounded question answered strictly from the offline knowledge corpus via a local LLM inference server (e.g. Ollama). Strictly offline by default; requires explicit interactive consent to download models; never runs background daemons; mandates source citations.
+.TP
+.B tam wipe \fR[\fB\-\-list\fR | \fB\-\-review\fR \fIRUN_DIR\fR]
+Purge an approved internal drive from a root kernel VT on the x86-64 wipe USB.
+List mode reads the detected inventory without modifying storage.
+Interactive mode requires a separate mounted ext4 or FAT report USB and
+explicit confirmation for each drive. Review mode takes an existing attempt
+directory on that report volume. Accepted verification yields a text
+certificate and JSON evidence. Use a live image with an exact reviewed
+profile for each eligible model and firmware.
+.TP
+.B tam upgrade \fR[\fB\-\-check|\-\-apply\fR] [\fB\-\-channel\fR \fISTAGE\fR] [\fB\-\-json\fR]
+Checks Development, Test, Run and Release source metadata from the fixed public tam repository. Checks require curl and bounded HTTPS requests; ordinary help, version reporting and guide browsing remain offline.
+.B \-\-apply
+builds and activates a forward update after an interactive preview and confirmation. It requires Git, curl, a C compiler, Make, pkg-config, Python 3, zlib, ncursesw and D-Bus development files. It builds selected upstream sources as the current user under
+.IR ~/.local/opt/tam/ .
+.TP
+.B tam switch \fISTAGE\fR
+Selects Development, Test, Run or Release source, including an explicitly confirmed downgrade. Release can be pinned with both
+.B \-\-version
+and
+.BR \-\-corpus-version .
+Source commands require an interactive terminal and never install operating system packages.
+.TP
+.B tam switch \-\-rollback
+Restores the previous locally recorded generation or the packaged command without network access. A retained recovery launcher is printed after activation for use when an older selected tam has no upgrade commands.
+.TP
+.BR "tam \-\-help" ", " "tam help"
+Print a concise synopsis of commands and options.
+.TP
+.B tam \-\-version
+Print version information for the
+.B tam
+command binary, the bundled offline
+.B knowledge corpus
+(and its build revision),
+.BR libtam ,
+and the installed Tamlinux cultivar metadata.
+.SH PAGER KEYBOARD CONTROLS
+When viewing pages with
+.BR "tam show" ,
+.BR "tam explain" ,
+.BR "tam man" ,
+or
+.BR "tam info" ,
+the interactive pager provides the following controls:
+.P
+For an HTTP or HTTPS link, follow it once to name the browser, then follow it
+again to open it; another key cancels. On a text console the pager returns
+when the browser exits. Terminal hyperlink controls may open links directly
+without this confirmation. The browser is optional and may use the network.
+.P
+The letter keys sit on the home row. Left-hand keys
+.RB ( a ", " s ", " d ", " f )
+are synonyms for Left Arrow, Up Arrow, Down Arrow, and Right Arrow.
+Right-hand keys
+.RB ( j ", " k ", " l ", " ; )
+are synonyms for Right Arrow, Down Arrow, Up Arrow, and Left Arrow.
+.TP
+.BR d ", " k ", " Down
+Move the attention line down one line. From the breadcrumb row, return to the attention line where it was.
+.TP
+.BR s ", " l ", " Up
+Move the attention line up one line. At the first document line, focus the last breadcrumb link; while the breadcrumb row is focused, move to the previous breadcrumb link.
+.TP
+.BR Space ", " PgDn
+Scroll down by one page: if there are enough remaining lines in the document,
+the last line showing on the screen becomes the first line; otherwise, show
+the last full page of the document. When the document fits on one screen or
+the last full page is already showing, move the attention line to the end.
+.TP
+.BR Shift-Space ", " PgUp ", " b
+Scroll up by one page: if there are enough lines toward the beginning, the
+first line showing on the screen becomes the last line; otherwise, show the
+first full page of the document. When the document fits on one screen or the
+first full page is already showing, move the attention line to the top.
+.TP
+.B x\fR, period (\fB.\fR), \fBHome
+Jump to the top of the document: its title, line
+.BR L1 ,
+with any level lines above it still in view. The fingers that move up one
+line reach one row down to go all the way up.
+.TP
+.B c\fR, comma (\fB,\fR), \fBEnd
+Jump to the bottom of the document. The fingers that move down one line reach
+one row down to go all the way down.
+.TP
+.BR Tab ", " ]
+.PD 0
+.TP
+.BR Shift\-Tab ", " [
+.PD
+Select the next or previous hyperlink anywhere on the page, in reading order,
+including the breadcrumb links. If no hyperlink has been selected yet, the
+first hyperlink visible on the screen is selected.
+.TP
+.BR f ", " j ", " Enter ", " Right
+Follow the selected hyperlink. When no link is selected,
+.B Right
+(or
+.BR f ", " j )
+advances forward along previously visited history, restoring the saved viewport and line position.
+.TP
+.BR n ", " p
+In GNU Info manuals, navigate to the Next or Previous sibling node. When search is active,
+.BR n / N
+cycles through search matches instead.
+.TP
+.BR a ", " ; ", " Left
+Go back in reader history, restoring the saved viewport, cursor and link
+focus. On a shown answer's [-] line, hide the answer instead.
+.TP
+.B u
+Navigate up to the parent node in an Info manual. On ordinary pages, go back in reader history.
+.TP
+.B t
+Jump directly to the \fITop\fR node of the current Info manual.
+.TP
+.B i
+Jump directly to the root Info directory catalog (\fI(dir)Top\fR).
+.TP
+.BR h ", " ` \fR(backtick)\fP
+Hop home: return immediately to the root User Guide index (
+.I index.html
+) from any guide page, manual page, or Info node.
+.TP
+.B /
+Search for text in the current document. Press
+.B n
+for the next match,
+.B N
+for the previous match, or
+.B Esc
+to cancel.
+.TP
+.B w
+Prompt for a term (\fBwhatis:\fR) and look it up in the glossary to display the closest matching definition.
+.TP
+.B =
+Toggle address display in the status row (\fBPath =\fR \fIaddress\fR).
+Guide pages show \fBpage:\fR\fIpath\fR, while \fBman:\fR, \fBinfo:\fR,
+\fBtldr:\fR, and \fBtam:\fR addresses appear unchanged. Standard input shows
+\fBPath = (standard input has no address)\fR. Any displayed address can be
+passed to \fBtam show\fR to reopen the page. Dismiss with \fBEsc\fR, a second
+\fB=\fR, by moving the attention line, or by moving to another page.
+.TP
+.BR 0 ", " 1 ", " 2 ", " 3
+Set the level lens:
+.B 0
+All,
+.B 1
+Novice,
+.B 2
+Learner, or
+.B 3
+Expert. The current page is shown again at that level in place, without a
+history entry; see
+.BR "Level lens" .
+.TP
+.B r
+Reveal the next closed answer at or below the attention line, select its
+fold link and scroll it into view. With none left, report "all answers shown".
+.TP
+.B *
+Reveal every fold on the page, or hide them all when all are open.
+Self-quiz actions report the count as "Quiz 2/5 revealed".
+.TP
+.BR q ", " Esc
+Exit the pager.
+.TP
+.BR g ", " ?
+Get guidance: open navigation help (help/index.html). Press
+.BR g
+or
+.B ?
+from the help page to return to the page you were on when you invoked help.
+.SS Self-quizzes and folds
+Answers, hints, solutions and "New to this?" asides start hidden in the pager.
+Each shows a [+] line, such as
+.BR "[+] Answer (-> to show)" ;
+with the attention line on it, or its link selected, press Right Arrow to
+show the answer and Left Arrow to hide it again, when the line reads
+.BR "[-] Answer (<- to hide)" .
+Right Arrow and Enter toggle;
+.B +
+only shows and
+.B -
+only hides. On a hidden answer Left Arrow goes back as usual.
+.B r
+shows the next hidden answer below and
+.B *
+shows or hides them all. Fold state belongs to the current
+page and resets when leaving it, including Back and Forward navigation.
+It never appears in the address or the saved state directory.
+With
+.B --pipe
+or non-terminal output, questions remain in place and numbered answers are
+collected under "Answers" at the end of their enclosing section (or page).
+.SS Level lens
+The level lens is the reader's one reading level. It stays in force across
+links,
+.B Back
+and
+.BR Forward ,
+and is saved for the next session in
+.I $XDG_STATE_HOME/tamlinux/tam/level
+whenever the reader changes it. At start the lens comes from
+.BR \-\-level ,
+or an address naming
+.BR level= ,
+for that run only; else from
+.BR TAM_LEVEL ;
+else from the saved file; else All. Following a link that names
+.B level=
+sets the lens. A guide page shows a dimmed, right-aligned level line above
+its title, in the form
+.IR Level " text [on " Level " path] [(no " Level " text)]:"
+the level of the text shown (All when it shows several), the lens path,
+linked, and whether the page lacks the lens level, such as
+.B All text
+or
+.BR "Novice text on Expert path (no Expert text)" .
+A one-line marker shows where a section of another level is hidden. A page
+opens on its title, which the status row numbers
+.BR L1 ;
+the level lines above it are
+.BR Lb ,
+.B Lc
+and so on, the breadcrumb row is
+.BR La ,
+and the visible range and line total count only numbered lines, as in
+.BR "L1 1-31/48" .
+The status row shows the lens as
+.B Learner text 0123
+(100 columns or wider),
+.B Learner 0123
+(60 to 99) or
+.B 0123
+(narrower), with the lens digit underlined, or bracketed as
+.B 01[2]3
+where the terminal cannot underline, followed by
+.B (not on page)
+when the page has no section at that level. The rest of the status row
+reads
+.B asdf jkl; Navigate  [] Select links  g Guidance  q Quit
+followed by the lens, and, on the line above while a link is selected, its target after
+.BR \-> ;
+the help page lists every other key. The command and corpus versions,
+such as
+.BR "v0.40.0 (0.42.0)" ,
+end the row at the right edge. A narrow terminal drops the page title
+first, then the link target, then the key hints. Guide pages and the
+.BR tam:explain ,
+.BR tam:topics ,
+.B tam:hubs
+and
+.B tam:keywords
+views take the lens; man, Info and tldr pages, other
+.B tam:
+pages and standard input have one level.
+.SH TERMINAL SUPPORT
+The interactive pager reads terminal capabilities through terminfo and updates
+only rows whose contents changed. It reflows pages after a terminal resize,
+preserving the reading position, link selection and search state. The Linux
+virtual console and monochrome terminals use reverse video for the focused
+line; terminals without usable styling continue to support navigation.
+.PP
+When standard output is not a usable terminal, the command emits plain text
+without terminal control sequences. Set
+.B NO_COLOR
+to disable color while retaining the interactive pager.
+.SH OUTPUT MODIFIERS
+.TP
+.BR \-\-pipe ", " \-p
+Emit clean, unescaped plain text suitable for piping into other Unix tools (e.g.
+.BR grep ,
+.BR head ).
+Appends a numbered
+.B Links:
+appendix for all hyperlinks in the document.
+.TP
+.B \-\-terse
+Output compact, machine-readable text (e.g. topic slugs only, or task ID status pairs).
+.TP
+.B \-\-verbose
+Output detailed diagnostics, keyword arrays, and prerequisites.
+.TP
+.B \-\-json
+Emit structured JSON data (supported by
+.BR search ,
+.BR inspect ,
+.BR check ,
+and
+.BR ask ).
+.TP
+.BI \-\-level \ LEVEL
+Filter content or topic listings to
+.BR all " (" 0 ),
+.BR novice " (" 1 ),
+.BR learner " (" 2 ),
+or
+.BR expert " (" 3 )
+(.B beginner
+and
+.B intermediate
+remain accepted aliases).
+.SH ENVIRONMENT
+.TP
+.B BROWSER
+In a graphical session, a colon-separated list of browser commands, tried in
+order before xdg-open. Words are separated by spaces or tabs; no shell is
+used. %s expands to the URL and %% to a percent sign; without %s the URL is
+appended.
+.TP
+.B TAM_TEXT_BROWSER
+On a text console, browser commands in the same format as BROWSER; otherwise
+w3m, lynx, elinks and links are tried in that order.
+.TP
+.B TAM_KNOWLEDGE_DIR
+Overrides the compiled knowledge corpus directory. Used for development builds and test suites.
+.TP
+.B TAM_DATADIR
+Compiled fallback directory for the knowledge corpus.
+.TP
+.B TAM_LEVEL
+Level lens for the pager:
+.BR 0 | all ,
+.BR 1 | novice | beginner ,
+.BR 2 | learner | intermediate
+or
+.BR 3 | expert .
+Overrides the saved lens and is never written to it.
+.B \-\-level
+overrides it.
+.TP
+.B TAM_ASK_MODEL
+Default local model name for
+.B tam ask
+(default:
+.BR llama3.2:1b ).
+.TP
+.B TAM_ASK_SERVER
+URL of the local LLM inference server (default:
+.BR http://127.0.0.1:11434 ).
+.TP
+.B TAM_ASK_ALLOW_FETCH
+Set to
+.B false
+to prevent interactive model download prompts.
+.TP
+.B XDG_DATA_HOME
+User data directory (defaults to
+.I ~/.local/share
+). Checked for
+.IR tamlinux/knowledge .
+.TP
+.B XDG_DATA_DIRS
+System data directories (defaults to
+.I /usr/local/share:/usr/share
+). Checked in order for
+.IR tamlinux/knowledge .
+.TP
+.B XDG_STATE_HOME
+User state directory (defaults to
+.I ~/.local/state
+). Holds
+.BR tam 's
+state in
+.IR tamlinux/tam/ .
+.SH EXIT STATUS
+.TP
+.B 0
+Success.
+.TP
+.B 1
+A guide, discovery or external-format page could not be opened.
+.TP
+.B 2
+Usage error.
+.TP
+.B 3
+.B tam show
+was given a stable topic ID for which no page exists; use
+.B tam search
+to find related pages.
+.SH FILES
+.TP
+.I ~/.local/state/tamlinux/tam/welcome_seen
+Timestamp recording the completion of
+.BR "tam welcome" .
+.TP
+.I ~/.local/state/tamlinux/tam/level
+The saved level lens
+.RB ( all ,
+.BR novice ,
+.B learner
+or
+.BR expert ).
+.TP
+.I ~/.cache/tamlinux/tam/man/
+Man pages already rendered by groff, one file per source page
+.RB ( $XDG_CACHE_HOME
+when set). Each is reused while its source's size and modification time are
+unchanged and rendered again otherwise. The directory can be deleted at any
+time.
+.TP
+.I <datadir>/index.html
+The root User Guide entry point and overarching Table of Contents.
+.TP
+.I <datadir>/index.tsv
+Build-time corpus index with topic names, paths, titles, summaries, levels, and keywords.
+.TP
+.I <datadir>/index.json
+JSON projection of the corpus index.
+.SH SEE ALSO
+.BR tam-man (1),
+.BR man (1),
+.BR apropos (1),
+.BR groff_man (7)
+.SH AUTHORS
+Written and maintained by Fred Horch and contributors for Tamlinux.

@@ -1,0 +1,19 @@
+W3 COMMAND AND VOLUME ZERO
+
+Date: 2026-12-01
+AI harness: Codex 0.172.0
+AI model: gpt-6.2-sol
+
+GUIDANCE
+
+  Fred: "Implement the plan."
+
+DONE
+
+  Moved the command and 62 starter pages into tam-bud.
+  The complete Guide still has 2010 pages.
+  Preserved old Git commits and unmerged branches in a private bundle.
+
+HANDOFF
+
+  The product source installer pins both successor repositories.

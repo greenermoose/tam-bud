@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>The Tamlinux Desktop</title>
+<meta name="topic" content="desktop">
+<meta name="summary" content="Tiling window manager basics and keyboard flow">
+<meta name="keywords" content="desktop, wayland, tiling, hotkeys, shortcuts, keys, keybindings">
+<meta name="level" content="novice, learner, expert">
+<meta name="track" content="desktop">
+<meta name="parent" content="desktop/index.html">
+<meta name="kind" content="tutorial">
+<meta name="skills" content="desktop.novice">
+<meta name="paths" content="settle-in:2, desktop-basics:1, session-and-desktop:5, make-it-yours:1, display-and-gpu:6">
+</head>
+<body>
+<nav aria-label="Breadcrumb"><p><a href="index.html">Guide</a> / <a href="desktop/index.html">Desktop and applications</a> / The Tamlinux Desktop</p></nav>
+
+<p>This page explains the graphical desktop where you can use your keyboard, mouse, or voice to control your computer.</p>
+
+<section data-level="novice">
+<h2>What is the graphical desktop?</h2>
+<p>"Graphical" means your computer can draw shapes on a screen, not only rows of text. When you first boot Tamlinux you arrive in a text-only shell. From there, <code>tam-desktop</code> opens the graphical Tamlinux desktop.</p>
+<p>The <dfn><a href="glossary/m/meta.html">Meta key</a></dfn> (often marked with a Windows logo) is the main <a href="glossary/c/command.html">command</a> key for the desktop. Meta + Space opens the system menu; Meta + Return opens a terminal; Meta + K lists keybindings.</p>
+
+<h3>Why it matters</h3>
+<p>Knowing a few desktop chords lets you open tools and recover focus without hunting through menus, which keeps a keyboard-driven desktop usable.</p>
+
+<h3>How to think about it</h3>
+<p>Think of Meta as the desktop's command key: it talks to the window manager about windows and workspaces, while Control usually talks to the program inside a window.</p>
+
+<h3>New words</h3>
+<dl>
+<dt><dfn><a href="glossary/m/meta.html">Meta key</a></dfn></dt><dd>The primary desktop modifier key.</dd>
+<dt><dfn><a href="glossary/f/focus.html">Focus</a></dfn></dt><dd>The window receiving keyboard input.</dd>
+<dt><dfn><a href="glossary/t/tiling.html">Tiling</a></dfn></dt><dd>Layout where the compositor arranges windows side by side.</dd>
+</dl>
+</section>
+
+<section data-level="learner">
+<h2>Open a window and recover your place</h2>
+<p><strong>Goal:</strong> you will be able to open an empty terminal, change its layout and return to your starting window.</p>
+
+
+<p><strong>Before you start:</strong> save work in existing windows and read <a href="welcome.html?level=1">Welcome</a>. Practice only with a new empty terminal.</p>
+<aside class="first-time"><p>Meta is usually the key with a Windows logo. A plus sign means hold the keys together, not type a plus. These keys go to the desktop, not into the terminal text.</p></aside>
+
+<h3>Try the idea in a sandbox</h3>
+<tam-sandbox title="Try it: Use the live list to locate a desktop action"
+  prompt="alex@tamlinux:~ $ " cwd="/home/alex" lesson="plain"
+  goal="Use the live list to locate a desktop action">
+  <tam-cmd match="tam-menu-keybindings" goal="true">
+    <out>Sample: Meta + K opens the keybindings list</out>
+  </tam-cmd>
+  <tam-init>Try: tam-menu-keybindings</tam-init>
+  <tam-hint after="1">Search by the action or key chord.</tam-hint>
+  <tam-hint after="2">The current session is the source of truth when overrides exist.</tam-hint>
+  <tam-fallback>Try the command shown above (or type help).</tam-fallback>
+</tam-sandbox>
+<p>The output is fixed teaching data; the sandbox does not inspect or alter your system.</p>
+<h3>What just happened</h3>
+<ol>
+<li>The terminal launcher opened an application.</li>
+<li>The compositor changed the focused window's layout mode.</li>
+<li>The close request applied to the focused window. Focus matters before closing.</li>
+</ol>
+
+<h3>Try it</h3>
+<p>Open two empty terminals. Use Meta + Left/Right/Up/Down to move focus when another window is there. Identify the focused window before closing either. Keep real work untouched.</p>
+
+<h3>If it goes wrong</h3>
+<dl>
+<dt>A shortcut does nothing</dt>
+<dd>Check Meta + K and your overrides. A directional focus request needs a window in that direction.</dd>
+<dt>A window seems missing</dt>
+<dd>Check the workspace and fullscreen/floating state before launching another copy.</dd>
+</dl>
+
+<aside class="tamlinux">
+<p>Ctrl + Alt + F2 and other function keys switch to text virtual terminals for recovery when the graphical session is stuck.</p>
+</aside>
+
+<section class="quiz">
+<h3>Check yourself</h3>
+<details class="q"><summary><i>Which window does Meta + Q close?</i></summary>
+<p>The currently focused window. Check focus and save work first; practice with an empty terminal.</p></details>
+<details class="q"><summary><i>Does tiling mean windows can never overlap?</i></summary>
+<p>No. Floating windows and other modes can overlap.</p></details>
+</section>
+</section>
+
+<h2>Key reference</h2>
+<table>
+<tr><th>Key</th><th>Packaged action</th></tr>
+<tr><td>Meta + Return</td><td><a href="glossary/t/terminal.html">Terminal</a></td></tr>
+<tr><td>Meta + Space</td><td>Tamlinux menu</td></tr>
+<tr><td>Ctrl + F12</td><td>Apps menu</td></tr>
+<tr><td>Meta + K</td><td>Keybindings</td></tr>
+<tr><td>Meta + Q</td><td>Close window</td></tr>
+<tr><td>Meta + T</td><td>Floating/tiling toggle</td></tr>
+</table>
+<p><a href="https://github.com/greenermoose/tamlinux/tree/dev/desktop/session/hypr/tamlinux/bindings">Packaged binding sources (online)</a>.</p>
+
+<section data-level="expert">
+<h2>Desktop guide map</h2>
+<p>Core hubs for everyday desktop work:</p>
+<ul>
+<li><a href="desktop/navigation/hotkeys.html">Desktop hotkeys</a> — binding files and Meta + K</li>
+<li><a href="desktop/navigation/windows.html">Windows and layouts</a> — focus, float, <code>tam-hyprland-*</code> helpers</li>
+<li><a href="desktop/navigation/bar.html">The top bar</a> — <code>fred.*</code> plugins</li>
+<li><a href="desktop/tasks/screenshots.html">Screen capture</a> — screenshots, recording, <a href="glossary/o/ocr.html">OCR</a></li>
+<li><a href="desktop/tasks/clipboard.html">Clipboard</a> — copy, paste, history</li>
+<li><a href="desktop/navigation/toggles.html">Desktop toggles</a> — idle, night light, silence</li>
+<li><a href="desktop/tasks/notifications.html">Notifications</a> — alerts and history</li>
+<li><a href="desktop/navigation/transition.html">Coming from Mac or Windows</a> — orientation</li>
+<li><a href="desktop/session/config.html">Desktop configuration</a> — packaged defaults and dotfiles</li>
+<li><a href="desktop/appearance/theming.html">Desktop theming</a> — wallpapers, colors, and fonts</li>
+</ul>
+</section>
+
+<h2>Next</h2><p><a href="desktop/navigation/transition.html">Coming from Mac or Windows</a> — if you are new to <a href="glossary/l/linux.html">Linux</a> desktops.</p>
+<h2>Related</h2><ul><li><a href="desktop/navigation/hotkeys.html">Desktop hotkeys</a> — look up chords.</li><li><a href="desktop/navigation/windows.html">Windows and layouts</a> — move and tile.</li><li><a href="desktop/tasks/screenshots.html">Screen capture</a> — screenshots and recording.</li><li><a href="desktop/session/config.html">Desktop configuration</a> — customize defaults.</li><li><a href="desktop/appearance/theming.html">Desktop theming</a> — customize appearance and fonts.</li><li><a href="desktop/navigation/bar.html">The top bar</a> — status plugins.</li></ul>
+
+<h2>Related</h2>
+<ul>
+<li><a href="desktop/navigation/meta-key.html">The Meta key</a></li>
+<li><a href="desktop/navigation/workspaces.html">Organizing windows and screens</a></li>
+<li><a href="desktop/tasks/clipboard.html">Clipboard</a></li>
+<li><a href="desktop/navigation/toggles.html">Desktop toggles</a></li>
+<li><a href="desktop/tasks/notifications.html">Notifications</a></li>
+<li><a href="desktop/tasks/screenshots.html">Screenshots</a></li>
+</ul>
+
+<h2>Sources and further reading</h2>
+<p>See the <a href="bibliography/index.html">bibliography</a> for external sources and background reading.</p>
+</body>
+</html>

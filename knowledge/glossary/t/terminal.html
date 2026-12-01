@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html><head>
+<title>Terminal</title>
+<meta name="topic" content="glossary-terminal">
+<meta name="summary" content="Terminal: A text interface that displays characters and accepts typed commands.">
+<meta name="keywords" content="glossary-terminal, Terminal, text console, command line">
+<meta name="level" content="novice, learner, expert">
+<meta name="track" content="glossary">
+<meta name="parent" content="glossary/t/index.html">
+<meta name="kind" content="glossary">
+<meta name="skills" content="">
+</head><body>
+<nav aria-label="Breadcrumb"><p><a href="index.html">Guide</a> / <a href="glossary/index.html">Glossary A–Z</a> / <a href="glossary/t/index.html">Terms beginning with T</a> / Terminal</p></nav>
+
+<p>A text-based interface where you type commands for the computer and read the text output it sends back.</p>
+<section data-level="novice"><p>A terminal is like a text-message chat window between you and your computer: you type an instruction, press Enter, and it replies in words rather than buttons and icons. Many system tasks and remote connections are faster when you can type exact commands.</p></section>
+<section data-level="learner"><p>People say 'terminal' for two separate pieces: the program that draws characters and captures keystrokes, and the shell inside it that interprets commands. A full-screen virtual console is drawn by the kernel with a fixed bitmap font; a graphical terminal window shows a grid of character cells using a <a href="glossary/m/monospace.html">monospace</a> font chosen through <a href="glossary/f/fontconfig.html">Fontconfig</a>. Cells must be uniform for columns to align.</p><details class="q"><summary><i>What is the difference between a terminal and a shell?</i></summary><p>The terminal displays characters and passes keystrokes; the shell interprets what you type and launches commands.</p></details></section>
+<section data-level="expert"><p>Linux terminals span kernel virtual consoles, serial TTYs and graphical emulators backed by pseudo-terminals. The emulator parses control sequences into a cell grid and uses uniform advances from <code>hmtx</code>; <a href="glossary/k/kerning.html">kerning</a> is normally off so cells stay aligned. Wide characters occupy two cells and combining marks none, and missing glyphs appear as tofu. The kernel console instead uses fixed bitmaps loaded with <a href="glossary/s/setfont.html">setfont</a> and cannot shape text.</p></section>
+<p><a href="glossary/index.html">All glossary terms</a>; <a href="bibliography/index.html">reference sources</a>.</p>
+<h2>Learn more</h2><ul><li><a href="desktop/typography/index.html">Typography</a></li><li><a href="terminal/shell/index.html">Giving your computer written instructions</a></li></ul>
+</body></html>

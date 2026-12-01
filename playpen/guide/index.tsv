@@ -1,0 +1,4 @@
+topic	path	title	summary	keywords	level	track	prereqs	rev	updated
+playpen-guide	index.html	Playpen Guide	Small playpen guide for manual tam testing.	playpen, guide	novice			1	2026-11-23 12:00
+welcome	welcome.html	Welcome	Welcome page for the tam playpen.	welcome, playpen	novice,learner,expert	learn		1	2026-11-23 12:00
+redirection	redirection.html	Redirection	Sample redirection page for manual testing.	redirection, shell	novice,learner	glossary		1	2026-11-23 12:00

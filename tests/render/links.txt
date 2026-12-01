@@ -1,0 +1,11 @@
+                                                                Showing all text
+Link fixture
+
+An internal page, an external site, a manual page, an Info node and a tam topic.
+
+Links:
+  [1] blocks.html
+  [2] https://example.org/
+  [3] man:ls(1)
+  [4] info:coreutils
+  [5] tam:welcome

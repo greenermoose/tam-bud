@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Installing Tamlinux</title>
+<meta name="topic" content="install">
+<meta name="summary" content="System installation, inspection, and maintenance">
+<meta name="keywords" content="install, installation, inspect, inspection, layers, uninstall">
+<meta name="level" content="novice">
+<meta name="track" content="tamlinux">
+<meta name="parent" content="tamlinux/index.html">
+<meta name="kind" content="hub">
+</head>
+<body>
+<nav aria-label="Breadcrumb"><p><a href="index.html">Guide</a> / <a href="tamlinux/index.html">Tamlinux</a> / Installing Tamlinux</p></nav>
+
+
+<p>This page explains what you can do today to prepare a computer for Tamlinux.</p>
+<p>The guide does not yet provide a complete procedure for installing Tamlinux from scratch. Today, <code>tam inspect</code> can read supported information about a computer without changing it. The planned install <a href="glossary/c/command.html">commands</a> are not available yet.</p>
+<p>Tamlinux arrives in layers: a <a href="glossary/r/rootstock.html">rootstock</a> (today Arch <a href="glossary/l/linux.html">Linux</a>) is installed on a <a href="glossary/h/host.html">host</a>, the initial Tamlinux <a href="glossary/b/bud.html">bud</a> is installed on the rootstock, and the bud grows the full Tamlinux <a href="glossary/s/scion.html">scion</a> on top. <a href="tamlinux/developer.html">Fred</a> uses that botanical analogy to separate the base operating system from Tamlinux's own software. Planned rootstock moves (Void, then a smaller microkernel base) are described under <a href="tamlinux/design/distros.html">distributions and rootstocks</a>.</p>
+<h2>Before you begin</h2>
+<ol><li>Review the <a href="tamlinux/components.html">system architecture</a> and its current-versus-planned choices.</li><li>Read the <a href="tam:topics">Topics A to Z</a> catalog for host inspection and the relevant <a href="tam:man">manual pages</a>.</li><li>Use <code>tam inspect</code> to see detected host facts. It does not install or configure the system.</li></ol>
+<p>Do not treat the planned <code>tam install plan</code>, <code>apply</code>, or <code>verify</code> commands as available. For changes to an installed system, begin with <a href="systems/maintenance/index.html">Maintaining</a>; for development, see <a href="tamlinux/development/index.html">Improving</a>.</p>
+<h2>Continue learning</h2><ul><li><a href="help/learning.html">Learning paths</a></li><li><a href="desktop/tasks/index.html">Using the workstation</a></li><li><a href="index.html">Guide</a></li></ul>
+
+<h2>Sources and further reading</h2>
+<p>See the <a href="bibliography/index.html">bibliography</a> for external sources and background reading.</p>
+</body>
+</html>

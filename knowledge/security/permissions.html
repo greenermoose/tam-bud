@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Who can use a file</title>
+<meta name="topic" content="permissions">
+<meta name="summary" content="Inspect and change permissions safely, then reason about directory access">
+<meta name="keywords" content="permissions, chmod, chown, umask, links, ownership, rwx, setgid, sticky">
+<meta name="level" content="novice, learner, expert">
+<meta name="track" content="security">
+<meta name="parent" content="security/index.html">
+<meta name="prereqs" content="filesystem">
+<meta name="kind" content="tutorial">
+<meta name="skills" content="files.novice, files.learner, files.expert">
+<meta name="paths" content="first-steps:5, command-line-fluency:5, files-and-apps:10, people-and-security:8, security-protocols-and-access-control:4">
+</head>
+<body>
+<nav aria-label="Breadcrumb"><p><a href="index.html">Guide</a> / <a href="security/index.html">Security</a> / Who can use a file</p></nav>
+
+<p>File permissions decide who may read, write or execute a file. On Linux those checks use the owner, group and mode bits recorded with each file.</p>
+
+<section data-level="novice">
+<h2>Understanding file permissions</h2>
+<p>On a Linux computer, every file and folder has security rules attached to it. These rules are called permissions. Permissions decide who is allowed to open a document, who is allowed to change or delete it, and who is allowed to run a program or script.</p>
+
+<h3>Why it matters</h3>
+<p>Permissions protect your files from accidental damage and prevent unauthorized users or background programs from reading private data. By setting appropriate permissions, you can share a file with collaborators while keeping your personal documents private.</p>
+
+<h3>How to think about it</h3>
+<p>Think of file permissions like keys to rooms in an office building. The person who created the file is the owner (holding the office key). A designated team belongs to the group (holding a shared meeting room key). Everyone else is in the "other" category (allowed in the public lobby, but locked out of private offices).</p>
+<p>There are three kinds of actions you can permit or deny:</p>
+<table>
+<tr><td><strong>Read (r)</strong></td><td>viewing or copying the contents of a file.</td></tr>
+<tr><td><strong>Write (w)</strong></td><td>modifying the contents, renaming, or deleting the file.</td></tr>
+<tr><td><strong><a href="glossary/e/execute.html">Execute</a> (x)</strong></td><td>running the file as a program or script.</td></tr>
+</table>
+
+<h3>New words</h3>
+<dl>
+<dt><dfn><a href="glossary/m/mode.html">Mode</a></dfn></dt><dd>The combination of read, write, and execute permissions attached to a file.</dd>
+<dt><dfn><a href="glossary/o/owner.html">Owner</a></dfn></dt><dd>The user account that owns a file and controls who may access it.</dd>
+</dl>
+</section>
+
+<section data-level="learner">
+<h2>Change a sample file mode and explain it</h2>
+<p><strong>Goal:</strong> translate between symbolic and numeric modes for a small script.</p>
+<p><strong>Before you start:</strong> The sandbox is a local model. <a href="glossary/c/command.html">Command</a> replies here are authored sample output, not readings from your machine. Nothing you type changes your system.</p>
+<h3>Sandbox</h3>
+<tam-sandbox
+  title="Worked example: mode bits on a script"
+  prompt="you@tamlinux:~ $ "
+  cwd="/home/alex"
+  lesson="flags"
+  goal="Find the executable mode in the sample stat output">
+  <tam-fs>
+    <dir name="/home/alex">
+    </dir>
+  </tam-fs>
+    <tam-cmd match="stat -c &#x27;%A %a %n&#x27; hello.sh" goal="true" hint="The sample file starts readable and writable only by its owner.">
+      <out>-rw------- 600 hello.sh</out>
+    </tam-cmd>
+    <tam-cmd match="chmod u+x hello.sh" hint="Adding owner execute changes 600 to 700; the script can then be run.">
+      <out>mode changed</out>
+    </tam-cmd>
+    <tam-cmd match="stat -c &#x27;%A %a %n&#x27; hello.sh" hint="The x bit is now set for the owner.">
+      <out>-rwx------ 700 hello.sh</out>
+    </tam-cmd>
+  <tam-init>Sample script: -rw------- 600 before adding owner execute.</tam-init>
+  <tam-hint after="1">Try stat -c '%A %a %n' hello.sh first.</tam-hint>
+  <tam-hint after="2">Now try chmod u+x hello.sh, then stat again.</tam-hint>
+  <tam-fallback>Try stat -c '%A %a %n' hello.sh or chmod u+x hello.sh (or type help).</tam-fallback>
+</tam-sandbox>
+<h3>What just happened</h3>
+<p>The sample file begins at mode 600: owner read and write, nobody else. <code>u+x</code> adds owner execute, making it 700. The <code>stat</code> replies are authored sample output, not a reading of your files.</p>
+<h3>Try it</h3>
+<p>Predict what <code>chmod 644 hello.sh</code> would mean: owner read/write and read for group and others, but no execute. <a href="glossary/d/directory.html">Directory</a> execute is different: it allows searching through the directory.</p>
+<h3>If it goes wrong</h3>
+<dl>
+<dt>The sandbox does not answer a command</dt><dd>Type <code>help</code> to see the simulated commands, or use the command in the goal exactly as written. Press Esc to close the sandbox.</dd>
+<dt>A file looks empty or missing</dt><dd>Use <code>ls</code> to list the prepared files, then <code>cat clues.txt</code> (or the named file above) to see the exact text.</dd>
+</dl>
+<section class="quiz"><h3>Check yourself</h3>
+<details class="q"><summary><i>Why does a script need an execute bit?</i></summary><p>The kernel checks that bit before it will start the file as a program; read access alone is not enough.</p></details>
+</section>
+</section>
+
+<section data-level="expert">
+<h2>Numeric modes, bitmasks, and directory access</h2>
+<p><strong>Reference:</strong> each permission set has three bits: read (4), write (2), execute (1). Modes are three or four octal digits: special bits (setuid 4000, setgid 2000, sticky 1000), user, group, other.</p>
+
+<table><tr><th>Mode</th><th>Symbolic</th><th>Meaning</th></tr>
+<tr><td><code>644</code></td><td><code>rw-r--r--</code></td><td>Owner read/write; group and others read-only</td></tr>
+<tr><td><code>755</code></td><td><code>rwxr-xr-x</code></td><td>Owner read/write/execute; others read/execute</td></tr>
+<tr><td><code>700</code></td><td><code>rwx------</code></td><td>Owner only; private directory or script</td></tr>
+<tr><td><code>1777</code></td><td><code>rwxrwxrwt</code></td><td>Sticky directory (e.g. <code>/tmp</code>): users delete only their own files</td></tr>
+</table>
+
+<h3>Directory permissions vs file permissions</h3>
+<p>On directories, the execute bit (<code>x</code>) means search/traversal: the right to enter the directory and access files inside. The read bit (<code>r</code>) allows listing directory entries. Without <code>x</code>, a user cannot access inodes inside even if they know file names.</p>
+
+<h3>POSIX ACLs, setuid, and dynamic-linker hardening</h3>
+<p>Beyond the classic 9-bit mode, <strong>POSIX Access Control Lists (ACLs)</strong> stored in <code>system.posix_acl_access</code> extended attributes grant per-user or per-group rights (<code>getfacl</code>/<code>setfacl</code>), bounded by an effective <code>mask::</code> entry. On executable files, the <code>setuid</code> (<code>4000</code>) and <code>setgid</code> (<code>2000</code>) bits change effective credentials at <code>execve()</code>, which also sets the <a href="glossary/e/elf.html">ELF</a> auxiliary vector flag <code>AT_SECURE=1</code> so the dynamic linker strips dangerous environment variables such as <code>LD_PRELOAD</code> and <code>LD_LIBRARY_PATH</code>.</p>
+
+<h3>Illustrative reference</h3>
+<pre data-risk="scratch">
+work=$(mktemp -d)
+cd "$work"
+mkdir -m 700 private
+touch private/secret.txt
+chmod 600 private/secret.txt
+stat -c '%A %a %n' private private/secret.txt
+</pre>
+
+<h3>Clean up</h3>
+<pre data-risk="scratch">
+rm -- private/secret.txt
+rmdir -- private
+cd /tmp
+rmdir -- "$work"
+</pre>
+
+<h3>Sources</h3>
+<ul><li><a href="man:chmod(1)">chmod(1)</a>: file mode manipulation.</li>
+<li><a href="man:stat(1)">stat(1)</a>: display file and filesystem status.</li>
+<li><a href="man:umask(2)">umask(2)</a>: file mode creation mask.</li></ul>
+
+
+</section>
+
+<h2>Related reading</h2>
+<ul>
+<li><a href="glossary/m/make.html">Make</a></li>
+<li><a href="glossary/g/gnu.html">GNU</a></li>
+<li><a href="glossary/p/posix.html">POSIX</a></li>
+</ul>
+
+
+
+<h2>Next</h2>
+<p><a href="systems/storage/hierarchy.html">Files and folders</a> explains directory structures; switch to level 2 for the step-by-step learning path.</p>
+
+<h2>Sources and further reading</h2>
+<p>See the <a href="bibliography/index.html">bibliography</a> for external sources and background reading.</p>
+</body>
+</html>

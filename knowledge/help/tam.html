@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html><head>
+<title>Using the tam guide command</title>
+<meta name="topic" content="tam-learning"><meta name="summary" content="Open, navigate, search, and return from Tamlinux documentation"><meta name="keywords" content="tam, guide, show, search, topics, man, info, help"><meta name="level" content="novice, learner, expert"><meta name="track" content="help">
+<meta name="parent" content="help/index.html">
+<meta name="kind" content="how-to">
+<meta name="paths" content="build-and-contribute:1">
+</head><body>
+<nav aria-label="Breadcrumb"><p><a href="index.html">Guide</a> / <a href="help/index.html">Navigation Help</a> / Using the tam guide command</p></nav>
+
+
+<p>This page explains how to find and read information in the Tamlinux guide.</p>
+<section data-level="novice">
+<h2>What is the tam command for?</h2>
+<p><code>tam</code> is the built-in <a href="glossary/c/command.html">command</a> that opens the Tamlinux offline knowledge system—connecting this Guide, keyword search, the glossary, manual pages, Info manuals, and quick command summaries in one reader.</p>
+<h3>Why it matters</h3>
+<p>A search, a manual page, and a teaching guide each answer a different kind of question. Having one fast offline entry point lets you jump straight to the right kind of help without leaving your keyboard or needing the internet.</p>
+<h3>How to think about it</h3>
+<p>Think of <code>tam</code> as the front desk of a local library: whether you want a gentle lesson, a dictionary definition, or a complete technical manual, you ask at the same desk and it hands you the right shelf.</p>
+<h3>New words</h3>
+<dl>
+<dt><a href="glossary/c/command.html">Command</a></dt>
+<dd>A program you invoke by name in a terminal.</dd>
+<dt><a href="glossary/t/terminal.html">Terminal</a></dt>
+<dd>The text screen where the <code>tam</code> reader runs.</dd>
+</dl>
+</section>
+
+<section data-level="learner">
+<h2>Find a guide entry</h2>
+<p><strong>Goal:</strong> choose a tam entry point and navigate back to the Guide.</p>
+<p><strong>Before you start:</strong> The example displays help without changing files.</p>
+<aside class="first-time"><p><strong>New to this?</strong> Start in the Guide; follow links with the reader and press Left Arrow to return through history. At a terminal, do not type a leading dollar sign shown as a prompt.</p></aside>
+<h3>Try the idea in a sandbox</h3>
+<tam-sandbox title="Try it: Check which reader and corpus are installed"
+  prompt="alex@tamlinux:~ $ " cwd="/home/alex" lesson="plain"
+  goal="Check which reader and corpus are installed">
+  <tam-cmd match="tam --version" goal="true">
+    <out>tam 0.69.7 (corpus 0.127.0)</out>
+  </tam-cmd>
+  <tam-init>Try: tam --version</tam-init>
+  <tam-hint after="1">The command reports both component versions.</tam-hint>
+  <tam-hint after="2">The reader and corpus versions can change independently.</tam-hint>
+  <tam-fallback>Try the command shown above (or type help).</tam-fallback>
+</tam-sandbox>
+<p>The output is fixed teaching data; the sandbox does not inspect or alter your system.</p>
+<h2>Open and find material</h2>
+<ul><li><code>tam show</code> opens the guide root, and <a href="tam:paths">dynamic learning paths</a> track your active topic path across pages.</li><li><code>tam show terminal/shell/pipelines?level=novice</code> opens a topic at a supported depth.</li><li><code>tam search "permissions"</code> searches the guide; in the reader choose <a href="tam:search">Search</a> to enter a query.</li><li><code>tam explain --level expert</code> lists topics with that depth.</li><li><code>tam where /usr/bin/bash</code> shows bundle or native package ownership read-only.</li></ul>
+<h2>Use references</h2>
+<p>Open <a href="tam:tldr">tldr pages</a> for concise command examples, <a href="tam:man">Man pages</a> to find an installed manual by name, section, or keyword, and <code>tam info</code> to open the installed Info <a href="glossary/d/directory.html">directory</a>. The <a href="help/documentation.html">documentation lesson</a> explains how to move among Guide, tldr, Man, and Info while keeping history.</p>
+<p>Return to the guide with the backtick key. Press <code>?</code> for help and <code>q</code> to leave the reader. See <a href="help/practice.html">safe practice</a> to try these actions without changing system state.</p>
+<h3>Try it</h3>
+<p>Open tam show and follow one link, then press Left Arrow.</p>
+<h3>If it goes wrong</h3>
+<p>If tam is not found, check whether it is installed and which command path your shell uses; do not install a copy just to complete this lesson.</p>
+<section class="quiz"><h3>Check yourself</h3><details class="q"><summary><i>Does tam search execute the commands it finds?</i></summary><p>No. It searches guide content; reading a result is separate from executing an example.</p></details><details class="q"><summary><i>What should you do when a result differs from the example?</i></summary><p>Read the result and the relevant documentation, then check the input and prerequisites before changing anything.</p></details></section>
+</section>
+<section data-level="expert">
+<h2>Expert reference</h2>
+<p>The command and bundled corpus have independent version numbers.</p>
+</section>
+<h2>Sources and further reading</h2>
+<p>See the <a href="bibliography/index.html">bibliography</a> for external sources and background reading.</p>
+</body></html>

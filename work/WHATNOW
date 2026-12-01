@@ -1,47 +1,11 @@
 WHATNOW
 
-What tam-bud is doing now and what comes next. Read this first; revise
-it at the end of every session (work/README-work).
-
-Updated: 2026-11-26, with W2
-
-
 STATE
 
-  Version 0.1.0 on branch dev. The bud works: it stages /usr/bin/tam and
-  the initial docs, checks that libtam is linked in statically, and
-  passes the bare-rootstock lifecycle test (build, grow, upgrade,
-  rollback, uninstall --self). Build inputs are pinned by commit in
-  components.lock.
-
-  The repository now follows the tam-idol 0.2.0 standard (W1). That was
-  a layout and documentation change; the program is unchanged, so
-  VERSION stays 0.1.0. The build source moved from tools/ to src/.
-
+  Tam-bud owns command 0.74.0 and the essential Guide. The matching
+  tam-alot pin completes the offline Guide at corpus 0.147.0.
 
 NEXT
 
-  1. When the Tamlinux corpus or libtam/tam move, refresh the pins in
-     components.lock and the file list in bud-docs.list in one commit,
-     then run make test REPOS=... . Done when the test passes on the
-     new pins and a W record gives the reason for the change.
-  2. Keep the repository in step with tam-idol: run
-     ../tam-idol/tools/idol-check . before pushing dev, and update the
-     shared README-<folder> text when tam-idol's version changes.
-  3. Nothing else is scheduled. A version bump belongs with a program
-     change, not with documentation.
-
-
-WAITING FOR FRED
-
-  - Nothing.
-
-
-WATCH OUT
-
-  - Public repository: no session IDs, transcript paths, home paths,
-    private repository names or private decision numbers in any file.
-  - components.lock pins must be 40-hex commits from libtam and tam.
-  - make test needs REPOS pointing at the checkout with those clones.
-  - Every code change bumps VERSION in the same commit; this standard
-    change was documentation and layout only.
+  1. Verify the paired source-install delivery on an exact candidate.
+  2. After the cutover, retire the old tam development repository.

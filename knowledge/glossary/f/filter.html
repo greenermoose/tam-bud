@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html><head>
+<title>Filter</title>
+<meta name="topic" content="glossary-filter">
+<meta name="summary" content="Filter: learning reference and next steps">
+<meta name="keywords" content="glossary-filter, learning">
+<meta name="level" content="novice, learner, expert">
+<meta name="track" content="glossary">
+<meta name="parent" content="glossary/f/index.html">
+<meta name="kind" content="glossary">
+<meta name="skills" content="">
+</head><body>
+<nav aria-label="Breadcrumb"><p><a href="index.html">Guide</a> / <a href="glossary/index.html">Glossary A–Z</a> / <a href="glossary/f/index.html">Terms beginning with F</a> / Filter</p></nav>
+
+<p>A command-line program that reads text from standard input, selects or transforms it, and writes the result to standard output.</p>
+<section data-level="novice"><p>A filter in the terminal works like a coffee filter or a kitchen sieve: data pours in the top, unwanted parts are held back or reshaped, and only the useful output comes out the bottom. Because filters don’t care where the text came from, you can snap them together like building blocks to clean up messy files or logs.</p></section>
+<section data-level="learner"><p>Classic <a href="glossary/u/unix.html">Unix</a> filters—such as <code>grep</code> (keep matching lines), <code>sort</code> (order lines), <code>uniq</code> (drop adjacent duplicates), <code>cut</code> (pick columns), and <code>sed</code>/<code>awk</code> (rewrite text)—read <code>stdin</code> and write <code>stdout</code> so they chain naturally with pipes (<code>|</code>), as in <code>grep ERROR app.log | sort | uniq -c</code>. Notice that <code>uniq</code> only collapses adjacent duplicates, which is why it almost always follows <code>sort</code>.</p><details class="q"><summary><i>Why do filters like <code>grep</code> print error messages to the terminal even when you redirect standard output (<code>&gt; results.txt</code>)?</i></summary><p>Well-behaved filters write normal transformed data to standard output (<code>fd 1</code>) and diagnostic or error messages to standard error (<code>fd 2</code>). Redirecting <code>&gt;</code> only captures <code>fd 1</code>, keeping error messages visible instead of corrupting your output file.</p></details></section>
+<section data-level="expert"><p>A <a href="glossary/p/posix.html">POSIX</a> filter is a stream-oriented process whose composition semantics depend on stdio buffering, exit status, and channel separation (<code>stdout</code> vs. <code>stderr</code>). Standard C <code>FILE*</code> streams switch from line-buffered (on a <a href="glossary/t/tty.html">TTY</a>) to block-buffered (typically 4–8 KiB when connected to a pipe), which can stall real-time <code>tail -f | grep | awk</code> pipelines unless <code>--line-buffered</code> or <code>stdbuf -oL</code> is used. In a shell pipeline, <code>$?</code> reports only the final stage’s exit status unless <code>set -o pipefail</code> is enabled, and upstream filters can terminate early via <code>SIGPIPE</code> when a downstream consumer like <code>head -n 10</code> closes its read end.</p></section>
+<p><a href="glossary/index.html">All glossary terms</a>; <a href="bibliography/index.html">reference sources</a>.</p>
+<h2>Learn more</h2><ul><li><a href="terminal/shell/pipelines.html">Connecting programs</a></li><li><a href="desktop/tasks/clipboard.html">Finding something you copied earlier</a></li><li><a href="desktop/tasks/night-light.html">Making the screen warmer at night</a></li><li><a href="systems/maintenance/logs.html">Reading messages about what happened</a></li><li><a href="programming/scripting.html">Writing instructions your computer can repeat</a></li></ul>
+</body></html>

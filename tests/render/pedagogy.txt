@@ -1,0 +1,108 @@
+                                                                Showing all text
+Pedagogy fixture
+
+                                                             Showing novice text
+First steps
+
+A pipe joins programs. Local reference.
+
+Note:
+
+A note.
+
+Tip:
+
+A tip.
+
+Caution:
+
+A caution.
+
+On Tamlinux:
+
+A cultivar detail.
+
+Why:
+
+A reason.
+
+Peek under the hood:
+
+A mechanism.
+
+1. You may want to know...
+
+[read-only]
+
+  pwd
+
+[scratch directory]
+
+  touch scratch-file
+
+[changes your files]
+
+  touch my-file
+
+[changes the system]
+
+  pkexec pacman -S example
+
+[affects boot]
+
+  mkinitcpio -P
+
+2. What connects programs?
+
+3. Explain your choice.
+
+4. A worked problem.
+
+5. Need a hint?
+
+Still before the section answers.
+
+Answers
+
+1. You may want to know...
+
+Novice explanation.
+
+2. Answer
+
+A pipe, with a manual link.
+
+3. Model answer
+
+One model answer.
+
+4. Solution
+
+  Worked solution.
+
+5. Hint
+
+A small hint.
+
+                                                            Showing learner text
+Composition
+
+Learner material.
+
+                                                             Showing expert text
+Internals
+
+Expert material.
+
+6. A page question.
+
+Still before the page answers.
+
+Answers
+
+6. Answer
+
+Page answer.
+
+Links:
+  [1] man:pipe(2)

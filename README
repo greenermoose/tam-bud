@@ -1,71 +1,32 @@
-TAM-BUD -- ROOTSTOCK-AGNOSTIC TAMLINUX BOOTSTRAP
+TAM-BUD - THE TAM COMMAND AND ESSENTIAL GUIDE
 
-tam-bud puts Tamlinux onto a bare Linux rootstock without a package
-manager. It installs only two things:
+Tam-bud owns the tam command, its reader, and Volume 0 of the Tamlinux
+Guide. The essential Guide includes Welcome, About, Help and First
+Steps. Tam-alot holds Volume 1 and curated reference material.
 
-  /usr/bin/tam              a standalone ELF with libtam.a linked in
-                            statically; no /usr/lib/libtam* files
-  /usr/share/doc/tamlinux/  the initial subset of the Tamlinux knowledge
-                            corpus, so tam's documentation works at once
+  make build REPOS=..        build the static bootstrap and Volume 0
+  make install DESTDIR=...  stage /usr/bin/tam and /usr/share/doc/tamlinux
+  make command             build the command against installed libtam
+  make corpus              build Volume 0 under build/guide
+  make corpus TAM_ALOT_SRC=../tam-alot
+                            build both volumes as one Guide
+  make test TAM_ALOT_SRC=../tam-alot
+                            run command, Guide and bootstrap checks
+  make install-full TAM_ALOT_SRC=../tam-alot PREFIX=... DESTDIR=...
+                            stage the command and full Guide
 
-With those two things a bare machine can read the docs (tam, tam hi,
-tam show, tam search), inspect hardware and rootstock readiness
-(tam inspect), and grow, upgrade, roll back or uninstall a Tamlinux
-scion under /usr/lib/tamlinux/, including tam uninstall --self to go
-back to a bare rootstock. Once grown, tam run <cmd> launches cultivar
-commands, and /usr/bin/tamlinux/ is on PATH.
+Use LIBTAM_PREFIX to select the development library. The bootstrap uses
+libtam pinned in components.lock and needs no package manager.
 
-The scion lives in one immutable tree at
-/usr/lib/tamlinux/versions/<digest>/, reached through four atomic
-symlinks: /usr/lib/tamlinux/current, /usr/bin/tam, /usr/bin/tamlinux and
-/usr/share/doc/tamlinux. A rollback is a symlink swap, so it is fast.
-
-
-BUILDING AND TESTING
-
-  REPOS=.. points at the checkout holding libtam and tam. Their exact
-  commits are pinned in components.lock.
-
-    make build REPOS=..          stage the two bud artifacts in build/
-    make install DESTDIR=/tmp/bare-root
-                                 install them under a test root
-    make test REPOS=..           build, check the static link, run the
-                                 end-to-end lifecycle test
-    make uninstall DESTDIR=...   remove the installed bud artifacts
-    make clean                   remove build/
-
-  make install needs no root when DESTDIR is set. The bud's two paths
-  are fixed by the design, so it has no PREFIX.
-
-
-FOLLOWS THE STANDARD
-
-  Follows the tam-idol 1.3.0 standard
-  (https://github.com/greenermoose/tam-idol).
-
+Follows the tam-idol 1.5.1 standard.
 
 WHERE THINGS ARE
 
-  src/             the build program (build_bud.py)
-  tests/           the bare-rootstock lifecycle test run by make test
-  playpen/         interactive demos and sample inputs for playing with tam-bud
-  bud-docs.list    which tam/knowledge files go into the initial docs
-  components.lock  the pinned libtam and tam commits used by the build
-  arch/            why the bud is built this way
-  plans/           one plan per work phase (P1, P2, ...)
-  bugs/            one record per bug (B1, B2, ...)
-  reviews/         one record per review (R1, R2, ...)
-  ideas/           ideas from other projects (empty for now)
-  work/            WHATNOW (read it first) and one record per work
-                   session (W1, W2, ...)
-  ROADMAP.md       milestones with their version numbers
-  UPSTREAM.md      every piece of code we took from another project
-  AI-BLAME.md      how AI work is recorded here
-  COPYRIGHT        copyright and license notices
-  LICENSE          GNU General Public License, version 3
-
-
-LICENSE
-
-  tam-bud is free software under the GNU General Public License,
-  version 3 or later. See COPYRIGHT.
+  src/             command and bootstrap build
+  knowledge/       Volume 0 source
+  tools/           corpus pipeline and development helpers
+  tests/           command, rendering, corpus and lifecycle checks
+  docs/            command development and migration records
+  man/             tam(1)
+  playpen/         local practice and demos
+  work/            current handoff and work records

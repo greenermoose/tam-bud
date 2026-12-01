@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Giving your computer written instructions</title>
+<meta name="topic" content="shell">
+<meta name="summary" content="Unix philosophy, standard streams, and execution">
+<meta name="keywords" content="shell, streams, stdin, stdout, stderr, sh, bash, aliases, ls, channels">
+<meta name="level" content="novice, learner, expert">
+<meta name="track" content="terminal">
+<meta name="parent" content="terminal/index.html">
+<meta name="kind" content="explanation">
+<meta name="skills" content="shell.novice">
+<meta name="paths" content="first-steps:6, command-line-fluency:1, shell-text-and-ifs:1">
+</head>
+<body>
+<nav aria-label="Breadcrumb"><p><a href="index.html">Guide</a> / <a href="terminal/index.html">Terminals and shells</a> / Giving your computer written instructions</p></nav>
+
+
+<p>From a terminal, you can give a shell written instructions and read its replies.</p>
+
+<section data-level="novice">
+<h2>What is a terminal and a shell?</h2>
+<p>A <a href="glossary/t/terminal.html">terminal</a> is a place to type instructions and read replies. A <a href="glossary/s/shell.html">shell</a> is the <a href="glossary/p/program.html">program</a> that reads those instructions and decides what to do with them.</p>
+
+<p>Think of the shell as a receptionist who takes your written request, hands it to the right office, and brings back the reply. Sometimes the reply channel is an ordinary result, and sometimes it is an error message.</p>
+</section>
+
+<section data-level="learner">
+<h2>Commands and streams</h2>
+<p><strong>Goal:</strong> learn how to send <a href="glossary/c/command.html">commands</a> and read results.</p>
+
+<aside class="first-time"><p><strong>New to this?</strong> Type the text after the dollar sign at your prompt and press Enter. The next line is output.</p></aside>
+
+<h3>Hello, world!</h3>
+<p>The traditional first thing to do for any software engineer to do on a system is figure out how to get it to print "Hello, world!"  Open the sandbox below and see if you can figure that out.</p>
+<tam-sandbox
+  title='First "Hello, world!" command'
+  prompt="you@tamlinux:~ $ "
+  cwd="/home/alex"
+  lesson="variables"
+  goal='Have your terminal print "Hello, world!"'>
+  <tam-fs>
+    <dir name="/home/alex">
+      <file name="notes.txt" size="32">Welcome to the shell sandbox.</file>
+    </dir>
+  </tam-fs>
+  <tam-cmd match='echo "Hello, world!"' goal="true" hint="Kudos to you! You can see that echo prints its arguments followed by a newline.">
+    <out>Hello, world!</out>
+  </tam-cmd>
+  <tam-cmd match="echo 'Hello, world!'" goal="true" hint="Nice discovery. Single quotes also work here because there are no variables to expand.">
+    <out>Hello, world!</out>
+  </tam-cmd>
+  <tam-hint after="2">Type: echo "Hello, world!" (or type help to see simulated commands).</tam-hint>
+  <tam-fallback>In this sandbox, try echo "Hello, world!" or ls.</tam-fallback>
+</tam-sandbox>
+<p>The shell evaluates what you've typed after you press your Return key (which may be labeled Enter on your keyboard); the line below your command is its output.</p>
+
+<h3>What just happened</h3>
+<ol>
+<li>You typed a command after the prompt.</li>
+<li>The shell looked for the <code>echo</code> program, found it, and started it with the argument <code>Hello, world!</code>.</li>
+<li>The echo program wrote <code>Hello, world!</code> to standard output, which appeared on your screen.</li>
+</ol>
+
+<h3>The standard streams</h3>
+<p>A program started by the shell usually has three standard <a href="glossary/s/stream.html">streams</a>:</p>
+<dl>
+<dt>0 &mdash; standard input (stdin)</dt>
+<dd>Where the program reads input, usually from your terminal.</dd>
+<dt>1 &mdash; standard output (stdout)</dt>
+<dd>Where normal output goes, usually to your terminal screen.</dd>
+<dt>2 &mdash; standard error (stderr)</dt>
+<dd>Where messages about errors, warnings and progress go, separate from normal output.</dd>
+</dl>
+<p>A pipe (<code>|</code>) normally passes standard output to another program while error messages stay separate.</p>
+
+<h3>Try it</h3>
+<p>Now try the same message with <code>printf</code>, which takes a format string (<code>'%s\n'</code>) and an argument (<code>'Hello, world!'</code>). Predict the output before pressing Enter.</p>
+<tam-sandbox
+  title="Try it: printf"
+  prompt="you@tamlinux:~ $ "
+  cwd="/home/alex"
+  lesson="variables"
+  goal="Run printf '%s\n' 'Hello, world!'">
+  <tam-fs>
+    <dir name="/home/alex">
+      <file name="notes.txt" size="32">Welcome to the shell sandbox.</file>
+    </dir>
+  </tam-fs>
+  <tam-cmd match="printf '%s\n' 'Hello, world!'" goal="true" hint="Great! Notice how printf uses a format string (%s\n) separate from the value it prints, and how commands, strings, and output are colored differently.">
+    <out>Hello, world!</out>
+  </tam-cmd>
+  <tam-cmd match='echo "Hello, world!"' hint="That uses echo like the worked example! Now try printf '%s\n' 'Hello, world!'.">
+    <out>Hello, world!</out>
+  </tam-cmd>
+  <tam-hint after="2">Type: printf '%s\n' 'Hello, world!' (or type help to see simulated commands).</tam-hint>
+  <tam-fallback>In this sandbox, try printf '%s\n' 'Hello, world!', echo "Hello, world!", or ls.</tam-fallback>
+</tam-sandbox>
+
+<h3>If it goes wrong</h3>
+<dl>
+<dt>The terminal shows a continuation prompt</dt>
+<dd>Check quotes and spacing. Ctrl+C cancels unfinished input; it does not undo commands that already ran.</dd>
+<dt>You want to practice redirection</dt>
+<dd><a href="glossary/r/redirection.html">Redirection</a> with <code>&gt;</code> can overwrite a file. Practice only in a fresh temporary directory.</dd>
+</dl>
+
+<aside class="tamlinux">
+<p>The <code>tam hello</code> and <code>tam hi</code> subcommands both open Welcome; they do not require a shell alias.</p>
+</aside>
+
+<section class="quiz">
+<h3>Check yourself</h3>
+<details class="q"><summary><i>Which stream ordinarily carries diagnostics?</i></summary>
+<p>Standard error, stream 2, is separate from normal standard output.</p></details>
+<details class="q"><summary><i>Does the dollar sign in a sample need to be typed?</i></summary>
+<p>No. It represents a prompt; type the command after it.</p></details>
+</section>
+</section>
+<section data-level="expert">
+<h2>Reference and system behavior</h2>
+<p>A shell parses command text, expands names and connects input and output streams before starting programs. Quoting and redirection therefore change what a command receives.</p>
+</section>
+<h2>Next</h2><p><a href="terminal/shell/quoting.html">Keeping words together</a> &mdash; use quotes to keep one value as one argument.</p>
+<h2>Related</h2><ul><li><a href="paths/shell-text-and-ifs.html">Shell text, quoting and IFS</a> &mdash; follow the full path from shell words to safe data handling.</li><li><a href="terminal/shell/pipelines.html">Connecting programs</a> &mdash; pass output from one program to another.</li><li><a href="terminal/shell/jobs.html">Managing running programs</a> &mdash; foreground and background processes.</li><li><a href="terminal/shell/tools.html">Shell tools</a> &mdash; launchers, TUIs, and web apps.</li><li><a href="desktop/apps/editor.html">Editors</a> &mdash; open and change text files.</li><li><a href="index.html">Guide index</a> &mdash; return to the full list of topics.</li></ul>
+
+<h2>Sources and further reading</h2>
+<p>See the <a href="bibliography/index.html">bibliography</a> for external sources and background reading.</p>
+</body>
+</html>

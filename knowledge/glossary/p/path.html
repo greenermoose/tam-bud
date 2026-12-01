@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html><head>
+<title>Path</title>
+<meta name="topic" content="glossary-path">
+<meta name="summary" content="Path: a plain definition and further detail">
+<meta name="keywords" content="glossary-path, path">
+<meta name="level" content="novice, learner, expert">
+<meta name="track" content="glossary">
+<meta name="parent" content="glossary/p/index.html">
+<meta name="kind" content="glossary">
+<meta name="skills" content="">
+</head><body>
+<nav aria-label="Breadcrumb"><p><a href="index.html">Guide</a> / <a href="glossary/index.html">Glossary A–Z</a> / <a href="glossary/p/index.html">Terms beginning with P</a> / Path</p></nav>
+
+<p>A path is a text address that tells an operating system or program where to find a file or directory.</p>
+<section data-level="novice"><p>Think of a path like a mailing address for your files. Instead of street, city, and house number, it lists the folders you walk through to reach a document—like <code>/home/alex/notes.txt</code>. Knowing how paths work helps you tell programs exactly which file to open or save without getting lost.</p></section>
+<section data-level="learner"><p>On Linux, paths use forward slashes (<code>/</code>) as separators. An <em>absolute path</em> starts at the root directory (<code>/home/alex/notes.txt</code>) and always points to the same place regardless of where you are, while a <em>relative path</em> (<code>notes.txt</code> or <code>../docs/plan.md</code>) is resolved from your current working directory (<code>pwd</code>). Special segments <code>.</code> (current directory) and <code>..</code> (parent directory) let you navigate relative to your location.</p><details class="q"><summary><i>If your current working directory is <code>/home/alex/projects</code>, where does the relative path <code>../notes.txt</code> point?</i></summary><p>It points to <code>/home/alex/notes.txt</code>. The <code>..</code> segment moves up one level from <code>projects</code> to <code>/home/alex</code>, and then selects <code>notes.txt</code> inside that parent directory.</p></details></section>
+<section data-level="expert"><p>The Linux <a href="glossary/v/vfs.html">VFS</a> resolves paths component-by-component via <code>path_lookupat()</code>, consulting the dentry cache (<code>dcache</code>), crossing mount points, and expanding symbolic links (bounded by <code>ELOOP</code> / <code>MAXSYMLINKS</code> = 40). Because hard links allow multiple directory entries to reference the same inode, a path is a name rather than the object’s identity. <a href="glossary/p/posix.html">POSIX</a> requires <code>PATH_MAX</code> (4096 bytes on Linux) and <code>NAME_MAX</code> (255 bytes per component) limits for syscalls like <code>openat(2)</code>; relative lookups with <code>openat()</code> and <code>RESOLVE_NO_SYMLINKS</code> / <code>RESOLVE_BENEATH</code> in <code>openat2(2)</code> prevent <a href="glossary/t/toctou.html">TOCTOU</a> and symlink-traversal races.</p></section>
+<p><a href="glossary/index.html">All glossary terms</a>; <a href="bibliography/index.html">reference sources</a>.</p>
+<h2>Learn more</h2><ul><li><a href="systems/storage/hierarchy.html">Files and folders</a></li><li><a href="systems/storage/finding-files.html">Finding and opening files</a></li><li><a href="programming/interfaces/tam-file-select.html">Selecting files natively with tam-file-select</a></li><li><a href="terminal/ttys-and-virtual-consoles.html">Text screens and terminal windows</a></li></ul>
+</body></html>

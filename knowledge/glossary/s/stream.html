@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html><head>
+<title>Stream</title>
+<meta name="topic" content="glossary-stream">
+<meta name="summary" content="Stream: learning reference and next steps">
+<meta name="keywords" content="glossary-stream, learning">
+<meta name="level" content="novice, learner, expert">
+<meta name="track" content="glossary">
+<meta name="parent" content="glossary/s/index.html">
+<meta name="kind" content="glossary">
+<meta name="skills" content="">
+</head><body>
+<nav aria-label="Breadcrumb"><p><a href="index.html">Guide</a> / <a href="glossary/index.html">Glossary A–Z</a> / <a href="glossary/s/index.html">Terms beginning with S</a> / Stream</p></nav>
+
+<p>A stream is a sequence of data that a program reads from or writes to in order, one piece after another.</p>
+<section data-level="novice"><p>Think of a stream like water flowing through a pipe or a conveyor belt of letters. Instead of jumping around a whole document like a book, a program handles whatever arrives next in line and sends its results out in order. This lets programs start working right away on incoming data—even if it is huge or still arriving—without waiting to load everything into memory at once.</p></section>
+<section data-level="learner"><p>Every standard Linux command-line program starts with three default streams: standard input (<code>stdin</code>, file descriptor 0) for reading data, standard output (<code>stdout</code>, fd 1) for normal results, and standard error (<code>stderr</code>, fd 2) for diagnostics. In a shell pipeline (<code>cmd1 | cmd2</code>), the shell connects <code>cmd1</code>’s <code>stdout</code> directly to <code>cmd2</code>’s <code>stdin</code> while leaving <code>stderr</code> attached to the terminal so error messages do not corrupt the data flowing downstream.</p><details class="q"><summary><i>Why do command-line tools separate standard output from standard error?</i></summary><p>Separating them lets you pipe or redirect a program’s normal output into another tool or a file without accidentally mixing in warnings or error messages, which remain visible on the screen unless you explicitly redirect file descriptor 2.</p></details></section>
+<section data-level="expert"><p>At the <a href="glossary/p/posix.html">POSIX</a>/Linux level, a stream is either an unbuffered kernel byte stream behind a file descriptor (pipes, sockets, character devices) or a user-space buffered <code>FILE *</code> stream in libc (<code>&lt;stdio.h&gt;</code>). Kernel pipes are unidirectional <a href="glossary/f/fifo.html">FIFO</a> ring buffers (default capacity 64 KiB on Linux, tunable via <code>F_SETPIPE_SZ</code>) that preserve byte order without preserving record boundaries; writes up to <code>PIPE_BUF</code> (4096 bytes) are guaranteed atomic. User-space <code>stdio</code> adds buffering modes—line-buffered on terminals, block-buffered on pipes and regular files, and unbuffered on <code>stderr</code>—which explains why output from a pipeline can appear delayed until buffers flush or the process exits, and why <code>SIGPIPE</code> (or <code>EPIPE</code>) occurs when writing to a stream whose read end has closed.</p></section>
+<p><a href="glossary/index.html">All glossary terms</a>; <a href="bibliography/index.html">reference sources</a>.</p>
+<h2>Learn more</h2><ul><li><a href="terminal/shell/pipelines.html">Connecting programs</a></li><li><a href="terminal/shell/index.html">Giving your computer written instructions</a></li></ul>
+</body></html>

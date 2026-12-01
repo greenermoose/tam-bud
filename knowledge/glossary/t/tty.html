@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html><head>
+<title>TTY (Teletype)</title>
+<meta name="topic" content="glossary-tty">
+<meta name="summary" content="TTY: Linux terminal device abstraction (/dev/tty*) descended from physical teletypes.">
+<meta name="keywords" content="glossary-tty, tty, teletype">
+<meta name="level" content="novice, learner, expert">
+<meta name="track" content="glossary">
+<meta name="parent" content="glossary/t/index.html">
+<meta name="kind" content="glossary">
+<meta name="skills" content="">
+</head><body>
+<nav aria-label="Breadcrumb"><p><a href="index.html">Guide</a> / <a href="glossary/index.html">Glossary A–Z</a> / <a href="glossary/t/index.html">Terms beginning with T</a> / TTY (Teletype)</p></nav>
+
+<p>Linux’s terminal device abstraction (<code>/dev/tty*</code>) that connects text-based programs to keyboards, screens, serial ports, and terminal windows.</p>
+<section data-level="novice"><p>Long ago, a “teletype” was a physical typewriter-like machine wired to a computer. Today, Linux still uses the name TTY for any text connection where you type commands and read text output—whether it is a full-screen text console you switch to with a key combo, or the channel behind a terminal window on your desktop.</p></section>
+<section data-level="learner"><p>Running <code>tty</code> prints the device path of your current terminal, such as <code>/dev/tty1</code> on a virtual console or <code>/dev/pts/0</code> inside a terminal emulator or <a href="glossary/s/ssh.html">SSH</a> session; see also <a href="glossary/p/pty.html">PTY</a>. Knowing which TTY a process uses matters because backgrounded jobs, password prompts, and signals like <code>Ctrl+C</code> are routed through the controlling terminal.</p><details class="q"><summary><i>Why does running tty inside a desktop terminal window print /dev/pts/N instead of /dev/ttyN?</i></summary><p>Because a desktop terminal emulator is a graphical program that communicates with the shell through a pseudoterminal (PTY) slave under <code>/dev/pts/</code> rather than a kernel virtual console (<code>/dev/ttyN</code>).</p></details></section>
+<section data-level="expert"><p>The kernel TTY subsystem (<code>drivers/tty/</code>) separates hardware and virtual drivers (<code>tty_driver</code> for <a href="glossary/u/uart.html">UART</a> serial ports, kernel VTs, and PTY pairs) from line disciplines (<code>N_TTY</code> by default, handling canonical buffering, echo, erase/kill, and signal generation) and session/process-group tracking (<code>TIOCSCTTY</code>, <code>tcsetpgrp</code>). Job control relies on the foreground process group receiving <code>SIGINT</code>/<code>SIGTSTP</code> from the line discipline and <code>SIGTTIN</code>/<code>SIGTTOU</code> when background jobs attempt terminal I/O. Edge cases include <code>stty raw</code> bypassing <code>N_TTY</code> processing and <code>SIGHUP</code> teardown when a controlling terminal or PTY master closes.</p></section>
+<p><a href="glossary/index.html">All glossary terms</a>; <a href="bibliography/index.html">reference sources</a>.</p>
+</body></html>

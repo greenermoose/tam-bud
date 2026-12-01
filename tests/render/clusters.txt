@@ -1,0 +1,13 @@
+                                                                Showing all text
+Cluster fixture
+
+Each grapheme cluster is one unit: a flag, a ZWJ family, a base with a combining
+accent, and CJK.
+
+Text       End
+---------  ---
+🇨🇦 flag    |
+👨‍👩‍👧 family  |
+été        |
+漢字       |
+plain      |

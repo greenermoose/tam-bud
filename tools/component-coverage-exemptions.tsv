@@ -1,0 +1,103 @@
+# Component coverage exemptions (plan 26 W1).
+# Columns: id	kind	reason	date
+# Policy: ballot 1A–6A, 7′B accepted 2026-11-04 — helpers exempt; hub siblings
+# exempt when family already mentioned; plugins/bindings never exempt.
+# The check is wired into corpus-check; uncovered non-exempt components fail.
+# id	kind	reason	date
+tam-audio-input-set-default	command	sibling under tam-audio-*; family already mentioned in corpus (ballot 4A hub)	2026-11-04
+tam-audio-output-set-default	command	sibling under tam-audio-*; family already mentioned in corpus (ballot 4A hub)	2026-11-04
+tam-audio-sink-availability	command	sibling under tam-audio-*; family already mentioned in corpus (ballot 4A hub)	2026-11-04
+tam-audio-source-switch	command	sibling under tam-audio-*; family already mentioned in corpus (ballot 4A hub)	2026-11-04
+tam-audio-tuning	command	sibling under tam-audio-*; family already mentioned in corpus (ballot 4A hub)	2026-11-04
+tam-brightness-display-apple	command	sibling under tam-brightness-*; family already mentioned in corpus (ballot 4A hub)	2026-11-04
+tam-brightness-display-ddc	command	sibling under tam-brightness-*; family already mentioned in corpus (ballot 4A hub)	2026-11-04
+tam-brightness-keyboard	command	sibling under tam-brightness-*; family already mentioned in corpus (ballot 4A hub)	2026-11-04
+tam-brightness-keyboard-mute	command	sibling under tam-brightness-*; family already mentioned in corpus (ballot 4A hub)	2026-11-04
+tam-capture-qr	command	sibling under tam-capture-*; family already mentioned in corpus (ballot 4A hub)	2026-11-04
+tam-capture-region	command	sibling under tam-capture-*; family already mentioned in corpus (ballot 4A hub)	2026-11-04
+tam-capture-screenrecording-with-webcam	command	sibling under tam-capture-*; family already mentioned in corpus (ballot 4A hub)	2026-11-04
+tam-capture-webcam-list	command	sibling under tam-capture-*; family already mentioned in corpus (ballot 4A hub)	2026-11-04
+tam-capture-webcam-resize	command	sibling under tam-capture-*; family already mentioned in corpus (ballot 4A hub)	2026-11-04
+tam-cmd-present	command	command-presence helper; not a user entry point (ballot 2A)	2026-11-04
+tam-cmd-terminal-cwd	command	command-presence helper; not a user entry point (ballot 2A)	2026-11-04
+tam-font-list	command	sibling under tam-font-*; family already mentioned in corpus (ballot 4A hub)	2026-11-04
+tam-hw-clamshell	command	sibling under tam-hw-*; family already mentioned in corpus (ballot 4A hub)	2026-11-04
+tam-hw-dell-xps-haptic-touchpad	command	sibling under tam-hw-*; family already mentioned in corpus (ballot 4A hub)	2026-11-04
+tam-hw-display	command	sibling under tam-hw-*; family already mentioned in corpus (ballot 4A hub)	2026-11-04
+tam-hw-external-monitors	command	sibling under tam-hw-*; family already mentioned in corpus (ballot 4A hub)	2026-11-04
+tam-hw-fingerprint	command	sibling under tam-hw-*; family already mentioned in corpus (ballot 4A hub)	2026-11-04
+tam-hw-hybrid-gpu	command	sibling under tam-hw-*; family already mentioned in corpus (ballot 4A hub)	2026-11-04
+tam-hw-laptop	command	sibling under tam-hw-*; family already mentioned in corpus (ballot 4A hub)	2026-11-04
+tam-hw-laptop-closed	command	sibling under tam-hw-*; family already mentioned in corpus (ballot 4A hub)	2026-11-04
+tam-hw-match	command	sibling under tam-hw-*; family already mentioned in corpus (ballot 4A hub)	2026-11-04
+tam-hw-touchscreen	command	sibling under tam-hw-*; family already mentioned in corpus (ballot 4A hub)	2026-11-04
+tam-launch-floating-terminal-with-presentation	command	presentation launcher helper (ballot 2A)	2026-11-04
+tam-launch-or-focus	command	launcher focus helper under launch family (ballot 2A/4A)	2026-11-04
+tam-launch-or-focus-tui	command	launcher focus helper under launch family (ballot 2A/4A)	2026-11-04
+tam-launch-or-focus-webapp	command	launcher focus helper under launch family (ballot 2A/4A)	2026-11-04
+tam-menu-file	command	sibling under tam-menu-*; family already mentioned in corpus (ballot 4A hub)	2026-11-04
+tam-menu-herdr-keybindings	command	sibling under tam-menu-*; family already mentioned in corpus (ballot 4A hub)	2026-11-04
+tam-menu-images	command	sibling under tam-menu-*; family already mentioned in corpus (ballot 4A hub)	2026-11-04
+tam-menu-select	command	sibling under tam-menu-*; family already mentioned in corpus (ballot 4A hub)	2026-11-04
+tam-menu-share	command	sibling under tam-menu-*; family already mentioned in corpus (ballot 4A hub)	2026-11-04
+tam-menu-timezone	command	sibling under tam-menu-*; family already mentioned in corpus (ballot 4A hub)	2026-11-04
+tam-menu-tmux-keybindings	command	sibling under tam-menu-*; family already mentioned in corpus (ballot 4A hub)	2026-11-04
+tam-notification-battery	command	sibling under tam-notification-*; family already mentioned in corpus (ballot 4A hub)	2026-11-04
+tam-notification-time	command	sibling under tam-notification-*; family already mentioned in corpus (ballot 4A hub)	2026-11-04
+tam-notification-wait	command	sibling under tam-notification-*; family already mentioned in corpus (ballot 4A hub)	2026-11-04
+tam-pkg-add	command	packaging helper; user guide uses hub/update pages (ballot 2A)	2026-11-04
+tam-pkg-aur-install	command	packaging helper; user guide uses hub/update pages (ballot 2A)	2026-11-04
+tam-pkg-drop	command	packaging helper; user guide uses hub/update pages (ballot 2A)	2026-11-04
+tam-pkg-install	command	packaging helper; user guide uses hub/update pages (ballot 2A)	2026-11-04
+tam-pkg-missing	command	packaging helper; user guide uses hub/update pages (ballot 2A)	2026-11-04
+tam-pkg-present	command	packaging helper; user guide uses hub/update pages (ballot 2A)	2026-11-04
+tam-pkg-remove	command	packaging helper; user guide uses hub/update pages (ballot 2A)	2026-11-04
+tam-restart-btop	command	session restart helper (ballot 3A)	2026-11-04
+tam-restart-helix	command	session restart helper (ballot 3A)	2026-11-04
+tam-restart-hyprctl	command	session restart helper (ballot 3A)	2026-11-04
+tam-restart-opencode	command	session restart helper (ballot 3A)	2026-11-04
+tam-restart-trackpad	command	session restart helper (ballot 3A)	2026-11-04
+tam-restart-xcompose	command	session restart helper (ballot 3A)	2026-11-04
+tam-system-lid-close	command	sibling under tam-system-*; family already mentioned in corpus (ballot 4A hub)	2026-11-04
+tam-system-logout	command	sibling under tam-system-*; family already mentioned in corpus (ballot 4A hub)	2026-11-04
+tam-system-reboot	command	sibling under tam-system-*; family already mentioned in corpus (ballot 4A hub)	2026-11-04
+tam-system-shutdown	command	sibling under tam-system-*; family already mentioned in corpus (ballot 4A hub)	2026-11-04
+tam-system-sleep-lock	command	sibling under tam-system-*; family already mentioned in corpus (ballot 4A hub)	2026-11-04
+tam-system-stats	command	sibling under tam-system-*; family already mentioned in corpus (ballot 4A hub)	2026-11-04
+tam-system-wake	command	sibling under tam-system-*; family already mentioned in corpus (ballot 4A hub)	2026-11-04
+tam-theme-bg-install	command	sibling under tam-theme-*; family already mentioned in corpus (ballot 4A hub)	2026-11-04
+tam-theme-bg-next	command	sibling under tam-theme-*; family already mentioned in corpus (ballot 4A hub)	2026-11-04
+tam-theme-bg-set	command	sibling under tam-theme-*; family already mentioned in corpus (ballot 4A hub)	2026-11-04
+tam-theme-bg-switcher	command	sibling under tam-theme-*; family already mentioned in corpus (ballot 4A hub)	2026-11-04
+tam-theme-colors-from-alacritty	command	sibling under tam-theme-*; family already mentioned in corpus (ballot 4A hub)	2026-11-04
+tam-theme-init	command	sibling under tam-theme-*; family already mentioned in corpus (ballot 4A hub)	2026-11-04
+tam-theme-install	command	sibling under tam-theme-*; family already mentioned in corpus (ballot 4A hub)	2026-11-04
+tam-theme-journal	command	sibling under tam-theme-*; family already mentioned in corpus (ballot 4A hub)	2026-11-04
+tam-theme-osc	command	sibling under tam-theme-*; family already mentioned in corpus (ballot 4A hub)	2026-11-04
+tam-theme-payload	command	sibling under tam-theme-*; family already mentioned in corpus (ballot 4A hub)	2026-11-04
+tam-theme-refresh	command	sibling under tam-theme-*; family already mentioned in corpus (ballot 4A hub)	2026-11-04
+tam-theme-remove	command	sibling under tam-theme-*; family already mentioned in corpus (ballot 4A hub)	2026-11-04
+tam-theme-set-browser	command	sibling under tam-theme-*; family already mentioned in corpus (ballot 4A hub)	2026-11-04
+tam-theme-set-claude	command	sibling under tam-theme-*; family already mentioned in corpus (ballot 4A hub)	2026-11-04
+tam-theme-set-gnome	command	sibling under tam-theme-*; family already mentioned in corpus (ballot 4A hub)	2026-11-04
+tam-theme-set-keyboard	command	sibling under tam-theme-*; family already mentioned in corpus (ballot 4A hub)	2026-11-04
+tam-theme-set-keyboard-asus-rog	command	sibling under tam-theme-*; family already mentioned in corpus (ballot 4A hub)	2026-11-04
+tam-theme-set-keyboard-f16	command	sibling under tam-theme-*; family already mentioned in corpus (ballot 4A hub)	2026-11-04
+tam-theme-set-obsidian	command	sibling under tam-theme-*; family already mentioned in corpus (ballot 4A hub)	2026-11-04
+tam-theme-set-pi	command	sibling under tam-theme-*; family already mentioned in corpus (ballot 4A hub)	2026-11-04
+tam-theme-set-t3code	command	sibling under tam-theme-*; family already mentioned in corpus (ballot 4A hub)	2026-11-04
+tam-theme-set-templates	command	sibling under tam-theme-*; family already mentioned in corpus (ballot 4A hub)	2026-11-04
+tam-theme-set-tmux	command	sibling under tam-theme-*; family already mentioned in corpus (ballot 4A hub)	2026-11-04
+tam-theme-set-vscode	command	sibling under tam-theme-*; family already mentioned in corpus (ballot 4A hub)	2026-11-04
+tam-theme-switcher	command	sibling under tam-theme-*; family already mentioned in corpus (ballot 4A hub)	2026-11-04
+tam-toggle	command	sibling under tam-toggle-*; family already mentioned in corpus (ballot 4A hub)	2026-11-04
+tam-toggle-crash-capture	command	sibling under tam-toggle-*; family already mentioned in corpus (ballot 4A hub)	2026-11-04
+tam-toggle-enabled	command	sibling under tam-toggle-*; family already mentioned in corpus (ballot 4A hub)	2026-11-04
+tam-toggle-hybrid-gpu	command	sibling under tam-toggle-*; family already mentioned in corpus (ballot 4A hub)	2026-11-04
+tam-update-firmware	command	sibling under tam-update-*; family already mentioned in corpus (ballot 4A hub)	2026-11-04
+tam-update-time	command	sibling under tam-update-*; family already mentioned in corpus (ballot 4A hub)	2026-11-04
+tam-agent	command	agent launcher helper; not end-user guide material	2026-11-28
+tam-session-bench	command	compositor startup benchmark helper; not user guide material	2026-11-28
+tam-show-done	command	menu terminal hold helper; not a user entry point	2026-11-28
+tam-show-logo	command	wordmark banner helper; not a user entry point	2026-11-28
+tam-vt-screenshot	command	console keypress capture helper; not a user entry point	2026-11-28

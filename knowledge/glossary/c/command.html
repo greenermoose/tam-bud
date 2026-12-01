@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html><head>
+<title>Command</title>
+<meta name="topic" content="glossary-command">
+<meta name="summary" content="Command: a plain definition and further detail">
+<meta name="keywords" content="glossary-command, command">
+<meta name="level" content="novice, learner, expert">
+<meta name="track" content="glossary">
+<meta name="parent" content="glossary/c/index.html">
+<meta name="kind" content="glossary">
+<meta name="skills" content="">
+</head><body>
+<nav aria-label="Breadcrumb"><p><a href="index.html">Guide</a> / <a href="glossary/index.html">Glossary A–Z</a> / <a href="glossary/c/index.html">Terms beginning with C</a> / Command</p></nav>
+
+<p>A command is an instruction you type for your computer to carry out.</p>
+<section data-level="novice"><p>Think of a command as a short written order you give the computer in a text window instead of clicking menus or icons. You type a word—such as <code>pwd</code> to ask which folder you are in, or <code>ls</code> to list its contents—and press Enter. Commands let you ask the system to do a specific job quickly and repeatably.</p></section>
+<section data-level="learner"><p>When you type a command in a Linux shell, the first word is not always a separate program on disk. It can be a shell built-in (such as <code>cd</code>, which must change the shell’s own working directory), an alias or function you defined, or an executable file found through your <code>PATH</code>. You can check which kind a name resolves to with <code>type</code>.</p><details class="q"><summary><i>Why is <code>cd</code> a shell built-in rather than a standalone program?</i></summary><p>A standalone program runs in its own child process, and changes to a child’s working directory disappear when it exits. Making <code>cd</code> a built-in lets it change the shell’s own directory directly.</p></details></section>
+<section data-level="expert"><p>The shell tokenizes the command line, performs parameter, pathname, and quote expansions, wires up redirections and pipelines, and resolves the command name in order: special built-ins, shell functions, regular built-ins, and <code>PATH</code> lookup (unless the name contains a slash, which bypasses <code>PATH</code>). External commands are started via <code>fork</code>/<code>clone</code> and <code>execve(2)</code>; if the file begins with <code>#!</code>, the kernel invokes the named interpreter. By convention, exit status <code>127</code> means command not found and <code>126</code> means found but not executable.</p></section>
+<p><a href="glossary/index.html">All glossary terms</a>; <a href="bibliography/index.html">reference sources</a>.</p>
+<h2>Learn more</h2><ul><li><a href="help/documentation.html">Finding and navigating documentation</a></li><li><a href="help/manuals.html">Finding instructions for programs</a></li><li><a href="help/practice.html">Safe practice and self-checks</a></li><li><a href="help/tam.html">Using the tam guide command</a></li></ul>
+</body></html>

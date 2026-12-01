@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html><head>
+<title>Directory</title>
+<meta name="topic" content="glossary-directory">
+<meta name="summary" content="Directory: a plain definition and further detail">
+<meta name="keywords" content="glossary-directory, directory">
+<meta name="level" content="novice, learner, expert">
+<meta name="track" content="glossary">
+<meta name="parent" content="glossary/d/index.html">
+<meta name="kind" content="glossary">
+<meta name="skills" content="">
+</head><body>
+<nav aria-label="Breadcrumb"><p><a href="index.html">Guide</a> / <a href="glossary/index.html">Glossary A–Z</a> / <a href="glossary/d/index.html">Terms beginning with D</a> / Directory</p></nav>
+
+<p>A directory is a container in a filesystem used to organize files and other directories, often called a folder in graphical desktops.</p>
+<section data-level="novice"><p>Imagine a hanging folder in a filing cabinet that holds documents and smaller folders inside it. Without directories, every photo, document, and program on a computer would be dumped into one giant list, making anything hard to find or back up.</p></section>
+<section data-level="learner"><p>In Linux, directories form a single tree starting at <code>/</code> (root), navigated with commands such as <code>cd</code> and <code>ls</code>, with special entries <code>.</code> (current directory) and <code>..</code> (parent directory). Directory permissions behave differently from file permissions: <code>r</code> lets you list names, <code>w</code> lets you create, rename, or delete entries inside it, and <code>x</code> lets you traverse into it to access its contents.</p><details class="q"><summary><i>If a user has read (<code>r</code>) permission on a directory but lacks execute (<code>x</code>) permission, what happens when they try to read a file inside it?</i></summary><p>They can list the filenames with <code>ls</code>, but they cannot <code>cd</code> into the directory or open any file inside it because <code>x</code> is required to traverse the directory and resolve paths.</p></details></section>
+<section data-level="expert"><p>In <a href="glossary/p/posix.html">POSIX</a> filesystems and the Linux <a href="glossary/v/vfs.html">VFS</a>, a directory is an inode whose payload maps filename strings to target inode numbers (making hard links simply multiple directory entries referencing the same inode). Within a single filesystem, <code>rename(2)</code> atomically updates directory entries; the sticky bit (<code>01000</code>, as on <code>/tmp</code>) restricts <code>unlink</code> and <code>rename</code> to the entry owner, directory owner, or root. Modern filesystems avoid linear O(n) scans in large directories using indexed structures (ext4 HTree, XFS/<a href="glossary/b/btrfs.html">Btrfs</a> B-trees), while the VFS dentry cache (including negative dentries) accelerates repeated path lookups.</p></section>
+<p><a href="glossary/index.html">All glossary terms</a>; <a href="bibliography/index.html">reference sources</a>.</p>
+<h2>Learn more</h2><ul><li><a href="systems/storage/archives.html">Creating and opening archives (.tar.gz and .zip)</a></li><li><a href="systems/storage/hierarchy.html">Files and folders</a></li><li><a href="systems/storage/finding-files.html">Finding and opening files</a></li><li><a href="help/practice.html">Safe practice and self-checks</a></li></ul>
+</body></html>

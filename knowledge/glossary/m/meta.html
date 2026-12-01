@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html><head>
+<title>Meta key</title>
+<meta name="topic" content="glossary-meta">
+<meta name="summary" content="The Meta key: learning reference, hardware identity, and navigation role">
+<meta name="keywords" content="glossary-meta, meta, meta-key, learning">
+<meta name="level" content="novice, learner, expert">
+<meta name="track" content="glossary">
+<meta name="parent" content="glossary/m/index.html">
+<meta name="kind" content="glossary">
+<meta name="skills" content="">
+</head><body>
+<nav aria-label="Breadcrumb"><p><a href="index.html">Guide</a> / <a href="glossary/index.html">Glossary A–Z</a> / <a href="glossary/m/index.html">Terms beginning with M</a> / Meta key</p></nav>
+
+<p>The Meta key is the primary modifier key used to control the Tamlinux desktop and its windows.</p>
+<section data-level="novice"><p>On most keyboards, the Meta key is the key marked with a Windows logo or Apple Command (⌘) symbol, usually sitting next to Alt. Just as Shift capitalizes letters and Control runs shortcuts inside an app (like copying text), Meta is reserved for system-wide desktop actions—such as switching workspaces or arranging windows—so desktop shortcuts do not collide with your apps.</p></section>
+<section data-level="learner"><p>Introduced at the Stanford AI Lab in 1970 and adopted by MIT and Emacs, the Meta key sits at the desktop layer above application shortcuts. On Tamlinux, Meta controls the compositor, tiling, and workspaces without conflicting with application-level Control or Alt shortcuts, replacing the vendor name “Windows key” and the Linux X11 convention “Super key.”<details class="q"><summary><i>Why does the desktop use Meta instead of Ctrl or Alt for window-management shortcuts?</i></summary><p>Applications already rely heavily on <code>Ctrl</code> and <code>Alt</code> for their own commands (such as <code>Ctrl+C</code> or <code>Alt+F</code>). Using <code>Meta</code> for the compositor and window manager keeps desktop navigation separate so shortcuts do not clash.</p></details></p></section>
+<section data-level="expert"><p>In Linux’s input stack, physical left and right Meta keys emit evdev keycodes <code>KEY_LEFTMETA</code> (125) and <code>KEY_RIGHTMETA</code> (126), which XKB maps to keysyms <code>Super_L</code> / <code>Super_R</code> and virtual modifier <code>Mod4</code> (mask <code>0x40</code>). <a href="glossary/w/wayland.html">Wayland</a> compositors intercept <code>Meta</code> bindings before forwarding remaining events to clients over <code>wl_keyboard</code>, avoiding the passive-grab conflicts common in X11. Read <a href="desktop/navigation/meta-key.html">The Meta key and desktop modifiers</a> for complete hardware mapping and history.</p></section>
+<p><a href="glossary/index.html">All glossary terms</a>; <a href="bibliography/index.html">reference sources</a>.</p>
+<h2>Learn more</h2><ul><li><a href="desktop/navigation/transition.html">Coming from Mac or Windows</a></li><li><a href="desktop/navigation/hotkeys.html">Desktop hotkeys</a></li><li><a href="desktop/navigation/meta-key.html">The Meta Key and Desktop Modifiers</a></li><li><a href="desktop/navigation/index.html">The Tamlinux Desktop</a></li></ul>
+</body></html>

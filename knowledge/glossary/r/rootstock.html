@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html><head>
+<title>Rootstock</title>
+<meta name="topic" content="glossary-rootstock">
+<meta name="summary" content="Rootstock: the base operating system installed on a host beneath the Tamlinux scion">
+<meta name="keywords" content="glossary-rootstock, learning, rootstock">
+<meta name="level" content="novice, learner, expert">
+<meta name="track" content="glossary">
+<meta name="parent" content="glossary/r/index.html">
+<meta name="kind" content="glossary">
+<meta name="skills" content="">
+</head><body>
+<nav aria-label="Breadcrumb"><p><a href="index.html">Guide</a> / <a href="glossary/index.html">Glossary A–Z</a> / <a href="glossary/r/index.html">Terms beginning with R</a> / Rootstock</p></nav>
+
+<p>In Tamlinux, <code>rootstock</code> means the base operating system installed on a <a href="glossary/h/host.html">host</a> beneath the Tamlinux <a href="glossary/s/scion.html">scion</a>.</p>
+<section data-level="novice"><p>Rootstock is a gardening term that <a href="tamlinux/developer.html">Fred</a> uses to explain how Tamlinux is built. In horticulture, a rootstock is the root system and lower stem onto which another plant is grafted, supplying water, nutrients, and physical stability. In Tamlinux, the rootstock is the base operating system—such as Arch Linux, Void Linux, Windows, or macOS—installed on a <a href="glossary/h/host.html">host</a>. The Tamlinux <a href="glossary/b/bud.html">bud</a> is installed on the rootstock and used to grow the full Tamlinux <a href="glossary/s/scion.html">scion</a> on top. Keeping the rootstock small and fast helps the whole computer run smoothly.</p></section>
+<section data-level="learner"><p>Currently Tamlinux uses Arch Linux as its rootstock, with plans to migrate to Void Linux in future versions and longer-term exploration of a microkernel to shrink the base even further. Notice the separation of roles: the rootstock’s native package manager maintains hardware drivers and core libraries, while the Tamlinux <a href="glossary/s/scion.html">scion</a> installs on top without altering the base distribution’s files.</p><details class="q"><summary><i>Why does Tamlinux separate the rootstock from the scion instead of modifying the base distribution’s core files directly?</i></summary><p>Keeping the scion separate means upstream rootstock updates—such as kernel or driver upgrades—can be applied cleanly or even swapped for another base like Void Linux without untangling custom edits mixed into core system directories.</p></details></section>
+<section data-level="expert"><p>The rootstock provides hardware drivers, kernel services, init/service supervision, and core system libraries under its native package manager (such as <code>pacman</code> on Arch or <code>xbps</code> on Void). The Tamlinux <a href="glossary/s/scion.html">scion</a> installs on top of this foundation without modifying distribution-managed files under <code>/usr</code>. Minimizing rootstock code size shrinks the <a href="glossary/t/tcb.html">trusted computing base (TCB)</a>, reduces background memory and power overhead, and eases future migration toward leaner init systems or microkernel-based isolation.</p></section>
+<p><a href="glossary/index.html">All glossary terms</a>; <a href="bibliography/index.html">reference sources</a>.</p>
+<h2>Learn more</h2><ul><li><a href="systems/operating-systems/microkernels.html">Exploring a different system foundation</a></li><li><a href="tamlinux/development/patches.html">Fixing software while waiting for a lasting fix</a></li><li><a href="systems/packages/packaging.html">How software is delivered</a></li><li><a href="systems/operating-systems/independent-linux.html">Independent Distributions</a></li><li><a href="tamlinux/development/package-versions.html">Keeping track of software versions</a></li></ul>
+</body></html>

@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Finding and navigating documentation</title>
+<meta name="topic" content="documentation">
+<meta name="summary" content="Navigate the guide and choose Guide, tldr, man, or Info references">
+<meta name="keywords" content="documentation, guide, manual, man, info, tldr, search, navigation">
+<meta name="level" content="novice, learner, expert">
+<meta name="track" content="help">
+<meta name="parent" content="help/index.html">
+<meta name="kind" content="how-to">
+<meta name="paths" content="first-steps:2, settle-in:7, keep-it-healthy:7">
+</head>
+<body>
+<nav aria-label="Breadcrumb"><p><a href="index.html">Guide</a> / <a href="help/index.html">Navigation Help</a> / Finding and navigating documentation</p></nav>
+
+
+<p>This page explains how to find information in the guide and return to it later.</p>
+
+<section data-level="novice">
+<h2>What kinds of documentation exist?</h2>
+<p>Tamlinux offers several places to look things up. Each answers a different kind of question.</p>
+<table>
+<tr><td><strong>Guide</strong></td><td>curated explanations about Tamlinux and Linux concepts. Use <a href="tam:search">Search this guide</a> or <a href="tam:topics">Topics A to Z</a>.</td></tr>
+<tr><td><strong>tldr</strong></td><td>concise, example-first command cheat sheets. Use <a href="tam:tldr">Browse or search tldr pages</a>.</td></tr>
+<tr><td><strong>Man</strong></td><td>complete command and system interface references. Use <a href="tam:man">Find or open a man page</a>.</td></tr>
+<tr><td><strong>Info</strong></td><td>linked manuals when installed. <a href="info:dir">Open the Info directory</a> to browse them.</td></tr>
+<tr><td><strong>Arch Wiki</strong></td><td>offline Arch Linux documentation when <code>arch-wiki-docs</code> is installed. Use <a href="tam:archwiki">Browse or search Arch Wiki</a>.</td></tr>
+</table>
+
+<h3>Why it matters</h3>
+<p>Different sources answer different questions. Knowing which to open first saves time, and the reader's history remembers how you reached a page so you can return.</p>
+
+<h3>How to think about it</h3>
+<p>Think of the Guide as a map of ideas, tldr as a quick recipe card, man as the full specification for an installed tool, and Info as a book with its own chapter links. The location row describes where a page belongs; history records the path you walked.</p>
+
+<h3>New words</h3>
+<p>See <a href="glossary/c/command.html">command</a> and <a href="glossary/t/terminal.html">terminal</a>.</p>
+</section>
+
+<section data-level="learner">
+<h2>Find a topic and return</h2>
+<p><strong>Goal:</strong> find a guide topic, follow a reference, and return to your starting page without losing your place.</p>
+
+
+<p><strong>Before you start:</strong> these actions only navigate the reader. No shell or system changes are required.</p>
+<aside class="first-time"><p>Start in the Guide; follow links with the reader and press Left Arrow to return through history. At a terminal, do not type a leading dollar sign shown as a prompt.</p></aside>
+
+<h3>Try the idea in a sandbox</h3>
+<tam-sandbox title="Try it: Find the detailed explanation for a command"
+  prompt="alex@tamlinux:~ $ " cwd="/home/alex" lesson="plain"
+  goal="Find the detailed explanation for a command">
+  <tam-cmd match="info coreutils" goal="true">
+    <out>Sample: GNU Coreutils manual — ls invocation</out>
+  </tam-cmd>
+  <tam-init>Try: info coreutils</tam-init>
+  <tam-hint after="1">Info pages are organized into linked nodes.</tam-hint>
+  <tam-hint after="2">Use node links to follow related sections.</tam-hint>
+  <tam-fallback>Try the command shown above (or type help).</tam-fallback>
+</tam-sandbox>
+<p>The output is fixed teaching data; the sandbox does not inspect or alter your system.</p>
+<h3>What just happened</h3>
+<ol>
+<li>Search listed matching guide pages.</li>
+<li>Opening a result pushed a new history entry.</li>
+<li>Left Arrow walked back through that history; the page's parent link is a separate map.</li>
+</ol>
+
+<h3>Try it</h3>
+<p>Search for a different topic, then use the backtick key (<code>`</code>) to open the Guide index. Use Left Arrow if you want to return to the page you were reading.</p>
+
+<h3>If it goes wrong</h3>
+<dl>
+<dt>A manual or Info entry is missing</dt>
+<dd>It may not be installed. Return to the Guide and choose another available source.</dd>
+<dt>You feel lost after several jumps</dt>
+<dd>Use the location row for the page's place in the Guide, or Left Arrow for the path you actually followed. Press <code>g</code> for reader help.</dd>
+</dl>
+
+<aside class="tamlinux">
+<p>See <a href="help/manuals.html">Reading man pages</a>, the <a href="help/tam.html"><code>tam</code> command guide</a>, the <a href="help/index.html">reader navigation help</a>, or <a href="help/practice.html">practice the navigation</a>.</p>
+</aside>
+
+<section class="quiz">
+<h3>Check yourself</h3>
+<details class="q"><summary><i>Does a page's parent necessarily equal the previous history entry?</i></summary>
+<p>No. The parent is its place in the Guide; history records the path you followed.</p></details>
+<details class="q"><summary><i>What should you do when a result differs from the example?</i></summary>
+<p>Read the result and the relevant documentation, then check the input and prerequisites before changing anything.</p></details>
+</section>
+</section>
+<section data-level="expert">
+<h2>Expert reference</h2>
+<p>Info nodes can link to other nodes; man pages use numbered sections.</p>
+</section>
+<h2>Sources and further reading</h2>
+<p>See the <a href="bibliography/index.html">bibliography</a> for external sources and background reading.</p>
+</body>
+</html>

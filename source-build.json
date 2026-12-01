@@ -1,0 +1,15 @@
+{
+  "schema_version": 2,
+  "libtam_revision": "047afbba9e612028434df1317804b7b425ead376",
+  "libtam_version": "0.20.7",
+  "dependencies": [
+    "cc",
+    "make",
+    "pkg-config",
+    "python3",
+    "zlib",
+    "ncursesw",
+    "dbus-1"
+  ],
+  "tam_alot_revision": "e8864f34ef017c48b4a7f4f3fc18376107ebad8e"
+}

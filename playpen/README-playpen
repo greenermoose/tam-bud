@@ -23,5 +23,14 @@ WHAT GOES HERE
 
 IN THIS REPOSITORY
 
-  No demos yet. Add runnable scripts or sample inputs here for
-  trying tam-bud by hand.
+
+  A small sample guide in `guide/` for manually exercising tam against a
+  known fixture. From the repository root, after `make command`:
+
+    TAM_KNOWLEDGE_DIR=playpen/guide ./build/tam show --pipe page:welcome.html
+    TAM_KNOWLEDGE_DIR=playpen/guide ./build/tam show --pipe tam:catalog
+    TAM_KNOWLEDGE_DIR=playpen/guide ./build/tam show --pipe --level expert tam:catalog
+    TAM_KNOWLEDGE_DIR=playpen/guide ./build/tam search welcome
+
+  Add pages or index rows here when verifying a fix by hand; keep the
+  fixture small and self-contained.

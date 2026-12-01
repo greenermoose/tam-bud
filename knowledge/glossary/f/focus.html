@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html><head>
+<title>Focus (keyboard)</title>
+<meta name="topic" content="glossary-focus">
+<meta name="summary" content="Keyboard focus: learning reference and next steps">
+<meta name="keywords" content="glossary-focus, learning">
+<meta name="level" content="novice, learner, expert">
+<meta name="track" content="glossary">
+<meta name="parent" content="glossary/f/index.html">
+<meta name="kind" content="glossary">
+<meta name="skills" content="">
+</head><body>
+<nav aria-label="Breadcrumb"><p><a href="index.html">Guide</a> / <a href="glossary/index.html">Glossary A–Z</a> / <a href="glossary/f/index.html">Terms beginning with F</a> / Focus (keyboard)</p></nav>
+
+<p>The desktop state that determines which window or interface element receives the characters and shortcuts you type.</p>
+<section data-level="novice"><p>When you have several windows open—say, a web browser and a terminal—only one of them can listen to your keyboard at a time. That active window is the one with “focus.” Clicking inside a window or switching to it with a shortcut moves focus there so your keystrokes go to the right place.</p></section>
+<section data-level="learner"><p>On a Linux desktop, the focused window receives application keystrokes, while the compositor or window manager still intercepts global shortcuts (such as <code>Meta</code> key combinations) before passing remaining keys to the client. Visual cues like a raised window or mouse pointer position do not always match keyboard focus—especially in tiling compositors or with focus-follows-mouse settings—so verify the active indicator before typing sensitive commands or closing a window.</p><details class="q"><summary><i>If your mouse pointer is hovering over Window A, can Window B still receive what you type?</i></summary><p>Yes. Under click-to-focus (the default on many desktops), hovering does not move keyboard focus, so keystrokes still go to whichever window was last focused until you click or switch focus explicitly.</p></details></section>
+<section data-level="expert"><p>Keyboard focus is a compositor or display-server input-routing state independent of Z-order stacking, surface visibility, and workspace or output assignment. Under <a href="glossary/w/wayland.html">Wayland</a>, <code>wl_keyboard.enter</code> and <code>wl_keyboard.leave</code> events notify only the focused client surface (preventing background clients from sniffing keystrokes, unlike X11 where <code>XSelectInput</code> or <code>XGrabKeyboard</code> allowed broader capture); a surface can hold keyboard focus while partially occluded or during a pointer grab. Within a toolkit (<a href="glossary/g/gtk.html">GTK</a>, Qt, or browser DOM), focus further divides into top-level window activation (<code>xdg_activation_v1</code>) and intra-widget focus chains, where modal dialogs or input-method (<code>zwp_text_input_v3</code>) pre-edit states can intercept key events before the application widget sees them.</p></section>
+<p><a href="glossary/index.html">All glossary terms</a>; <a href="bibliography/index.html">reference sources</a>.</p>
+<h2>Learn more</h2><ul><li><a href="terminal/configuration.html">A comfortable place to type and edit text</a></li><li><a href="desktop/navigation/workspaces.html">Organizing windows and screens</a></li><li><a href="terminal/input/other-contexts.html">Other places keys are handled</a></li><li><a href="desktop/navigation/meta-key.html">The Meta Key and Desktop Modifiers</a></li><li><a href="desktop/navigation/index.html">The Tamlinux Desktop</a></li></ul>
+</body></html>

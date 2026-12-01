@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html><head>
+<title>Prompt</title>
+<meta name="topic" content="glossary-prompt">
+<meta name="summary" content="Prompt: a plain definition and further detail">
+<meta name="keywords" content="glossary-prompt, prompt">
+<meta name="level" content="novice, learner, expert">
+<meta name="track" content="glossary">
+<meta name="parent" content="glossary/p/index.html">
+<meta name="kind" content="glossary">
+<meta name="skills" content="">
+</head><body>
+<nav aria-label="Breadcrumb"><p><a href="index.html">Guide</a> / <a href="glossary/index.html">Glossary A–Z</a> / <a href="glossary/p/index.html">Terms beginning with P</a> / Prompt</p></nav>
+
+<p>A prompt is text displayed by a program—most often a command-line shell—to show that it is waiting for you to type an instruction.</p>
+<section data-level="novice"><p>Think of a prompt like a cursor blinking next to a blank line on a form, or a cashier saying “Next, please.” It tells you the computer has finished its previous task and is ready for your next command. In tutorials, you will often see a symbol like <code>$</code> at the start of a line; that symbol represents the prompt itself, so you only type the command after it.</p></section>
+<section data-level="learner"><p>In a Linux shell such as Bash or Zsh, the prompt commonly displays useful context—such as your username (<code>alex</code>), hostname, current working directory, and whether you are running as a regular user (<code>$</code>) or root (<code>#</code>). A multi-line command that is still waiting for a closing quote or brace shows a secondary continuation prompt (often <code>&gt;</code>) instead of executing immediately.</p><details class="q"><summary><i>Check: you copy-paste <code>$ ls -la</code> from a guide into your terminal and get “$: command not found”. Why?</i></summary><p>The leading <code>$</code> in the guide represents the shell prompt, not part of the command. Typing it tells the shell to run a program literally named <code>$</code>, so omit the prompt symbol and enter only <code>ls -la</code>.</p></details></section>
+<section data-level="expert"><p><a href="glossary/p/posix.html">POSIX</a> shells render primary and secondary prompts from <code>PS1</code> and <code>PS2</code> (plus <code>PS3</code> for <code>select</code> and <code>PS4</code> for <code>xtrace</code>), while Zsh also supports right-hand <code>RPS1</code> and prompt-expansion escapes (<code>%n</code>, <code>%~</code>). Non-printing <a href="glossary/a/ansi.html">ANSI</a> escape sequences (colors, <a href="glossary/o/osc.html">OSC</a> 8 links, OSC 133 shell-integration marks) must be wrapped in <code>\[...\]</code> (Bash) or <code>%{...%}</code> (Zsh) so <a href="glossary/r/readline.html">Readline</a>/ZLE computes visible column width accurately; omitting them corrupts line wrapping and cursor positioning. Because prompt strings are purely cosmetic and trivially forged by any user or process, never treat a <code>#</code> prompt or colored badge as an indicator of effective <a href="glossary/u/uid.html">UID</a> or privilege.</p></section>
+<p><a href="glossary/index.html">All glossary terms</a>; <a href="bibliography/index.html">reference sources</a>.</p>
+</body></html>

@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Finding instructions for programs</title>
+<meta name="topic" content="man">
+<meta name="summary" content="Manual pages and system documentation">
+<meta name="keywords" content="man, manual, manuals, apropos, whatis, man pages">
+<meta name="level" content="novice, learner, expert">
+<meta name="track" content="help">
+<meta name="parent" content="help/index.html">
+<meta name="kind" content="how-to">
+<meta name="paths" content="command-line-fluency:8">
+</head>
+<body>
+<nav aria-label="Breadcrumb"><p><a href="index.html">Guide</a> / <a href="help/index.html">Navigation Help</a> / Finding instructions for programs</p></nav>
+
+
+<p>This page helps you find detailed instructions for programs installed on your computer.</p>
+<section data-level="novice">
+<h2>What are man pages?</h2>
+<p>Manual pages (often called <em>man pages</em>) are the built-in reference sheets installed right alongside Linux <a href="glossary/c/command.html">commands</a> and libraries. Each page describes one program, <a href="glossary/f/file.html">file</a> format, or system call in a consistent, concise layout.</p>
+<h3>Why it matters</h3>
+<p>Unlike web tutorials that may describe an older or different version of a tool, your local manual pages document the exact version installed on your machine and work completely offline.</p>
+<h3>How to think about it</h3>
+<p>Think of this Guide as a textbook that teaches concepts in order, and man pages as the owner&apos;s manual tucked into the glovebox of every individual tool—short, exact, and organized for quick lookup.</p>
+<h3>New words</h3>
+<dl>
+<dt><a href="glossary/c/command.html">Command</a></dt>
+<dd>A program or instruction you can run from a terminal.</dd>
+<dt><a href="glossary/t/terminal.html">Terminal</a></dt>
+<dd>The text window where commands and manual pages are displayed.</dd>
+</dl>
+</section>
+
+<section data-level="learner">
+<h2>Read a manual</h2>
+<p><strong>Goal:</strong> find a manual page and identify its synopsis and description.</p>
+<p><strong>Before you start:</strong> This exercise reads documentation and changes no files.</p>
+<aside class="first-time"><p><strong>New to this?</strong> Start in the Guide; follow links with the reader and press Left Arrow to return through history. At a terminal, do not type a leading dollar sign shown as a prompt.</p></aside>
+<h3>Try the idea in a sandbox</h3>
+<tam-sandbox title="Try it: Find the purpose and synopsis of a command"
+  prompt="alex@tamlinux:~ $ " cwd="/home/alex" lesson="plain"
+  goal="Find the purpose and synopsis of a command">
+  <tam-cmd match="man ls" goal="true">
+    <out>LS(1)  User Commands</out>
+  </tam-cmd>
+  <tam-init>Try: man ls</tam-init>
+  <tam-hint after="1">The NAME section states what ls does.</tam-hint>
+  <tam-hint after="2">SYNOPSIS shows the command form.</tam-hint>
+  <tam-fallback>Try the command shown above (or type help).</tam-fallback>
+</tam-sandbox>
+<p>The output is fixed teaching data; the sandbox does not inspect or alter your system.</p>
+<h2>The anatomy</h2>
+
+<table>
+<tr><td><strong>NAME</strong></td><td>one line saying what it does.</td></tr>
+<tr><td><strong>SYNOPSIS</strong></td><td>the shape of the command.</td></tr>
+<tr><td><strong>DESCRIPTION</strong></td><td>and <strong>OPTIONS</strong> &mdash; the details.</td></tr>
+<tr><td><strong>EXAMPLES</strong></td><td><strong>FILES</strong> and <strong>SEE ALSO</strong> &mdash; how to use it and what to read next.</td></tr>
+</table>
+
+<h2>The numbered sections</h2>
+
+<ol>
+<li>User commands, such as <code>ls</code> and <code>grep</code>.</li>
+<li>System calls, the kernel's interface.</li>
+<li>Library calls and functions.</li>
+<li>Special files and device interfaces.</li>
+<li>File formats and configuration, such as <code>fstab</code>.</li>
+<li>Games and demonstrations.</li>
+<li>Miscellaneous topics and conventions, such as regular expressions.</li>
+<li>Administration commands and daemons.</li>
+<li>Kernel routines, when provided by the installed system.</li>
+</ol>
+
+<p>A <code>p</code> after the number, as in <code>sh(1p)</code>, marks a page
+from the <a href="glossary/p/posix.html">POSIX</a> Programmer's Manual. It describes the standard interface; the
+Linux behavior can differ, and the page says so. See
+<a href="programming/posix.html">The POSIX Programmer's Manual</a> for details on the
+standard sections and how to review them.</p>
+
+<h2>Finding the right page</h2>
+
+<p><code>man -k</code> (also called <code>apropos</code>) searches the short
+descriptions; <code>whatis</code> prints the one-line summary. Bare
+<code>tam man</code> opens a discovery page with Open a page, Find by keyword,
+and Browse a section. Lookup input is entered in the reader, results are
+selectable links, and the section list explains the conventional meanings.
+Inside a manual, <code>/</code> searches the current page, <code>n</code>
+repeats, <kbd>?</kbd> opens navigation help, and <code>q</code> quits.</p>
+
+<h2>Hyperlinked manuals with tam man</h2>
+
+<p>Tamlinux includes an integrated manual page viewer: <code>tam man [SECTION] PAGE</code>.
+It automatically converts system manual pages into hyperlinked views, letting you jump
+between referenced commands with <kbd>Tab</kbd> and <kbd>Enter</kbd>.</p>
+
+<p>For example, view the manual page for the Tamlinux command itself:
+<a href="man:tam(1)">tam(1)</a>, or explore foundational commands like
+<a href="man:ls(1)">ls(1)</a> and <a href="man:sh(1p)">sh(1p)</a>.</p>
+
+<h2>Authoritative <a href="glossary/g/gnu.html">GNU</a> Info manuals with tam info</h2>
+
+<p>While man pages provide concise reference entries, the GNU Project's Info
+manuals provide longer explanations organized into related nodes. Tamlinux
+includes an Info reader:
+<code>tam info [MANUAL [NODE]]</code>.</p>
+
+<p>Start with the installed <a href="info:dir">Info Directory catalog</a>.
+Available manuals depend on installed packages. Choose Info for a manual's
+linked chapters and nodes; choose Man pages for a concise command, system-call,
+or file-format reference. Use <code>u</code> for an Info manual's real parent
+node and Left Arrow for browsing history.</p>
+
+<h2>Example-first command pages with tam tldr</h2>
+
+<p>When you want practical invocation examples before reading every flag in a
+manual page, open <a href="tam:tldr">tldr pages</a> or run
+<code>tam tldr [COMMAND]</code>. Each page shows common command patterns with
+both short and long option forms (such as <code>[-C|--directory]</code>) and
+links to related <code>tldr</code> pages and the full manual page (for example
+<a href="tldr:tar">tar</a> or <a href="tldr:pacman">pacman</a>).</p>
+
+<p>Back to the <a href="index.html">guide index</a>.</p>
+<h3>Try it</h3>
+<p>Open another available command manual and identify the section number.</p>
+<h3>If it goes wrong</h3>
+<p>If the page is missing, confirm the name and installed documentation. Use the Guide or Info as another source when available.</p>
+<section class="quiz"><h3>Check yourself</h3><details class="q"><summary><i>Does the number in ls(1) identify an option?</i></summary><p>No. It is the manual section, here user commands.</p></details><details class="q"><summary><i>What should you do when a result differs from the example?</i></summary><p>Read the result and the relevant documentation, then check the input and prerequisites before changing anything.</p></details></section>
+</section>
+<section data-level="expert">
+<h2>Expert reference</h2>
+<p>Manual sections are numbered; user commands are section 1.</p>
+</section>
+<h2>Sources and further reading</h2>
+<p>See the <a href="bibliography/index.html">bibliography</a> for external sources and background reading.</p>
+</body>
+</html>

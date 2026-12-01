@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html><head>
+<title>Bud</title>
+<meta name="topic" content="glossary-bud">
+<meta name="summary" content="Bud: the initial, minimal Tamlinux package used to grow the rest of the scion">
+<meta name="keywords" content="glossary-bud, learning, bud, tam-bud, tam-nut, bootstrap">
+<meta name="level" content="novice, learner, expert">
+<meta name="track" content="glossary">
+<meta name="parent" content="glossary/b/index.html">
+<meta name="kind" content="glossary">
+<meta name="skills" content="">
+</head><body>
+<nav aria-label="Breadcrumb"><p><a href="index.html">Guide</a> / <a href="glossary/index.html">Glossary A–Z</a> / <a href="glossary/b/index.html">Terms beginning with B</a> / Bud</p></nav>
+
+<p>In the Tamlinux botanical analogy, a bud is the initial, minimal Tamlinux package installed on a <a href="glossary/r/rootstock.html">rootstock</a> and used to install (or “grow”) the rest of the Tamlinux <a href="glossary/s/scion.html">scion</a>.</p>
+<section data-level="novice"><p>In gardening, a bud is a compact, dormant shoot—and in bud grafting, a single bud inserted into a <a href="glossary/r/rootstock.html">rootstock</a> grows into the whole upper plant. In Tamlinux, the bud is the smallest initial Tamlinux package you install onto a rootstock first. Once the bud is in place, you use it to grow the rest of the Tamlinux <a href="glossary/s/scion.html">scion</a>.</p></section>
+<section data-level="learner"><p>Rather than shipping a full desktop or tool suite all at once, Tamlinux starts with a minimal bud package on the rootstock. Today Tamlinux is transitioning from the earlier native bootstrap package (<code>tam-nut</code> / <code>tam-bundle</code>) to <code>tam-bud</code> and source installs under <code>/usr/lib/tamlinux/</code>. The <code>tam</code> guide and the rest of the Tamlinux scion are installed from the bud, not included inside it.</p>
+<details class="q"><summary><i>Does the bud contain the whole Tamlinux desktop and help corpus?</i></summary><p>No. The bud is the minimal starting package placed on the rootstock; you use it to install and grow the full Tamlinux scion.</p></details></section>
+<section data-level="expert"><p>In Tamlinux’s layered delivery model, the bud is the minimal native package on the rootstock that provides initial host inspection and bootstrap tooling (such as <code>tam-bud</code>) to grow, roll back, or inspect the scion without pulling in the full desktop upfront. Check the active rootstock package database (for example, <code>pacman -Q tam-nut</code> on Arch-based builds) to verify what bud package is actually installed on a given host.</p></section>
+<p><a href="glossary/index.html">All glossary terms</a>; <a href="bibliography/index.html">reference sources</a>.</p>
+<h2>Learn more</h2><ul><li><a href="tamlinux/design/terminology.html">Botanical analogy used in Tamlinux</a></li></ul>
+</body></html>

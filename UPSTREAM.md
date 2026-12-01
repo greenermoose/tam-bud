@@ -3,9 +3,7 @@
 This file lists every piece of code tam-bud takes from another project.
 An idea taken without its code goes in `ideas/`, not here.
 
-Nothing taken yet. The build reads libtam and tam from the pinned
-commits in `components.lock`; no source from either is copied into this
-repository.
+Nothing taken yet.
 
 ## How to record a piece
 

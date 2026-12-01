@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>The Meta Key and Desktop Modifiers</title>
+<meta name="topic" content="meta-key">
+<meta name="summary" content="The Meta key, keyboard modifier history, hardware mapping, and desktop navigation flow">
+<meta name="keywords" content="meta, meta-key, super, super-key, windows-key, command-key, keyboard, modifiers, space-cadet, bucky-bits, shortcuts">
+<meta name="level" content="novice, learner, expert">
+<meta name="track" content="desktop">
+<meta name="parent" content="desktop/navigation/index.html">
+<meta name="kind" content="tutorial">
+<meta name="skills" content="desktop.novice, desktop.learner, desktop.expert">
+<meta name="paths" content="settle-in:3, desktop-basics:2, session-and-desktop:6">
+</head>
+<body>
+<nav aria-label="Breadcrumb"><p><a href="index.html">Guide</a> / <a href="desktop/index.html">Desktop and applications</a> / <a href="desktop/navigation/index.html">The Tamlinux Desktop</a> / The Meta Key and Desktop Modifiers</p></nav>
+
+
+<p>This page explains what the Meta key is, how to find it on your keyboard, and how it controls the Tamlinux desktop.</p>
+
+<section data-level="novice">
+<h2>What is the Meta key?</h2>
+<p>Every graphical computer uses modifier keys &mdash; keys you hold while tapping another key. On Tamlinux, the <dfn><a href="glossary/m/meta.html">Meta key</a></dfn> is the primary <a href="glossary/c/command.html">command</a> key for managing windows, switching workspaces, and controlling the desktop.</p>
+<p>On most PC keyboards Meta sits on the bottom row between Control and Alt and shows a Windows logo. On Apple keyboards it is the Command key (⌘). On some Linux laptops it shows a Tux penguin, a circle, or a brand logo. Tamlinux calls that physical key <strong>Meta</strong>.</p>
+
+<h3>Why it matters</h3>
+<p>Reaching for a mouse to resize, move, or switch windows interrupts typing. Meta chords keep window management on the keyboard.</p>
+
+<h3>How to think about it</h3>
+<p>Tamlinux separates what each modifier does:</p>
+<table>
+<tr><td><strong>Control (Ctrl)</strong></td><td>commands inside an application (for example <code>Ctrl + S</code> to save).</td></tr>
+<tr><td><strong>Alt</strong></td><td>alternate characters and secondary menu options.</td></tr>
+<tr><td><strong>Meta</strong></td><td>commands to the desktop itself (windows, workspaces, system menus).</td></tr>
+</table>
+
+<h3>New words</h3>
+<dl>
+  <dt><dfn><a href="glossary/m/meta.html">Meta key</a></dfn></dt>
+  <dd>The primary desktop modifier key, used for window and workspace management.</dd>
+  <dt><dfn><a href="glossary/f/focus.html">Keyboard focus</a></dfn></dt>
+  <dd>The window currently selected to receive keystrokes.</dd>
+</dl>
+</section>
+
+<section data-level="learner">
+<h2>Find and use the Meta key</h2>
+<p><strong>Goal:</strong> locate the physical Meta key and use it to open the system menu, the keybindings list, and an empty practice terminal.</p>
+
+
+<p><strong>Before you start:</strong> read <a href="desktop/navigation/index.html?level=1">The Tamlinux Desktop</a>. The steps below only open menus and empty practice windows; no <a href="glossary/f/file.html">files</a> or settings change.</p>
+<aside class="first-time">
+<p>Hold Meta, tap the second key, then release both. A plus sign means hold the keys together, not type a plus. These chords go to the desktop, not into the focused program's text.</p>
+</aside>
+
+<h3>Try the idea in a sandbox</h3>
+<tam-sandbox title="Try it: Find the packaged action for a Meta chord"
+  prompt="alex@tamlinux:~ $ " cwd="/home/alex" lesson="plain"
+  goal="Find the packaged action for a Meta chord">
+  <tam-cmd match="tam-menu-keybindings" goal="true">
+    <out>Sample: Meta + Return opens a terminal; Meta + K opens keybindings</out>
+  </tam-cmd>
+  <tam-init>Try: tam-menu-keybindings</tam-init>
+  <tam-hint after="1">Search the keybinding list by the chord.</tam-hint>
+  <tam-hint after="2">Personal overrides may change the packaged default.</tam-hint>
+  <tam-fallback>Try the command shown above (or type help).</tam-fallback>
+</tam-sandbox>
+<p>The output is fixed teaching data; the sandbox does not inspect or alter your system.</p>
+<h3>What just happened</h3>
+<ol>
+  <li><code>Meta + Space</code> sent a desktop-level command to open the main menu.</li>
+  <li><code>Meta + K</code> launched the keybindings explorer (<code>tam-menu-keybindings</code>).</li>
+  <li><code>Meta + Q</code> asked the window manager to close the focused window.</li>
+</ol>
+
+<h3>Try it</h3>
+<p>Press <code>Meta + Return</code> to open an empty practice terminal. Press <code>Meta + T</code> to toggle floating and tiled mode. Then press <code>Meta + Q</code> to close only that practice window.</p>
+
+<h3>If it goes wrong</h3>
+<dl>
+  <dt>Pressing the key does nothing</dt>
+  <dd>Verify you are pressing the key between Ctrl and Alt near the spacebar. On some external keyboards a firmware switch swaps Alt and Windows/Command.</dd>
+  <dt>A Windows-style start menu appears on another monitor</dt>
+  <dd>Press Escape to dismiss it. The key works; use <code>Meta + Space</code> for the Tamlinux launcher.</dd>
+</dl>
+
+<aside class="tamlinux">
+<p>Other Linux guides often call this key Super because X11 mapped the Windows key to the Super keysym. Tamlinux standardizes on Meta for vendor-neutral desktop commands. The Expert section traces kernel, XKB, and compositor names.</p>
+</aside>
+
+<section class="quiz">
+<h3>Check yourself</h3>
+<details class="q">
+<summary><i>Which modifier does Tamlinux use to close a window or switch a workspace?</i></summary>
+<p>The Meta key. Desktop management uses Meta (such as <code>Meta + Q</code>), leaving Control for application commands.</p>
+</details>
+<details class="q">
+<summary><i>Why doesn't Tamlinux call this key the Windows key?</i></summary>
+<p>Tamlinux is an independent free-software environment. A proprietary brand name is inaccurate for a universal modifier.</p>
+</details>
+</section>
+</section>
+
+<section data-level="expert">
+<h2>History and input plumbing</h2>
+<p><strong>Reference:</strong> the same physical key has been called Meta, Super, Command, and Windows across fifty years of keyboards. On Linux the kernel names it Meta; XKB often exposes Super; Tamlinux documentation and bindings say Meta.</p>
+
+<h3>Lineage</h3>
+<table>
+  <thead>
+    <tr><th>Year</th><th>Keyboard / System</th><th>Key Names</th><th>Significance</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>1970</td><td>SAIL (Stanford AI Lab)</td><td>Control, Meta</td><td>First Meta key; "bucky bits" set the 8th bit of characters.</td></tr>
+    <tr><td>1978</td><td>Space-Cadet Keyboard (MIT)</td><td>Control, Meta, Super, Hyper</td><td>Added Super and Hyper as higher-order modifiers.</td></tr>
+    <tr><td>1984</td><td>Apple Macintosh</td><td>Command (⌘), Option, Control</td><td>Susan Kare's looped square; Apple avoided putting the logo on every menu.</td></tr>
+    <tr><td>1994</td><td>Microsoft Natural Keyboard / XFree86</td><td>Windows key mapped to Super (Mod4)</td><td>Free software avoided the brand name by using X11's Super keysym.</td></tr>
+    <tr><td>Present</td><td>Tamlinux</td><td>Meta</td><td>Reclaims Meta for conceptual clarity and vendor neutrality.</td></tr>
+  </tbody>
+</table>
+
+<h3>Input pipeline</h3>
+<pre class="diagram">
+Physical Key (PC Windows key / Mac Command ⌘)
+    |
+    v
+Kernel evdev (/dev/input/event*)
+    - Scancode: 125 (KEY_LEFTMETA) or 126 (KEY_RIGHTMETA)
+    |
+    v
+libxkbcommon (XKB)
+    - Keysym: XKB_KEY_Super_L / XKB_KEY_Super_R
+    - Modifier Mask: Mod4
+    |
+    v
+Wayland compositor (Hyprland / Sway)
+    - Tamlinux token: "META" (also accepts SUPER/WIN/Mod4)
+    |
+    v
+Documentation label: Meta
+</pre>
+
+<p>In kernel headers the key is <code>KEY_LEFTMETA</code> / <code>KEY_RIGHTMETA</code>. <a href="glossary/c/compositor.html">Compositor</a> configs under <code>desktop/session/hypr/tamlinux/bindings/</code> use <code>META</code>. Clipboard chords such as <code>Meta + C</code> / <code>Meta + V</code> translate terminal versus GUI copy/paste so muscle memory transfers across apps.</p>
+
+<section class="quiz">
+<h3>Check yourself</h3>
+<details class="q">
+<summary><i>What is the Linux kernel's internal name for the physical Windows logo key?</i></summary>
+<p><code>KEY_LEFTMETA</code> (scancode 125). Despite the logo on PC keycaps, the kernel input subsystem defines the key as Meta.</p>
+</details>
+<details class="q">
+<summary><i>Why do compositors intercept Meta chords before clients see them?</i></summary>
+<p>So desktop control stays dependable. If a client could consume Meta chords, a frozen or misconfigured application could trap focus and block workspace switches or window close.</p>
+</details>
+</section>
+</section>
+
+<h2>Next</h2><p><a href="desktop/navigation/index.html">The Tamlinux Desktop</a> &mdash; orientation and focus recovery.</p>
+<h2>Related</h2><ul><li><a href="desktop/navigation/workspaces.html">Organizing windows and screens</a> &mdash; workspace switching and multi-monitor movement.</li><li><a href="desktop/navigation/voice.html">Voice Dictation on the Desktop</a> &mdash; entering text by voice.</li><li><a href="glossary/m/meta.html">Glossary: Meta key</a> &mdash; quick definitions at all levels.</li></ul>
+
+
+<h2>Sources and further reading</h2>
+<p>See the <a href="bibliography/index.html">bibliography</a> for external sources and background reading.</p>
+</body>
+</html>

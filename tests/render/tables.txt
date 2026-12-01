@@ -1,0 +1,23 @@
+                                                                Showing all text
+Table fixture
+
+Name           Description
+-------------  ------------
+a              A short cell
+a longer name  x
+
+Topic          Summary
+-------------  -----------------------------------------------------------------
+boot-recovery  Choose among firmware fallbacks, alternate kernels, filesystem
+               snapshots, virtual consoles, and external rescue media by
+               identifying which part of boot failed
+desktop        Tiling window manager basics and keyboard flow
+
+Path:
+/usr/share/tamlinux/knowledge/maintain/boot-recovery-and-firmware-fallbacks.html
+Purpose: An unbreakable cell wider than the page stacks the table
+
+Key  Context            Action
+---  -----------------  ----------------------------------
+Right Arrow (or f / j)  Follow active link or move forward
+Tab  Anywhere           Select next link

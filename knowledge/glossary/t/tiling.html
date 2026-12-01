@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html><head>
+<title>Tiling</title>
+<meta name="topic" content="glossary-tiling">
+<meta name="summary" content="Tiling: learning reference and next steps">
+<meta name="keywords" content="glossary-tiling, learning">
+<meta name="level" content="novice, learner, expert">
+<meta name="track" content="glossary">
+<meta name="parent" content="glossary/t/index.html">
+<meta name="kind" content="glossary">
+<meta name="skills" content="">
+</head><body>
+<nav aria-label="Breadcrumb"><p><a href="index.html">Guide</a> / <a href="glossary/index.html">Glossary A–Z</a> / <a href="glossary/t/index.html">Terms beginning with T</a> / Tiling</p></nav>
+
+<p>Tiling is a way of arranging application windows so they divide the screen into non-overlapping regions automatically.</p>
+<section data-level="novice"><p>Think of arranging tiles on a kitchen wall instead of scattering papers on a desk: every window gets its own rectangle without covering the others. When you open a new app, the desktop shrinks and shifts existing windows to make room, so you spend less time dragging edges and hunting for hidden windows.</p></section>
+<section data-level="learner"><p>In a tiling window manager or <a href="glossary/w/wayland.html">Wayland</a> compositor, new windows split the workspace according to a layout (such as master-and-stack, binary space partitioning, or tabbed/scrolling columns), and keyboard shortcuts with <code>Meta</code> move focus, swap panes, or resize splits. Tiling is not absolute: dialog boxes, popups, and explicitly floated windows sit above the tiled layer, while fullscreen apps cover the entire output.</p><details class="q"><summary><i>Why can a floating dialog still cover a tiled window if tiling is enabled?</i></summary><p>Because tiling is a layout mode for normal managed windows rather than a rule that forbids overlap. Popups, modal dialogs, and windows toggled into floating mode are placed in a separate layer above tiled panes so small prompts do not distort your whole screen layout.</p></details></section>
+<section data-level="expert"><p>In Wayland compositors, tiling is a compositor-side layout policy rather than a protocol guarantee. Clients still negotiate state via <code>xdg_toplevel</code> configure events (such as <code>activated</code>, <code>maximized</code>, <code>fullscreen</code>, and <code>tiled_*</code> edges), and applications with fixed minimum sizes or aspect-ratio hints can refuse or distort requested dimensions. Layer-shell surfaces (<code>zwlr_layer_shell_v1</code>) such as panels and notifications reserve exclusive zones or overlay outputs independently of the tiling tree, and <a href="glossary/x/xwayland.html">XWayland</a> override-redirect windows bypass layout management altogether.</p></section>
+<p><a href="glossary/index.html">All glossary terms</a>; <a href="bibliography/index.html">reference sources</a>.</p>
+<h2>Learn more</h2><ul><li><a href="desktop/navigation/transition.html">Coming from Mac or Windows</a></li><li><a href="desktop/navigation/index.html">The Tamlinux Desktop</a></li><li><a href="desktop/navigation/windows.html">Windows and layouts</a></li><li><a href="desktop/windowing/index.html">Windowing systems series</a></li></ul>
+</body></html>

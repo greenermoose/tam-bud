@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html><head>
+<title>Shell</title>
+<meta name="topic" content="glossary-shell">
+<meta name="summary" content="Shell: a plain definition and further detail">
+<meta name="keywords" content="glossary-shell, shell">
+<meta name="level" content="novice, learner, expert">
+<meta name="track" content="glossary">
+<meta name="parent" content="glossary/s/index.html">
+<meta name="kind" content="glossary">
+<meta name="skills" content="">
+</head><body>
+<nav aria-label="Breadcrumb"><p><a href="index.html">Guide</a> / <a href="glossary/index.html">Glossary A–Z</a> / <a href="glossary/s/index.html">Terms beginning with S</a> / Shell</p></nav>
+
+<p>A shell is a program that reads the instructions you type and asks the computer to carry them out.</p>
+<section data-level="novice"><p>A shell is your text-based conversation partner with the operating system. When you open a terminal window or a text console, the shell shows a prompt, waits for you to type a command, runs the right program, and displays the result. On Tamlinux the usual interactive shell is Bash, while the Guide is a separate program you can reopen with <code>tam hi</code>.</p></section>
+<section data-level="learner"><p>Beyond launching standalone programs, a shell connects commands together with pipes (<code>|</code>) and redirections (<code>&gt;</code>, <code>&lt;</code>), expands wildcards like <code>*.txt</code>, and runs built-in commands such as <code>cd</code> and <code>export</code> that must alter the shell’s own state. It also manages background and foreground jobs, distinguishing interactive shells (where you type) from non-interactive shells (which execute scripts). See <a href="terminal/shell/pipelines.html">pipelines</a> and <a href="terminal/shell/jobs.html">jobs</a> for hands-on usage.</p><details class="q"><summary><i>Why must <code>cd</code> be a shell built-in rather than an external program like <code>/usr/bin/ls</code>?</i></summary><p>An external program runs in a child process and can only change its own working directory; once it exits, the parent shell’s directory would be unchanged. A built-in runs inside the shell process itself so the directory change persists.</p></details></section>
+<section data-level="expert"><p>Before invoking <code>fork</code>/<code>execve</code>, a <a href="glossary/p/posix.html">POSIX</a> shell tokenizes input, applies quoting rules, and performs ordered expansions (brace, tilde, parameter, command substitution, arithmetic, word splitting, and pathname globbing), then sets up file-descriptor redirections (<code>dup2</code>) and pipeline FDs in the child. Interactive shells also manage terminal foreground process groups via <code>tcsetpgrp</code> and <code>SIGTSTP</code>/<code>SIGCONT</code> job control, expose exit statuses (<code>$?</code>, with signals encoded as <code>128 + signo</code>), and behave differently across login versus non-login startup files (e.g., <code>.bash_profile</code> vs. <code>.bashrc</code>).</p></section>
+<p><a href="glossary/index.html">All glossary terms</a>; <a href="glossary/q/quoting.html">quoting</a>; <a href="glossary/w/word-splitting.html">word splitting</a>; <a href="bibliography/index.html">reference sources</a>.</p>
+<h2>Learn more</h2><ul><li><a href="terminal/shell/index.html">Giving your computer written instructions</a></li><li><a href="paths/shell-text-and-ifs.html">Shell text, quoting and IFS</a></li></ul>
+</body></html>

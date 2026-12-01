@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html><head>
+<title>Mode (permission)</title>
+<meta name="topic" content="glossary-mode">
+<meta name="summary" content="Permission mode: learning reference and next steps">
+<meta name="keywords" content="glossary-mode, learning">
+<meta name="level" content="novice, learner, expert">
+<meta name="track" content="glossary">
+<meta name="parent" content="glossary/m/index.html">
+<meta name="kind" content="glossary">
+<meta name="skills" content="">
+</head><body>
+<nav aria-label="Breadcrumb"><p><a href="index.html">Guide</a> / <a href="glossary/index.html">Glossary A–Z</a> / <a href="glossary/m/index.html">Terms beginning with M</a> / Mode (permission)</p></nav>
+
+<p>A permission mode is a set of access rules attached to a Linux file or directory that controls who can read, modify, or execute it.</p>
+<section data-level="novice"><p>Every file or folder on Linux has a small three-part lock: one rule for the owner, one for a shared group, and one for everyone else. Each rule says whether that person can look inside (read), make changes (write), or run it as a program (execute).</p></section>
+<section data-level="learner"><p>Running <code>ls -l</code> shows modes like <code>-rwxr-xr--</code> (octal <code>0754</code>) for user, group, and others, and <code>chmod</code> changes them. Crucially, <code>x</code> (execute) means something different on directories than on files: on a file it lets you run it as a program, whereas on a directory it lets you traverse (<code>cd</code> into) it and access files inside.<details class="q"><summary><i>What happens if a directory has read (<code>r</code>) permission but lacks execute (<code>x</code>) permission?</i></summary><p>You can list the filenames inside the directory, but you cannot <code>cd</code> into it or open any of the files inside it, because directory <code>x</code> controls traversal and metadata lookup.</p></details></p></section>
+<section data-level="expert"><p>In <a href="glossary/p/posix.html">POSIX</a>, permission bits occupy the low 12 bits of <code>st_mode</code> in <code>struct stat</code> (separate from the upper 4-bit <code>S_IFMT</code> file-type mask): 9 <code>rwx</code> bits (<code>0777</code>) plus <code>setuid</code> (<code>04000</code>), <code>setgid</code> (<code>02000</code>, controlling group inheritance on directories), and the sticky bit (<code>01000</code>, restricting unlink/rename in shared directories like <code>/tmp</code>). Effective access also depends on <code>umask</code> at creation, POSIX ACLs, mount flags (<code>noexec</code>, <code>ro</code>, <code>nosuid</code>), Linux capabilities, and LSM policies (SELinux/AppArmor).</p></section>
+<p><a href="glossary/index.html">All glossary terms</a>; <a href="bibliography/index.html">reference sources</a>.</p>
+<h2>Learn more</h2><ul><li><a href="programming/lua.html">Lua: a language for giving programs instructions</a></li><li><a href="security/permissions.html">Who can use a file</a></li></ul>
+</body></html>

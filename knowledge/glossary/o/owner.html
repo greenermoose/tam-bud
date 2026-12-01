@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html><head>
+<title>Owner</title>
+<meta name="topic" content="glossary-owner">
+<meta name="summary" content="Owner: learning reference and next steps">
+<meta name="keywords" content="glossary-owner, learning">
+<meta name="level" content="novice, learner, expert">
+<meta name="track" content="glossary">
+<meta name="parent" content="glossary/o/index.html">
+<meta name="kind" content="glossary">
+<meta name="skills" content="">
+</head><body>
+<nav aria-label="Breadcrumb"><p><a href="index.html">Guide</a> / <a href="glossary/index.html">Glossary A–Z</a> / <a href="glossary/o/index.html">Terms beginning with O</a> / Owner</p></nav>
+
+<p>An owner is the user account recorded as responsible for a file, directory, or other stored resource.</p>
+<section data-level="novice"><p>Think of ownership like a name tag on a locker or a notebook at school. Every file on your computer has an owner—usually the person who created it—so the system knows whose rules to check first when someone tries to open, change, or delete it. Keeping track of ownership helps stop people from accidentally erasing someone else’s work or changing important system settings.</p></section>
+<section data-level="learner"><p>In Linux, every file records both a user owner and a group owner, which you can inspect with <code>ls -l</code> and change with <code>chown</code>. When a process opens a file, the kernel checks the user-owner permission bits only if the process’s user matches the file’s owner; otherwise it checks group or other bits. Creating a file with <code>sudo</code> assigns ownership to <code>root</code>, which is why running commands as an administrator inside your home directory can leave behind files that <code>alex</code> cannot later edit.</p><details class="q"><summary><i>If a file has permissions <code>-rw-------</code> owned by <code>alex</code>, can a user in the file’s group read it?</i></summary><p>No. Because the group and other permission bits are all unset (<code>---</code>), only the user owner <code>alex</code> (or a privileged process) has read and write access; group membership only grants the group’s permission bits, not the owner’s.</p></details></section>
+<section data-level="expert"><p>On <a href="glossary/p/posix.html">POSIX</a> filesystems, the inode stores numeric <code>uid_t</code> and <code>gid_t</code> identifiers (<code>i_uid</code>, <code>i_gid</code> in Linux’s <a href="glossary/v/vfs.html">VFS</a>), not usernames; name resolution happens in user space via NSS. Access checks compare the process’s effective <a href="glossary/u/uid.html">UID</a> (<code>euid</code>) and filesystem UID (<code>fsuid</code>) against <code>i_uid</code>, falling through to <code>i_gid</code>/supplementary groups or the other class, and never grant “owner” rights if the owner’s own mode bits deny them (e.g., mode <code>0000</code>, unless bypassed by <code>CAP_DAC_OVERRIDE</code> or <code>CAP_DAC_READ_SEARCH</code>). On <a href="glossary/f/fuse.html">FUSE</a>, FAT/exFAT, or UID-mapped mounts (<code>idmapped mounts</code>), ownership may be synthesized or translated at the mount boundary, and POSIX ACLs or LSMs (SELinux, AppArmor) can further restrict an owner.</p></section>
+<p><a href="glossary/index.html">All glossary terms</a>; <a href="bibliography/index.html">reference sources</a>.</p>
+<h2>Learn more</h2><ul><li><a href="tamlinux/development/patches.html">Fixing software while waiting for a lasting fix</a></li><li><a href="tamlinux/development/package-versions.html">Keeping track of software versions</a></li><li><a href="tamlinux/development/tam.html">The tam Command: Architecture, Coding, and Lifecycle</a></li><li><a href="systems/virtualization.html">Trying software in a separate computer</a></li><li><a href="security/permissions.html">Who can use a file</a></li></ul>
+</body></html>

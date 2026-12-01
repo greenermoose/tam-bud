@@ -1,0 +1,52 @@
+Guide > Block fixture
+
+                                                                Showing all text
+Block fixture
+
+This paragraph is deliberately longer than one hundred characters so that the
+renderer has to wrap it across more than one line of output.
+
+Inline styles
+
+Words in strong, bold, emphasis, italic and inline code.
+
+Punctuation after inline code stays joined in x. while git add . keeps its
+space.
+
+Quotes around inline tags stay joined in "synonyms", and keep these two
+"synonyms", together.
+
+Preformatted text
+
+  
+  first line
+      indented by four spaces
+  
+  after a blank line
+  
+
+A quoted paragraph.
+
+Line one
+line two
+
+Left aligned paragraph.
+
+                              Centered paragraph.
+
+                                                        Right aligned paragraph.
+
+------------------------------------------------------------------------
+
+                                                             Showing novice text
+Beginner section
+
+Text for beginners.
+
+                                                             Showing expert text
+Expert section
+
+Text for experts.
+
+Links:
+  [1] index.html

@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html><head>
+<title>Bundle</title>
+<meta name="topic" content="glossary-bundle">
+<meta name="summary" content="Bundle: learning reference and next steps">
+<meta name="keywords" content="glossary-bundle, bundle, tam-bundle, learning">
+<meta name="level" content="novice, learner, expert">
+<meta name="track" content="glossary">
+<meta name="parent" content="glossary/b/index.html">
+<meta name="kind" content="glossary">
+<meta name="skills" content="">
+</head><body>
+<nav aria-label="Breadcrumb"><p><a href="index.html">Guide</a> / <a href="glossary/index.html">Glossary A–Z</a> / <a href="glossary/b/index.html">Terms beginning with B</a> / Bundle</p></nav>
+
+<p>A bundle is all the files of one version of some software, with a name, a version and a fingerprint, installed and removed as one unit.</p>
+<section data-level="novice"><p>Think of a bundle like a sealed box with a label on the outside and a packing slip inside. Instead of scattering loose files across your computer where they can get mixed up with other programs, keeping every file for one version together lets the system install, check, or swap back to an older box cleanly.</p></section>
+<section data-level="learner"><p>In <code>tam-bundle</code>, a bundle is a directory holding a built file tree plus two text records: <code>BUNDLE</code> (name, version, hash, sources) and <code>MANIFEST</code> (every path with its mode and <a href="glossary/s/sha-256.html">SHA-256</a> hash). Its id is <code>name-version-</code> followed by twelve hash characters, which lets you tell two builds of the same version apart at a glance.</p><details class="q"><summary><i>Why does a bundle include a MANIFEST listing every file’s mode and SHA-256 hash?</i></summary><p>Recording each file’s path, permissions, and hash lets the installer verify that no file was corrupted or altered after the build, and ensures removal or rollback touches only the exact files belonging to that bundle.</p></details></section>
+<section data-level="expert"><p>A content-addressed file set: the bundle hash is SHA-256 over the identity record without its build time, followed by the sorted file list, so identical inputs produce an identical id across rebuilds. Unlike a <a href="glossary/n/nix.html">Nix</a> store path, it is installed as real files into target paths and carries no transitive dependency closure; native library and runtime requirements are only checked at install time, trading multi-version side-by-side isolation for a standard filesystem layout.</p></section>
+<p><a href="systems/packages/tam-bundle.html">How tam-bundle installs and rolls back files</a>;
+<a href="glossary/r/rollback.html">Rollback glossary entry</a>;
+<a href="glossary/index.html">All glossary terms</a>; <a href="bibliography/index.html">reference sources</a>.</p>
+<h2>Learn more</h2><ul><li><a href="systems/packages/tam-bundle.html">How tam-bundle installs and rolls back files</a></li></ul>
+</body></html>

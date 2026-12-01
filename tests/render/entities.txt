@@ -1,0 +1,21 @@
+                                                                Showing all text
+Entity fixture
+
+Named: & < > " ' [ ] — – … © ® ‘ ’ “ ” ← → × ≤ ≥ ≈
+
+Numeric: → and →
+
+* Standalone
+
+Math and accents: π ½ hämta ⟨ ⟩
+
+Long and combined: ∳ ≂̸
+
+Numeric limits: 𝔄 € � � � � �
+
+Literal: &pi; <b> &bogus; &pi &#x; &#-1; &#x1g; A&B
+
+Link query
+
+Links:
+  [1] https://example.org/?x=1&y=2

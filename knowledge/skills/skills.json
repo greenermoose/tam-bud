@@ -1,0 +1,524 @@
+{
+  "version": 1,
+  "cells": [
+    {
+      "id": "desktop.novice",
+      "domain": "desktop",
+      "level": "novice",
+      "can_do": "Open applications and return to the Guide"
+    },
+    {
+      "id": "desktop.learner",
+      "domain": "desktop",
+      "level": "learner",
+      "can_do": "Choose a workspace and identify the desktop components involved"
+    },
+    {
+      "id": "desktop.expert",
+      "domain": "desktop",
+      "level": "expert",
+      "can_do": "Diagnose compositor/client boundaries with reproducible evidence"
+    },
+    {
+      "id": "windowing.novice",
+      "domain": "windowing",
+      "level": "novice",
+      "can_do": "Explain what a window is and name the display system in a graphical session"
+    },
+    {
+      "id": "windowing.learner",
+      "domain": "windowing",
+      "level": "learner",
+      "can_do": "Compare X11 and Wayland and identify the desktop and toolkit layers"
+    },
+    {
+      "id": "windowing.expert",
+      "domain": "windowing",
+      "level": "expert",
+      "can_do": "Check a session's display path and explain compositor, portal and toolkit boundaries with evidence"
+    },
+    {
+      "id": "devices.novice",
+      "domain": "devices",
+      "level": "novice",
+      "can_do": "Connect, disconnect and choose an audio, display or input device"
+    },
+    {
+      "id": "devices.learner",
+      "domain": "devices",
+      "level": "learner",
+      "can_do": "Diagnose a device that does not appear, sounds wrong or changes unexpectedly"
+    },
+    {
+      "id": "devices.expert",
+      "domain": "devices",
+      "level": "expert",
+      "can_do": "Diagnose connector, power, and driver device boundaries"
+    },
+    {
+      "id": "security.novice",
+      "domain": "security",
+      "level": "novice",
+      "can_do": "Recognise a privileged action and protect an account, key or secret"
+    },
+    {
+      "id": "security.learner",
+      "domain": "security",
+      "level": "learner",
+      "can_do": "Choose between password, key and hardware authentication and recover access"
+    },
+    {
+      "id": "security.expert",
+      "domain": "security",
+      "level": "expert",
+      "can_do": "Audit trust roots, key storage, privilege boundaries, and protocol threat models"
+    },
+    {
+      "id": "cryptography.novice",
+      "domain": "cryptography",
+      "level": "novice",
+      "can_do": "Explain what encryption, hashes, signatures, and quantum-safe algorithms protect in plain terms"
+    },
+    {
+      "id": "cryptography.learner",
+      "domain": "cryptography",
+      "level": "learner",
+      "can_do": "Inspect hashes, certificates, TLS handshakes, and SSH key-exchange algorithms read-only"
+    },
+    {
+      "id": "cryptography.expert",
+      "domain": "cryptography",
+      "level": "expert",
+      "can_do": "Analyze cryptographic primitives, mathematical reductions, protocol transcripts, and post-quantum assumptions"
+    },
+    {
+      "id": "accounts.novice",
+      "domain": "accounts",
+      "level": "novice",
+      "can_do": "Identify your account, its home folder and its groups"
+    },
+    {
+      "id": "accounts.learner",
+      "domain": "accounts",
+      "level": "learner",
+      "can_do": "Add or remove another account and choose its group membership"
+    },
+    {
+      "id": "accounts.expert",
+      "domain": "accounts",
+      "level": "expert",
+      "can_do": "Reason about credential boundaries, PAM stacks, and session isolation"
+    },
+    {
+      "id": "shell.novice",
+      "domain": "shell",
+      "level": "novice",
+      "can_do": "Connect commands and predict a fixed-input pipeline"
+    },
+    {
+      "id": "shell.learner",
+      "domain": "shell",
+      "level": "learner",
+      "can_do": "Adapt filters and diagnose pipeline failures"
+    },
+    {
+      "id": "shell.expert",
+      "domain": "shell",
+      "level": "expert",
+      "can_do": "Explain descriptors, execution environments and failure propagation"
+    },
+    {
+      "id": "shelltext.novice",
+      "domain": "shelltext",
+      "level": "novice",
+      "can_do": "Name what quoting and IFS do and predict one argument count"
+    },
+    {
+      "id": "shelltext.learner",
+      "domain": "shelltext",
+      "level": "learner",
+      "can_do": "Quote values, change IFS, and read data fields without losing spaces"
+    },
+    {
+      "id": "shelltext.expert",
+      "domain": "shelltext",
+      "level": "expert",
+      "can_do": "Trace expansion order and apply POSIX field-splitting and safe data patterns"
+    },
+    {
+      "id": "files.novice",
+      "domain": "files",
+      "level": "novice",
+      "can_do": "Create a scratch file and inspect its permissions"
+    },
+    {
+      "id": "files.learner",
+      "domain": "files",
+      "level": "learner",
+      "can_do": "Choose modes and diagnose directory access"
+    },
+    {
+      "id": "files.expert",
+      "domain": "files",
+      "level": "expert",
+      "can_do": "Reason about inode identity, credentials and access policy"
+    },
+    {
+      "id": "processes.novice",
+      "domain": "processes",
+      "level": "novice",
+      "can_do": "Identify a running program and end your own foreground task"
+    },
+    {
+      "id": "processes.learner",
+      "domain": "processes",
+      "level": "learner",
+      "can_do": "Choose signals and diagnose a stuck job"
+    },
+    {
+      "id": "processes.expert",
+      "domain": "processes",
+      "level": "expert",
+      "can_do": "Explain process lifetime, descriptor inheritance and resource costs"
+    },
+    {
+      "id": "interrupts.novice",
+      "domain": "interrupts",
+      "level": "novice",
+      "can_do": "Explain why an interrupt pauses a running program"
+    },
+    {
+      "id": "interrupts.learner",
+      "domain": "interrupts",
+      "level": "learner",
+      "can_do": "Read interrupt counts and describe how a handler returns control"
+    },
+    {
+      "id": "interrupts.expert",
+      "domain": "interrupts",
+      "level": "expert",
+      "can_do": "Explain interrupt context, deferred work and the scheduler's handoff"
+    },
+    {
+      "id": "software.novice",
+      "domain": "software",
+      "level": "novice",
+      "can_do": "Query an installed native package without changing it"
+    },
+    {
+      "id": "software.learner",
+      "domain": "software",
+      "level": "learner",
+      "can_do": "Identify the manager supplying an executable"
+    },
+    {
+      "id": "software.expert",
+      "domain": "software",
+      "level": "expert",
+      "can_do": "Trace package identity and running code across replacements"
+    },
+    {
+      "id": "updates.novice",
+      "domain": "updates",
+      "level": "novice",
+      "can_do": "Distinguish a status query from an update"
+    },
+    {
+      "id": "updates.learner",
+      "domain": "updates",
+      "level": "learner",
+      "can_do": "Prepare ownership evidence and matching recovery requirements"
+    },
+    {
+      "id": "updates.expert",
+      "domain": "updates",
+      "level": "expert",
+      "can_do": "Reason about immutable software and mutable recovery boundaries"
+    },
+    {
+      "id": "boot.novice",
+      "domain": "boot",
+      "level": "novice",
+      "can_do": "Identify boot stages and know when to seek help"
+    },
+    {
+      "id": "boot.learner",
+      "domain": "boot",
+      "level": "learner",
+      "can_do": "Choose a documented recovery procedure for the affected layer"
+    },
+    {
+      "id": "boot.expert",
+      "domain": "boot",
+      "level": "expert",
+      "can_do": "Diagnose boot dependencies with a recorded rollback point"
+    },
+    {
+      "id": "hardware.novice",
+      "domain": "hardware",
+      "level": "novice",
+      "can_do": "Identify the display or resource in a symptom and name a closed circuit or cable class"
+    },
+    {
+      "id": "hardware.learner",
+      "domain": "hardware",
+      "level": "learner",
+      "can_do": "Compare output and resource evidence before changing settings"
+    },
+    {
+      "id": "hardware.expert",
+      "domain": "hardware",
+      "level": "expert",
+      "can_do": "Investigate hardware/driver boundaries and their energy costs"
+    },
+    {
+      "id": "signals.novice",
+      "domain": "signals",
+      "level": "novice",
+      "can_do": "Explain a closed circuit and identify a cable or media fault class"
+    },
+    {
+      "id": "signals.learner",
+      "domain": "signals",
+      "level": "learner",
+      "can_do": "Separate media, framing and protocol failures with evidence"
+    },
+    {
+      "id": "signals.expert",
+      "domain": "signals",
+      "level": "expert",
+      "can_do": "Plan safe bench evidence across continuity, loopback and error detection"
+    },
+    {
+      "id": "networking.novice",
+      "domain": "networking",
+      "level": "novice",
+      "can_do": "Identify the connection and report its status"
+    },
+    {
+      "id": "networking.learner",
+      "domain": "networking",
+      "level": "learner",
+      "can_do": "Separate link, addressing and name-resolution failures"
+    },
+    {
+      "id": "networking.expert",
+      "domain": "networking",
+      "level": "expert",
+      "can_do": "Design a bounded diagnosis across protocol and policy layers"
+    },
+    {
+      "id": "troubleshooting.novice",
+      "domain": "troubleshooting",
+      "level": "novice",
+      "can_do": "Record the symptom and time without changing the system"
+    },
+    {
+      "id": "troubleshooting.learner",
+      "domain": "troubleshooting",
+      "level": "learner",
+      "can_do": "Select the relevant logs and distinguish facts from guesses"
+    },
+    {
+      "id": "troubleshooting.expert",
+      "domain": "troubleshooting",
+      "level": "expert",
+      "can_do": "Construct and test competing failure explanations"
+    },
+    {
+      "id": "customizing.novice",
+      "domain": "customizing",
+      "level": "novice",
+      "can_do": "Find a documented setting and its undo step"
+    },
+    {
+      "id": "customizing.learner",
+      "domain": "customizing",
+      "level": "learner",
+      "can_do": "Identify configuration ownership before making a change"
+    },
+    {
+      "id": "customizing.expert",
+      "domain": "customizing",
+      "level": "expert",
+      "can_do": "Extend a component without bypassing package delivery"
+    },
+    {
+      "id": "algorithms.novice",
+      "domain": "algorithms",
+      "level": "novice",
+      "can_do": "Recognise common algorithm families and what problems they solve"
+    },
+    {
+      "id": "algorithms.learner",
+      "domain": "algorithms",
+      "level": "learner",
+      "can_do": "Compare algorithm trade-offs and follow worked examples"
+    },
+    {
+      "id": "algorithms.expert",
+      "domain": "algorithms",
+      "level": "expert",
+      "can_do": "Analyze complexity, implementation choices, and system implications"
+    },
+    {
+      "id": "contributing.novice",
+      "domain": "contributing",
+      "level": "novice",
+      "can_do": "Find public documentation and report a reproducible symptom"
+    },
+    {
+      "id": "contributing.learner",
+      "domain": "contributing",
+      "level": "learner",
+      "can_do": "Prepare a focused change with its verification evidence"
+    },
+    {
+      "id": "contributing.expert",
+      "domain": "contributing",
+      "level": "expert",
+      "can_do": "Develop in the shared clone with claims, tests and provenance"
+    },
+    {
+      "id": "web.novice",
+      "domain": "web",
+      "level": "novice",
+      "can_do": "Describe how HTML, CSS, JavaScript and a browser make a page work"
+    },
+    {
+      "id": "web.learner",
+      "domain": "web",
+      "level": "learner",
+      "can_do": "Build and check a small browser page with a Node server and JSON endpoint"
+    },
+    {
+      "id": "web.expert",
+      "domain": "web",
+      "level": "expert",
+      "can_do": "Design, secure, measure, deploy and package a full-stack web application"
+    },
+    {
+      "id": "data.novice",
+      "domain": "data",
+      "level": "novice",
+      "can_do": "Explain what a database keeps and why programs use one"
+    },
+    {
+      "id": "data.learner",
+      "domain": "data",
+      "level": "learner",
+      "can_do": "Read and shape data with SQL, indexes and transactions in a safe example"
+    },
+    {
+      "id": "data.expert",
+      "domain": "data",
+      "level": "expert",
+      "can_do": "Choose and justify a storage system for a workload, scale and failure model"
+    },
+    {
+      "id": "mail.novice",
+      "domain": "mail",
+      "level": "novice",
+      "can_do": "Explain what email is and what a mail client and a mail server each do"
+    },
+    {
+      "id": "mail.learner",
+      "domain": "mail",
+      "level": "learner",
+      "can_do": "Trace a sample message through DNS, SMTP, a mailbox and spam checks"
+    },
+    {
+      "id": "mail.expert",
+      "domain": "mail",
+      "level": "expert",
+      "can_do": "Justify an email architecture, identity policy and anti-spam strategy"
+    },
+    {
+      "id": "texting.novice",
+      "domain": "texting",
+      "level": "novice",
+      "can_do": "Explain what a text is and name the phone, network and service parts involved"
+    },
+    {
+      "id": "texting.learner",
+      "domain": "texting",
+      "level": "learner",
+      "can_do": "Trace a sample message through cellular access, SMS or RCS, and a delivery receipt"
+    },
+    {
+      "id": "texting.expert",
+      "domain": "texting",
+      "level": "expert",
+      "can_do": "Justify a mobile messaging architecture against identity, encryption, delivery and abuse threats"
+    },
+    {
+      "id": "lifecycle.novice",
+      "domain": "lifecycle",
+      "level": "novice",
+      "can_do": "Name the metals, plastics and display chemicals in a computer and describe its life from manufacture to reuse"
+    },
+    {
+      "id": "lifecycle.learner",
+      "domain": "lifecycle",
+      "level": "learner",
+      "can_do": "Trace a computer through chip and board manufacture, repair decisions, collection and material recovery"
+    },
+    {
+      "id": "lifecycle.expert",
+      "domain": "lifecycle",
+      "level": "expert",
+      "can_do": "Evaluate repair, recycling and environmental claims against standards, targets and chain-of-custody evidence"
+    },
+    {
+      "id": "typography.novice",
+      "domain": "typography",
+      "level": "novice",
+      "can_do": "Explain how writing began, name the main families of writing systems and describe what a font does"
+    },
+    {
+      "id": "typography.learner",
+      "domain": "typography",
+      "level": "learner",
+      "can_do": "Compare font formats, query the font in use, choose readable text settings and match a text fault to a layer"
+    },
+    {
+      "id": "typography.expert",
+      "domain": "typography",
+      "level": "expert",
+      "can_do": "Explain font tables, kernel bitmap fonts, shaping and rasterization, and justify a diagnosis with reproducible evidence"
+    },
+    {
+      "id": "sanitization.novice",
+      "domain": "sanitization",
+      "level": "novice",
+      "can_do": "Explain why deletes are not enough and name Clear, Purge and Destroy in plain terms"
+    },
+    {
+      "id": "sanitization.learner",
+      "domain": "sanitization",
+      "level": "learner",
+      "can_do": "Choose a sanitisation level, outline USB erase-verify-certificate workflow and draft certificate fields"
+    },
+    {
+      "id": "sanitization.expert",
+      "domain": "sanitization",
+      "level": "expert",
+      "can_do": "Select IEEE techniques, handle wipe traps, and write precise NIST-aligned wording without false certification claims"
+    }
+  ],
+  "enforce_tracks": [
+    "hardware",
+    "systems",
+    "networking",
+    "security",
+    "programming",
+    "desktop",
+    "terminal",
+    "tamlinux",
+    "glossary",
+    "bibliography",
+    "paths",
+    "help",
+    "skills"
+  ]
+}

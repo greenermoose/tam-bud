@@ -1,0 +1,9 @@
+path	parent
+learn/index.html	index.html
+shell/pipelines.html	index.html
+welcome.html	learn/index.html
+stable-id.html	index.html
+shadow-path.html	index.html
+keyword-shadow.html	index.html
+ambiguous-a.html	index.html
+ambiguous-b.html	index.html

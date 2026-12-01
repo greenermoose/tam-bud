@@ -14,8 +14,6 @@ FOR A PARTICULAR PURPOSE.
 
 CODE TAKEN FROM OTHER PROJECTS
 
-None. The build reads libtam and tam from the exact commits pinned in
-components.lock, but copies no source from them into this repository.
-When a repository takes code from another project, UPSTREAM.md lists
-each piece, its source file and commit, and how it was changed, and this
-section carries that project's copyright notice and license.
+None. When a repository takes code from another project, UPSTREAM.md
+lists each piece, its source file and commit, and how it was changed,
+and this section carries that project's copyright notice and license.

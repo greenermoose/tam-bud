@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Taking a screenshot or recording the screen</title>
+<meta name="kind" content="how-to">
+<meta name="skills" content="devices.novice, desktop.novice, desktop.learner">
+<meta name="topic" content="screenshots">
+<meta name="summary" content="Capture part of the screen, copy text from it, or record a short video">
+<meta name="keywords" content="screenshot, screen shot, capture, print screen, prtsc, recording, screen recording, OCR, text from screen, colour picker, voxtype, Print Screen">
+<meta name="level" content="novice, learner, expert">
+<meta name="track" content="desktop">
+<meta name="parent" content="desktop/tasks/index.html">
+<meta name="paths" content="first-steps:3, settle-in:4, desktop-basics:10, everyday-desktop:1">
+</head>
+<body>
+<nav aria-label="Breadcrumb"><p><a href="index.html">Guide</a> / <a href="desktop/index.html">Desktop and applications</a> / <a href="desktop/tasks/index.html">Everyday desktop tasks</a> / Taking a screenshot or recording the screen</p></nav>
+
+
+<p>Capture a region, window, or full screen to <a href="glossary/p/png.html">PNG</a> and clipboard, extract text, or record a video clip.</p>
+
+<section data-level="novice">
+<h2>Screenshots, screen recordings, and text capture</h2>
+<p>Screen capture tools let you save a still image of your screen, copy text directly out of an image, or record a short video clip of what is happening on your desktop—all locally without uploading anything online.</p>
+<h3>Why it matters</h3>
+<p>A screenshot lets you show someone an exact error message or keep a record of something that will change, without needing a separate app or an online account.</p>
+<h3>How to think about it</h3>
+<p>Think of screen capture as a built-in camera aimed at your monitor: you can snap the whole view, frame just one region, record motion as a short clip, or read printed words out of the <a href="glossary/s/snapshot.html">snapshot</a> as editable text.</p>
+<h3>New words</h3>
+<dl>
+<dt><a href="glossary/s/screenshot.html">Screenshot</a></dt>
+<dd>A picture of what is on the screen at one moment.</dd>
+<dt><a href="glossary/c/clipboard.html">Clipboard</a></dt>
+<dd>A small holding place for the last thing you copied.</dd>
+<dt><a href="glossary/p/png.html">PNG</a></dt>
+<dd>A common picture file format that does not lose detail.</dd>
+</dl>
+</section>
+
+<section data-level="learner">
+<h2>Capture what you can see</h2>
+<p><strong>Goal:</strong> you will be able to save a screenshot to a <a href="glossary/f/file.html">file</a>, copy it, and find it again.</p>
+<p><strong>Before you start:</strong> you need a graphical session. The screen will freeze for a moment while you choose an area. Nothing is sent anywhere; the picture stays on your computer.</p>
+<aside class="first-time">
+<p>Find the key marked <code>Print</code>, <code>PrtSc</code>, or <code>Print Screen</code>, usually near the top right of the keyboard. Press it once. The screen stops changing and the pointer becomes a crosshair. Drag a box around what you want, then let go. The picture is saved and copied. If you change your mind, press <code>Print</code> again while the crosshair is showing.</p>
+</aside>
+<h3>Try the idea in a sandbox</h3>
+<tam-sandbox title="Try it: Choose the screenshot action and predict its result"
+  prompt="alex@tamlinux:~ $ " cwd="/home/alex" lesson="plain"
+  goal="Choose the screenshot action and predict its result">
+  <tam-cmd match="tam-capture-screenshot" goal="true">
+    <out>Sample: region picker opened; image will be saved to Pictures</out>
+  </tam-cmd>
+  <tam-init>Try: tam-capture-screenshot</tam-init>
+  <tam-hint after="1">The picker lets you choose a region or window.</tam-hint>
+  <tam-hint after="2">A finished capture is saved and copied to the clipboard.</tam-hint>
+  <tam-fallback>Try the command shown above (or type help).</tam-fallback>
+</tam-sandbox>
+<p>The output is fixed teaching data; the sandbox does not inspect or alter your system.</p>
+<h3>What just happened</h3>
+<ol>
+<li>Pressing <code>Print</code> started <code>tam-capture-screenshot</code> in its smart selection mode.</li>
+<li>The picker froze the screen so the picture would not change while you chose.</li>
+<li>The chosen area was saved as a PNG file in your Pictures folder.</li>
+<li>The same PNG was placed on the clipboard, so you can paste it into a message or document.</li>
+<li>A notification offered to open the picture in the annotator.</li>
+</ol>
+<h3>Try it</h3>
+<p>Take a second screenshot of a single window: press <code>Print</code>, move the pointer over the window, and press <code>Return</code>. Then paste into a text editor with <code>Meta + V</code> and confirm the picture appears.</p>
+<h3>If it goes wrong</h3>
+<dl>
+<dt>The crosshair does not appear</dt>
+<dd>Another capture may already be open. Press <code>Print</code> once to cancel it, then try again.</dd>
+<dt>No new file in Pictures</dt>
+<dd>Check whether you pressed <code>Esc</code> or pressed <code>Print</code> again, which cancels the capture. Also check the notification; it names the folder that was used.</dd>
+<dt>Nothing seems to happen</dt>
+<dd>The notification may have expired. Open your Pictures folder and look for the newest file; the capture is saved even when the notification is missed.</dd>
+</dl>
+<section class="quiz">
+<h3>Check yourself</h3>
+<p>Decide your answer before you reveal it.</p>
+<details class="q">
+<summary><i>Where does a screenshot go after you finish dragging the box?</i></summary>
+<p>It is saved as a PNG file in your Pictures folder and copied to the clipboard. Both happen, so you can paste it immediately or open the file later.</p>
+</details>
+<details class="q">
+<summary><i>How do you cancel a screenshot after the screen has frozen?</i></summary>
+<p>Press <code>Print</code> again, or press <code>Esc</code>. The screen returns to normal and no file is saved.</p>
+</details>
+</section>
+</section>
+
+<h2>More capture jobs</h2>
+<ul>
+<li>Copy text out of a picture: press <code>Meta + Ctrl + Print</code>, then drag over the text. The words go to the clipboard.</li>
+<li>Record the screen: press <code>Alt + Print</code>. If a recording is already running, this stops it; otherwise the capture menu opens so you can start one. Recordings are saved in your Videos folder.</li>
+<li>Pick a colour: press <code>Meta + Print</code>, then click a colour on screen. Its value is copied.</li>
+<li>See every capture choice: press <code>Meta + Ctrl + C</code> to open the capture menu.</li>
+</ul>
+
+<section data-level="expert">
+<h2>Capture command family</h2>
+<table>
+<tr><th>Command</th><th>Role</th></tr>
+<tr><td><code>tam-capture-screenshot</code></td><td>Still image capture</td></tr>
+<tr><td><code>tam-capture-region</code></td><td>Region selection helper</td></tr>
+<tr><td><code>tam-capture-edit</code></td><td>Edit a capture</td></tr>
+<tr><td><code>tam-capture-text</code></td><td><a href="glossary/o/ocr.html">OCR</a> text from screen</td></tr>
+<tr><td><code>tam-capture-qr</code></td><td>QR decode from capture</td></tr>
+<tr><td><code>tam-capture-screenrecording</code></td><td>Screen recording</td></tr>
+<tr><td><code>tam-capture-screenrecording-with-webcam</code></td><td>Recording plus webcam</td></tr>
+<tr><td><code>tam-capture-webcam-list</code></td><td>List webcams</td></tr>
+<tr><td><code>tam-capture-webcam-resize</code></td><td>Webcam preview size</td></tr>
+<tr><td><code>tam-transcode</code></td><td>Transcode video and image captures for sharing</td></tr>
+<tr><td><code>tam-transcode-ascii</code></td><td>Convert images and captures into <a href="glossary/a/ascii.html">ASCII</a> or braille terminal text</td></tr>
+</table>
+<p>Packaged chords for these live mainly in capture/menu bindings; see also
+<a href="desktop/navigation/hotkeys.html">Desktop hotkeys</a> and <code>utilities.lua</code>
+(Meta + Ctrl + C).</p>
+</section>
+<h2>Next</h2><p><a href="desktop/tasks/clipboard.html">Find something you copied earlier</a> &mdash; the clipboard keeps more than one item.</p>
+<h2>Related</h2><ul><li><a href="desktop/commands.html">Desktop commands</a> &mdash; the command behind each capture key.</li></ul>
+
+<h2>Sources and further reading</h2>
+<p>See the <a href="bibliography/index.html">bibliography</a> for external sources and background reading.</p>
+</body>
+</html>

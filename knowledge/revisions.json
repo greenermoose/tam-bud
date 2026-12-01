@@ -1,0 +1,250 @@
+{
+"desktop/index.html": [
+30,
+"2026-11-28 11:57"
+],
+"desktop/navigation/hotkeys.html": [
+8,
+"2026-11-26 00:10"
+],
+"desktop/navigation/index.html": [
+8,
+"2026-11-26 00:10"
+],
+"desktop/navigation/meta-key.html": [
+8,
+"2026-11-26 00:10"
+],
+"desktop/session/index.html": [
+8,
+"2026-11-28 10:36"
+],
+"desktop/session/start.html": [
+8,
+"2026-11-28 12:53"
+],
+"desktop/tasks/index.html": [
+5,
+"2026-11-28 11:57"
+],
+"desktop/tasks/screenshots.html": [
+8,
+"2026-11-26 00:10"
+],
+"glossary/b/bud.html": [
+5,
+"2026-11-24 09:04"
+],
+"glossary/b/bundle.html": [
+6,
+"2026-11-24 09:04"
+],
+"glossary/b/index.html": [
+19,
+"2026-11-30 15:39"
+],
+"glossary/c/command.html": [
+5,
+"2026-11-24 09:04"
+],
+"glossary/c/index.html": [
+17,
+"2026-11-30 11:21"
+],
+"glossary/d/directory.html": [
+6,
+"2026-11-24 09:04"
+],
+"glossary/d/index.html": [
+17,
+"2026-11-30 11:21"
+],
+"glossary/f/file.html": [
+6,
+"2026-11-24 09:04"
+],
+"glossary/f/filter.html": [
+6,
+"2026-11-24 09:04"
+],
+"glossary/f/focus.html": [
+7,
+"2026-11-24 09:04"
+],
+"glossary/f/index.html": [
+16,
+"2026-11-28 08:43"
+],
+"glossary/index.html": [
+22,
+"2026-11-28 08:43"
+],
+"glossary/m/index.html": [
+21,
+"2026-11-30 15:58"
+],
+"glossary/m/meta.html": [
+6,
+"2026-11-24 09:04"
+],
+"glossary/m/mode.html": [
+7,
+"2026-11-24 09:04"
+],
+"glossary/o/index.html": [
+14,
+"2026-11-30 11:21"
+],
+"glossary/o/owner.html": [
+6,
+"2026-11-24 09:04"
+],
+"glossary/p/index.html": [
+17,
+"2026-11-30 11:21"
+],
+"glossary/p/path.html": [
+6,
+"2026-11-24 09:04"
+],
+"glossary/p/prompt.html": [
+6,
+"2026-11-24 09:04"
+],
+"glossary/r/index.html": [
+13,
+"2026-11-28 08:43"
+],
+"glossary/r/rootstock.html": [
+7,
+"2026-11-24 09:04"
+],
+"glossary/s/index.html": [
+24,
+"2026-11-30 11:21"
+],
+"glossary/s/scion.html": [
+4,
+"2026-11-24 09:04"
+],
+"glossary/s/shell.html": [
+7,
+"2026-11-24 09:04"
+],
+"glossary/s/stream.html": [
+6,
+"2026-11-24 09:04"
+],
+"glossary/t/index.html": [
+17,
+"2026-11-28 08:43"
+],
+"glossary/t/terminal.html": [
+7,
+"2026-11-28 08:43"
+],
+"glossary/t/tiling.html": [
+7,
+"2026-11-24 18:49"
+],
+"glossary/t/tty.html": [
+6,
+"2026-11-24 09:04"
+],
+"help/commands.html": [
+6,
+"2026-11-26 00:10"
+],
+"help/documentation.html": [
+9,
+"2026-11-25 08:45"
+],
+"help/index.html": [
+17,
+"2026-11-26 00:10"
+],
+"help/learning.html": [
+4,
+"2026-11-24 09:04"
+],
+"help/manuals.html": [
+9,
+"2026-11-26 00:10"
+],
+"help/placement.html": [
+5,
+"2026-11-26 00:10"
+],
+"help/practice.html": [
+7,
+"2026-11-26 00:10"
+],
+"help/tam.html": [
+7,
+"2026-11-26 00:10"
+],
+"index.html": [
+59,
+"2026-11-24 05:57"
+],
+"paths/first-steps.html": [
+11,
+"2026-11-26 12:56"
+],
+"paths/index.html": [
+4,
+"2026-11-26 12:56"
+],
+"security/index.html": [
+7,
+"2026-11-30 11:21"
+],
+"security/permissions.html": [
+8,
+"2026-11-26 00:10"
+],
+"systems/index.html": [
+12,
+"2026-11-26 00:10"
+],
+"systems/storage/hierarchy.html": [
+8,
+"2026-11-26 00:10"
+],
+"systems/storage/index.html": [
+10,
+"2026-11-30 11:21"
+],
+"tamlinux/about.html": [
+9,
+"2026-11-28 10:36"
+],
+"tamlinux/developer.html": [
+6,
+"2026-11-26 00:10"
+],
+"tamlinux/index.html": [
+7,
+"2026-11-24 09:04"
+],
+"tamlinux/install.html": [
+7,
+"2026-11-26 00:10"
+],
+"terminal/index.html": [
+8,
+"2026-11-26 00:10"
+],
+"terminal/shell/index.html": [
+13,
+"2026-11-26 00:10"
+],
+"terminal/shell/pipelines.html": [
+9,
+"2026-11-26 00:10"
+],
+"welcome.html": [
+65,
+"2026-11-26 06:44"
+]
+}
