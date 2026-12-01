@@ -173,8 +173,8 @@ def scope_covers_path(repo_scope, rel_path):
     """Return True if rel_path is at or under repo_scope (a 'tam-bud/...' or 'tam-bud' scope)."""
     if repo_scope == "tam-bud":
         return True
-    if repo_scope.startswith("tam/"):
-        rel_scope = repo_scope[4:].rstrip("/")
+    if repo_scope.startswith("tam-bud/"):
+        rel_scope = repo_scope.removeprefix("tam-bud/").rstrip("/")
     else:
         rel_scope = repo_scope.rstrip("/")
     if not rel_scope:
