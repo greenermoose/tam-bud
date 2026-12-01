@@ -10,11 +10,11 @@ rootstock.
   documentation changes. `test` and `main` move only on Fred's word.
 
 **Current Command Version:** `0.74.0`.
-**Current Corpus Version:** `0.147.0`.
+**Current Corpus Version:** `0.147.1`.
 
 | Branch | Command / corpus |
 | --- | --- |
-| `dev` | 0.74.0 / 0.147.0 |
+| `dev` | 0.74.0 / 0.147.1 |
 
 ## Phase summary
 
@@ -43,7 +43,7 @@ rootstock.
 | **1.0.0** | A Tamlinux release uses `tam-bud` (moving `main`, tagging, and releasing require Fred's word) | Planned |
 
 | **0.74.0 command** | Command and bootstrap move to tam-bud | In progress |
-| **0.147.0 corpus** | Volume 0 and the full Guide build from separate sources | In progress |
+| **0.147.1 corpus** | Volume 0 and the full Guide build from separate sources | In progress |
 
 ## How a milestone is done
 
