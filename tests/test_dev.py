@@ -145,7 +145,7 @@ class DevLoopTest(unittest.TestCase):
         self.addCleanup(temp.cleanup)
         workspace = Path(temp.name)
         origin = workspace / "origin.git"
-        root = workspace / "tam"
+        root = workspace / "tam-bud"
         registry = workspace / "coordination"
         home = workspace / "home"
         dev_prefix = home / ".local"
@@ -631,7 +631,7 @@ Milestones pass checks.
         # Claim must have been released on failure
         claims = json.loads(
             subprocess.run(
-                ["tam-work", "status", "--json", "--repo", "tam"],
+                ["tam-work", "status", "--json", "--repo", "tam-bud"],
                 cwd=root,
                 env=env,
                 capture_output=True,
@@ -783,7 +783,7 @@ Milestones pass checks.
                 calls.clear()
                 dev_mod.step_install(root, changes=command_changes)
                 self.assertTrue(any("command" in c[0] for c in calls))
-                self.assertTrue(any("install" in c[0] for c in calls))
+                self.assertTrue(any("install-full" in c[0] for c in calls))
                 self.assertFalse(any("install-corpus" in c[0] for c in calls))
 
     def test_coverage_gap_check_prompt(self):
