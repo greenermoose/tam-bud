@@ -170,8 +170,8 @@ def is_generated_path(rel_path):
 
 
 def scope_covers_path(repo_scope, rel_path):
-    """Return True if rel_path is at or under repo_scope (a 'tam/...' or 'tam' scope)."""
-    if repo_scope == "tam":
+    """Return True if rel_path is at or under repo_scope (a 'tam-bud/...' or 'tam-bud' scope)."""
+    if repo_scope == "tam-bud":
         return True
     if repo_scope.startswith("tam/"):
         rel_scope = repo_scope[4:].rstrip("/")
