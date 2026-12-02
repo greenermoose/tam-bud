@@ -1,0 +1,25 @@
+W6 RETIRE LEGACY PLUGIN AUDIT DEFAULT
+
+Date: 2026-12-02
+AI harness: Codex CLI 0.173.0
+AI model: gpt-6.2-sol
+Transcript: Retained privately by the author.
+
+GUIDANCE
+
+  Fred: "Implement the plan."
+
+DONE
+
+  - Bound the old audit tools to an explicitly chosen contract.
+  - Both tools accepted the legacy contract. Nine transaction tests
+    and the repository check passed.
+  - Matched the Volume 1 Guide revision and corpus version.
+
+FAILED
+
+  Nothing.
+
+HANDOFF
+
+  Remove Hyprland requirements as part of desktop cutover.

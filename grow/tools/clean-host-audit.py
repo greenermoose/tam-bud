@@ -203,8 +203,7 @@ def audit(contract, outputs, host_root=None):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--contract", type=Path,
-                        default=Path(__file__).resolve().parents[1] / "contracts/arch-hyprland.json")
+    parser.add_argument("--contract", type=Path, required=True)
     parser.add_argument("--output", action="append", default=[], metavar="KIND=PATH",
                         help="Repeat for shell, plugins, commands, tools and tam immutable outputs")
     parser.add_argument("--host-root", type=Path, help="Optional clean Arch filesystem root to inspect")

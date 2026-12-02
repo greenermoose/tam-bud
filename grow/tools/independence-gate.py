@@ -181,7 +181,7 @@ def aggregate(contract, selection, reports):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--contract", type=Path, default=Path(__file__).resolve().parents[1] / "contracts/arch-hyprland.json")
+    parser.add_argument("--contract", type=Path, required=True)
     parser.add_argument("--selection", type=Path)
     parser.add_argument("--check", type=Path, action="append", default=[])
     parser.add_argument("--report", type=Path)

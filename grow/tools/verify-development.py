@@ -89,6 +89,7 @@ def main():
     probes = run('probes', [sys.executable, '-B', str(snapshot / 'tests/installed-desktop-helpers.py'),
                            '--commands', outputs['commands'], '--shell', outputs['shell']])
     audit_args = [sys.executable, '-B', str(snapshot / 'tools/clean-host-audit.py'),
+                  '--contract', str(snapshot / 'contracts/arch-hyprland.json'),
                   '--format', 'compact', '--report', str(report / 'audit.json')]
     for kind in ('commands', 'shell', 'plugins', 'tools', 'tam'):
         audit_args += ['--output', kind + '=' + outputs[kind]]
