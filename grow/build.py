@@ -100,12 +100,7 @@ def component_checkout(repos, name):
     return repos / ("tam-twig" if name == "tam-dock" else name)
 
 
-def revisions(repos, cultivar_repo=None, cultivar_ref="HEAD", cultivar=None):
-    repos = Path(repos).resolve()
-    c_repo = cultivar_repo_path(repos, cultivar_repo)
-    if not (c_repo / ".git").exists():
-        raise ValueError(f"tamlinux: local cultivar repository required in {c_repo}")
-    product = resolve_cultivar_ref(c_repo, cultivar=cultivar, cultivar_ref=cultivar_ref)
+def locked_components(c_repo, product):
     lock = git(c_repo, "show", f"{product}:components.lock").decode()
     pins = {}
     for line in lock.splitlines():
@@ -119,6 +114,16 @@ def revisions(repos, cultivar_repo=None, cultivar_ref="HEAD", cultivar=None):
         pins[name] = revision
     if "tam-twig" in pins and "tam-dock" in pins:
         raise ValueError("components.lock must pin exactly one of tam-twig and tam-dock")
+    return pins
+
+
+def revisions(repos, cultivar_repo=None, cultivar_ref="HEAD", cultivar=None):
+    repos = Path(repos).resolve()
+    c_repo = cultivar_repo_path(repos, cultivar_repo)
+    if not (c_repo / ".git").exists():
+        raise ValueError(f"tamlinux: local cultivar repository required in {c_repo}")
+    product = resolve_cultivar_ref(c_repo, cultivar=cultivar, cultivar_ref=cultivar_ref)
+    pins = locked_components(c_repo, product)
     for component in COMPONENTS:
         name = "tam-dock" if component == "tam-twig" and "tam-dock" in pins else component
         checkout = component_checkout(repos, name)

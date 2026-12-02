@@ -4,17 +4,17 @@
 standalone `/usr/bin/tam` and `/usr/share/doc/tamlinux/` on a bare
 rootstock.
 
-- **Current version:** `0.76.5` (branch `dev`)
+- **Current version:** `0.76.6` (branch `dev`)
 - **Progress:** 1 phase in progress (PH01: bootstrap and Guide split)
 - **Versioning:** `VERSION` tracks the program, not repository layout or
   documentation changes. `test` and `main` move only on Fred's word.
 
-**Current Command Version:** `0.76.5`.
+**Current Command Version:** `0.76.6`.
 **Current Corpus Version:** `0.147.2`.
 
 | Branch | Command / corpus |
 | --- | --- |
-| `dev` | 0.76.5 / 0.147.2 |
+| `dev` | 0.76.6 / 0.147.2 |
 
 ## Phase summary
 
@@ -45,6 +45,7 @@ rootstock.
 | **0.74.0 command** | Command and bootstrap move to tam-bud | In progress |
 | **0.74.1 command** | Report Release as unavailable before tam-bud has a Run branch | Done |
 | **0.75.0 command** | Migrate scion grow engine, layout builder, and rootstock tools into tam-bud behind `tam grow` / `tam install` | Done |
+| **0.76.6 command** | Verify staged Twig clipboard and retire its Arch package prerequisite for Twig deliveries | Done |
 | **0.76.5 command** | Resolve tam-twig and historical tam-dock pins | Done |
 | **0.76.4 command** | Declare and verify `wl-clipboard` (`wl-copy`, `wl-paste`) as a runtime prerequisite | Done |
 | **0.76.3 command** | Install the Guide knowledge corpus under `/usr/share/doc/tamlinux/knowledge` and stage `libtam-dbus` in `grow/build.py` | Done |

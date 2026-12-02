@@ -2,11 +2,12 @@ WHATNOW
 
 STATE
 
-  tam-bud 0.76.5 builds from the tam-twig checkout for both new and
-  historical dock pins (W13). 0.7.13 keeps the 0.76.4 prerequisite fix.
+  tam-bud 0.76.6 builds from the tam-twig checkout for both new and
+  historical dock pins. Twig deliveries verify the staged clipboard
+  and omit wl-clipboard from native prerequisites (W13).
 
 NEXT
 
-  1. Wire Twig's own clipboard and graphical session into the staged
-     installer and verify dependency closure before changing the pins
-     and native prerequisites for 0.7.14.
+  1. Wire Twig's graphical session and wlroots-free tam-pane into
+     the staged installer. Verify complete dependency closure before
+     freezing 0.7.14.

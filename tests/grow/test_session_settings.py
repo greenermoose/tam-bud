@@ -84,6 +84,12 @@ def local_make_install(base, root, stage):
         revisions(base, checkout, duplicate)
     (checkout / "components.lock").write_text(legacy.replace("tam-dock ", "tam-twig "))
     commits["tamlinux"] = commit(checkout)
+    bin_dir = stage / "payload" / PAYLOAD_CURRENT / "bin"
+    bin_dir.mkdir(exist_ok=True)
+    for command in ("tam-copy", "tam-paste", "wl-copy", "wl-paste"):
+        fixture = bin_dir / command
+        fixture.write_text("#!/bin/sh\nexit 0\n")
+        fixture.chmod(0o755)
     manifest = stage / "manifest.json"
     write_json(manifest, {"version": stage.name, "components": commits, "files": inventory(stage / "payload")})
     digest = hashlib.sha256(manifest.read_bytes()).hexdigest()

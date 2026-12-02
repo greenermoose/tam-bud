@@ -10,7 +10,7 @@ import unittest
 from unittest.mock import patch
 
 import preflight
-from transaction import inventory, write_json
+from transaction import PAYLOAD_CURRENT, clipboard_problems, inventory, write_json
 
 
 @unittest.skipUnless(Path("/usr/bin/pacman").is_file(), "requires native Pacman")
@@ -54,6 +54,23 @@ class RuntimePreflightTests(unittest.TestCase):
         self.add_package("gum", "1-1")
         (self.root / "usr/bin/gum").touch(mode=0o755)
         self.assertEqual(preflight.runtime_problems(self.root), [])
+
+    def test_native_clipboard_uses_staged_commands_instead_of_arch_package(self):
+        legacy = preflight.runtime_problems(self.root)
+        twig = preflight.runtime_problems(self.root, twig=True)
+        self.assertIn("missing Arch package dependency: wl-clipboard", legacy)
+        self.assertNotIn("missing Arch package dependency: wl-clipboard", twig)
+        self.assertFalse(any("/usr/bin/wl-copy " in problem for problem in twig))
+        self.assertIn("wl-clipboard", preflight.missing_pacman_packages(self.root))
+        self.assertNotIn("wl-clipboard", preflight.missing_pacman_packages(self.root, twig=True))
+
+    def test_twig_requires_executable_staged_clipboard(self):
+        programs = ("tam-copy", "tam-paste", "wl-copy", "wl-paste")
+        files = {f"{PAYLOAD_CURRENT}/bin/{name}": [0o755, "hash"] for name in programs}
+        receipt = {"components": {"tam-twig": "commit"}, "files": files}
+        self.assertEqual(clipboard_problems(receipt), [])
+        files[f"{PAYLOAD_CURRENT}/bin/tam-paste"][0] = 0o644
+        self.assertEqual(clipboard_problems(receipt), ["tam-twig did not stage an executable tam-paste"])
 
     def test_unsupported_host(self):
         self.release.write_text("ID=debian\n")

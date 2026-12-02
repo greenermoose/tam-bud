@@ -10,7 +10,7 @@ import sys
 if __name__ == "__main__":
     sys.path.insert(0, str(Path(__file__).resolve().parent))
 from preflight import runtime_problems
-from transaction import CULTIVAR_LINKS, Installation, PAYLOAD_CURRENT, read_json
+from transaction import CULTIVAR_LINKS, Installation, PAYLOAD_CURRENT, clipboard_problems, read_json
 
 
 def cursor_problems(root):
@@ -167,8 +167,11 @@ def verify_root(root, check_runtime=True):
     problems.extend(terminal_problems(root))
     problems.extend(browser_problems(root))
     problems.extend(man_problems(root))
+    active = system.current().get("current")
+    receipt = (read_json(system.manifest_path(active)) or {}) if active else {}
+    problems.extend(clipboard_problems(receipt))
     if check_runtime:
-        problems.extend(runtime_problems(root))
+        problems.extend(runtime_problems(root, twig="tam-twig" in receipt.get("components", {})))
     problems.extend(session_problems(system))
     return problems
 

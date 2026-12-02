@@ -92,6 +92,16 @@ def inventory(stage):
     return entries
 
 
+def clipboard_problems(receipt):
+    if "tam-twig" not in receipt.get("components", {}):
+        return []
+    programs = ("tam-copy", "tam-paste", "wl-copy", "wl-paste")
+    files = receipt["files"]
+    return [f"tam-twig did not stage an executable {name}"
+            for name in programs
+            if not files.get(f"{PAYLOAD_CURRENT}/bin/{name}", (0,))[0] & 0o111]
+
+
 def verified_stage(stage, digest):
     if not re.fullmatch("[0-9a-f]{64}", digest or "") or stage.is_symlink():
         raise ValueError("a stage and its SHA-256 manifest digest are required")
@@ -104,6 +114,8 @@ def verified_stage(stage, digest):
     receipt = json.loads(data)
     if not receipt or not receipt.get("files") or inventory(stage / "payload") != receipt["files"]:
         raise ValueError("stage files differ from the manifest")
+    if problems := clipboard_problems(receipt):
+        raise ValueError("\n".join(problems))
     return receipt
 
 
@@ -486,7 +498,7 @@ class Installation:
         if not args.stage:
             raise ValueError("preview requires a source stage")
         receipt = verified_stage(args.stage, args.digest)
-        problems = runtime_problems(self.root)
+        problems = runtime_problems(self.root, twig="tam-twig" in receipt.get("components", {}))
         if problems:
             raise ValueError("runtime preflight found problems:\n  " + "\n  ".join(problems))
         current = self.current()
@@ -703,7 +715,7 @@ def install_plan(path):
     receipt = verified_stage(stage, digest)
     if any(receipt[field] != target[field] for field in ("version", "components")):
         raise ValueError("the staged version or Git revisions differ from approval")
-    problems = runtime_problems(root)
+    problems = runtime_problems(root, twig="tam-twig" in receipt.get("components", {}))
     if problems:
         raise ValueError("runtime preflight found problems:\n  " + "\n  ".join(problems))
     if root == system_root:

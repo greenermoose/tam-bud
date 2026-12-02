@@ -453,6 +453,7 @@ record remains explicit in that plan and the index; it is not silently closed.
 
 ## Decision record
  
+- **2026-12-02:** Command 0.76.6 (patch). Validate native clipboard artifacts in Twig deliveries and retire the corresponding native package prerequisite.
 - **2026-12-02:** Command 0.76.5 (patch). Resolve tam-twig and historical tam-dock pins in the source installer.
 - **2026-12-02:** Command 0.76.4 (patch): Declare `wl-clipboard` in `grow/arch-packages` and verify `wl-copy`/`wl-paste` in `grow/preflight.py`.
 - **2026-12-02:** Command 0.76.3 (patch): Install the Guide knowledge corpus under `/usr/share/doc/tamlinux/knowledge` and stage `libtam-dbus` in `grow/build.py`.

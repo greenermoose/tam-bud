@@ -15,7 +15,10 @@ DONE
   - Grow resolves new tam-twig pins from the tam-twig checkout and reads
     historical tam-dock pin keys against that same checkout. It rejects
     locks declaring both names and preserves exact historical receipts.
-  - The grow session tests and repository check passed.
+  - Twig source installs check all four clipboard entry points in the
+    stage and skip the native wl-clipboard prerequisite. Legacy
+    deliveries still use the Arch prerequisite.
+  - All 41 grow tests and the repository check passed.
 
 FAILED
 

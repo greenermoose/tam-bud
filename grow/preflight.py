@@ -71,10 +71,10 @@ def declared_packages(path=ARCH_PACKAGES):
     return packages
 
 
-def missing_pacman_packages(root, path=ARCH_PACKAGES):
+def missing_pacman_packages(root, path=ARCH_PACKAGES, *, twig=False):
     if not path.is_file():
         return []
-    specs = declared_packages(path)
+    specs = [spec for spec in declared_packages(path) if not (twig and spec == "wl-clipboard")]
     missing = pacman_query(root, "-T", "--", *specs, missing=specs)
     return [spec.split(">=", 1)[0].split("=", 1)[0] for spec in missing]
 
@@ -130,15 +130,17 @@ def native_file(root, path, mode):
             and os.access(resolved, mode))
 
 
-def runtime_problems(root):
+def runtime_problems(root, *, twig=False):
     release = root / "usr/lib/os-release"
     if (platform.machine() != "x86_64" or not native_file(root, "usr/lib/os-release", os.R_OK)
             or not any(line in ('ID=arch', 'ID="arch"') for line in release.read_text().splitlines())):
         return ["runtime preflight requires x86_64 Arch Linux with systemd"]
-    requirements = sorted(set(RUNTIME_COMMANDS.values()) | set(RUNTIME_FILES.values()))
+    commands = {name: package for name, package in RUNTIME_COMMANDS.items()
+                if not (twig and package == "wl-clipboard")}
+    requirements = sorted(set(commands.values()) | set(RUNTIME_FILES.values()))
     missing = pacman_query(root, "-T", "--", *requirements, missing=requirements)
     problems = [f"missing Arch package dependency: {package}" for package in missing]
-    for name, package in RUNTIME_COMMANDS.items():
+    for name, package in commands.items():
         path = f"usr/bin/{name}"
         if not native_file(root, path, os.X_OK):
             problems.append(f"missing native executable /{path} (Arch package: {package})")
