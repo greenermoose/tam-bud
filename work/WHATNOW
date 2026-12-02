@@ -2,10 +2,11 @@ WHATNOW
 
 STATE
 
-  tam-bud 0.76.4 declares and verifies wl-clipboard (wl-copy/wl-paste)
-  as a runtime prerequisite (W12).
+  tam-bud 0.76.5 builds from the tam-twig checkout for both new and
+  historical dock pins (W13). 0.7.13 keeps the 0.76.4 prerequisite fix.
 
 NEXT
 
-  1. Pin tam-bud 0.76.4 and tam-dock 0.4.5 in Tamlinux 0.7.13 and
-     test on slowhp.
+  1. Wire Twig's own clipboard and graphical session into the staged
+     installer and verify dependency closure before changing the pins
+     and native prerequisites for 0.7.14.

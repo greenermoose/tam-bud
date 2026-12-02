@@ -8,7 +8,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from build import COMPONENTS
+from build import COMPONENTS, revisions
 from session_settings import REQUIRED, SessionSettings, run_cli
 from transaction import Installation, PAYLOAD_CURRENT, inventory, write_json
 
@@ -72,6 +72,17 @@ def local_make_install(base, root, stage):
                {"tam_alot_revision": commits["tam-alot"]})
     commits["tam-bud"] = commit(base / "tam-bud")
     (checkout / "components.lock").write_text("".join(f"{name} {rev}\n" for name, rev in commits.items()))
+    commits["tamlinux"] = commit(checkout)
+    twig_pin = commits["tam-twig"]
+    legacy = (checkout / "components.lock").read_text().replace("tam-twig ", "tam-dock ")
+    (checkout / "components.lock").write_text(legacy)
+    prior = commit(checkout)
+    assert revisions(base, checkout, prior)["tam-dock"] == twig_pin
+    (checkout / "components.lock").write_text(legacy + f"tam-twig {twig_pin}\n")
+    duplicate = commit(checkout)
+    with unittest.TestCase().assertRaisesRegex(ValueError, "exactly one"):
+        revisions(base, checkout, duplicate)
+    (checkout / "components.lock").write_text(legacy.replace("tam-dock ", "tam-twig "))
     commits["tamlinux"] = commit(checkout)
     manifest = stage / "manifest.json"
     write_json(manifest, {"version": stage.name, "components": commits, "files": inventory(stage / "payload")})

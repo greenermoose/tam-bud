@@ -1,0 +1,28 @@
+W13 TAM-TWIG SOURCE CHECKOUT
+
+Date: 2026-12-02
+AI harness: Codex 0.173.0
+AI model: gpt-6.2-sol
+
+GUIDANCE
+
+  Fred: "Implement the plan."
+  Fred: "We do not need to keep symlinks or redirects. Make sure
+  everything just uses the new name, tam-twig."
+
+DONE
+
+  - Grow resolves new tam-twig pins from the tam-twig checkout and reads
+    historical tam-dock pin keys against that same checkout. It rejects
+    locks declaring both names and preserves exact historical receipts.
+  - The grow session tests and repository check passed.
+
+FAILED
+
+  - The direct test invocation needed the grow directory on PYTHONPATH.
+
+HANDOFF
+
+  The new checkout name is ready for a future candidate lock. The
+  native clipboard, session and compositor cutover still need to be
+  verified together before the current prerequisite set changes.

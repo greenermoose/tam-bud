@@ -19,7 +19,7 @@ COMPONENTS = (
     "libtam", "tam-bud", "tam-alot", "tam-stem",
     "tam-edit", "tam-grid", "tam-last", "tam-clam", "tam-pane",
     "tam-view", "tam-knox", "tam-hide", "tam-keys", "tam-atom",
-    "tam-clif", "tam-dock", "tam-dump", "tam-file", "tam-ring", "tam-math",
+    "tam-clif", "tam-twig", "tam-dump", "tam-file", "tam-ring", "tam-math",
 )
 CACHE_SCHEMA = "v3"
 CACHE_KEEP = 2
@@ -96,6 +96,10 @@ def resolve_cultivar_ref(c_repo, cultivar=None, cultivar_ref="HEAD"):
     raise ValueError(f"unknown cultivar '{wanted}' in {c_repo} (available: {sample})")
 
 
+def component_checkout(repos, name):
+    return repos / ("tam-twig" if name == "tam-dock" else name)
+
+
 def revisions(repos, cultivar_repo=None, cultivar_ref="HEAD", cultivar=None):
     repos = Path(repos).resolve()
     c_repo = cultivar_repo_path(repos, cultivar_repo)
@@ -109,14 +113,19 @@ def revisions(repos, cultivar_repo=None, cultivar_ref="HEAD", cultivar=None):
         if not line or line.startswith("#"):
             continue
         name, revision = line.split()
-        if name not in COMPONENTS or name in pins or not re.fullmatch("[a-f0-9]{40}", revision):
+        if (name not in (*COMPONENTS, "tam-dock") or name in pins or
+                not re.fullmatch("[a-f0-9]{40}", revision)):
             raise ValueError(f"invalid component pin: {line}")
         pins[name] = revision
-    for name in COMPONENTS:
-        if name not in pins or not (repos / name / ".git").exists():
+    if "tam-twig" in pins and "tam-dock" in pins:
+        raise ValueError("components.lock must pin exactly one of tam-twig and tam-dock")
+    for component in COMPONENTS:
+        name = "tam-dock" if component == "tam-twig" and "tam-dock" in pins else component
+        checkout = component_checkout(repos, name)
+        if name not in pins or not (checkout / ".git").exists():
             raise ValueError(f"{name}: local clone and locked commit required in {repos}")
         try:
-            git(repos / name, "cat-file", "-e", f"{pins[name]}^{{commit}}")
+            git(checkout, "cat-file", "-e", f"{pins[name]}^{{commit}}")
         except subprocess.CalledProcessError as error:
             raise ValueError(f"{name}: fetch locked commit {pins[name]} into the local clone") from error
     bud_manifest = json.loads(git(repos / "tam-bud", "show",
@@ -370,6 +379,7 @@ def build(repos, work, cultivar_repo=None, cultivar_ref="HEAD", cultivar=None):
                  f"TAM_ALOT_SRC={alot}", f"CULTIVAR_ROOT={private}",
                  f"DATADIR={private}/share/doc/knowledge", f"DOCDIR={private}/share/doc")
 
+    twig = "tam-twig" if "tam-twig" in pins else "tam-dock"
     sibling_specs = (
         ("tam-bud", install_tam_bud),
         ("tam-edit", install_tam_edit),
@@ -398,7 +408,7 @@ def build(repos, work, cultivar_repo=None, cultivar_ref="HEAD", cultivar=None):
             f"ATOM_PREFIX={atom_tree / PAYLOAD_CURRENT}",
         )),
         ("tam-clif", install_command),
-        ("tam-dock", lambda src, dest, env: run_make(
+        (twig, lambda src, dest, env: run_make(
             src, env, "install", f"PREFIX={private}", f"DESTDIR={dest}", link,
             f"ATOM_PREFIX={atom_tree / PAYLOAD_CURRENT}",
         )),
@@ -409,7 +419,7 @@ def build(repos, work, cultivar_repo=None, cultivar_ref="HEAD", cultivar=None):
     )
 
     for comp, runner in sibling_specs:
-        dependencies = (libtam_key, atom_key) if comp in ("tam-dock", "tam-keys", "tam-math") else (libtam_key,)
+        dependencies = (libtam_key, atom_key) if comp in (twig, "tam-keys", "tam-math") else (libtam_key,)
         if comp == "tam-bud":
             dependencies += (pins["tam-alot"],)
         comp_key = cache_key(CACHE_SCHEMA, comp, pins[comp], *dependencies, arch, PAYLOAD_CURRENT)
@@ -418,7 +428,7 @@ def build(repos, work, cultivar_repo=None, cultivar_ref="HEAD", cultivar=None):
             src_dir = tmp_dir / "src"
             dest = tmp_dir / "dest"
             dest.mkdir()
-            snapshot(repos / _comp, pins[_comp], src_dir)
+            snapshot(component_checkout(repos, _comp), pins[_comp], src_dir)
             _runner(src_dir, dest, make_env(tmp_dir, library))
             return dest
 
