@@ -249,11 +249,11 @@ check-clean-tree:
 	@[ -n "$(DESTDIR)" ] && exit 0; \
 	top=$$(git -C $(CURDIR) rev-parse --show-toplevel 2>/dev/null) || exit 0; \
 	[ "$$top" -ef "$(CURDIR)" ] || exit 0; \
-	dirty=$$(git -C $(CURDIR) status --porcelain -- $(INSTALL_SOURCES)); \
+	dirty=$$(git -C $(CURDIR) status --porcelain -- $(INSTALL_SOURCES) ':!knowledge/.build_id'); \
 	[ -z "$$dirty" ] && exit 0; \
 	printf '%s\n' 'tam: refusing to install from a dirty tree:' >&2; \
 	printf '%s\n' "$$dirty" | sed 's/^/  /' >&2; \
-	if [ -z "$$(git -C $(CURDIR) status --porcelain -- $(INSTALL_SOURCES) ':!knowledge/index.*' ':!knowledge/coverage.json' ':!knowledge/component-coverage.json')" ]; then \
+	if [ -z "$$(git -C $(CURDIR) status --porcelain -- $(INSTALL_SOURCES) ':!knowledge/index.*' ':!knowledge/coverage.json' ':!knowledge/component-coverage.json' ':!knowledge/.build_id')" ]; then \
 		printf '%s\n' 'Only the regenerated corpus index changed; commit it, then install again:' \
 			"  git commit -m 'Refresh corpus index revisions after $$(git -C $(CURDIR) rev-parse --short HEAD)' -- $(INDEX_FILES)" >&2; \
 	else \

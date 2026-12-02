@@ -123,5 +123,12 @@ class ParseArgsTest(unittest.TestCase):
         self.assertIsNone(parsed.summary)
 
 
+class CommitRepoGuardTest(unittest.TestCase):
+    def test_empty_paths_refuses_instead_of_empty_git_commit(self):
+        import dev as dev_mod
+        with self.assertRaises(dev_mod.DevError):
+            update_mod.commit_repo(Path("/nonexistent"), [], set(), "Update nothing")
+
+
 if __name__ == "__main__":
     unittest.main()

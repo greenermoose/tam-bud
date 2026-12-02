@@ -218,6 +218,9 @@ def step_build_and_test(bud_root, alot_root, has_command, bud_changes):
 
 
 def commit_repo(root, rel_paths, untracked, subject):
+    if not rel_paths:
+        raise dev.DevError("nothing to commit: no paths supplied; "
+                           "caller must skip repos without changes.")
     to_add = [p for p in rel_paths if p in untracked]
     if to_add:
         dev.run_git(root, "add", "--", *to_add)
@@ -290,8 +293,17 @@ def main(argv=None, root=None, alot=None):
     claim_state = {"owner": "fred", "session": f"make-update-{ts}", "active": False}
     committed = []
 
+    def release_all(note):
+        # tam-work finish is checkout-scoped and update.py claims in both
+        # checkouts; releasing only bud_root leaks the alot claim, which then
+        # blocks the retry by excluding VERSION/ROADMAP.md as foreign-claimed.
+        dev.release_claim(bud_root, claim_state, note=note)
+        if alot_root is not None:
+            claim_state["active"] = True
+            dev.release_claim(alot_root, claim_state, note=note)
+
     def handle_signal(signum, _frame):
-        dev.release_claim(bud_root, claim_state, note=f"make update interrupted (signal {signum})")
+        release_all(f"make update interrupted (signal {signum})")
         print(f"\nInterrupted by signal {signum}.", file=sys.stderr)
         sys.exit(128 + signum)
 
@@ -388,10 +400,13 @@ def main(argv=None, root=None, alot=None):
         step_build_and_test(bud_root, alot_root, has_command, bud)
 
         print("== 5. Commit ==")
-        dev.step_claim(bud_root, bud["paths"], claim_state, print_heading=False)
-        bud_subject = dev.build_default_subject(summary, bud_corpus_ver, bud_cmd_ver)
-        bud_sha = commit_repo(bud_root, bud["paths"], bud["untracked"], bud_subject)
-        committed.append((f"{BUD_REPO}@{bud_sha}", bud_subject))
+        bud_sha = None
+        alot_sha = None
+        if bud["paths"]:
+            dev.step_claim(bud_root, bud["paths"], claim_state, print_heading=False)
+            bud_subject = dev.build_default_subject(summary, bud_corpus_ver, bud_cmd_ver)
+            bud_sha = commit_repo(bud_root, bud["paths"], bud["untracked"], bud_subject)
+            committed.append((f"{BUD_REPO}@{bud_sha}", bud_subject))
         if alot_root is not None and alot_changes["paths"]:
             dev.step_claim(alot_root, alot_changes["paths"], claim_state, print_heading=False)
             alot_subject = f"{summary}; corpus {alot_ver}" if alot_ver else summary
@@ -399,7 +414,7 @@ def main(argv=None, root=None, alot=None):
                                    alot_changes["untracked"], alot_subject)
             committed.append((f"{ALOT_REPO}@{alot_sha}", alot_subject))
 
-        dev.step_index_followup(bud_root, bud_sha, claim_state, committed)
+        dev.step_index_followup(bud_root, bud_sha or alot_sha, claim_state, committed)
 
         prefix = step_install(bud_root, alot_root, parsed.prefix, has_command,
                               corpus_only=not has_command)
@@ -430,7 +445,7 @@ def main(argv=None, root=None, alot=None):
         print(f"Error: {err}", file=sys.stderr)
         return 1
     finally:
-        dev.release_claim(bud_root, claim_state, note="make update cleanup")
+        release_all("make update cleanup")
         signal.signal(signal.SIGINT, old_sigint)
         signal.signal(signal.SIGTERM, old_sigterm)
 
