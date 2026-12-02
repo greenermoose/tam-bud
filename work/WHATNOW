@@ -3,6 +3,7 @@ WHATNOW
 STATE
 
   Stage only the native desktop. See W9-native-grow-layout.
+  `make update` lands corpus edits in one command (W10).
 
 NEXT
 

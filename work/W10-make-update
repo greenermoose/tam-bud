@@ -1,0 +1,48 @@
+W10 MAKE UPDATE
+
+Date: 2026-12-02
+AI harness: Muse Code 1.4.25
+AI model: Muse Spark (Meta)
+Transcript: Retained privately by the author.
+
+GUIDANCE
+
+  Fred: "How do you make an update to the tam knowledge corpus? I
+  edited a file in tam-lot/knowledge/. Now what? I used to be able
+  to do make dev."
+  Fred: "This is too much work. Update the make file so all I have
+  to do is edit a file under the knowledge/ folder hierarchy, and
+  then run a single make command in tam-alot or tam-bud. The make
+  command should take it from there and do everything necessary to
+  get that change in the knowledge corpus."
+  Fred (answers): full loop, both repos, auto patch.
+
+DONE
+
+  - New `make update` in tam-bud (Makefile target plus
+    tools/update.py): preflight, collect, auto patch bump (MINOR=1
+    for minor), full-Guide build and checks, per-repo commits,
+    install to PREFIX, push of dev unless NO_PUSH=1. DRY_RUN=1
+    previews. `make dev` is unchanged.
+  - New tam-alot/Makefile with `make update` delegating to the
+    sibling tam-bud, forwarding MINOR/SUMMARY/PREFIX/NO_PUSH/
+    DRY_RUN/TAM_ALOT_SRC.
+  - Volume 1 bumps tam-alot VERSION plus its ROADMAP places;
+    Volume 0 reuses the dev.py version edits.
+  - Checked against: tests/test_update.py (11 tests, new), the
+    test_dev and test_check_repo suites (38 tests),
+    tools/check-repo.py, and `make update DRY_RUN=1` from both
+    checkouts (proposes Volume 1 0.147.2 -> 0.147.3, changes
+    nothing).
+
+FAILED
+
+  Nothing.
+
+HANDOFF
+
+  - Fred's d-bus.html edit in tam-alot is still uncommitted; one
+    `make update` from either checkout will version, test,
+    commit and install it.
+  - WHATNOW tracks the pending grow verification and Test
+    binding; untouched by this change.

@@ -89,12 +89,18 @@ CORPUS_CACHE ?= 1
 export CORPUS_CACHE TAM_READER SKIP_COVERAGE_CHECK
 SESSION = $(if $(wildcard $(CURDIR)/tools/timer.py),python3 $(CURDIR)/tools/timer.py session,)
 
-.PHONY: all command corpus corpus-check corpus-identity dev preview bench-corpus check-repo check-clean-tree test test-command corpus-and-test check sanitize install install-archwiki install-corpus uninstall clean libtam-check FORCE _test _test-command _command-checks _corpus-and-test _check corpus-tool-tests
+.PHONY: all command corpus corpus-check corpus-identity dev update preview bench-corpus check-repo check-clean-tree test test-command corpus-and-test check sanitize install install-archwiki install-corpus uninstall clean libtam-check FORCE _test _test-command _command-checks _corpus-and-test _check corpus-tool-tests
 
 # Whole project (default): the command and the corpus index.
 all: command corpus
 
 dev: ; @python3 tools/dev.py $(if $(DRY_RUN),--dry-run)
+
+# Non-interactive single-command corpus update: edit knowledge/ in tam-bud
+# and/or the sibling tam-alot, then run `make update`. See tools/update.py.
+# MINOR=1 takes the minor bump, SUMMARY= overrides the commit subject,
+# NO_PUSH=1 skips the dev push, DRY_RUN=1 previews without changing anything.
+update: ; @python3 tools/update.py $(if $(MINOR),--minor) $(if $(SUMMARY),--summary "$(SUMMARY)") --prefix "$(PREFIX)" $(if $(NO_PUSH),--no-push) $(if $(DRY_RUN),--dry-run) $(if $(TAM_ALOT_SRC),--alot "$(TAM_ALOT_SRC)")
 
 preview: command corpus
 	@TAM_KNOWLEDGE_DIR="$(abspath $(BUILD)/guide)" "$(TAM)" show $(PAGE)
