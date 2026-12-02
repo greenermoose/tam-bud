@@ -275,7 +275,7 @@ def build(repos, work, cultivar_repo=None, cultivar_ref="HEAD", cultivar=None):
         src_dir = tmp_dir / "src"
         dest_root = tmp_dir / "dest"
         snapshot(repos / "libtam", pins["libtam"], src_dir)
-        run_make(src_dir, make_env(tmp_dir), "install", "install-display", "install-session",
+        run_make(src_dir, make_env(tmp_dir), "install", "install-dbus", "install-display", "install-session",
                  f"PREFIX={target}", f"DESTDIR={dest_root}")
         return dest_root / str(target).lstrip("/")
 

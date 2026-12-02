@@ -18,6 +18,8 @@ DONE
     knowledge corpus installs under /usr/share/doc/tamlinux/knowledge
     (right beside tldr/ via the /usr/share/doc/tamlinux symlink) where
     tam_find_knowledge_root() already looks for it.
+  - Updated grow/build.py build_libtam to also run install-dbus so
+    libtam-dbus.a and tam_dbus.h are staged for tam-dock 0.4.4.
   - Bumped VERSION and src/version.h to 0.76.3.
   - Verified all 39 grow unit tests pass.
 
