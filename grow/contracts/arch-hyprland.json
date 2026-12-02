@@ -1,0 +1,790 @@
+{
+  "schema": 1,
+  "target": "arch-hyprland",
+  "architecture": "x86_64-linux",
+  "stage": "Develop; clean installation not yet proven",
+  "independenceGate": {
+    "requiredChecks": [
+      "I01",
+      "I02",
+      "I03",
+      "I04",
+      "I05",
+      "I06",
+      "I07",
+      "I08",
+      "I09"
+    ],
+    "identity": "artifact tuple SHA-256",
+    "passRule": "Every required ID passes with runner identity and evidence digests for the same artifact tuple; missing, blocked or stale evidence fails closed",
+    "implementation": "Implemented tuple-bound evidence aggregation and partial compiled/QML I03 collector; complete runtime/network/migration/native/physical proof pending",
+    "checks": {
+      "I01": {
+        "requiredCases": [
+          "artifact-identity",
+          "provider-origins"
+        ]
+      },
+      "I02": {
+        "requiredCases": [
+          "clean-native-packages",
+          "repositories-keyrings",
+          "system-owners"
+        ]
+      },
+      "I03": {
+        "requiredCases": [
+          "text-payload",
+          "compiled-payload",
+          "resolved-qml",
+          "helper-closure",
+          "assets-generated-config"
+        ]
+      },
+      "I04": {
+        "requiredCases": [
+          "fresh-login-environment",
+          "loaded-modules-fonts-assets",
+          "units-command-resolution",
+          "browser-notification-endpoints"
+        ]
+      },
+      "I05": {
+        "requiredCases": [
+          "offline-install",
+          "attempted-egress"
+        ]
+      },
+      "I06": {
+        "requiredCases": [
+          "fresh-defaults",
+          "in-place-conversion",
+          "conflict-interruption-retry",
+          "rollback-new-writes"
+        ]
+      },
+      "I07": {
+        "requiredCases": [
+          "startup-login",
+          "menu-launches",
+          "eight-plugins",
+          "notifications-reminders",
+          "editor-browser",
+          "theme-background-fonts",
+          "capture-recording-ocr-qr",
+          "panels-authorization-portals"
+        ]
+      },
+      "I08": {
+        "requiredCases": [
+          "native-update-boot",
+          "fallback-recovery",
+          "sleep-resume",
+          "removal-transaction"
+        ]
+      },
+      "I09": {
+        "requiredCases": [
+          "old-new-recovery-artifacts",
+          "reference-test-install",
+          "reference-rollback-new-writes"
+        ]
+      }
+    }
+  },
+  "outputs": [
+    "shell",
+    "plugins",
+    "commands",
+    "tools",
+    "tam"
+  ],
+  "requiredFiles": {
+    "shell": [
+      "share/tamlinux/shell/shell.qml",
+      "share/tamlinux/shell/host/session_start.py",
+      "share/tamlinux/menu/default.jsonc",
+      "share/tamlinux/version",
+      "share/tamlinux/source-revision"
+    ],
+    "commands": [
+      "share/tamlinux/audio/LICENSE",
+      "share/tamlinux/audio/speaker-tuning.service",
+      "share/tamlinux/audio/filter-chain-host.conf",
+      "share/tamlinux/audio/tunings/dell-xps-2026/tuning.conf",
+      "share/tamlinux/audio/tunings/dell-xps-2026/filter-chain.conf",
+      "share/tamlinux/lock/hyprlock.conf",
+      "share/tamlinux/lock/LICENSE"
+    ],
+    "plugins": [
+      "share/tamlinux/plugins/fred.agents/manifest.json",
+      "share/tamlinux/plugins/fred.clock/manifest.json",
+      "share/tamlinux/plugins/fred.keyboard/manifest.json",
+      "share/tamlinux/plugins/fred.monitor/manifest.json",
+      "share/tamlinux/plugins/fred.sysinfo/manifest.json",
+      "share/tamlinux/plugins/fred.tides/manifest.json",
+      "share/tamlinux/plugins/fred.weather/manifest.json",
+      "share/tamlinux/plugins/fred.workspaces/manifest.json"
+    ]
+  },
+  "requiredExecutables": {
+    "shell": [
+      "bin/tam-menu"
+    ],
+    "commands": [
+      "bin/tam-agent",
+      "bin/tam-cmd-present",
+      "bin/tam-cmd-terminal-cwd",
+      "bin/tam-default-editor",
+      "bin/tam-default-terminal",
+      "bin/tam-deploy",
+      "bin/tam-launch-config-editor",
+      "bin/tam-launch-editor",
+      "bin/tam-launch-floating-terminal-with-presentation",
+      "bin/tam-launch-terminal",
+      "bin/tam-launch-nautilus",
+      "bin/tam-launch-nautilus-cwd",
+      "bin/tam-launch-tui",
+      "bin/tam-menu-select",
+      "bin/tam-menu-timezone",
+      "bin/tam-notification-send",
+      "bin/tam-plugin",
+      "bin/tam-qmlcache-purge",
+      "bin/tam-restart-shell",
+      "bin/tam-shell",
+      "bin/tam-show-done",
+      "bin/tam-show-logo",
+      "bin/tam-theme-payload",
+      "bin/tam-work",
+      "bin/tam-audio-input-set-default",
+      "bin/tam-audio-output-set-default",
+      "bin/tam-audio-output-sink",
+      "bin/tam-audio-sink-availability",
+      "bin/tam-audio-tuning",
+      "bin/tam-hw-match",
+      "bin/tam-restart-audio",
+      "bin/tam-osd",
+      "bin/tam-audio-output-volume",
+      "bin/tam-audio-output-switch",
+      "bin/tam-settings-preserve",
+      "bin/tam-network-status",
+      "bin/tam-network-band",
+      "bin/tam-network-password",
+      "bin/tam-network-qr",
+      "bin/tam-network-speedtest",
+      "bin/tam-dns",
+      "bin/tam-restart-wifi",
+      "bin/tam-bluetooth-power",
+      "bin/tam-bluetooth-device",
+      "bin/tam-restart-bluetooth",
+      "bin/tam-powerprofiles-list",
+      "bin/tam-powerprofiles-set",
+      "bin/tam-battery-status",
+      "bin/tam-system-stats",
+      "bin/tam-toggle-idle",
+      "bin/tam-toggle-nightlight",
+      "bin/tam-restart-hyprsunset",
+      "bin/tam-display-text-size",
+      "bin/tam-weather-location",
+      "bin/tam-brightness-display",
+      "bin/tam-brightness-display-ddc",
+      "bin/tam-brightness-display-apple",
+      "bin/tam-brightness-keyboard",
+      "bin/tam-brightness-keyboard-mute",
+      "bin/tam-hw-display",
+      "bin/tam-hyprland-monitor-focused",
+      "bin/tam-hyprland-monitor-focused-apple",
+      "bin/tam-hyprland-monitor-laptop",
+      "bin/tam-hyprland-monitor-external-active",
+      "bin/tam-hyprland-monitor-clamshell",
+      "bin/tam-hyprland-monitor-internal",
+      "bin/tam-hyprland-monitor-internal-mirror",
+      "bin/tam-hyprland-toggle",
+      "bin/tam-hyprland-toggle-enabled",
+      "bin/tam-hyprland-toggle-disabled",
+      "bin/tam-hw-clamshell",
+      "bin/tam-hw-laptop-closed",
+      "bin/tam-hw-external-monitors",
+      "bin/tam-system-lock",
+      "bin/tam-system-sleep-lock",
+      "bin/tam-system-wake",
+      "bin/tam-suspend-unless-stay-awake",
+      "bin/tam-toggle",
+      "bin/tam-toggle-enabled"
+    ],
+    "tools": [
+      "bin/tam-file-select"
+    ],
+    "tam": [
+      "bin/tam",
+      "bin/tam-man"
+    ]
+  },
+  "nativeDefaultActions": [
+    "After approved package installation, inspect tam-native-defaults plan then apply with a fresh root-private checkpoint label.",
+    "Provision clean host with avahi-daemon and systemd-oomd enabled; preserve existing service states on in-place conversion.",
+    "Reload resolved and CUPS only after inspecting converted pairs; Docker starts separately when requested.",
+    "Apply no boot or old-package removal actions during Desktop Test."
+  ],
+  "native": [
+    {
+      "package": "chromium",
+      "binaries": [
+        "chromium"
+      ],
+      "purpose": "Fresh HTTP/HTTPS MIME handlers chromium.desktop; a user selection still wins"
+    },
+    {
+      "package": "evince",
+      "binaries": [
+        "evince"
+      ],
+      "purpose": "Fresh PDF MIME handler org.gnome.Evince.desktop"
+    },
+    {
+      "package": "nautilus",
+      "binaries": [
+        "nautilus"
+      ],
+      "purpose": "Fresh directory MIME handler org.gnome.Nautilus.desktop"
+    },
+    {
+      "package": "mpv",
+      "binaries": [
+        "mpv"
+      ],
+      "purpose": "Fresh video MIME handler mpv.desktop"
+    },
+    {
+      "package": "imv",
+      "binaries": [
+        "imv"
+      ],
+      "purpose": "Fresh image MIME handler imv.desktop"
+    },
+    {
+      "package": "zram-generator",
+      "binaries": [],
+      "purpose": "ZRAM vendor configuration"
+    },
+    {
+      "package": "ttf-liberation",
+      "binaries": [],
+      "purpose": "System sans/serif rules"
+    },
+    {
+      "package": "noto-fonts",
+      "binaries": [],
+      "purpose": "Arabic and Urdu fallback"
+    },
+    {
+      "package": "noto-fonts-emoji",
+      "binaries": [],
+      "purpose": "Emoji fallback"
+    },
+    {
+      "package": "fcitx5",
+      "binaries": [
+        "fcitx5"
+      ],
+      "purpose": "D145 input method"
+    },
+    {
+      "package": "bluez-tools",
+      "binaries": [
+        "bt-agent"
+      ],
+      "purpose": "D145 pairing agent"
+    },
+    {
+      "package": "nss-mdns",
+      "binaries": [],
+      "purpose": "NSS mdns_minimal provider"
+    },
+    {
+      "package": "avahi",
+      "binaries": [],
+      "purpose": "Enabled native mDNS responder"
+    },
+    {
+      "package": "cups",
+      "binaries": [],
+      "purpose": "Native CUPS hardening and print service"
+    },
+    {
+      "package": "tamlinux-native",
+      "binaries": [
+        "tam-theme-set-browser-policy",
+        "tam-session",
+        "tam-native-defaults"
+      ],
+      "purpose": "Fixed root browser-policy adapter with later-write recovery and native session registration; actual browser/interactive authentication remain pending"
+    },
+    {
+      "package": "pacman-contrib",
+      "binaries": [
+        "checkupdates"
+      ],
+      "optional": true,
+      "purpose": "Independent update preview; full native update belongs to Cutover Test"
+    },
+    {
+      "package": "sudo",
+      "binaries": [
+        "sudo"
+      ],
+      "optional": true,
+      "purpose": "Interactive native maintenance menu authentication; background agent host work uses pkexec"
+    },
+    {
+      "package": "snapper",
+      "binaries": [
+        "snapper"
+      ],
+      "optional": true,
+      "purpose": "Prepared root recovery snapshot before full native updates at cutover"
+    },
+    {
+      "package": "fwupd",
+      "binaries": [
+        "fwupdmgr"
+      ],
+      "optional": true,
+      "purpose": "Independent firmware provider; separate boot recovery handoff before application"
+    },
+    {
+      "package": "pacman",
+      "binaries": [
+        "pacman"
+      ],
+      "purpose": "Native package transaction and dependency ownership"
+    },
+    {
+      "package": "polkit",
+      "binaries": [
+        "pkexec"
+      ],
+      "purpose": "Native immutable DNS helper authorization and explicit stuck USB audio recovery; optional Apple HID brightness through fixed /usr/lib/tamlinux/asdcontrol"
+    },
+    {
+      "package": "pipewire",
+      "binaries": [
+        "pipewire"
+      ],
+      "purpose": "Independent native daemon, SPA/modules and optional speaker tuning client; /usr/bin/pipewire in owned user unit"
+    },
+    {
+      "package": "usbutils",
+      "binaries": [
+        "usbreset"
+      ],
+      "purpose": "Optional explicit stuck USB audio recovery through pkexec; no reset during package checks"
+    },
+    {
+      "package": "lsp-plugins-lv2",
+      "binaries": [],
+      "purpose": "Native /usr/lib/lv2/lsp-plugins.lv2/limiter_stereo.ttl and plugin for optional speaker tuning; checked before writes"
+    },
+    {
+      "package": "bash",
+      "binaries": [
+        "bash",
+        "sh"
+      ],
+      "purpose": "Desktop process launch and shell helpers"
+    },
+    {
+      "package": "python",
+      "binaries": [
+        "python3"
+      ],
+      "purpose": "Session launcher and plugin probes"
+    },
+    {
+      "package": "coreutils",
+      "binaries": [
+        "env",
+        "install",
+        "ls",
+        "mkdir",
+        "readlink",
+        "rm",
+        "timeout",
+        "cp",
+        "mktemp",
+        "stat",
+        "tee",
+        "touch",
+        "tr",
+        "dirname",
+        "id",
+        "mv"
+      ],
+      "purpose": "Absolute host actions and state files"
+    },
+    {
+      "package": "util-linux",
+      "binaries": [
+        "setpriv",
+        "setsid"
+      ],
+      "purpose": "Process lifetime and terminal launch"
+    },
+    {
+      "package": "systemd",
+      "binaries": [
+        "busctl",
+        "systemctl",
+        "timedatectl",
+        "systemd-inhibit"
+      ],
+      "purpose": "User units, login/sleep and notification bus"
+    },
+    {
+      "package": "hyprland",
+      "binaries": [
+        "Hyprland",
+        "hyprctl"
+      ],
+      "purpose": "Wayland session and Hyprland IPC; selected build must support the product's Lua dispatches"
+    },
+    {
+      "package": "hypridle",
+      "binaries": [
+        "hypridle"
+      ],
+      "purpose": "Retained idle/sleep behavior; enablement follows the selected policy"
+    },
+    {
+      "package": "hyprlock",
+      "binaries": [
+        "hyprlock"
+      ],
+      "purpose": "Retained locker with host-owned PAM and packaged configuration"
+    },
+    {
+      "package": "hyprsunset",
+      "binaries": [
+        "hyprsunset"
+      ],
+      "purpose": "Retained night-light controls"
+    },
+    {
+      "package": "quickshell",
+      "binaries": [
+        "quickshell"
+      ],
+      "purpose": "Qt/Wayland shell and Quickshell QML modules"
+    },
+    {
+      "package": "uwsm",
+      "binaries": [
+        "uwsm",
+        "uwsm-app"
+      ],
+      "purpose": "Graphical session environment and application launch"
+    },
+    {
+      "package": "xdg-terminal-exec",
+      "binaries": [
+        "xdg-terminal-exec"
+      ],
+      "purpose": "Selected terminal desktop entry"
+    },
+    {
+      "package": "foot",
+      "binaries": [
+        "foot"
+      ],
+      "purpose": "Guaranteed terminal for fresh graphical sessions; personal terminal selections remain supported"
+    },
+    {
+      "package": "xdg-utils",
+      "binaries": [
+        "xdg-open"
+      ],
+      "purpose": "Open URLs and files"
+    },
+    {
+      "package": "wl-clipboard",
+      "binaries": [
+        "wl-copy",
+        "wl-paste"
+      ],
+      "purpose": "Clipboard and calendar copying"
+    },
+    {
+      "package": "inotify-tools",
+      "binaries": [
+        "inotifywait"
+      ],
+      "purpose": "Watch the owned background selection"
+    },
+    {
+      "package": "procps-ng",
+      "binaries": [
+        "pgrep",
+        "pkill"
+      ],
+      "purpose": "Clipboard/recording process control"
+    },
+    {
+      "package": "libnotify",
+      "binaries": [
+        "notify-send"
+      ],
+      "purpose": "Plugin notifications"
+    },
+    {
+      "package": "pciutils",
+      "binaries": [
+        "lspci"
+      ],
+      "purpose": "Hardware information probe"
+    },
+    {
+      "package": "power-profiles-daemon",
+      "binaries": [
+        "powerprofilesctl"
+      ],
+      "optional": true,
+      "purpose": "Power profile controls; unavailable service must degrade explicitly"
+    },
+    {
+      "package": "networkmanager",
+      "binaries": [
+        "nmcli"
+      ],
+      "purpose": "Native DNS root executor and NetworkManager D-Bus daemon, profiles and policy"
+    },
+    {
+      "package": "gawk",
+      "binaries": [
+        "awk"
+      ],
+      "purpose": "Native fixed-PATH DNS root executor"
+    },
+    {
+      "package": "grep",
+      "binaries": [
+        "grep"
+      ],
+      "purpose": "Native package/repository update preflight"
+    },
+    {
+      "package": "findutils",
+      "binaries": [
+        "xargs"
+      ],
+      "purpose": "Native fixed-PATH custom DNS normalization"
+    },
+    {
+      "package": "bluez",
+      "binaries": [],
+      "purpose": "Bluetooth daemon/pairing state; wrapped bluez client does not enable service"
+    },
+    {
+      "package": "upower",
+      "binaries": [],
+      "purpose": "Native battery/power-source D-Bus telemetry"
+    },
+    {
+      "package": "dconf",
+      "binaries": [],
+      "purpose": "User GTK settings D-Bus backend; wrapped glib/dconf clients and schemas supplied by commands"
+    },
+    {
+      "package": "tamlinux-native",
+      "binaries": [],
+      "executablePaths": [
+        "/usr/lib/tamlinux/asdcontrol"
+      ],
+      "optional": true,
+      "purpose": "Owned native Apple HID provider and uncached Polkit action; VM package ownership verified, physical device proof pending"
+    },
+    {
+      "package": "brightnessctl/udev",
+      "binaries": [],
+      "purpose": "Native backlight/LED ACLs, permissions and save/restore state; wrapped client alone grants no access"
+    },
+    {
+      "package": "ddcutil/i2c-dev",
+      "binaries": [],
+      "purpose": "Native kernel I2C nodes and permissions; wrapped DDC client alone grants no access"
+    },
+    {
+      "package": "gpu-screen-recorder",
+      "binaries": [
+        "gpu-screen-recorder",
+        "gsr-kms-server"
+      ],
+      "purpose": "Signed independent native recorder and matching KMS helper; native capability/driver/portal and physical recording proof required"
+    }
+  ],
+  "facilities": [
+    {
+      "id": "session",
+      "providers": [
+        "dbus",
+        "systemd",
+        "uwsm"
+      ],
+      "proof": "Fresh graphical login imports WAYLAND_DISPLAY and Hyprland IPC identity into the user manager and starts graphical-session.target"
+    },
+    {
+      "id": "graphics",
+      "providers": [
+        "mesa",
+        "quickshell",
+        "hyprland"
+      ],
+      "proof": "Native Qt/Wayland/DRM stack loads all eight plugins; matching Quickshell modules and driver bridge"
+    },
+    {
+      "id": "audio",
+      "providers": [
+        "pipewire",
+        "wireplumber"
+      ],
+      "proof": "Audio panel, mute/volume/media keys and desktop recording audio"
+    },
+    {
+      "id": "network",
+      "providers": [
+        "networkmanager"
+      ],
+      "proof": "NetworkManager D-Bus access, Wi-Fi panel and QR workflow"
+    },
+    {
+      "id": "bluetooth",
+      "providers": [
+        "bluez"
+      ],
+      "proof": "Enabled Bluetooth service and panel behavior on capable hardware"
+    },
+    {
+      "id": "authorization",
+      "providers": [
+        "polkit",
+        "pam"
+      ],
+      "proof": "Shell authorization agent and locker authenticate through host-owned policy/PAM"
+    },
+    {
+      "id": "portals",
+      "providers": [
+        "xdg-desktop-portal",
+        "xdg-desktop-portal-hyprland",
+        "xdg-desktop-portal-gtk"
+      ],
+      "proof": "File selection, screen sharing and application access in the new session"
+    },
+    {
+      "id": "credentials",
+      "providers": [
+        "host Secret Service/keyring"
+      ],
+      "proof": "Selected application and portal credentials survive login and remain outside public defaults"
+    },
+    {
+      "id": "capture",
+      "providers": [
+        "pending declared capture/recording/OCR/QR dependencies"
+      ],
+      "proof": "Preserved capture workflows from packaged helper chains; exact independent tools/providers selected with their implementations"
+    },
+    {
+      "id": "applications",
+      "providers": [
+        "foot",
+        "consumer selections"
+      ],
+      "proof": "Fresh terminal desktop entry resolves to its installed executable; selected editor and browser entries resolve without workstation overrides"
+    },
+    {
+      "id": "boot-recovery",
+      "providers": [
+        "Arch host",
+        "pending Tamlinux native integration"
+      ],
+      "proof": "Host-specific IDs, boot/initramfs update, fallback/recovery and sleep/resume after every changed root integration"
+    },
+    {
+      "id": "settings-recovery",
+      "providers": [
+        "Tamlinux snapshots",
+        "native NetworkManager/systemd-resolved",
+        "dconf"
+      ],
+      "proof": "Preserve paired DNS files/profile fields and user text-size/state before mutations; restoration must preserve new writes, service and privilege proof pending"
+    },
+    {
+      "id": "display-power",
+      "providers": [
+        "Hyprland",
+        "hyprlock/PAM",
+        "hypridle/logind",
+        "kernel backlight/LED/I2C/HID",
+        "Polkit/asdcontrol"
+      ],
+      "proof": "Brightness and native authorization, actual lock acquisition/authentication, inhibitor timing, display wake, clamshell layouts, shared Stay Awake and suspend/hibernate resume on capable hardware; no idle service enabled by command packaging"
+    }
+  ],
+  "pending": [
+    {
+      "id": "independence-gate",
+      "owner": "delivery",
+      "proof": "Aggregation implemented; collect and pass all nine tuple-bound checks. Partial compiled/QML and static inventory do not replace effective runtime, network, migration, native or physical proof"
+    },
+    {
+      "id": "menu-command-closure",
+      "owner": "product",
+      "proof": "All retained actions, conditions and provider-generated calls resolve from declared packages, including transitive helpers"
+    },
+    {
+      "id": "theme-assets-fonts",
+      "owner": "product",
+      "proof": "Owned default theme/background, icon and text fonts render today's desktop without inherited assets or pre-existing XDG state"
+    },
+    {
+      "id": "hyprland-session-defaults",
+      "owner": "product/native host",
+      "proof": "Packaged fresh-host compositor/session/keybinding defaults; consumer contributes only selections and machine values"
+    },
+    {
+      "id": "browser-native-hosts",
+      "owner": "product/native host",
+      "proof": "Renamed native registrations and helpers with actual extension permissions and copy/download tests"
+    },
+    {
+      "id": "editor-defaults",
+      "owner": "product",
+      "proof": "Independent editor integration with preserved user data"
+    },
+    {
+      "id": "settings-native-ownership",
+      "owner": "product/native host",
+      "proof": "Inspected system settings/services/hooks classified and required behavior delivered by pinned native packages"
+    },
+    {
+      "id": "independent-providers",
+      "owner": "delivery",
+      "proof": "Exact third-party sources, recipes, signatures and channels recorded; no inherited repository/server required"
+    },
+    {
+      "id": "clean-host-proof",
+      "owner": "delivery",
+      "proof": "Actual clean Arch installation, login/workflows, blocked inherited domains, update and rollback with exact artifact identities"
+    }
+  ],
+  "forbiddenPackages": [
+    "omarchy",
+    "omarchy-settings",
+    "omarchy-nvim",
+    "omarchy-keyring",
+    "linux-omarchy",
+    "linux-omarchy-headers"
+  ],
+  "deferredAbsoluteTools": [],
+  "limits": "Native package names are the host contract, not proof of independent availability or exact versions. Binary presence and lexical scans cannot establish complete runtime closure, bus/service availability, visual behavior or clean-host acceptance. Pending requirements always block candidate readiness."
+}

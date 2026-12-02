@@ -99,7 +99,7 @@ pass "--help, -h, help, --terse, and --verbose"
 # The command version is asserted here; the corpus version comes from the
 # corpus itself, so a corpus release needs no change to this file.
 corpus_version=$(cat "$knowledge/version")
-"$TAM" --version | grep -q '^tam command 0.74.1' || fail "--version missing command version"
+"$TAM" --version | grep -q '^tam command 0.75.0' || fail "--version missing command version"
 TAM_TEST_BIN="$TAM" python3 -B tests/test_bundle_identity.py || fail "bundle identity and ownership"
 python3 -B tests/test_documentation.py || fail "optional documentation and native identity"
 "$TAM" --version | grep -q "^knowledge corpus $corpus_version" || fail "--version missing corpus version"
@@ -3152,18 +3152,17 @@ if "$TAM" search cron >/dev/null 2>&1; then fail "search cron unexpectedly exite
 
 pass "search subcommand, corpus index retrieval, json output, and canonical query set"
 
-# Install command: bare overview, help, unimplemented verbs, and retirement of inspect/check under install.
+# Install and grow commands: bare overview, help, and retirement of inspect under install.
 "$TAM" install | grep -q 'Usage:' || fail "bare install missing usage"
-"$TAM" install | grep -q 'Planned component commands:' || fail "bare install missing planned commands"
+"$TAM" install | grep -q 'tam install build' || fail "bare install missing grow/install commands"
+"$TAM" grow | grep -q 'Usage: tam grow' || fail "bare grow missing usage"
 "$TAM" install --help | grep -q 'Usage:' || fail "install --help missing usage"
 "$TAM" install help | grep -q 'Usage:' || fail "install help missing usage"
 [ "$("$TAM" install help)" = "$("$TAM" install --help)" ] || fail "install help differs from install --help"
 
-# Retired subcommands under install report usage error.
+# Retired subcommand under install reports usage error.
 if "$TAM" install inspect >/dev/null 2>&1; then fail "install inspect exited 0"; fi
 "$TAM" install inspect 2>&1 | grep -q "unrecognized argument 'inspect'" || fail "install inspect missing retirement error"
-if "$TAM" install check >/dev/null 2>&1; then fail "install check exited 0"; fi
-"$TAM" install check 2>&1 | grep -q "unrecognized argument 'check'" || fail "install check missing retirement error"
 
 # Inspect subcommand: reports host facts, capabilities, profiles, and findings.
 ins_out=$("$TAM" inspect)

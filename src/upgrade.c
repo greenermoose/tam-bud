@@ -78,24 +78,93 @@ int tam_cmd_switch(int argc, char **argv)
     return run_helper("switch", argc, argv);
 }
 
-int tam_cmd_grow(int argc, char **argv)
+static int locate_grow_helper(char *helper, size_t size, int argc, char **argv)
 {
-    if (argc == 1 && (strcmp(argv[0], "--help") == 0 || strcmp(argv[0], "-h") == 0)) {
-        puts("Usage: tam grow [OPTIONS]\n"
-             "Build and install a Tamlinux scion from local or configured sources.");
+    char self[PATH_MAX + 1];
+    ssize_t n = readlink("/proc/self/exe", self, PATH_MAX);
+    if (n > 0 && n <= PATH_MAX) {
+        self[n] = '\0';
+        char *slash = strrchr(self, '/');
+        if (slash != NULL) {
+            slash[1] = '\0';
+            int w = snprintf(helper, size, "%stam-grow", self);
+            if (w > 0 && (size_t)w < size && access(helper, X_OK) == 0)
+                return 0;
+            w = snprintf(helper, size, "%s../bin/tam-grow", self);
+            if (w > 0 && (size_t)w < size && access(helper, X_OK) == 0)
+                return 0;
+        }
+    }
+    for (int i = 0; i < argc; i++) {
+        const char *repos = NULL;
+        if (strcmp(argv[i], "--repos") == 0 && i + 1 < argc) {
+            repos = argv[i + 1];
+        } else if (strncmp(argv[i], "--repos=", 8) == 0) {
+            repos = argv[i] + 8;
+        }
+        if (repos && repos[0]) {
+            int w = snprintf(helper, size, "%s/tam-bud/bin/tam-grow", repos);
+            if (w > 0 && (size_t)w < size && access(helper, X_OK) == 0)
+                return 0;
+        }
+    }
+    if (snprintf(helper, size, "/usr/lib/tamlinux/current/bin/tam-grow") < (int)size &&
+        access(helper, X_OK) == 0) {
         return 0;
     }
-    return run_helper("grow", argc, argv);
+    return -1;
+}
+
+static int run_grow_helper(const char *action, int argc, char **argv)
+{
+    char helper[PATH_MAX + 1];
+    if (locate_grow_helper(helper, sizeof(helper), argc, argv) != 0) {
+        fprintf(stderr, "tam: grow helper (tam-grow) is unavailable; run from tam-bud or pass --repos DIR\n");
+        return 1;
+    }
+    size_t extra = action != NULL ? 1 : 0;
+    char **args = calloc((size_t)argc + extra + 2, sizeof(*args));
+    if (args == NULL) {
+        fprintf(stderr, "tam: out of memory\n");
+        return 1;
+    }
+    size_t idx = 0;
+    args[idx++] = helper;
+    if (action != NULL) args[idx++] = (char *)action;
+    for (int i = 0; i < argc; i++) args[idx++] = argv[i];
+    args[idx] = NULL;
+    execv(helper, args);
+    fprintf(stderr, "tam: cannot run grow helper: %s\n", strerror(errno));
+    free(args);
+    return 1;
+}
+
+int tam_cmd_grow(int argc, char **argv)
+{
+    if (argc == 0 || (argc == 1 && (strcmp(argv[0], "--help") == 0 || strcmp(argv[0], "-h") == 0))) {
+        puts("Usage: tam grow <subcommand> [OPTIONS]\n\n"
+             "Grow, verify, roll back, or inspect a Tamlinux scion on this rootstock:\n"
+             "  tam grow check [--repos DIR] [--root DIR]     run build, runtime, and ownership preflight\n"
+             "  tam grow deps [--apply] [--root DIR]          list or install missing rootstock packages\n"
+             "  tam grow build [--repos DIR] [--work DIR]     build and stage pinned cultivar from tamlinux\n"
+             "  tam grow delivery [--repos DIR] [--work DIR]  print canonical delivery JSON for staged build\n"
+             "  tam grow apply [--repos DIR] [--root DIR]     install verified scion stage onto rootstock\n"
+             "  tam grow verify [--root DIR]                  verify installed scion as regular user\n"
+             "  tam grow rollback [--digest HASH] [--root D]  roll back to the previous cultivar digest\n"
+             "  tam grow status [--root DIR]                  show active cultivar and rollback targets");
+        return 0;
+    }
+    return run_grow_helper(NULL, argc, argv);
 }
 
 int tam_cmd_rollback(int argc, char **argv)
 {
     if (argc == 1 && (strcmp(argv[0], "--help") == 0 || strcmp(argv[0], "-h") == 0)) {
-        puts("Usage: tam rollback [OPTIONS]\n"
+        puts("Usage: tam rollback [--digest HASH] [--root DIR]\n"
              "Roll back the active Tamlinux cultivar to the previous installed version.");
         return 0;
     }
-    return run_helper("rollback", argc, argv);
+    return run_grow_helper("rollback", argc, argv);
 }
 
 static int remove_tree_recursive(const char *path)

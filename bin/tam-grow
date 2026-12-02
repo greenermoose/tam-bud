@@ -1,0 +1,11 @@
+#!/bin/sh
+set -eu
+self_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+if [ -f "$self_dir/../lib/tamlinux/grow/main.py" ]; then
+    exec /usr/bin/python3 -I -B "$self_dir/../lib/tamlinux/grow/main.py" "$@"
+elif [ -f "$self_dir/../grow/main.py" ]; then
+    exec /usr/bin/python3 -I -B "$self_dir/../grow/main.py" "$@"
+else
+    printf '%s\n' "tam-grow: grow/main.py not found beside $self_dir" >&2
+    exit 1
+fi

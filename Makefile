@@ -245,7 +245,38 @@ install-corpus:
 	@$(MAKE) --no-print-directory check-clean-tree
 	$(ASSEMBLE) --output "$(DESTDIR)$(DATADIR)"
 
-.PHONY: build check-deps install-full uninstall-full
+.PHONY: build check-deps install-full uninstall-full grow-preflight grow-deps grow-build grow-delivery grow-install grow-rollback grow-verify test-grow
+REPOS ?= ..
+GROW_WORK ?= $(BUILD)/grow
+
+grow-preflight:
+	/usr/bin/python3 -I -B grow/main.py preflight --repos "$(REPOS)" --work "$(GROW_WORK)" $(if $(SOURCE_ROOT),--root "$(SOURCE_ROOT)")
+
+grow-deps:
+	/usr/bin/python3 -I -B grow/main.py deps $(if $(APPLY),--apply) $(if $(SOURCE_ROOT),--root "$(SOURCE_ROOT)")
+
+grow-build:
+	/usr/bin/python3 -I -B grow/main.py build --repos "$(REPOS)" --work "$(GROW_WORK)"
+
+grow-delivery:
+	@/usr/bin/python3 -I -B grow/main.py delivery --repos "$(REPOS)" --work "$(GROW_WORK)" $(if $(DELIVERY_OUT),> "$(DELIVERY_OUT)")
+
+grow-install:
+ifneq ($(strip $(SOURCE_PLAN)),)
+	/usr/bin/python3 -I -B grow/transaction.py install --plan "$(SOURCE_PLAN)"
+else
+	/usr/bin/python3 -I -B grow/main.py install --repos "$(REPOS)" --work "$(GROW_WORK)" $(if $(SOURCE_ROOT),--root "$(SOURCE_ROOT)")
+endif
+
+grow-rollback:
+	/usr/bin/python3 -I -B grow/main.py rollback $(if $(DIGEST),--digest "$(DIGEST)") $(if $(SOURCE_ROOT),--root "$(SOURCE_ROOT)")
+
+grow-verify:
+	/usr/bin/python3 -I -B grow/main.py verify $(if $(SOURCE_ROOT),--root "$(SOURCE_ROOT)")
+
+test-grow:
+	PYTHONPATH="$(CURDIR)/grow" python3 -B -m unittest discover -s tests/grow -p 'test_*.py' -v
+
 build:
 	python3 -B src/build_bud.py --repos "$(or $(REPOS),..)" --out "$(BUILD)/bootstrap"
 
@@ -276,6 +307,11 @@ install-full: command
 	install -m 644 bin/wipe-profiles.json $(DESTDIR)$(WIPEDIR)/profiles.json
 	install -m 755 bin/tam-wipe $(DESTDIR)$(BINDIR)/tam-wipe
 	install -m 755 bin/tam-upgrade $(DESTDIR)$(BINDIR)/tam-upgrade
+	install -m 755 bin/tam-grow $(DESTDIR)$(BINDIR)/tam-grow
+	rm -rf "$(DESTDIR)$(PREFIX)/lib/tamlinux/grow"
+	install -d "$(DESTDIR)$(PREFIX)/lib/tamlinux/grow"
+	cp -R grow/. "$(DESTDIR)$(PREFIX)/lib/tamlinux/grow/"
+	find "$(DESTDIR)$(PREFIX)/lib/tamlinux/grow" -name '__pycache__' -exec rm -rf {} +
 	rm -rf "$(DESTDIR)$(DATADIR)" "$(DESTDIR)$(DOCDIR)/tldr"
 	install -d "$(DESTDIR)$(DATADIR)" "$(DESTDIR)$(DOCDIR)"
 	cp -R "$(BUILD)/install-guide/." "$(DESTDIR)$(DATADIR)/"
@@ -294,6 +330,8 @@ uninstall-full:
 	rm -f $(DESTDIR)$(WIPEDIR)/profiles.json
 	rm -f $(DESTDIR)$(BINDIR)/tam-wipe
 	rm -f $(DESTDIR)$(BINDIR)/tam-upgrade
+	rm -f $(DESTDIR)$(BINDIR)/tam-grow
+	rm -rf "$(DESTDIR)$(PREFIX)/lib/tamlinux/grow"
 	rm -rf $(DESTDIR)$(DATADIR)
 	rm -rf "$(DESTDIR)$(DOCDIR)/tldr"
 	rm -f $(DESTDIR)$(MANDIR)/man1/tam.1

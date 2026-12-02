@@ -2,10 +2,13 @@ WHATNOW
 
 STATE
 
-  Tam-bud owns command 0.74.1 and the essential Guide. The matching
-  tam-alot pin completes the offline Guide at corpus 0.147.1.
-  The updater reports Release as unavailable before the first Run branch.
+  Tam-bud owns command 0.75.0, the essential Guide (corpus 0.147.1 with
+  tam-alot), and the scion grow/preflight/transaction/verify/rollback
+  engine under grow/ (W5). tam grow, tam install, and tam rollback
+  dispatch through bin/tam-grow; Quickshell is removed from runtime
+  preflight and layout defaults.
 
 NEXT
 
-  1. Verify the paired source-install delivery on an exact candidate.
+  1. Rehearse a full cultivar grow build from tamlinux pins with
+     tam-stem and verify isolated rootstock installation.

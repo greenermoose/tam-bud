@@ -454,6 +454,7 @@ record remains explicit in that plan and the index; it is not silently closed.
 ## Decision record
  
 - **2026-12-01:** Command 0.74.1 (patch): Treat Release as unavailable until tam-bud has a Run branch.
+- **2026-12-01:** Command 0.75.0 (minor): Migrate the scion grow/build/preflight/transaction/verify/layout engine and rootstock tools into `tam-bud/grow/`, wire `tam grow`, `tam install`, and `tam rollback` to `bin/tam-grow`, and drop Quickshell runtime requirements.
 - **2026-12-01:** Command 0.74.0 (minor): Move the command to tam-bud and build the Guide from two volumes.
 
 - **2026-11-30:** Corpus 0.146.0 (minor): add the timekeeping series: the quartz-crystal glossary entry, the quartz-clock teaching page (piezoelectric resonance to seconds and gigahertz), the system-time teaching page (RTC, system clock, time zones, NTP correction), and the earth-timekeeping teaching page (zones, date line, seasons, day-length change, tides, calendars), with hub rows and cross-links. Command version unchanged.

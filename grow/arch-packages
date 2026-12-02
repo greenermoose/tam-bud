@@ -1,0 +1,64 @@
+# Declared Arch Linux prerequisites for Tamlinux source builds and runtime.
+# Each non-comment line is a Pacman package specification accepted by `pacman -T`
+# and `pacman -S --needed`.
+#
+# AUR-only runtime plugin (installed separately as a local archive):
+#   hyprland-plugin-hyprbars
+
+# Build tools and development libraries
+binutils
+gcc
+file
+git
+make
+pkgconf
+python
+dbus
+libdrm
+systemd-libs
+libcpuid
+libarchive
+ncurses
+zlib
+wayland
+wayland-protocols
+wlroots0.20
+libxkbcommon
+# tam-hide (screen locker): drawing, passcode hashing and PAM
+cairo
+pango
+argon2
+pam
+# tam-keys (keybinding explorer): EFL / Elementary UI
+efl
+# tam-dock (native dock): weather data and application launch
+json-c
+glib2
+
+# Core runtime and desktop session
+bash
+coreutils
+glibc
+gum
+systemd
+nftables
+jq
+man-db
+hyprland>=0.56
+hypridle
+uwsm
+pipewire
+wireplumber
+xdg-desktop-portal
+xdg-desktop-portal-gtk
+xdg-desktop-portal-wlr
+
+# Desktop defaults (pointer, fonts, terminal, browser)
+adwaita-cursors
+ttf-jetbrains-mono-nerd
+foot
+xdg-terminal-exec
+chromium
+
+# Text console screenshot capture
+ffmpeg

@@ -1,0 +1,182 @@
+#!/usr/bin/python3 -I
+"""Build, preflight, grow, verify, roll back, and uninstall a Tamlinux scion."""
+import argparse
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from build import BUILD_ENV, build, revisions
+from preflight import build_problems, missing_pacman_packages, runtime_problems
+from transaction import Installation, read_json, verified_stage
+
+
+def selected_stage(work, repos, cultivar_repo=None, cultivar_ref="HEAD"):
+    stage = (work / "build").resolve(strict=True)
+    if stage.parent != work / "stages":
+        raise ValueError("selected stage is outside the build directory")
+    digest = stage.name
+    receipt = verified_stage(stage, digest)
+    if receipt["components"] != revisions(repos, cultivar_repo, cultivar_ref):
+        raise ValueError("run build before installing the selected revisions")
+    return stage, digest, receipt
+
+
+def do_preflight(work, repos, root, cultivar_repo=None, cultivar_ref="HEAD"):
+    problems = build_problems(BUILD_ENV)
+    problems.extend(runtime_problems(root))
+    selection = work / "build"
+    if selection.exists() or selection.is_symlink():
+        _, _, receipt = selected_stage(work, repos, cultivar_repo, cultivar_ref)
+        files = receipt["files"]
+        system = Installation(root)
+        try:
+            system.check_ownership(files)
+        except ValueError as error:
+            problems.extend(str(error).splitlines())
+    if problems:
+        hint = ""
+        try:
+            missing = missing_pacman_packages(root)
+        except ValueError:
+            missing = []
+        if missing:
+            hint = "\nInstall missing Arch packages with:\n  pacman -S --needed " + " ".join(missing)
+        raise ValueError("preflight found problems:\n  " + "\n  ".join(problems) + hint)
+    print("Native build and runtime prerequisites passed.")
+    if selection.exists():
+        print("Destination ownership checks passed for the selected stage.")
+    else:
+        print("Run tam grow build to stage the files, then repeat preflight to check destination ownership.")
+
+
+def do_deps(root, apply_install=False):
+    missing = missing_pacman_packages(root)
+    if not missing:
+        print("All declared rootstock ecosystem packages are installed.")
+        return
+    if not apply_install:
+        print("Missing rootstock ecosystem packages:")
+        print("  " + " ".join(missing))
+        print("Install with:")
+        print("  pkexec /usr/bin/pacman -S --needed " + " ".join(missing))
+        return
+    if root != Path("/"):
+        raise ValueError("--apply only installs packages on the live root /")
+    cmd = ["/usr/bin/pacman", "-S", "--needed", "--", *missing]
+    if os.geteuid() != 0:
+        cmd = ["/usr/bin/pkexec", *cmd]
+    subprocess.run(cmd, check=True)
+
+
+def do_status(root):
+    system = Installation(root)
+    active = system.current()
+    current = active.get("current")
+    previous = active.get("previous")
+    if not current:
+        print("No active Tamlinux scion installed.")
+        return
+    manifest = read_json(system.manifest_path(current)) or {}
+    version = manifest.get("version", "unknown")
+    print(f"Active scion:   Tamlinux {version}")
+    print(f"Active digest:  {current}")
+    print(f"Rollback to:    {previous or 'none'}")
+    versions_dir = root / "usr/lib/tamlinux/versions"
+    if versions_dir.is_dir():
+        retained = sorted(p.name for p in versions_dir.iterdir() if p.is_dir())
+        print(f"Retained trees: {', '.join(d[:12] for d in retained) or 'none'}")
+
+
+def do_rollback(root, digest=None):
+    system = Installation(root)
+    active = system.current()
+    current = active.get("current")
+    target = digest or active.get("previous")
+    if not current:
+        raise ValueError("no active Tamlinux scion to roll back")
+    if not target:
+        raise ValueError("no previous cultivar digest recorded for rollback")
+    if target == current:
+        print(f"Already at digest {current}.")
+        return
+    installer = Path(__file__).resolve().with_name("transaction.py")
+    cmd = ["/usr/bin/python3", "-I", str(installer), "rollback", "--digest", target, "--root", str(root)]
+    if root == Path("/") and os.geteuid() != 0:
+        cmd = ["/usr/bin/pkexec", *cmd]
+    subprocess.run(cmd, check=True)
+
+
+def do_uninstall(root):
+    installer = Path(__file__).resolve().with_name("transaction.py")
+    cmd = ["/usr/bin/python3", "-I", str(installer), "uninstall", "--root", str(root)]
+    if root == Path("/") and os.geteuid() != 0:
+        cmd = ["/usr/bin/pkexec", *cmd]
+    subprocess.run(cmd, check=True)
+
+
+def main(argv=None):
+    os.umask(0o022)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "action",
+        choices=["preflight", "check", "deps", "build", "delivery", "install", "apply", "rollback", "uninstall", "verify", "status"],
+    )
+    parser.add_argument("--work", type=Path, default=Path("/tmp/tam-bud-grow"))
+    parser.add_argument("--repos", type=Path, default=Path(".."))
+    parser.add_argument("--cultivar-repo", type=Path)
+    parser.add_argument("--cultivar-ref", default="HEAD")
+    parser.add_argument("--root", type=Path)
+    parser.add_argument("--digest")
+    parser.add_argument("--apply", action="store_true", dest="apply_deps")
+    args = parser.parse_args(argv)
+
+    action = "preflight" if args.action == "check" else "install" if args.action == "apply" else args.action
+    root = (args.root or Path("/")).resolve(strict=True)
+
+    if action == "build":
+        build(args.repos.resolve(), args.work.resolve(), args.cultivar_repo, args.cultivar_ref)
+    elif action == "preflight":
+        do_preflight(args.work.resolve(), args.repos.resolve(), root, args.cultivar_repo, args.cultivar_ref)
+    elif action == "deps":
+        do_deps(root, apply_install=args.apply_deps)
+    elif action == "status":
+        do_status(root)
+    elif action == "rollback":
+        do_rollback(root, args.digest)
+    elif action == "uninstall":
+        do_uninstall(root)
+    elif action == "verify":
+        from verify import verify_root
+        if root == Path("/") and os.geteuid() == 0:
+            raise ValueError("run verify as your regular user, not root")
+        problems = verify_root(root)
+        if problems:
+            raise ValueError("post-install verification failed:\n  " + "\n  ".join(problems))
+        print("Tamlinux scion verification passed (permissions, cursor, version notes, terminal, browser, prerequisites).")
+    elif action == "delivery":
+        _, _, receipt = selected_stage(args.work.resolve(), args.repos.resolve(), args.cultivar_repo, args.cultivar_ref)
+        print(json.dumps({
+            "format": 1,
+            "backend": "source-install",
+            "rootstock": "arch-systemd",
+            "version": receipt["version"],
+            "components": receipt["components"],
+        }, sort_keys=True))
+    elif action == "install":
+        if args.root is None:
+            raise ValueError("pass --root <dir> for an isolated rehearsal, or use an approved SOURCE_PLAN for live installs")
+        stage, digest, _ = selected_stage(args.work.resolve(), args.repos.resolve(), args.cultivar_repo, args.cultivar_ref)
+        installer = Path(__file__).resolve().with_name("transaction.py")
+        command = ["/usr/bin/python3", "-I", str(installer), "install", "--stage", str(stage),
+                   "--digest", digest, "--root", str(args.root)]
+        subprocess.run(command, check=True)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (OSError, ValueError, KeyError, subprocess.CalledProcessError) as exc:
+        raise SystemExit(f"tam grow: {exc}")

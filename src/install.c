@@ -1,6 +1,7 @@
 #include <tam.h>
 
 #include "install.h"
+#include "upgrade.h"
 #include "version.h"
 
 #include <ctype.h>
@@ -1232,14 +1233,15 @@ int cmd_check(int n, char **args)
 static void print_install_help(void)
 {
     fputs(
-        "tam install - Tamlinux installation framework\n\n"
+        "tam install - Tamlinux scion installation framework (alias for tam grow)\n\n"
         "Usage:\n"
-        "  tam install                       show this overview and available subcommands\n"
-        "  tam install --help                show this help and exit\n\n"
-        "Planned component commands:\n"
-        "  tam install plan --profile PROF   print planned changes without modifying the system\n"
-        "  tam install apply --profile PROF  apply reviewed installation plan\n"
-        "  tam install verify                verify installed components and desktop integration\n",
+        "  tam install check [--repos DIR] [--root DIR]   run preflight checks\n"
+        "  tam install deps [--apply] [--root DIR]        list or install missing rootstock packages\n"
+        "  tam install build [--repos DIR] [--work DIR]   build and stage cultivar from tamlinux pins\n"
+        "  tam install apply [--repos DIR] [--root DIR]   apply verified scion stage\n"
+        "  tam install verify [--root DIR]                verify installed scion\n"
+        "  tam install status [--root DIR]                show active scion status\n"
+        "  tam install --help                             show this help and exit\n",
         stdout);
 }
 
@@ -1262,21 +1264,16 @@ int cmd_install(int n, char **args)
     }
 
     if (strcmp(sub, "plan") == 0) {
-        fprintf(stderr, TAM_COMMAND_NAME ": 'plan' is not implemented yet\n"
-                        "Installation planning will be implemented in a later milestone of the installation framework.\n");
-        return TAM_EXIT_FAILURE;
+        args[0] = (char *)"check";
+        return tam_cmd_grow(n, args);
     }
 
-    if (strcmp(sub, "apply") == 0) {
-        fprintf(stderr, TAM_COMMAND_NAME ": 'apply' is not implemented yet\n"
-                        "Installation execution will be implemented in a later milestone of the installation framework.\n");
-        return TAM_EXIT_FAILURE;
-    }
-
-    if (strcmp(sub, "verify") == 0) {
-        fprintf(stderr, TAM_COMMAND_NAME ": 'verify' is not implemented yet\n"
-                        "Installation verification will be implemented in a later milestone of the installation framework.\n");
-        return TAM_EXIT_FAILURE;
+    if (strcmp(sub, "check") == 0 || strcmp(sub, "preflight") == 0 ||
+        strcmp(sub, "deps") == 0 || strcmp(sub, "build") == 0 ||
+        strcmp(sub, "delivery") == 0 || strcmp(sub, "apply") == 0 ||
+        strcmp(sub, "install") == 0 || strcmp(sub, "verify") == 0 ||
+        strcmp(sub, "rollback") == 0 || strcmp(sub, "status") == 0) {
+        return tam_cmd_grow(n, args);
     }
 
     fprintf(stderr, TAM_COMMAND_NAME " install: unrecognized argument '%s'\n"

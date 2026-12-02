@@ -1,11 +1,17 @@
-TAM-BUD - THE TAM COMMAND AND ESSENTIAL GUIDE
+TAM-BUD - THE TAM COMMAND, ESSENTIAL GUIDE, AND SCION INSTALLER
 
-Tam-bud owns the tam command, its reader, and Volume 0 of the Tamlinux
-Guide. The essential Guide includes Welcome, About, Help and First
-Steps. Tam-alot holds Volume 1 and curated reference material.
+Tam-bud owns the tam command, its reader, Volume 0 of the Tamlinux
+Guide, and the scion grow/install/verify/rollback engine (`grow/`).
+The essential Guide includes Welcome, About, Help and First Steps.
+Tam-alot holds Volume 1 and curated reference material. Tamlinux pins
+cultivar versions that tam-bud grows onto a rootstock.
 
   make build REPOS=..        build the static bootstrap and Volume 0
-  make install DESTDIR=...  stage /usr/bin/tam and /usr/share/doc/tamlinux
+  make install DESTDIR=...   stage /usr/bin/tam and /usr/share/doc/tamlinux
+  make grow-preflight        check build/runtime rootstock prerequisites
+  make grow-build REPOS=..   build and stage the cultivar pinned in tamlinux
+  make grow-verify           verify an installed Tamlinux scion
+  make test-grow             run scion grow/preflight/transaction/verify tests
   make command             build the command against installed libtam
   make corpus              build Volume 0 under build/guide
   make corpus TAM_ALOT_SRC=../tam-alot

@@ -10,7 +10,7 @@ import unittest
 
 BUD_ROOT = Path(__file__).resolve().parents[1]
 REPOS = BUD_ROOT.parent
-sys.path.insert(0, str(REPOS / "tamlinux/src/desktop/source-install"))
+sys.path.insert(0, str(BUD_ROOT / "grow"))
 from transaction import Installation, PAYLOAD_CURRENT, inventory, write_json  # noqa: E402
 
 

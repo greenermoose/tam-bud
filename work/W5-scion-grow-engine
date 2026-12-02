@@ -1,0 +1,38 @@
+W5 SCION GROW ENGINE AND ROOTSTOCK TOOLS
+
+Date: 2026-12-01
+AI harness: agy 1.5.21
+AI model: gemini-4-neon-medium
+Commits: scion grow engine migration on dev
+
+GUIDANCE
+
+  Fred: "tam-bud should have everything necessary to grow (i.e. install)
+  a Tamlinux scion on a rootstock (core operating system)."
+  Fred: "We no longer want to use Quickshell at all. Consider tam-dock
+  and make sure you're not duplicating code that should go in that repo
+  instead of tam-stem."
+
+DONE
+
+  - Migrated source-install engine and cultivar layout builder into
+    tam-bud/grow/ (main.py, build.py, layout.py, preflight.py,
+    transaction.py, verify.py, session_settings.py, arch-packages).
+  - Updated grow/build.py to read cultivar VERSION, CULTIVAR,
+    CHANGELOG.md, and components.lock from tamlinux and build tam-stem
+    instead of retired tamlinux-tools.
+  - Migrated active rootstock/candidate audit tools and contracts from
+    tamlinux-packages into grow/tools/ and grow/contracts/.
+  - Wired tam grow, tam install, and tam rollback to bin/tam-grow.
+  - Removed Quickshell from grow/arch-packages, grow/preflight.py, and
+    grow/layout.py.
+  - Bumped command version to 0.75.0 and updated test_bud_lifecycle.py
+    to import grow/transaction.py directly.
+
+FAILED
+
+  - Nothing.
+
+HANDOFF
+
+  - Update tamlinux to cultivar-pinning only and rehearse tam grow build.
