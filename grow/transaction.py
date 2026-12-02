@@ -62,6 +62,8 @@ def allowed(relative):
             "usr/share/terminfo/t/tam-last",
             "usr/share/terminfo/t/tam-last-direct",
             "usr/share/wayland-sessions/tam-pane.desktop",
+            "usr/share/xdg-desktop-portal/portals/tamlinux.portal",
+            "usr/share/xdg-desktop-portal/tam-pane-portals.conf",
         }
         or any(relative.startswith(base + "/") for base in PLACEMENTS)
     )
