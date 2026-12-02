@@ -2,10 +2,11 @@ WHATNOW
 
 STATE
 
-  Stage only the native desktop. See W9-native-grow-layout.
+  tam-bud 0.76.3 installs the knowledge corpus under
+  /usr/share/doc/tamlinux/knowledge via grow/build.py (W11).
   `make update` lands corpus edits in one command (W10).
 
 NEXT
 
-  1. Verify the exact 0.7.11 grow and rollback.
-  2. Bind the delivery to the approved live Test target.
+  1. Pin tam-bud 0.76.3 and tam-dock 0.4.4 in Tamlinux 0.7.12 and
+     test on slowhp.

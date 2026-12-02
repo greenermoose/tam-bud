@@ -368,7 +368,7 @@ def build(repos, work, cultivar_repo=None, cultivar_ref="HEAD", cultivar=None):
         snapshot(repos / "tam-alot", pins["tam-alot"], alot)
         run_make(src, env, "install-full", f"PREFIX={private}", f"DESTDIR={dest}", link,
                  f"TAM_ALOT_SRC={alot}", f"CULTIVAR_ROOT={private}",
-                 f"DATADIR={private}/share/tamlinux/knowledge", f"DOCDIR={private}/share/doc")
+                 f"DATADIR={private}/share/doc/knowledge", f"DOCDIR={private}/share/doc")
 
     sibling_specs = (
         ("tam-bud", install_tam_bud),

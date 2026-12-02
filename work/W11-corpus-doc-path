@@ -1,0 +1,31 @@
+W11 INSTALL KNOWLEDGE CORPUS UNDER /USR/SHARE/DOC/TAMLINUX
+
+Date: 2026-12-02
+AI harness: agy 1.5.22
+AI model: gemini-4-neon-medium
+Transcript: Retained privately by the author.
+Commits: This record's commit.
+
+GUIDANCE
+
+  Fred: "the knowledge corpus should be installed ot
+    /usr/share/doc/tamlinux. Where else would it go?"
+
+DONE
+
+  - Updated grow/build.py install_tam_bud to pass
+    DATADIR=/usr/lib/tamlinux/current/share/doc/knowledge so the
+    knowledge corpus installs under /usr/share/doc/tamlinux/knowledge
+    (right beside tldr/ via the /usr/share/doc/tamlinux symlink) where
+    tam_find_knowledge_root() already looks for it.
+  - Bumped VERSION and src/version.h to 0.76.3.
+  - Verified all 39 grow unit tests pass.
+
+FAILED
+
+  Nothing.
+
+HANDOFF
+
+  Pin tam-bud 0.76.3 and tam-dock 0.4.4 (660cbfc) in Tamlinux 0.7.12
+  and test on slowhp.
