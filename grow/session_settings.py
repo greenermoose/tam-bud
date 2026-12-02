@@ -14,10 +14,17 @@ import tempfile
 
 LIMIT = 1024 * 1024
 LEGACY = b"/usr/lib/tamlinux/source/current/"
+PORTALS = "xdg-desktop-portal/tam-pane-portals.conf"
+STOCK_WLR = (b"[preferred]\ndefault=gtk\n"
+             b"org.freedesktop.impl.portal.ScreenCast=wlr\n"
+             b"org.freedesktop.impl.portal.Screenshot=wlr\n"
+             b"org.freedesktop.impl.portal.FileChooser=gtk\n"
+             b"org.freedesktop.impl.portal.Inhibit=none\n")
+LEGACY_UWSM = "uwsm/env.d/10-tamlinux.sh"
 REQUIRED = (
     "tamlinux/session/tam-pane.lua",
-    "xdg-desktop-portal/tam-pane-portals.conf",
-    "uwsm/env.d/10-tamlinux.sh",
+    PORTALS,
+    LEGACY_UWSM,
 )
 
 
@@ -196,7 +203,11 @@ class SessionSettings:
                     os.close(directory)
 
     def ready(self, defaults, active, pending, session=None):
-        required = required_for(session)
+        native_portal = (defaults.parents[1] / "bin/xdg-desktop-portal-tamlinux").is_file()
+        required = tuple(relative for relative in required_for(session)
+                         if relative != PORTALS or not native_portal)
+        if not (defaults / ".config" / LEGACY_UWSM).is_file():
+            required = tuple(relative for relative in required if relative != LEGACY_UWSM)
         with self.locked():
             if os.path.lexists(pending):
                 raise ValueError("source installation is incomplete; recover from the console")
@@ -228,6 +239,19 @@ class SessionSettings:
                 data = base64.b64decode(value["bytes"]) if value["kind"] == "file" else b""
                 if not data or LEGACY in data or b"/nix/store/" in data:
                     raise ValueError(f"source session setting is unavailable or references retired paths: {target}")
+            if native_portal:
+                target = self.config / PORTALS
+                value = snapshot(target)
+                if value["kind"] == "file":
+                    current_portals = base64.b64decode(value["bytes"])
+                    if current_portals == STOCK_WLR:
+                        # The retained older stage recreates its required
+                        # stock preference when it next owns the session.
+                        target.unlink()
+                    elif re.search(rb"(?m)^[^#\n]*(?:=|;)\s*wlr\s*(?:;|$)",
+                                   current_portals):
+                        print(f"Tamlinux: edited portal preferences still select wlr: {target}",
+                              file=sys.stderr)
             if receipt != {"current": digest}:
                 reload_units()
             if os.path.lexists(pending) or json.loads(active.read_text())["current"] != digest:

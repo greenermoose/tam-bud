@@ -15,6 +15,8 @@ BUILD_HEADERS = (
     ("dbus-1", "dbus/dbus.h", "dbus"),
     ("libdrm", "drm_mode.h", "libdrm"),
     ("libsystemd", "systemd/sd-device.h", "systemd-libs"),
+    ("libpipewire-0.3", "pipewire/pipewire.h", "libpipewire"),
+    ("libpng", "png.h", "libpng"),
     ("libcpuid", "libcpuid.h", "libcpuid"),
     ("libarchive", "archive.h", "libarchive"),
     ("ncursesw", "curses.h", "ncurses"),
@@ -35,8 +37,10 @@ BUILD_HEADERS = (
 RUNTIME_COMMANDS = {
     "sh": "bash", "bash": "bash", "env": "coreutils", "python3": "python>=3.12",
     "gum": "gum",
-    "uwsm": "uwsm", "jq": "jq",
+    "dbus-update-activation-environment": "dbus", "jq": "jq",
     "nft": "nftables", "mandb": "man-db", "systemctl": "systemd",
+    "systemd-run": "systemd", "busctl": "systemd",
+    "grim": "grim", "slurp": "slurp",
     "foot": "foot", "xdg-terminal-exec": "xdg-terminal-exec",
     "chromium": "chromium", "ffmpeg": "ffmpeg",
     "wl-copy": "wl-clipboard", "wl-paste": "wl-clipboard",
@@ -57,7 +61,8 @@ RUNTIME_FILES = {
     "usr/lib/libjson-c.so.5": "json-c", "usr/lib/libgio-2.0.so.0": "glib2",
     "usr/lib/xdg-desktop-portal": "xdg-desktop-portal",
     "usr/lib/xdg-desktop-portal-gtk": "xdg-desktop-portal-gtk",
-    "usr/lib/xdg-desktop-portal-wlr": "xdg-desktop-portal-wlr",
+    "usr/lib/libpipewire-0.3.so.0": "libpipewire",
+    "usr/lib/libpng16.so.16": "libpng",
 }
 ARCH_PACKAGES = Path(__file__).resolve().with_name("arch-packages")
 

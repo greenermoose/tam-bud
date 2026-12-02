@@ -112,16 +112,22 @@ def render_commands(directory: Path, current: str = CURRENT) -> None:
             session_name = "pane"
             config_file = "tam-pane.lua"
             config = f'config="${{XDG_CONFIG_HOME:-$HOME/.config}}/tamlinux/session/{config_file}"'
-            if content.count(wait) != 1 or content.count(config) != 1:
+            if content.count(config) != 1:
                 raise ValueError("Expected the installed session launch sequence")
-            content = content.replace(wait + "\n", "").replace(
-                config,
-                wait + f'\n/usr/bin/python3 -I -B "$session_dir/session_settings.py" --session {session_name} || exit $?\n'
-                + config,
-            )
-            for helper in ("tam-theme-init", "tam-session-init", "tam-macro"):
-                content = content.replace('"${TAMLINUX_BIN:-$commands}/' + helper + '"',
-                                          f'"{BIN_LINK}/{helper}"')
+            initialize = f'/usr/bin/python3 -I -B "$session_dir/session_settings.py" --session {session_name} || exit $?'
+            helper = 'export TAMLINUX_BIN="${TAMLINUX_BIN:-$commands}"'
+            if 'session-owner.py" run ' in content and content.count(helper) == 1:
+                content = content.replace(config, initialize + "\n" + config)
+                content = content.replace(helper, f'export TAMLINUX_BIN="{BIN_LINK}"')
+            elif content.count(wait) == 1:
+                content = content.replace(wait + "\n", "").replace(
+                    config, wait + "\n" + initialize + "\n" + config,
+                )
+                for name in ("tam-theme-init", "tam-session-init", "tam-macro"):
+                    content = content.replace('"${TAMLINUX_BIN:-$commands}/' + name + '"',
+                                              f'"{BIN_LINK}/{name}"')
+            else:
+                raise ValueError("Expected a known session owner")
             content = content.replace(
                 'commands="$bin_dir"\n'
                 '[ -x "$commands/tam-theme-init" ] || commands="$HOME/.local/bin"\n',
@@ -237,6 +243,9 @@ def install(stage: Path, current: str = CURRENT) -> None:
     put(usr / "share/wayland-sessions/tam-pane.desktop", pane_desktop, 0o644)
 
     copy_vendor_defaults(stage, native, wants_by_target)
+    if (units / "tam-pane-session.target").is_file():
+        put(units / "tam-bt-agent.service.d/50-tamlinux-session.conf",
+            b"[Unit]\nPartOf=graphical-session.target\n")
     for unit_target, unit_names in sorted(wants_by_target.items()):
         dropin = units / f"{unit_target}.d/50-tamlinux-services.conf"
         put(dropin, ("[Unit]\nWants=" + " ".join(sorted(unit_names)) + "\n").encode())
@@ -286,21 +295,27 @@ def install(stage: Path, current: str = CURRENT) -> None:
         f'assert(code, err)\n'
         f'assert(load(code, "@{share}/session/tam-pane.lua", "t"))()\n'
     ).encode())
-    put(home / ".config/uwsm/env.d/10-tamlinux.sh", (
-        f'. {share}/session/uwsm-env\n'
-        f'export TAMLINUX_VERSION_NOTES={share}/version-notes.txt\n'
-        'export TAMLINUX_STAY_AWAKE_FILE="${XDG_STATE_HOME:-$HOME/.local/state}/tamlinux/stay-awake"\n'
-    ).encode())
+    # Older pinned stem trees still need their UWSM defaults.
+    if not (units / "tam-pane-session.target").is_file():
+        put(home / ".config/uwsm/env.d/10-tamlinux.sh", (
+            f'. {share}/session/uwsm-env\n'
+            f'export TAMLINUX_VERSION_NOTES={share}/version-notes.txt\n'
+            'export TAMLINUX_STAY_AWAKE_FILE="${XDG_STATE_HOME:-$HOME/.local/state}/tamlinux/stay-awake"\n'
+        ).encode())
     put(home / ".config/autostart/org.fcitx.Fcitx5.desktop",
         b"[Desktop Entry]\nType=Application\nName=Fcitx 5\nHidden=true\n")
-    put(home / ".config/xdg-desktop-portal/tam-pane-portals.conf", (
-        b"[preferred]\n"
-        b"default=gtk\n"
-        b"org.freedesktop.impl.portal.ScreenCast=wlr\n"
-        b"org.freedesktop.impl.portal.Screenshot=wlr\n"
-        b"org.freedesktop.impl.portal.FileChooser=gtk\n"
-        b"org.freedesktop.impl.portal.Inhibit=none\n"
-    ))
+    portal = private / "share/xdg-desktop-portal"
+    if portal.is_dir():
+        move_tree(portal, usr / "share/xdg-desktop-portal")
+    else:
+        put(home / ".config/xdg-desktop-portal/tam-pane-portals.conf", (
+            b"[preferred]\n"
+            b"default=gtk\n"
+            b"org.freedesktop.impl.portal.ScreenCast=wlr\n"
+            b"org.freedesktop.impl.portal.Screenshot=wlr\n"
+            b"org.freedesktop.impl.portal.FileChooser=gtk\n"
+            b"org.freedesktop.impl.portal.Inhibit=none\n"
+        ))
     put(home / ".config/tamlinux/menu/default.jsonc",
         (staged_share / "menu/default.jsonc").read_bytes())
     shutil.copytree(staged_share / "browser/extensions", home / ".config/tamlinux/chromium/extensions")

@@ -145,10 +145,23 @@ def session_problems(system):
         problems.append(f"packaged tam-keys binary is not executable: {runtime_keys}")
     if runtime_dock.exists() and not (runtime_dock.is_file() and os.access(runtime_dock, os.X_OK)):
         problems.append(f"packaged tam-dock binary is not executable: {runtime_dock}")
+    native_session = (system.root / "usr/lib/systemd/user/tam-pane-session.target").is_file()
+    if native_session:
+        for name in ("tam-app", "xdg-desktop-portal-tamlinux", "tam-capture-portal-picker"):
+            path = runtime_pane.parent / name
+            if not path.is_file() or not os.access(path, os.X_OK):
+                problems.append(f"missing native session executable: {path}")
+        for name in ("portals/tamlinux.portal", "tam-pane-portals.conf"):
+            path = system.root / "usr/share/xdg-desktop-portal" / name
+            if not path.is_file():
+                problems.append(f"missing native portal registration: {path}")
     if system.root != Path("/"):
         return problems
     config = Path(os.environ.get("XDG_CONFIG_HOME") or Path(os.environ["HOME"]) / ".config")
-    for rel in ("tamlinux/session/tam-pane.lua", "uwsm/env.d/10-tamlinux.sh"):
+    required_settings = ["tamlinux/session/tam-pane.lua"]
+    if not native_session:
+        required_settings.append("uwsm/env.d/10-tamlinux.sh")
+    for rel in required_settings:
         target = config / rel
         if not target.is_file() or not os.access(target, os.R_OK):
             continue

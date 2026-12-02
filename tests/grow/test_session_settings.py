@@ -9,7 +9,7 @@ import unittest
 from unittest.mock import patch
 
 from build import COMPONENTS, revisions
-from session_settings import REQUIRED, SessionSettings, run_cli
+from session_settings import PORTALS, REQUIRED, STOCK_WLR, SessionSettings, run_cli
 from transaction import Installation, PAYLOAD_CURRENT, inventory, write_json
 
 BUD_ROOT = Path(__file__).resolve().parents[2]
@@ -138,6 +138,44 @@ class SourceSessionTests(unittest.TestCase):
                 write_json(system.pending, {"test": True})
                 with self.assertRaisesRegex(ValueError, "installation is incomplete"):
                     settings.ready(defaults, system.active, system.pending)
+
+    def test_native_portal_retires_stock_user_preference_and_rollback_recreates_it(self):
+        with tempfile.TemporaryDirectory() as temp:
+            base = Path(temp)
+            home = base / "home"
+            home.mkdir()
+            config = home / ".config"
+            old = base / "old"
+            current = base / "current"
+            source_fixture(old)
+            source_fixture(current)
+            old_defaults = old / "payload" / PAYLOAD_CURRENT / "defaults/home"
+            new_runtime = current / "payload" / PAYLOAD_CURRENT
+            new_defaults = new_runtime / "defaults/home"
+            (new_defaults / ".config" / PORTALS).unlink()
+            (new_runtime / "bin").mkdir()
+            (new_runtime / "bin/xdg-desktop-portal-tamlinux").touch()
+            active = base / "active.json"
+            pending = base / "pending.json"
+            with patch.dict(os.environ, {"HOME": str(home)}, clear=True), \
+                    patch("session_settings.reload_units"):
+                settings = SessionSettings()
+                write_json(active, {"current": "a" * 64})
+                settings.ready(old_defaults, active, pending)
+                preference = config / PORTALS
+                self.assertEqual(preference.read_bytes(), STOCK_WLR)
+                write_json(active, {"current": "b" * 64})
+                settings.ready(new_defaults, active, pending)
+                settings.ready(new_defaults, active, pending)
+                self.assertFalse(preference.exists())
+                write_json(active, {"current": "a" * 64})
+                settings.ready(old_defaults, active, pending)
+                self.assertEqual(preference.read_bytes(), STOCK_WLR)
+                custom = STOCK_WLR.replace(b"default=gtk", b"default=custom")
+                preference.write_bytes(custom)
+                write_json(active, {"current": "b" * 64})
+                settings.ready(new_defaults, active, pending)
+                self.assertEqual(preference.read_bytes(), custom)
 
     def test_pane_requires_native_settings_and_preserves_legacy_user_files(self):
         with tempfile.TemporaryDirectory() as temp:

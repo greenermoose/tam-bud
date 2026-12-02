@@ -2,12 +2,10 @@ WHATNOW
 
 STATE
 
-  tam-bud 0.76.6 builds from the tam-twig checkout for both new and
-  historical dock pins. Twig deliveries verify the staged clipboard
-  and omit wl-clipboard from native prerequisites (W13).
+  Grow stages the Tamlinux portal and systemd session, replacing the
+  stock wlr selection while preserving user overrides. See W14.
 
 NEXT
 
-  1. Wire Twig's graphical session and wlroots-free tam-pane into
-     the staged installer. Verify complete dependency closure before
-     freezing 0.7.14.
+  1. Verify clean Arch installation and the retained 0.7.13 rollback.
+  2. Verify the native session and capture with a physical Test.

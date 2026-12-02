@@ -1,0 +1,32 @@
+W14 SYSTEMD SESSION AND PORTAL INSTALLATION
+
+Date: 2026-12-02
+AI harness: codex 0.173.0
+AI model: gpt-6.2-sol
+
+GUIDANCE
+
+  Fred: "We are preparing for the Tamlinux 0.7.14 version. Do the systemd
+  session migration, capture portal replacement, and wlroots removal."
+
+  Fred chose to stage wlroots removal after 0.7.14 and to build a
+  Tamlinux capture backend.
+
+  Fred: "Implement the plan."
+
+DONE
+
+  - Build Ta before the stem and stage the systemd and capture portal
+    files as part of the cultivar installation.
+  - Retire the exact old stock user portal selection, preserve edits,
+    and recreate the stock file when returning to the earlier runtime.
+  - The grow and focused migration checks passed in isolated roots.
+
+FAILED
+
+  - A layout rehearsal using checkout file modes hit an existing
+    vendor-mode mismatch. Use the Git archive path for source delivery.
+
+HANDOFF
+
+  - Prove the pinned install and rollback before live Test.

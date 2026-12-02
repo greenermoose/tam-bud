@@ -300,34 +300,7 @@ def build(repos, work, cultivar_repo=None, cultivar_ref="HEAD", cultivar=None):
     private = "/" + PAYLOAD_CURRENT
     component_trees = []
 
-    # 2. Build or reuse tam-stem + cultivar layout + cultivar identity/notes from tamlinux.
-    stem_key = cache_key(
-        CACHE_SCHEMA, "tam-stem", pins["tam-stem"], pins["tamlinux"],
-        libtam_key, arch, PAYLOAD_CURRENT,
-    )
-
-    def build_stem(tmp_dir, _target):
-        src_dir = tmp_dir / "src"
-        dest = tmp_dir / "dest"
-        dest.mkdir()
-        snapshot(repos / "tam-stem", pins["tam-stem"], src_dir)
-        env = make_env(tmp_dir, library)
-        run_make(
-            src_dir, env, "install",
-            f"PREFIX={private}", f"DESTDIR={dest}", link,
-            f"CULTIVAR_VERSION={version}", f"CULTIVAR_NAME={cultivar}",
-            "TAM_SOURCE_INSTALL=1",
-        )
-        arrange_layout(dest, current=private)
-        (dest / PAYLOAD_CURRENT / "VERSION").write_text(f"{version}\n")
-        (dest / PAYLOAD_CURRENT / "share/tamlinux/version-notes.txt").write_text(notes_text)
-        return dest
-
-    stem_tree, hit = ensure_cached(cache_root, "tam-stem", stem_key, build_stem)
-    record("tam-stem", hit)
-    component_trees.append(stem_tree)
-
-    # 3. Build or reuse tam-atom.
+    # 2. Build or reuse tam-atom.
     atom_key = cache_key(CACHE_SCHEMA, "tam-atom", pins["tam-atom"], libtam_key, arch, PAYLOAD_CURRENT)
 
     def build_atom(tmp_dir, _target):
@@ -341,6 +314,33 @@ def build(repos, work, cultivar_repo=None, cultivar_ref="HEAD", cultivar=None):
     atom_tree, hit = ensure_cached(cache_root, "tam-atom", atom_key, build_atom)
     record("tam-atom", hit)
     component_trees.append(atom_tree)
+
+    # 3. Build or reuse tam-stem + cultivar layout + cultivar identity/notes from tamlinux.
+    stem_key = cache_key(
+        CACHE_SCHEMA, "tam-stem", pins["tam-stem"], pins["tamlinux"],
+        libtam_key, atom_key, arch, PAYLOAD_CURRENT,
+    )
+
+    def build_stem(tmp_dir, _target):
+        src_dir = tmp_dir / "src"
+        dest = tmp_dir / "dest"
+        dest.mkdir()
+        snapshot(repos / "tam-stem", pins["tam-stem"], src_dir)
+        env = make_env(tmp_dir, library)
+        run_make(
+            src_dir, env, "install",
+            f"PREFIX={private}", f"DESTDIR={dest}", link,
+            f"CULTIVAR_VERSION={version}", f"CULTIVAR_NAME={cultivar}",
+            "TAM_SOURCE_INSTALL=1", f"ATOM_PREFIX={atom_tree / PAYLOAD_CURRENT}",
+        )
+        arrange_layout(dest, current=private)
+        (dest / PAYLOAD_CURRENT / "VERSION").write_text(f"{version}\n")
+        (dest / PAYLOAD_CURRENT / "share/tamlinux/version-notes.txt").write_text(notes_text)
+        return dest
+
+    stem_tree, hit = ensure_cached(cache_root, "tam-stem", stem_key, build_stem)
+    record("tam-stem", hit)
+    component_trees.append(stem_tree)
 
     def install_command(src, dest, env):
         run_make(src, env, "install", f"PREFIX={private}", f"DESTDIR={dest}")

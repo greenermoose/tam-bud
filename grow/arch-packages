@@ -41,13 +41,15 @@ systemd
 nftables
 jq
 man-db
-uwsm
 wl-clipboard
 pipewire
 wireplumber
 xdg-desktop-portal
 xdg-desktop-portal-gtk
-xdg-desktop-portal-wlr
+libpipewire
+libpng
+grim
+slurp
 
 # Desktop defaults (pointer, fonts, terminal, browser)
 adwaita-cursors
