@@ -42,6 +42,7 @@ nftables
 jq
 man-db
 uwsm
+wl-clipboard
 pipewire
 wireplumber
 xdg-desktop-portal

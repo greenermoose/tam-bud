@@ -39,6 +39,7 @@ RUNTIME_COMMANDS = {
     "nft": "nftables", "mandb": "man-db", "systemctl": "systemd",
     "foot": "foot", "xdg-terminal-exec": "xdg-terminal-exec",
     "chromium": "chromium", "ffmpeg": "ffmpeg",
+    "wl-copy": "wl-clipboard", "wl-paste": "wl-clipboard",
 }
 RUNTIME_FILES = {
     "usr/share/icons/Adwaita/cursors/left_ptr": "adwaita-cursors",

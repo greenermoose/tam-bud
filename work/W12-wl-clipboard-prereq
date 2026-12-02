@@ -1,0 +1,30 @@
+W12 DECLARE WL-CLIPBOARD RUNTIME PREREQUISITE
+
+Date: 2026-12-02
+AI harness: agy 1.5.22
+AI model: gemini-4-neon-medium
+Transcript: Retained privately by the author.
+Commits: This record's commit.
+
+GUIDANCE
+
+  Fred: "yes to 1, 2, and 3. Package up Tamlinux 0.7.13 and on slowhp
+    test Tamlinux 0.7.13."
+
+DONE
+
+  - Added wl-clipboard to grow/arch-packages and wl-copy/wl-paste to
+    grow/preflight.py RUNTIME_COMMANDS so screenshot clipboard copy
+    works out of the box on every rootstock.
+  - Bumped VERSION, src/version.h, tests/run.sh, ROADMAP.md, and
+    docs/plans/development.md to 0.76.4.
+  - Verified all 39 grow unit tests pass.
+
+FAILED
+
+  Nothing.
+
+HANDOFF
+
+  Pin tam-bud 0.76.4 and tam-dock 0.4.5 in Tamlinux 0.7.13 and test
+  on slowhp.

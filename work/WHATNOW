@@ -2,11 +2,10 @@ WHATNOW
 
 STATE
 
-  tam-bud 0.76.3 installs the knowledge corpus under
-  /usr/share/doc/tamlinux/knowledge via grow/build.py (W11).
-  `make update` lands corpus edits in one command (W10).
+  tam-bud 0.76.4 declares and verifies wl-clipboard (wl-copy/wl-paste)
+  as a runtime prerequisite (W12).
 
 NEXT
 
-  1. Pin tam-bud 0.76.3 and tam-dock 0.4.4 in Tamlinux 0.7.12 and
+  1. Pin tam-bud 0.76.4 and tam-dock 0.4.5 in Tamlinux 0.7.13 and
      test on slowhp.
