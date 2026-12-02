@@ -2,9 +2,6 @@
 # Each non-comment line is a Pacman package specification accepted by `pacman -T`
 # and `pacman -S --needed`.
 #
-# AUR-only runtime plugin (installed separately as a local archive):
-#   hyprland-plugin-hyprbars
-
 # Build tools and development libraries
 binutils
 gcc
@@ -44,8 +41,6 @@ systemd
 nftables
 jq
 man-db
-hyprland>=0.56
-hypridle
 uwsm
 pipewire
 wireplumber

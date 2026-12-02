@@ -32,12 +32,28 @@ class RuntimePreflightTests(unittest.TestCase):
         (entry / "desc").write_text(f"%NAME%\n{name}\n\n%VERSION%\n{version}\n\n")
         (entry / "files").write_text("%FILES%\n" + "\n".join(paths) + "\n\n")
 
-    def test_missing_and_outdated_providers(self):
-        self.add_package("hyprland", "0.55-1")
+    def test_absent_legacy_desktop_does_not_block_runtime(self):
+        packages = set(preflight.RUNTIME_COMMANDS.values()) | set(preflight.RUNTIME_FILES.values())
+        for spec in packages:
+            name = spec.split(">=", 1)[0]
+            if name != "gum":
+                self.add_package(name, "99-1")
+        for path, mode in (
+            *((f"usr/bin/{command}", 0o755) for command in preflight.RUNTIME_COMMANDS if command != "gum"),
+            *((path, 0o644) for path in preflight.RUNTIME_FILES),
+        ):
+            endpoint = self.root / path
+            if path.startswith("lib64/"):
+                endpoint = self.root / "usr/lib" / endpoint.name
+                (self.root / "lib64").symlink_to("usr/lib")
+            endpoint.parent.mkdir(parents=True, exist_ok=True)
+            endpoint.touch(mode=mode)
         problems = preflight.runtime_problems(self.root)
-        self.assertIn("missing Arch package dependency: hyprland>=0.56", problems)
         self.assertIn("missing Arch package dependency: gum", problems)
         self.assertIn("missing native executable /usr/bin/gum (Arch package: gum)", problems)
+        self.add_package("gum", "1-1")
+        (self.root / "usr/bin/gum").touch(mode=0o755)
+        self.assertEqual(preflight.runtime_problems(self.root), [])
 
     def test_unsupported_host(self):
         self.release.write_text("ID=debian\n")
@@ -254,7 +270,9 @@ class BuildPreflightTests(unittest.TestCase):
             | {pkg for _, _, pkg in preflight.BUILD_HEADERS}
             | {spec.split(">=", 1)[0] for spec in preflight.RUNTIME_COMMANDS.values()}
             | {spec.split(">=", 1)[0] for spec in preflight.RUNTIME_FILES.values()}
-        ) - {"hyprland-plugin-hyprbars"}
+        )
+        self.assertTrue({"hyprland", "hyprland-plugin-hyprbars", "hypridle",
+                         "quickshell"}.isdisjoint(declared))
         self.assertTrue(required <= declared, f"missing from arch-packages: {sorted(required - declared)}")
         self.assertNotIn("python-fonttools", declared)
         self.assertIn("adwaita-cursors", declared)

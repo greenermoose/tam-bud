@@ -1,0 +1,24 @@
+W8 DROP HYPRLAND PREFLIGHT
+
+Date: 2026-12-02
+AI harness: Codex CLI 0.173.0
+AI model: gpt-6.2-sol
+Commits: This record's commit.
+Transcript: Retained privately by the author.
+
+GUIDANCE
+
+  Fred: "remove the Hyprland preflight requirements and the Quickshell
+  session default so that we can prepare Tamlinux 0.7.11"
+  Fred: "Implement the plan."
+  Fred: "You should be good to go now."
+
+DONE
+
+  Removed Hyprland, hyprbars and hypridle from grow prerequisites. The
+  grow suite passed, including a complete Arch prerequisite fixture
+  with no legacy desktop packages.
+
+HANDOFF
+
+  Verify the pinned Northern Torch stage in an isolated root.

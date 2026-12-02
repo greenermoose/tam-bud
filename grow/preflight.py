@@ -35,7 +35,6 @@ BUILD_HEADERS = (
 RUNTIME_COMMANDS = {
     "sh": "bash", "bash": "bash", "env": "coreutils", "python3": "python>=3.12",
     "gum": "gum",
-    "Hyprland": "hyprland>=0.56", "start-hyprland": "hyprland",
     "uwsm": "uwsm", "jq": "jq",
     "nft": "nftables", "mandb": "man-db", "systemctl": "systemd",
     "foot": "foot", "xdg-terminal-exec": "xdg-terminal-exec",
@@ -44,7 +43,6 @@ RUNTIME_COMMANDS = {
 RUNTIME_FILES = {
     "usr/share/icons/Adwaita/cursors/left_ptr": "adwaita-cursors",
     "usr/share/fonts/TTF/JetBrainsMonoNerdFont-Regular.ttf": "ttf-jetbrains-mono-nerd",
-    "usr/lib/libhyprbars.so": "hyprland-plugin-hyprbars",
     "lib64/ld-linux-x86-64.so.2": "glibc", "usr/lib/libc.so.6": "glibc",
     "usr/lib/libm.so.6": "glibc", "usr/lib/libmagic.so.1": "file",
     "usr/lib/libcpuid.so.18": "libcpuid", "usr/lib/libdbus-1.so.3": "dbus",

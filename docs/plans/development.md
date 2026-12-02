@@ -455,6 +455,7 @@ record remains explicit in that plan and the index; it is not silently closed.
  
 - **2026-12-01:** Command 0.74.1 (patch): Treat Release as unavailable until tam-bud has a Run branch.
 - **2026-12-01:** Command 0.75.0 (minor): Migrate the scion grow/build/preflight/transaction/verify/layout engine and rootstock tools into `tam-bud/grow/`, wire `tam grow`, `tam install`, and `tam rollback` to `bin/tam-grow`, and drop Quickshell runtime requirements.
+- **2026-12-02:** Command 0.76.1 (patch): Drop the Hyprland, hyprbars, and hypridle requirements from Northern Torch grow preflight and runtime verification.
 - **2026-12-02:** Command 0.76.0 (minor): Rewrite `tam wipe` in C (`src/wipe.c`), add bare `tam grow` install flow and `--cultivar <name|version>` (removing standalone `bin/tam-wipe` and `bin/tam-grow`), merge `tam-hardware` and `tam inspect` into `tam look`, integrate pure-C `tam start`, and remove standalone `hi`, `start`, and `tam-hardware`.
 - **2026-12-01:** Command 0.74.0 (minor): Move the command to tam-bud and build the Guide from two volumes.
 

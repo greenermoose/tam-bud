@@ -2,12 +2,9 @@ WHATNOW
 
 STATE
 
-  tam-bud owns command 0.76.0, the essential Guide (corpus 0.147.2
-  with tam-alot), and the scion grow engine. W7 consolidated tam wipe
-  (C rewrite), tam grow (default install + --cultivar <name|version>),
-  tam look (merging tam-hardware and tam inspect), tam hi, and tam
-  start into the tam binary and removed standalone binaries/wrappers.
+  tam-bud 0.76.1 owns the scion grow engine and the essential Guide.
+  W8 removes Hyprland from the Northern Torch prerequisite checks.
 
 NEXT
 
-  1. Remove Hyprland requirements as part of desktop cutover.
+  1. Verify the pinned Northern Torch stage in an isolated root.
