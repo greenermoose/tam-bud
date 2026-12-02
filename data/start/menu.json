@@ -1,0 +1,114 @@
+[
+  {
+    "id": "desktop",
+    "category": "Graphical Desktop",
+    "label": "Start graphical desktop shell",
+    "check": "tam-desktop",
+    "argv": ["tam-desktop"],
+    "description": "Leave the text shell and start the Tamlinux tam-pane desktop"
+  },
+  {
+    "id": "tam-guide",
+    "category": "Guides & References",
+    "label": "Tamlinux Guide",
+    "check": "tam",
+    "argv": ["tam", "show"],
+    "description": "Browse the offline Tamlinux knowledge guide in the terminal pager"
+  },
+  {
+    "id": "tam-explain",
+    "category": "Guides & References",
+    "label": "Keyword Index",
+    "check": "tam",
+    "argv": ["tam", "explain"],
+    "description": "Look up guide topics by keyword (tam explain / whatis)"
+  },
+  {
+    "id": "tam-glossary",
+    "category": "Guides & References",
+    "label": "Glossary",
+    "check": "tam",
+    "argv": ["tam", "show", "glossary"],
+    "description": "Open the Tamlinux glossary of terms used across the guide"
+  },
+  {
+    "id": "tam-man",
+    "category": "Guides & References",
+    "label": "Manual Pages",
+    "check": "tam",
+    "argv": ["tam", "man"],
+    "description": "Hyperlinked system man pages for installed commands and APIs"
+  },
+  {
+    "id": "tam-info",
+    "category": "Guides & References",
+    "label": "Info Manuals",
+    "check": "tam",
+    "argv": ["tam", "info"],
+    "description": "Browse GNU Info manuals with hyperlinked cross-references"
+  },
+  {
+    "id": "tam-tldr",
+    "category": "Guides & References",
+    "label": "TLDR Pages",
+    "check": "tam",
+    "argv": ["tam", "tldr"],
+    "description": "Short command examples from the curated tldr collection"
+  },
+  {
+    "id": "claude",
+    "category": "AI Agents",
+    "label": "Claude Code",
+    "check": "claude",
+    "argv": ["claude"],
+    "description": "Work with Claude Code in this terminal"
+  },
+  {
+    "id": "codex",
+    "category": "AI Agents",
+    "label": "Codex",
+    "check": "codex",
+    "argv": ["codex"],
+    "description": "Work with Codex in this terminal"
+  },
+  {
+    "id": "agy",
+    "category": "AI Agents",
+    "label": "Antigravity CLI",
+    "check": "agy",
+    "argv": ["agy"],
+    "description": "Work with Antigravity in this terminal"
+  },
+  {
+    "id": "opencode",
+    "category": "AI Agents",
+    "label": "OpenCode",
+    "check": "opencode",
+    "argv": ["opencode"],
+    "description": "Work with OpenCode in this terminal"
+  },
+  {
+    "id": "grok",
+    "category": "AI Agents",
+    "label": "Grok CLI",
+    "check": "grok",
+    "argv": ["grok"],
+    "description": "Work with Grok in this terminal"
+  },
+  {
+    "id": "tam-meter-top",
+    "category": "System & Diagnostics",
+    "label": "See what's using power",
+    "check": "tam-meter",
+    "argv": ["tam-meter", "top"],
+    "description": "Live APU power, temperature, wakeups and busiest programs. q quits."
+  },
+  {
+    "id": "tam-boot",
+    "category": "System & Diagnostics",
+    "label": "Explain this boot",
+    "check": "tam-boot",
+    "argv": ["tam-boot"],
+    "description": "Where startup time went: machine work versus waiting for you."
+  }
+]

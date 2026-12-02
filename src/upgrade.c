@@ -78,7 +78,7 @@ int tam_cmd_switch(int argc, char **argv)
     return run_helper("switch", argc, argv);
 }
 
-static int locate_grow_helper(char *helper, size_t size, int argc, char **argv)
+static int locate_grow_main(char *script, size_t size, int argc, char **argv)
 {
     char self[PATH_MAX + 1];
     ssize_t n = readlink("/proc/self/exe", self, PATH_MAX);
@@ -87,11 +87,11 @@ static int locate_grow_helper(char *helper, size_t size, int argc, char **argv)
         char *slash = strrchr(self, '/');
         if (slash != NULL) {
             slash[1] = '\0';
-            int w = snprintf(helper, size, "%stam-grow", self);
-            if (w > 0 && (size_t)w < size && access(helper, X_OK) == 0)
+            int w = snprintf(script, size, "%s../lib/tamlinux/grow/main.py", self);
+            if (w > 0 && (size_t)w < size && access(script, R_OK) == 0)
                 return 0;
-            w = snprintf(helper, size, "%s../bin/tam-grow", self);
-            if (w > 0 && (size_t)w < size && access(helper, X_OK) == 0)
+            w = snprintf(script, size, "%s../grow/main.py", self);
+            if (w > 0 && (size_t)w < size && access(script, R_OK) == 0)
                 return 0;
         }
     }
@@ -103,13 +103,13 @@ static int locate_grow_helper(char *helper, size_t size, int argc, char **argv)
             repos = argv[i] + 8;
         }
         if (repos && repos[0]) {
-            int w = snprintf(helper, size, "%s/tam-bud/bin/tam-grow", repos);
-            if (w > 0 && (size_t)w < size && access(helper, X_OK) == 0)
+            int w = snprintf(script, size, "%s/tam-bud/grow/main.py", repos);
+            if (w > 0 && (size_t)w < size && access(script, R_OK) == 0)
                 return 0;
         }
     }
-    if (snprintf(helper, size, "/usr/lib/tamlinux/current/bin/tam-grow") < (int)size &&
-        access(helper, X_OK) == 0) {
+    if (snprintf(script, size, "/usr/lib/tamlinux/current/lib/tamlinux/grow/main.py") < (int)size &&
+        access(script, R_OK) == 0) {
         return 0;
     }
     return -1;
@@ -117,41 +117,48 @@ static int locate_grow_helper(char *helper, size_t size, int argc, char **argv)
 
 static int run_grow_helper(const char *action, int argc, char **argv)
 {
-    char helper[PATH_MAX + 1];
-    if (locate_grow_helper(helper, sizeof(helper), argc, argv) != 0) {
-        fprintf(stderr, "tam: grow helper (tam-grow) is unavailable; run from tam-bud or pass --repos DIR\n");
+    char script[PATH_MAX + 1];
+    if (locate_grow_main(script, sizeof(script), argc, argv) != 0) {
+        fprintf(stderr, "tam: grow engine (grow/main.py) is unavailable; run from tam-bud or pass --repos DIR\n");
         return 1;
     }
     size_t extra = action != NULL ? 1 : 0;
-    char **args = calloc((size_t)argc + extra + 2, sizeof(*args));
+    char **args = calloc((size_t)argc + extra + 5, sizeof(*args));
     if (args == NULL) {
         fprintf(stderr, "tam: out of memory\n");
         return 1;
     }
     size_t idx = 0;
-    args[idx++] = helper;
+    args[idx++] = "/usr/bin/python3";
+    args[idx++] = "-I";
+    args[idx++] = "-B";
+    args[idx++] = script;
     if (action != NULL) args[idx++] = (char *)action;
     for (int i = 0; i < argc; i++) args[idx++] = argv[i];
     args[idx] = NULL;
-    execv(helper, args);
-    fprintf(stderr, "tam: cannot run grow helper: %s\n", strerror(errno));
+    execv("/usr/bin/python3", args);
+    fprintf(stderr, "tam: cannot run grow engine: %s\n", strerror(errno));
     free(args);
     return 1;
 }
 
 int tam_cmd_grow(int argc, char **argv)
 {
-    if (argc == 0 || (argc == 1 && (strcmp(argv[0], "--help") == 0 || strcmp(argv[0], "-h") == 0))) {
-        puts("Usage: tam grow <subcommand> [OPTIONS]\n\n"
-             "Grow, verify, roll back, or inspect a Tamlinux scion on this rootstock:\n"
-             "  tam grow check [--repos DIR] [--root DIR]     run build, runtime, and ownership preflight\n"
-             "  tam grow deps [--apply] [--root DIR]          list or install missing rootstock packages\n"
-             "  tam grow build [--repos DIR] [--work DIR]     build and stage pinned cultivar from tamlinux\n"
-             "  tam grow delivery [--repos DIR] [--work DIR]  print canonical delivery JSON for staged build\n"
-             "  tam grow apply [--repos DIR] [--root DIR]     install verified scion stage onto rootstock\n"
-             "  tam grow verify [--root DIR]                  verify installed scion as regular user\n"
-             "  tam grow rollback [--digest HASH] [--root D]  roll back to the previous cultivar digest\n"
-             "  tam grow status [--root DIR]                  show active cultivar and rollback targets");
+    if (argc == 1 && (strcmp(argv[0], "--help") == 0 || strcmp(argv[0], "-h") == 0)) {
+        puts("Usage: tam grow [--cultivar NAME|VERSION] [OPTIONS]\n"
+             "       tam grow <subcommand> [OPTIONS]\n\n"
+             "Install a Tamlinux scion on this host (current cultivar by default,\n"
+             "or a specific cultivar with --cultivar <name> or --cultivar <version>):\n"
+             "  tam grow [--cultivar NAME|VER] [--repos DIR] [--root DIR]\n\n"
+             "Granular subcommands:\n"
+             "  tam grow check [--cultivar C] [--repos DIR] [--root DIR]\n"
+             "  tam grow deps [--apply] [--root DIR]\n"
+             "  tam grow build [--cultivar C] [--repos DIR] [--work DIR]\n"
+             "  tam grow delivery [--cultivar C] [--repos DIR] [--work DIR]\n"
+             "  tam grow apply [--cultivar C] [--repos DIR] [--root DIR]\n"
+             "  tam grow verify [--root DIR]\n"
+             "  tam grow rollback [--digest HASH] [--root DIR]\n"
+             "  tam grow status [--root DIR]");
         return 0;
     }
     return run_grow_helper(NULL, argc, argv);

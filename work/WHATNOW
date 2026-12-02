@@ -2,9 +2,11 @@ WHATNOW
 
 STATE
 
-  tam-bud owns command 0.75.0, the essential Guide (corpus 0.147.2
-  with tam-alot), and the scion grow engine. W6 makes the contract
-  selection explicit for archived audits.
+  tam-bud owns command 0.76.0, the essential Guide (corpus 0.147.2
+  with tam-alot), and the scion grow engine. W7 consolidated tam wipe
+  (C rewrite), tam grow (default install + --cultivar <name|version>),
+  tam look (merging tam-hardware and tam inspect), tam hi, and tam
+  start into the tam binary and removed standalone binaries/wrappers.
 
 NEXT
 

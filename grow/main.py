@@ -13,23 +13,23 @@ from preflight import build_problems, missing_pacman_packages, runtime_problems
 from transaction import Installation, read_json, verified_stage
 
 
-def selected_stage(work, repos, cultivar_repo=None, cultivar_ref="HEAD"):
+def selected_stage(work, repos, cultivar_repo=None, cultivar_ref="HEAD", cultivar=None):
     stage = (work / "build").resolve(strict=True)
     if stage.parent != work / "stages":
         raise ValueError("selected stage is outside the build directory")
     digest = stage.name
     receipt = verified_stage(stage, digest)
-    if receipt["components"] != revisions(repos, cultivar_repo, cultivar_ref):
+    if receipt["components"] != revisions(repos, cultivar_repo, cultivar_ref, cultivar=cultivar):
         raise ValueError("run build before installing the selected revisions")
     return stage, digest, receipt
 
 
-def do_preflight(work, repos, root, cultivar_repo=None, cultivar_ref="HEAD"):
+def do_preflight(work, repos, root, cultivar_repo=None, cultivar_ref="HEAD", cultivar=None):
     problems = build_problems(BUILD_ENV)
     problems.extend(runtime_problems(root))
     selection = work / "build"
     if selection.exists() or selection.is_symlink():
-        _, _, receipt = selected_stage(work, repos, cultivar_repo, cultivar_ref)
+        _, _, receipt = selected_stage(work, repos, cultivar_repo, cultivar_ref, cultivar=cultivar)
         files = receipt["files"]
         system = Installation(root)
         try:
@@ -117,17 +117,41 @@ def do_uninstall(root):
     subprocess.run(cmd, check=True)
 
 
+def do_grow(work, repos, root, cultivar_repo=None, cultivar_ref="HEAD", cultivar=None):
+    """Install a Tamlinux scion on the host: preflight -> build -> apply -> verify."""
+    do_preflight(work, repos, root, cultivar_repo, cultivar_ref, cultivar=cultivar)
+    build(repos, work, cultivar_repo, cultivar_ref, cultivar=cultivar)
+    do_preflight(work, repos, root, cultivar_repo, cultivar_ref, cultivar=cultivar)
+    stage, digest, _ = selected_stage(work, repos, cultivar_repo, cultivar_ref, cultivar=cultivar)
+    installer = Path(__file__).resolve().with_name("transaction.py")
+    command = ["/usr/bin/python3", "-I", str(installer), "install", "--stage", str(stage),
+               "--digest", digest, "--root", str(root)]
+    if root == Path("/") and os.geteuid() != 0:
+        command = ["/usr/bin/pkexec", *command]
+    subprocess.run(command, check=True)
+    if root != Path("/") or os.geteuid() != 0:
+        from verify import verify_root
+        problems = verify_root(root)
+        if problems:
+            raise ValueError("post-install verification failed:\n  " + "\n  ".join(problems))
+        print("Tamlinux scion verification passed.")
+
+
 def main(argv=None):
     os.umask(0o022)
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "action",
-        choices=["preflight", "check", "deps", "build", "delivery", "install", "apply", "rollback", "uninstall", "verify", "status"],
+        nargs="?",
+        default="grow",
+        choices=["grow", "preflight", "check", "deps", "build", "delivery", "install", "apply", "rollback", "uninstall", "verify", "status"],
     )
     parser.add_argument("--work", type=Path, default=Path("/tmp/tam-bud-grow"))
     parser.add_argument("--repos", type=Path, default=Path(".."))
     parser.add_argument("--cultivar-repo", type=Path)
     parser.add_argument("--cultivar-ref", default="HEAD")
+    parser.add_argument("--cultivar", metavar="NAME_OR_VERSION",
+                        help="install a specific cultivar by name or version number instead of the current cultivar")
     parser.add_argument("--root", type=Path)
     parser.add_argument("--digest")
     parser.add_argument("--apply", action="store_true", dest="apply_deps")
@@ -136,10 +160,15 @@ def main(argv=None):
     action = "preflight" if args.action == "check" else "install" if args.action == "apply" else args.action
     root = (args.root or Path("/")).resolve(strict=True)
 
-    if action == "build":
-        build(args.repos.resolve(), args.work.resolve(), args.cultivar_repo, args.cultivar_ref)
+    if action == "grow":
+        do_grow(args.work.resolve(), args.repos.resolve(), root,
+                args.cultivar_repo, args.cultivar_ref, cultivar=args.cultivar)
+    elif action == "build":
+        build(args.repos.resolve(), args.work.resolve(), args.cultivar_repo,
+              args.cultivar_ref, cultivar=args.cultivar)
     elif action == "preflight":
-        do_preflight(args.work.resolve(), args.repos.resolve(), root, args.cultivar_repo, args.cultivar_ref)
+        do_preflight(args.work.resolve(), args.repos.resolve(), root,
+                     args.cultivar_repo, args.cultivar_ref, cultivar=args.cultivar)
     elif action == "deps":
         do_deps(root, apply_install=args.apply_deps)
     elif action == "status":
@@ -157,7 +186,8 @@ def main(argv=None):
             raise ValueError("post-install verification failed:\n  " + "\n  ".join(problems))
         print("Tamlinux scion verification passed (permissions, cursor, version notes, terminal, browser, prerequisites).")
     elif action == "delivery":
-        _, _, receipt = selected_stage(args.work.resolve(), args.repos.resolve(), args.cultivar_repo, args.cultivar_ref)
+        _, _, receipt = selected_stage(args.work.resolve(), args.repos.resolve(),
+                                       args.cultivar_repo, args.cultivar_ref, cultivar=args.cultivar)
         print(json.dumps({
             "format": 1,
             "backend": "source-install",
@@ -168,7 +198,8 @@ def main(argv=None):
     elif action == "install":
         if args.root is None:
             raise ValueError("pass --root <dir> for an isolated rehearsal, or use an approved SOURCE_PLAN for live installs")
-        stage, digest, _ = selected_stage(args.work.resolve(), args.repos.resolve(), args.cultivar_repo, args.cultivar_ref)
+        stage, digest, _ = selected_stage(args.work.resolve(), args.repos.resolve(),
+                                          args.cultivar_repo, args.cultivar_ref, cultivar=args.cultivar)
         installer = Path(__file__).resolve().with_name("transaction.py")
         command = ["/usr/bin/python3", "-I", str(installer), "install", "--stage", str(stage),
                    "--digest", digest, "--root", str(args.root)]

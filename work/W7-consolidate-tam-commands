@@ -1,0 +1,44 @@
+WORK W7-consolidate-tam-commands
+
+DATE
+  2026-12-02
+
+PROMPT
+  Add the following commands to the tam program and remove stand-alone
+  versions of these commands:
+  1) tam wipe = purge the contents of a non-volatile memory device so
+     that it can be partitioned and a new rootstock can be installed
+  2) tam grow = install a Tamlinux scion on the host, by default the
+     current cultivar but allow a --cultivar <name> or --cultivar
+     <version number> flag to install a specific cultivar instead of
+     the current cultivar
+  3) tam look = display information about the host machine
+  4) tam hi = show welcome page of knowledge corpus; hi is a shell
+     alias for this
+  5) tam start = show start menu; start is a shell alias for this
+
+CHANGES
+  - Rewrote tam wipe in native C (src/wipe.h, src/wipe.c,
+    tests/test_wipe.c) and removed standalone bin/tam-wipe and
+    tests/test_wipe.py.
+  - Updated tam grow (grow/build.py, grow/main.py, src/upgrade.c) so
+    bare `tam grow` runs the scion install workflow by default and
+    accepts `--cultivar <name|version>`, while keeping granular
+    subcommands. Removed standalone bin/tam-grow.
+  - Merged tam-hardware (libcpuid/DMI probe) and tam inspect into
+    `tam look` (src/look.h, src/look_hw.c, src/install.c,
+    tests/test_look.c), keeping `tam inspect` as a compatibility alias.
+  - Integrated the pure-C start menu into `tam start` (src/start.h,
+    src/start_cmd.c, src/start/*, data/start/menu.json,
+    tests/test_start.c), updated tam:start pager links, and removed
+    standalone hi/start/tam-start/tam-hardware wrappers from
+    grow/layout.py and tam-stem.
+  - Added `alias start='tam start'` alongside `alias hi='tam hi'` in
+    tam-stem bash defaults and tam-clam interactive defaults.
+  - Bumped tam command version from 0.75.0 to 0.76.0.
+
+CHECKS
+  - make test-command (tests/run.sh, test_wipe, test_look, test_start,
+    test_upgrade.py, tests/render.sh, check-repo): pass.
+  - make test-grow (39 tests including test_cultivar.py): pass.
+  - test_bud_lifecycle.py: pass.

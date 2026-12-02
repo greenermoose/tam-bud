@@ -223,11 +223,9 @@ def install(stage: Path, current: str = CURRENT) -> None:
     commands = private / "bin"
     if (commands / "tam-nut").exists():
         (commands / "tam-nut").unlink()
-    if (commands / "hi").exists():
-        (commands / "hi").unlink()
-    put(commands / "hi", b'#!/bin/sh\nexec /usr/bin/tam hi "$@"\n', 0o755)
-    if (commands / "start").exists() and not (commands / "tam-start").exists():
-        put(commands / "tam-start", f'#!/bin/sh\nexec {current}/bin/start "$@"\n'.encode(), 0o755)
+    for stale in ("hi", "start", "tam-start", "tam-hardware", "tam-wipe", "tam-grow"):
+        if (commands / stale).exists():
+            (commands / stale).unlink()
     render_commands(commands, current)
 
     session = staged_share / "session"

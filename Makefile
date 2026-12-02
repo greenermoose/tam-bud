@@ -51,13 +51,15 @@ LDFLAGS  ?=
 LDLIBS   ?= -lz
 TERMINFO_CFLAGS ?= $(shell pkg-config --cflags ncursesw 2>/dev/null)
 TERMINFO_LIBS   ?= $(shell pkg-config --libs ncursesw 2>/dev/null || echo -ltinfo)
+CPUID_CFLAGS    ?= $(shell $(PKG_CONFIG) --cflags libcpuid 2>/dev/null)
+CPUID_LIBS      ?= $(shell $(PKG_CONFIG) --libs libcpuid 2>/dev/null || echo -lcpuid)
 
 BUILD ?= build
 TAM_ALOT_SRC ?=
 TEST_ALOT_SRC = $(or $(TAM_ALOT_SRC),$(wildcard ../tam-alot))
 ASSEMBLE = python3 -B tools/assemble-corpus.py $(if $(TAM_ALOT_SRC),--alot "$(TAM_ALOT_SRC)")
 TAM   := $(BUILD)/tam
-SRC   := src/tam.c src/identity.c src/documentation.c src/corpus.c src/views.c src/address.c src/html.c src/html_scan.c src/render.c src/sandbox.c src/display.c src/pager.c src/pager_draw.c src/pager_input.c src/pager_links.c src/pager_nav.c src/pager_search.c src/pager_screen.c src/external.c src/terminal.c src/install.c src/man.c src/index.c src/depth.c src/fold.c src/ask.c src/info.c src/discovery.c src/tldr.c src/archwiki.c src/upgrade.c
+SRC   := src/tam.c src/identity.c src/documentation.c src/corpus.c src/views.c src/address.c src/html.c src/html_scan.c src/render.c src/sandbox.c src/display.c src/pager.c src/pager_draw.c src/pager_input.c src/pager_links.c src/pager_nav.c src/pager_search.c src/pager_screen.c src/external.c src/terminal.c src/install.c src/look_hw.c src/start_cmd.c src/start/frame.c src/start/input.c src/start/menu.c src/start/run.c src/start/screen.c src/start/util.c src/wipe.c src/man.c src/index.c src/depth.c src/fold.c src/ask.c src/info.c src/discovery.c src/tldr.c src/archwiki.c src/upgrade.c
 INDEX := knowledge/index.tsv knowledge/index.json knowledge/index.parents.tsv knowledge/index.kinds.tsv knowledge/index.skills.tsv knowledge/index.paths.tsv knowledge/index.search.tsv knowledge/index.anchors.tsv knowledge/coverage.json knowledge/component-coverage.json
 
 OBJS  := $(SRC:src/%.c=$(BUILD)/%.o)
@@ -79,8 +81,8 @@ TAM_SOURCE_DIRTY = $(if $(strip $(shell git -C "$(CURDIR)" status --porcelain --
 CPPFLAGS += -DTAM_CULTIVAR_ROOT=\"$(CULTIVAR_ROOT)\" -DTAM_DOCDIR=\"$(DOCDIR)\"
 CPPFLAGS += -DTAM_DATADIR=\"$(DATADIR)\"
 IDENTITY_FLAGS = -DTAM_BUILD=\"$(TAM_BUILD_ID)\" -DTAM_SOURCE_REVISION=\"$(TAM_SOURCE_REVISION)\" -DTAM_SOURCE_DIRTY=$(TAM_SOURCE_DIRTY)
-COMPILE_CONFIG = $(CC) $(CPPFLAGS) $(CFLAGS) $(TERMINFO_CFLAGS) $(LIBTAM_CFLAGS)
-LINK_CONFIG = $(CC) $(LDFLAGS) $(LIBTAM_LIBS) $(LDLIBS) $(TERMINFO_LIBS)
+COMPILE_CONFIG = $(CC) $(CPPFLAGS) $(CFLAGS) $(TERMINFO_CFLAGS) $(CPUID_CFLAGS) $(LIBTAM_CFLAGS)
+LINK_CONFIG = $(CC) $(LDFLAGS) $(LIBTAM_LIBS) $(CPUID_LIBS) $(LDLIBS) $(TERMINFO_LIBS)
 LIBTAM_ARCHIVE = $(wildcard $(if $(LIBTAM_PREFIX),$(LIBTAM_PREFIX)/lib,$(shell $(PKG_CONFIG) --variable=libdir libtam 2>/dev/null))/libtam.a)
 TAM_READER ?=
 CORPUS_CACHE ?= 1
@@ -104,7 +106,8 @@ bench-corpus:
 command: $(TAM)
 
 $(BUILD)/%.o: src/%.c $(BUILD)/compile-config | $(BUILD)/.directory libtam-check
-	$(CC) $(CPPFLAGS) $(CFLAGS) $(TERMINFO_CFLAGS) $(LIBTAM_CFLAGS) -MMD -MP -c $< -o $@
+	@mkdir -p $(dir $@)
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(TERMINFO_CFLAGS) $(CPUID_CFLAGS) $(LIBTAM_CFLAGS) -MMD -MP -c $< -o $@
 
 # Only these objects consume changing checkout identity, keeping other objects warm.
 $(BUILD)/tam.o $(BUILD)/upgrade.o: private CPPFLAGS += $(IDENTITY_FLAGS)
@@ -112,14 +115,23 @@ $(BUILD)/tam.o $(BUILD)/upgrade.o: $(BUILD)/identity-config
 
 .SECONDEXPANSION:
 $(TAM): $(OBJS) $$(LIBTAM_ARCHIVE) $(BUILD)/link-config | $(BUILD)/.directory
-	$(CC) $(OBJS) $(LDFLAGS) $(LIBTAM_LIBS) $(LDLIBS) $(TERMINFO_LIBS) -o $@
+	$(CC) $(OBJS) $(LDFLAGS) $(LIBTAM_LIBS) $(CPUID_LIBS) $(LDLIBS) $(TERMINFO_LIBS) -o $@
 
 # Exercise per-user identity independently of the host's active cultivar.
 $(BUILD)/identity-test.o: src/identity.c $(BUILD)/compile-config | $(BUILD)/.directory libtam-check
-	$(CC) $(CPPFLAGS) $(CFLAGS) $(TERMINFO_CFLAGS) $(LIBTAM_CFLAGS) -DTAM_ACTIVE_CULTIVAR_ROOT=\"\" -MMD -MP -c $< -o $@
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(TERMINFO_CFLAGS) $(CPUID_CFLAGS) $(LIBTAM_CFLAGS) -DTAM_ACTIVE_CULTIVAR_ROOT=\"\" -MMD -MP -c $< -o $@
 
 $(BUILD)/tam-test: $(TEST_OBJS) $$(LIBTAM_ARCHIVE) $(BUILD)/link-config | $(BUILD)/.directory
-	$(CC) $(TEST_OBJS) $(LDFLAGS) $(LIBTAM_LIBS) $(LDLIBS) $(TERMINFO_LIBS) -o $@
+	$(CC) $(TEST_OBJS) $(LDFLAGS) $(LIBTAM_LIBS) $(CPUID_LIBS) $(LDLIBS) $(TERMINFO_LIBS) -o $@
+
+$(BUILD)/test_wipe: tests/test_wipe.c $(BUILD)/wipe.o $$(LIBTAM_ARCHIVE) $(BUILD)/link-config | $(BUILD)/.directory
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(LIBTAM_CFLAGS) tests/test_wipe.c $(BUILD)/wipe.o $(LDFLAGS) $(LIBTAM_LIBS) $(LDLIBS) -o $@
+
+$(BUILD)/test_look: tests/test_look.c $(BUILD)/look_hw.o $$(LIBTAM_ARCHIVE) $(BUILD)/link-config | $(BUILD)/.directory
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(CPUID_CFLAGS) $(LIBTAM_CFLAGS) tests/test_look.c $(BUILD)/look_hw.o $(LDFLAGS) $(LIBTAM_LIBS) $(CPUID_LIBS) $(LDLIBS) -o $@
+
+$(BUILD)/test_start: tests/test_start.c $(BUILD)/start/frame.o $(BUILD)/start/menu.o $(BUILD)/start/screen.o $(BUILD)/start/util.o $$(LIBTAM_ARCHIVE) $(BUILD)/link-config | $(BUILD)/.directory
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(LIBTAM_CFLAGS) tests/test_start.c $(BUILD)/start/frame.o $(BUILD)/start/menu.o $(BUILD)/start/screen.o $(BUILD)/start/util.o $(LDFLAGS) $(LIBTAM_LIBS) $(LDLIBS) -o $@
 
 $(BUILD)/compile-config: FORCE | $(BUILD)/.directory
 	@printf '%s\n' '$(COMPILE_CONFIG)' | cmp -s - $@ || printf '%s\n' '$(COMPILE_CONFIG)' > $@
@@ -174,9 +186,11 @@ _test: _test-command
 	+@$(MAKE) --no-print-directory corpus-check CORPUS_CACHE=0
 	+@$(MAKE) --no-print-directory corpus-tool-tests
 
-_test-command: command corpus $(BUILD)/tam-test
+_test-command: command corpus $(BUILD)/tam-test $(BUILD)/test_wipe $(BUILD)/test_look $(BUILD)/test_start
 	@$(RUN_TIMED) "Command integration tests (tests/run.sh)" env TAM_TEST_KNOWLEDGE_DIR="$(abspath $(BUILD)/guide)" tests/run.sh "$(abspath $(BUILD)/tam-test)"
-	@$(RUN_TIMED) "Wipe tests (test_wipe.py)" python3 -B -m unittest discover -s tests -p 'test_wipe.py' -q
+	@$(RUN_TIMED) "Wipe C unit tests (test_wipe)" $(BUILD)/test_wipe
+	@$(RUN_TIMED) "Look C unit tests (test_look)" $(BUILD)/test_look
+	@$(RUN_TIMED) "Start C unit tests (test_start)" $(BUILD)/test_start
 	@$(RUN_TIMED) "Upgrade tests (test_upgrade.py)" python3 -B -m unittest discover -s tests -p 'test_upgrade.py' -q
 	@$(RUN_TIMED) "Renderer golden tests (tests/render.sh)" tests/render.sh $(CURDIR)/$(TAM)
 
@@ -305,9 +319,9 @@ install-full: command
 	install -m 755 bin/tam-archwiki $(DESTDIR)$(BINDIR)/tam-archwiki
 	install -d $(DESTDIR)$(WIPEDIR)
 	install -m 644 bin/wipe-profiles.json $(DESTDIR)$(WIPEDIR)/profiles.json
-	install -m 755 bin/tam-wipe $(DESTDIR)$(BINDIR)/tam-wipe
+	install -d $(DESTDIR)$(PREFIX)/share/tamlinux/start
+	install -m 644 data/start/menu.json $(DESTDIR)$(PREFIX)/share/tamlinux/start/menu.json
 	install -m 755 bin/tam-upgrade $(DESTDIR)$(BINDIR)/tam-upgrade
-	install -m 755 bin/tam-grow $(DESTDIR)$(BINDIR)/tam-grow
 	rm -rf "$(DESTDIR)$(PREFIX)/lib/tamlinux/grow"
 	install -d "$(DESTDIR)$(PREFIX)/lib/tamlinux/grow"
 	cp -R grow/. "$(DESTDIR)$(PREFIX)/lib/tamlinux/grow/"
@@ -328,9 +342,8 @@ uninstall-full:
 	rm -f $(DESTDIR)$(BINDIR)/tam-tldr
 	rm -f $(DESTDIR)$(BINDIR)/tam-archwiki
 	rm -f $(DESTDIR)$(WIPEDIR)/profiles.json
-	rm -f $(DESTDIR)$(BINDIR)/tam-wipe
+	rm -f $(DESTDIR)$(PREFIX)/share/tamlinux/start/menu.json
 	rm -f $(DESTDIR)$(BINDIR)/tam-upgrade
-	rm -f $(DESTDIR)$(BINDIR)/tam-grow
 	rm -rf "$(DESTDIR)$(PREFIX)/lib/tamlinux/grow"
 	rm -rf $(DESTDIR)$(DATADIR)
 	rm -rf "$(DESTDIR)$(DOCDIR)/tldr"

@@ -401,8 +401,8 @@ def check_build_inputs(root):
         ]
 
     src_dir = root / "src"
-    disk_c = sorted(f"src/{p.name}" for p in src_dir.glob("*.c")) if src_dir.is_dir() else []
-    disk_h = sorted(f"src/{p.name}" for p in src_dir.glob("*.h")) if src_dir.is_dir() else []
+    disk_c = sorted(p.relative_to(root).as_posix() for p in src_dir.rglob("*.c")) if src_dir.is_dir() else []
+    disk_h = sorted(p.relative_to(root).as_posix() for p in src_dir.rglob("*.h")) if src_dir.is_dir() else []
 
     generated_headers = any("-MMD" in line and "-MP" in line for line in mk_lines) and any(
         re.match(r"^-include\s+\$\(OBJS:\.o=\.d\)", line) for line in mk_lines)

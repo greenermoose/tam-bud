@@ -16,6 +16,9 @@
 #include "info.h"
 #include "upgrade.h"
 #include "install.h"
+#include "look.h"
+#include "start.h"
+#include "wipe.h"
 #include "man.h"
 #include "pager.h"
 #include "render.h"
@@ -238,14 +241,13 @@ static void print_tam_help(int tier)
             "tam - the Tamlinux command\n\n"
             "Usage: tam <subcommand> [arguments] [--options]\n\n"
             "Essential Subcommands:\n"
-            "  tam hi                        first-run orientation\n"
+            "  tam hi | start                orientation or workstation start menu\n"
             "  tam show [PAGE]               open guide or specific page\n"
-            "  tam inspect                   inspect system components\n\n"
+            "  tam look                      display host and hardware information\n"
+            "  tam grow [--cultivar C]       install a Tamlinux scion\n"
             "  tam wipe                      purge approved drives from live USB\n"
-            "  tam upgrade                   check and install available versions\n"
-            "  tam switch STAGE              select a source stage or roll back\n\n"
-            "Essential Options:\n"
-            "  --help, -h | --pipe | --terse | --verbose | --version, -v, -V\n",
+            "  tam upgrade | switch STAGE    check, install, or switch source stages\n\n"
+            "Options: --help (-h) | --pipe | --terse | --verbose | --version (-v, -V)\n",
             stdout);
         free(k_ver);
         free(k_build);
@@ -263,6 +265,8 @@ static void print_tam_help(int tier)
             "Guide and knowledge:\n"
             "  tam hi [--pipe]\n"
             "      first-run orientation and welcome guide (aliases: hello, hi)\n"
+            "  tam start [--list|--check]\n"
+            "      open the workstation activities start menu\n"
             "  tam show [PAGE|-] [--pipe]\n"
             "      open the offline guide, a page or stable topic ID, or render HTML from stdin\n"
             "      a stable ID miss exits 3; use tam search to find related pages\n"
@@ -284,12 +288,15 @@ static void print_tam_help(int tier)
             "  tam ask [--json] [--model MODEL] [--server URL] QUESTION\n"
             "      query a local AI model for answers from the guide to any question\n\n"
             "  tam wipe [--list | --review RUN_DIR]\n"
+            "      purge approved internal drives from the live USB\n"
+            "  tam grow [--cultivar NAME|VER] [SUBCOMMAND]\n"
+            "      install a Tamlinux scion (current or specified cultivar)\n"
             "  tam upgrade [--check|--apply] [--channel STAGE] [--json]\n"
             "  tam switch STAGE [--version X.Y.Z --corpus-version A.B.C]\n"
             "      discover, build and switch pinned tam source generations\n\n"
             "System subcommands:\n"
-            "  tam inspect [--json|--check [ID]] [--terse]\n"
-            "      inspect hardware, kernel, DRM, storage mounts, and privilege escalation\n"
+            "  tam look [--json|--check [ID]] [--terse]\n"
+            "      display host, CPU/ISA/DMI hardware, kernel, storage, and health info\n"
             "  tam check [ID] [--json|--terse]\n"
             "      evaluate workstation health findings against the offline Check Contract\n\n"
             "  tam where PATH\n"
@@ -322,12 +329,12 @@ static void print_tam_help(int tier)
     /* HELP_STANDARD */
     printf(
         "tam - the Tamlinux command\n\n"
-        "Understand, use, maintain, and improve your Tamlinux system.\n\n"
+        "Understand, use, maintain, and improve your Tamlinux system.\n"
         "This is tam version %s%s%s\n\n"
-        "Usage:\n"
-        "  tam <subcommand> [arguments] [--options]\n\n"
-        "  tam hi                    first-run orientation\n\n"
-        "Guide subcommands to try:\n"
+        "Usage: tam <subcommand> [arguments] [--options]\n\n"
+        "  tam hi                    first-run orientation\n"
+        "  tam start                 open workstation start menu\n\n"
+        "Guide subcommands:\n"
         "  tam show [PAGE]           open the guide, a page or a stable ID\n"
         "  tam explain [TOPIC]       browse all topics or show a topic\n"
         "  tam man [SECTION] PAGE    view hyperlinked manual page\n"
@@ -335,15 +342,14 @@ static void print_tam_help(int tier)
         "  tam tldr [COMMAND]        browse or view command example pages\n"
         "  tam archwiki [PAGE]       browse or view offline Arch Wiki documentation\n"
         "  tam ask QUESTION          ask a local AI model (if available)\n\n"
-        "System subcommands to try:\n"
-        "  tam inspect               inspect system components\n"
-        "  tam check                 check system health\n\n"
-        "  tam where PATH            show a file's cultivar or native package\n\n"
+        "System subcommands:\n"
+        "  tam look                  display host and hardware information\n"
+        "  tam check                 check system health\n"
+        "  tam grow [--cultivar C]   install a Tamlinux scion\n"
+        "  tam wipe                  purge a drive for a fresh rootstock\n"
+        "  tam where PATH            show a file's cultivar or native package\n"
         "  tam upgrade / switch      check, build, or recover source stages\n\n"
-        "Options to know:\n"
-        "  --help, -h                show this help overview\n"
-        "  --pipe                    output as plain text for piping\n"
-        "  --version, -v, -V         show version info\n\n"
+        "Options: --help (-h) | --pipe | --version (-v, -V)\n"
         "Run 'tam --verbose' for a complete list of commands and more detail.\n",
         TAM_COMMAND_VERSION, dev_buf, k_buf);
     free(k_ver);
@@ -1105,49 +1111,6 @@ static int cmd_search(int n, char **args)
     return 0;
 }
 
-/* Like the source-upgrade helper, use the installed executable's location
- * and the source-tree layout. Never resolve a privileged helper via PATH. */
-static int cmd_wipe(int argc, char **argv)
-{
-    char path[PATH_MAX + 1];
-    ssize_t length = readlink("/proc/self/exe", path, PATH_MAX);
-    if (length < 0 || length == PATH_MAX)
-        goto missing;
-    path[length] = '\0';
-    char *leaf = strrchr(path, '/');
-    if (!leaf)
-        goto missing;
-    size_t remaining = sizeof(path) - (size_t)(++leaf - path);
-    const char *name = "tam-wipe";
-    if (strlen(name) >= remaining)
-        goto missing;
-    memcpy(leaf, name, strlen(name) + 1);
-    if (access(path, X_OK) != 0) {
-        name = "../bin/tam-wipe";
-        if (strlen(name) >= remaining)
-            goto missing;
-        memcpy(leaf, name, strlen(name) + 1);
-    }
-
-    char **args = calloc((size_t)argc + 2, sizeof(*args));
-    if (!args) {
-        perror("tam wipe");
-        return 1;
-    }
-    args[0] = path;
-    for (int i = 0; i < argc; ++i)
-        args[i + 1] = argv[i];
-    if (setenv("TAM_WIPE_VERSION", TAM_COMMAND_VERSION, 1) == 0)
-        execv(path, args);
-    perror("tam: cannot start the wipe helper");
-    free(args);
-    return 1;
-
-missing:
-    fprintf(stderr, "tam: cannot locate the wipe helper\n");
-    return 1;
-}
-
 int main(int argc, char **argv)
 {
     /* A failed check is reported as such, not as a pending update. */
@@ -1229,8 +1192,14 @@ int main(int argc, char **argv)
     if (strcmp(arg, "explain") == 0 || strcmp(arg, "whatis") == 0) {
         return cmd_explain(argc - 2, argv + 2);
     }
+    if (strcmp(arg, "look") == 0) {
+        return cmd_look(argc - 2, argv + 2);
+    }
     if (strcmp(arg, "inspect") == 0) {
         return cmd_inspect(argc - 2, argv + 2);
+    }
+    if (strcmp(arg, "start") == 0) {
+        return tam_cmd_start(argc - 2, argv + 2);
     }
     if (strcmp(arg, "where") == 0) {
         return cmd_where(argc - 2, argv + 2);
@@ -1257,7 +1226,7 @@ int main(int argc, char **argv)
         return tam_cmd_ask(argc - 2, argv + 2);
     }
     if (strcmp(arg, "wipe") == 0) {
-        return cmd_wipe(argc - 2, argv + 2);
+        return tam_cmd_wipe(argc - 2, argv + 2);
     }
     if (strcmp(arg, "upgrade") == 0) {
         return tam_cmd_upgrade(argc - 2, argv + 2);

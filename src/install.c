@@ -1,6 +1,7 @@
 #include <tam.h>
 
 #include "install.h"
+#include "look.h"
 #include "upgrade.h"
 #include "version.h"
 
@@ -913,7 +914,7 @@ static int do_check_list(bool json_mode, bool terse_mode, const char *source)
     return 0;
 }
 
-static int do_inspect(bool json_mode)
+static int do_inspect(bool json_mode, const char *source_name)
 {
     os_release_t os;
     parse_os_release(&os);
@@ -921,6 +922,9 @@ static int do_inspect(bool json_mode)
     struct utsname uts;
     memset(&uts, 0, sizeof(uts));
     uname(&uts);
+
+    struct tam_hardware_report hw;
+    bool have_hw = (tam_hardware_probe(&hw) == 0);
 
     char *cultivar = cultivar_label();
     char *cultivar_ver = cultivar_version();
@@ -974,7 +978,9 @@ static int do_inspect(bool json_mode)
     if (json_mode) {
         printf("{\n");
         printf("  \"schema_version\": \"1.0.0\",\n");
-        printf("  \"source\": \"tam inspect\",\n");
+        printf("  \"source\": ");
+        print_json_str(source_name);
+        printf(",\n");
         printf("  \"host\": {\n");
         printf("    \"operating_system\": ");
         print_json_str(os_display);
@@ -1006,6 +1012,12 @@ static int do_inspect(bool json_mode)
         printf(",\n    \"tamlinux_version_path\": ");
         print_json_string_or_null(cultivar_file_path);
         printf("\n  },\n");
+
+        if (have_hw) {
+            printf("  \"hardware\": ");
+            tam_hardware_format_json_inline(stdout, &hw);
+            printf(",\n");
+        }
 
         printf("  \"capabilities\": {\n");
         printf("    \"init_system\": ");
@@ -1075,7 +1087,9 @@ static int do_inspect(bool json_mode)
             printf("      \"help_ref\": ");
             print_json_str(checks[i].help_ref);
             printf(",\n");
-            printf("      \"source\": \"tam inspect\",\n");
+            printf("      \"source\": ");
+            print_json_str(source_name);
+            printf(",\n");
             printf("      \"schema_version\": \"1.0.0\"\n");
             printf("    }%s\n", (i + 1 < NUM_CHECKS) ? "," : "");
         }
@@ -1096,6 +1110,12 @@ static int do_inspect(bool json_mode)
                    cultivar_who != NULL ? cultivar_who : "this user");
         }
         printf("\n");
+
+        if (have_hw) {
+            printf("Hardware Information:\n");
+            tam_hardware_format_human(stdout, &hw);
+            printf("\n");
+        }
 
         printf("Installation Capabilities:\n");
         printf("  Init system:       %s\n", get_init_system());
@@ -1126,21 +1146,21 @@ static int do_inspect(bool json_mode)
     return 0;
 }
 
-static void print_inspect_help(void)
+static void print_look_help(const char *cmd_name)
 {
-    fputs(
-        "tam inspect - inspect host state and system health\n\n"
+    printf(
+        "%s - display information about the host machine\n\n"
         "Usage:\n"
-        "  tam inspect                       inspect host facts and diagnostic findings\n"
-        "  tam inspect --pipe                print inspection report as plain text\n"
-        "  tam inspect --json                emit full inspection report as JSON\n"
-        "  tam inspect --check [ID]          run progression check and emit Check Contract JSON\n"
-        "  tam inspect --terse               emit compact check status lines (with --check)\n"
-        "  tam inspect --help                show this help and exit\n",
-        stdout);
+        "  %s                       show host, hardware (CPU/ISA/DMI), capabilities, and findings\n"
+        "  %s --pipe                print host report as plain text\n"
+        "  %s --json                emit full host and hardware report as JSON\n"
+        "  %s --check [ID]          run progression check and emit Check Contract JSON\n"
+        "  %s --terse               emit compact check status lines (with --check)\n"
+        "  %s --help                show this help and exit\n",
+        cmd_name, cmd_name, cmd_name, cmd_name, cmd_name, cmd_name, cmd_name);
 }
 
-int cmd_inspect(int n, char **args)
+static int run_look_or_inspect(int n, char **args, const char *cmd_name)
 {
     bool json_mode = false;
     bool terse_mode = false;
@@ -1148,7 +1168,7 @@ int cmd_inspect(int n, char **args)
 
     for (int i = 0; i < n; i++) {
         if (strcmp(args[i], "-h") == 0 || strcmp(args[i], "--help") == 0 || strcmp(args[i], "help") == 0) {
-            print_inspect_help();
+            print_look_help(cmd_name);
             return 0;
         } else if (strcmp(args[i], "--pipe") == 0 || strcmp(args[i], "-p") == 0) {
             continue;
@@ -1160,25 +1180,35 @@ int cmd_inspect(int n, char **args)
             if (i + 1 < n && args[i + 1][0] != '-') {
                 check_id = args[++i];
             } else {
-                return do_check_list(json_mode, terse_mode, "tam inspect");
+                return do_check_list(json_mode, terse_mode, cmd_name);
             }
         } else if (strncmp(args[i], "--check=", 8) == 0) {
             check_id = args[i] + 8;
         } else if (args[i][0] == '-') {
-            fprintf(stderr, TAM_COMMAND_NAME " inspect: unrecognized argument '%s'\n"
-                            "Run '" TAM_COMMAND_NAME " inspect --help' for available options.\n", args[i]);
+            fprintf(stderr, "%s: unrecognized argument '%s'\n"
+                            "Run '%s --help' for available options.\n", cmd_name, args[i], cmd_name);
             return TAM_EXIT_USAGE;
         } else {
-            fprintf(stderr, TAM_COMMAND_NAME " inspect: too many arguments\n"
-                            "Run '" TAM_COMMAND_NAME " inspect --help' for available options.\n");
+            fprintf(stderr, "%s: too many arguments\n"
+                            "Run '%s --help' for available options.\n", cmd_name, cmd_name);
             return TAM_EXIT_USAGE;
         }
     }
 
     if (check_id != NULL) {
-        return do_run_single_check(check_id, terse_mode, "tam inspect");
+        return do_run_single_check(check_id, terse_mode, cmd_name);
     }
-    return do_inspect(json_mode);
+    return do_inspect(json_mode, cmd_name);
+}
+
+int cmd_look(int n, char **args)
+{
+    return run_look_or_inspect(n, args, TAM_COMMAND_NAME " look");
+}
+
+int cmd_inspect(int n, char **args)
+{
+    return run_look_or_inspect(n, args, TAM_COMMAND_NAME " inspect");
 }
 
 static void print_check_help(void)

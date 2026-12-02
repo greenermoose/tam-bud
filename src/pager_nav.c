@@ -536,7 +536,14 @@ void follow(pager_t *st, const char *href)
         return;
     }
     if (strcmp(href, "tam:start") == 0) {
-        char *const argv[] = { "tam-start", NULL };
+        char self[PATH_MAX];
+        ssize_t n = readlink("/proc/self/exe", self, sizeof(self) - 1);
+        const char *prog = "tam";
+        if (n > 0) {
+            self[n] = '\0';
+            prog = self;
+        }
+        char *const argv[] = { (char *)prog, "start", NULL };
         pager_suspend(st);
         if (tam_run_foreground_command(argv, st->input_fd, st->msg, sizeof(st->msg)) == 0)
             wait_for_return_key(st);

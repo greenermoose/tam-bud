@@ -6,7 +6,7 @@ _tam_completions() {
     cur="${COMP_WORDS[COMP_CWORD]}"
     prev="${COMP_WORDS[COMP_CWORD-1]}"
 
-    local subcommands="show welcome hello hi explain whatis search man info tldr archwiki inspect check install ask wipe upgrade switch help"
+    local subcommands="show welcome hello hi start explain whatis search man info tldr archwiki look inspect check install ask wipe grow rollback uninstall run upgrade switch help"
     local global_flags="--help -h --pipe --terse --verbose --version -v -V"
 
     if [ "$COMP_CWORD" -eq 1 ]; then
@@ -20,11 +20,21 @@ _tam_completions() {
 
     local cmd="${COMP_WORDS[1]}"
     case "$cmd" in
-        inspect)
+        look|inspect)
             if [ "$prev" = "--check" ]; then
                 COMPREPLY=($(compgen -W "storage_root_space storage_btrfs privilege_pkexec init_systemd graphics_card package_manager kernel_release" -- "$cur"))
             else
                 COMPREPLY=($(compgen -W "--pipe --json --check --terse --help -h" -- "$cur"))
+            fi
+            ;;
+        start)
+            COMPREPLY=($(compgen -W "--list --check --version -V --help -h" -- "$cur"))
+            ;;
+        grow)
+            if [ "$prev" = "--cultivar" ]; then
+                COMPREPLY=()
+            else
+                COMPREPLY=($(compgen -W "--cultivar --repos --work --root check deps build delivery apply verify rollback status --help -h" -- "$cur"))
             fi
             ;;
         check)

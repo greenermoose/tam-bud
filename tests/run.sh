@@ -99,7 +99,7 @@ pass "--help, -h, help, --terse, and --verbose"
 # The command version is asserted here; the corpus version comes from the
 # corpus itself, so a corpus release needs no change to this file.
 corpus_version=$(cat "$knowledge/version")
-"$TAM" --version | grep -q '^tam command 0.75.0' || fail "--version missing command version"
+"$TAM" --version | grep -q '^tam command 0.76.0' || fail "--version missing command version"
 TAM_TEST_BIN="$TAM" python3 -B tests/test_bundle_identity.py || fail "bundle identity and ownership"
 python3 -B tests/test_documentation.py || fail "optional documentation and native identity"
 "$TAM" --version | grep -q "^knowledge corpus $corpus_version" || fail "--version missing corpus version"
@@ -111,11 +111,35 @@ if "$TAM" -v extra >/dev/null 2>&1; then fail "-v with extra args exited 0"; fi
 iso "$TAM" --version | grep -q 'unavailable' || fail "missing cultivar metadata note"
 pass "--version, -v, and -V"
 
-# Wipe help must work from a command build without a live image.
+# Wipe help and read-only list must work from a command build without a live image.
 wipe_help=$(iso "$TAM" wipe --help) || fail "tam wipe --help failed"
 printf '%s\n' "$wipe_help" | grep -q '^usage: tam wipe' || fail "wipe usage missing"
 printf '%s\n' "$wipe_help" | grep -q -- '--review' || fail "wipe review option missing"
-pass "wipe help is available offline"
+iso "$TAM" wipe --list >/dev/null || fail "tam wipe --list failed"
+pass "wipe help and --list are available offline"
+
+# tam grow --help documents --cultivar.
+grow_help=$(iso "$TAM" grow --help) || fail "tam grow --help failed"
+printf '%s\n' "$grow_help" | grep -q -- '--cultivar' || fail "grow --cultivar option missing"
+pass "grow help documents --cultivar"
+
+# tam look displays combined host and hardware info.
+look_out=$(iso "$TAM" look --pipe) || fail "tam look --pipe failed"
+printf '%s\n' "$look_out" | grep -q 'Host Information:' || fail "tam look missing Host Information"
+printf '%s\n' "$look_out" | grep -q 'Hardware Information:' || fail "tam look missing Hardware Information"
+look_json=$(iso "$TAM" look --json) || fail "tam look --json failed"
+printf '%s\n' "$look_json" | grep -q '"source": "tam look"' || fail "tam look --json missing source"
+printf '%s\n' "$look_json" | grep -q '"hardware":' || fail "tam look --json missing hardware"
+pass "tam look reports host and hardware information"
+
+# tam start --help, --list, and --check work offline.
+start_help=$(iso "$TAM" start --help) || fail "tam start --help failed"
+printf '%s\n' "$start_help" | grep -q 'Usage: tam start' || fail "tam start usage missing"
+start_list=$(START_MENU="$root/data/start/menu.json" iso "$TAM" start --list) || fail "tam start --list failed"
+printf '%s\n' "$start_list" | grep -q 'tam-guide' || fail "tam start --list missing tam-guide"
+start_check=$(START_MENU="$root/data/start/menu.json" iso "$TAM" start --check) || fail "tam start --check failed"
+printf '%s\n' "$start_check" | grep -q 'activities installed' || fail "tam start --check missing summary"
+pass "tam start --help, --list, and --check work offline"
 
 # Source upgrade help and argument validation remain offline and write-free.
 upgrade_help=$(iso "$TAM" upgrade --help) || fail "tam upgrade --help failed"
@@ -3155,7 +3179,8 @@ pass "search subcommand, corpus index retrieval, json output, and canonical quer
 # Install and grow commands: bare overview, help, and retirement of inspect under install.
 "$TAM" install | grep -q 'Usage:' || fail "bare install missing usage"
 "$TAM" install | grep -q 'tam install build' || fail "bare install missing grow/install commands"
-"$TAM" grow | grep -q 'Usage: tam grow' || fail "bare grow missing usage"
+"$TAM" grow --help | grep -q 'Usage: tam grow' || fail "grow --help missing usage"
+"$TAM" grow --help | grep -q -- '--cultivar' || fail "grow --help missing --cultivar"
 "$TAM" install --help | grep -q 'Usage:' || fail "install --help missing usage"
 "$TAM" install help | grep -q 'Usage:' || fail "install help missing usage"
 [ "$("$TAM" install help)" = "$("$TAM" install --help)" ] || fail "install help differs from install --help"
@@ -3291,13 +3316,9 @@ fi
 "$TAM" check nonexistent_check 2>&1 | grep -q "unknown check 'nonexistent_check'" \
     || fail "check nonexistent missing unknown check diagnostic"
 
-# Unimplemented operations under install: plan, apply, verify exit 1 with clear diagnostic.
-if "$TAM" install plan >/dev/null 2>&1; then fail "install plan exited 0"; fi
-"$TAM" install plan 2>&1 | grep -q "'plan' is not implemented yet" || fail "plan missing unimplemented diagnostic"
-if "$TAM" install apply >/dev/null 2>&1; then fail "install apply exited 0"; fi
-"$TAM" install apply 2>&1 | grep -q "'apply' is not implemented yet" || fail "apply missing unimplemented diagnostic"
-if "$TAM" install verify >/dev/null 2>&1; then fail "install verify exited 0"; fi
-"$TAM" install verify 2>&1 | grep -q "'verify' is not implemented yet" || fail "verify missing unimplemented diagnostic"
+# Grow-backed install operations dispatch to the scion grow engine.
+"$TAM" install status >/dev/null || fail "install status failed"
+if "$TAM" install apply >/dev/null 2>&1; then fail "install apply without --root exited 0"; fi
 
 # Argument errors under install.
 if "$TAM" install bogus >/dev/null 2>&1; then fail "install bogus exited 0"; fi
@@ -4462,9 +4483,9 @@ PY
     pass "interactive sandbox PTY: disclosure, cursor position, resize, progress and VFS isolation"
 fi
 
-# Embedded tam:start action: suspends pager, runs tam-start in foreground,
-# resumes pager, and reports status (or missing executable).
-mkdir -p "$tmp/start_guide" "$tmp/start_bin" "$tmp/empty_bin"
+# Embedded tam:start action: suspends pager, runs built-in tam start in
+# foreground, and resumes pager after Esc + Return.
+mkdir -p "$tmp/start_guide"
 cp -R "$root/tests/fixtures/guide/." "$tmp/start_guide/"
 cat > "$tmp/start_guide/start.html" <<'HTML'
 <!DOCTYPE html>
@@ -4476,18 +4497,12 @@ cat > "$tmp/start_guide/start.html" <<'HTML'
 </body>
 </html>
 HTML
-cat > "$tmp/start_bin/tam-start" <<EOF
-#!/bin/sh
-printf 'started\n' > "$tmp/start_ran"
-exit 0
-EOF
-chmod +x "$tmp/start_bin/tam-start"
 
 if python3 -c 'import pty' >/dev/null 2>&1; then
-    python3 - "$TAM" "page:start.html" "$tmp/start_guide" "$tmp" "$tmp/start_bin" "$tmp/empty_bin" <<'PY' || fail "tam:start PTY checks failed"
+    python3 - "$TAM" "page:start.html" "$tmp/start_guide" "$tmp" "$root/data/start/menu.json" <<'PY' || fail "tam:start PTY checks failed"
 import fcntl, os, pty, re, select, struct, termios, time, sys
 
-tam, page, guide_dir, tmp, start_bin, empty_bin = sys.argv[1:7]
+tam, page, guide_dir, tmp, menu_json = sys.argv[1:6]
 
 def strip_ansi(s):
     s = re.sub(r'\x1b\([A-Z0-9]', '', s)
@@ -4511,39 +4526,36 @@ def read_until(fd, pat, timeout=3.0):
                 break
     return buf.decode('utf-8', 'replace')
 
-def run_case(path_prefix, expect_text, press_return=False):
-    pid, master = pty.fork()
-    if pid == 0:
-        os.environ['TERM'] = 'xterm-256color'
-        os.environ['TAM_KNOWLEDGE_DIR'] = guide_dir
-        os.environ['XDG_CONFIG_HOME'] = tmp
-        os.environ['XDG_STATE_HOME'] = tmp
-        os.environ['XDG_DATA_HOME'] = tmp
-        os.environ['PATH'] = path_prefix + ':' + os.environ.get('PATH', '') if path_prefix else empty_bin
-        os.execv(tam, [tam, 'show', page])
-    fcntl.ioctl(master, termios.TIOCSWINSZ, struct.pack('HHHH', 24, 90, 0, 0))
-    out = read_until(master, 'Start Action')
-    assert 'Start Action' in strip_ansi(out), f"initial draw missing title: {strip_ansi(out)}"
-    os.write(master, b'\t')
-    out = read_until(master, '-> tam:start')
-    assert '-> tam:start' in strip_ansi(out), f"Tab did not select tam:start: {strip_ansi(out)}"
-    os.write(master, b'\r')
-    if press_return:
-        out = read_until(master, 'Press any key to return to the guide...')
-        assert 'Press any key to return to the guide...' in strip_ansi(out), f"missing return prompt: {strip_ansi(out)}"
-        os.write(master, b'\r')
-    out = read_until(master, expect_text)
-    assert expect_text in strip_ansi(out), f"expected {expect_text!r}, got: {strip_ansi(out)}"
-    os.write(master, b'q')
-    _, status = os.waitpid(pid, 0)
-    os.close(master)
-    assert os.WIFEXITED(status) and os.WEXITSTATUS(status) == 0, f"pager exited with {status}"
-
-run_case(start_bin, 'back from tam-start', press_return=True)
-assert os.path.exists(os.path.join(tmp, 'start_ran')), "mock tam-start was not executed"
-run_case('', 'cannot start tam-start')
+pid, master = pty.fork()
+if pid == 0:
+    os.environ['TERM'] = 'xterm-256color'
+    os.environ['TAM_KNOWLEDGE_DIR'] = guide_dir
+    os.environ['START_MENU'] = menu_json
+    os.environ['XDG_CONFIG_HOME'] = tmp
+    os.environ['XDG_STATE_HOME'] = tmp
+    os.environ['XDG_DATA_HOME'] = tmp
+    os.execv(tam, [tam, 'show', page])
+fcntl.ioctl(master, termios.TIOCSWINSZ, struct.pack('HHHH', 24, 90, 0, 0))
+out = read_until(master, 'Start Action')
+assert 'Start Action' in strip_ansi(out), f"initial draw missing title: {strip_ansi(out)}"
+os.write(master, b'\t')
+out = read_until(master, '-> tam:start')
+assert '-> tam:start' in strip_ansi(out), f"Tab did not select tam:start: {strip_ansi(out)}"
+os.write(master, b'\r')
+out = read_until(master, 'Start graphical desktop shell')
+assert 'Start graphical desktop shell' in strip_ansi(out), f"tam start menu did not render: {strip_ansi(out)}"
+os.write(master, b'\x1b')
+out = read_until(master, 'Press any key to return to the guide...')
+assert 'Press any key to return to the guide...' in strip_ansi(out), f"missing return prompt: {strip_ansi(out)}"
+os.write(master, b'\r')
+out = read_until(master, 'back from')
+assert 'back from' in strip_ansi(out), f"expected return status, got: {strip_ansi(out)}"
+os.write(master, b'q')
+_, status = os.waitpid(pid, 0)
+os.close(master)
+assert os.WIFEXITED(status) and os.WEXITSTATUS(status) == 0, f"pager exited with {status}"
 PY
-    pass "tam:start PTY: suspends pager, runs tam-start, resumes pager, and reports missing binary"
+    pass "tam:start PTY: suspends pager, runs built-in tam start, resumes pager"
 fi
 
 # B2: tam where must not claim nonexistent paths by prefix alone.

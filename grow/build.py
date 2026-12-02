@@ -39,12 +39,69 @@ def cultivar_repo_path(repos, cultivar_repo=None):
     return Path(cultivar_repo).resolve() if cultivar_repo else (Path(repos).resolve() / "tamlinux")
 
 
-def revisions(repos, cultivar_repo=None, cultivar_ref="HEAD"):
+def _git_show_text(repo, ref, relpath):
+    try:
+        return git(repo, "show", f"{ref}:{relpath}").decode().strip()
+    except subprocess.CalledProcessError:
+        return None
+
+
+def resolve_cultivar_ref(c_repo, cultivar=None, cultivar_ref="HEAD"):
+    """Resolve --cultivar <name|version> to a commit in the local tamlinux repo."""
+    if not cultivar:
+        return git(c_repo, "rev-parse", f"{cultivar_ref}^{{commit}}").decode().strip()
+
+    wanted = cultivar.strip()
+    if not wanted:
+        raise ValueError("cultivar name or version must not be empty")
+
+    # 1. Exact Git tag (or v-prefixed tag) or commit-ish.
+    for candidate in (f"refs/tags/{wanted}", f"refs/tags/v{wanted}", wanted):
+        try:
+            return git(c_repo, "rev-parse", "--verify", "--quiet",
+                       f"{candidate}^{{commit}}").decode().strip()
+        except subprocess.CalledProcessError:
+            pass
+
+    wanted_lower = wanted.casefold()
+
+    # 2. Current HEAD VERSION or CULTIVAR match.
+    head_commit = git(c_repo, "rev-parse", f"{cultivar_ref}^{{commit}}").decode().strip()
+    head_ver = _git_show_text(c_repo, head_commit, "VERSION")
+    head_name = _git_show_text(c_repo, head_commit, "CULTIVAR")
+    if head_ver and (head_ver == wanted or head_ver.startswith(wanted + ".")):
+        return head_commit
+    if head_name and head_name.casefold() == wanted_lower:
+        return head_commit
+
+    # 3. Scan tags newest-first for matching VERSION or CULTIVAR.
+    tags = git(c_repo, "tag", "--sort=-v:refname").decode().splitlines()
+    known = set()
+    if head_name or head_ver:
+        known.add(f"{head_name or ''} {head_ver or ''}".strip())
+    for tag in tags:
+        tag = tag.strip()
+        if not tag or "/" in tag:
+            continue
+        ver = _git_show_text(c_repo, tag, "VERSION")
+        name = _git_show_text(c_repo, tag, "CULTIVAR")
+        if name or ver:
+            known.add(f"{name or ''} {ver or ''}".strip())
+        if ver and (ver == wanted or ver.startswith(wanted + ".")):
+            return git(c_repo, "rev-parse", f"refs/tags/{tag}^{{commit}}").decode().strip()
+        if name and name.casefold() == wanted_lower:
+            return git(c_repo, "rev-parse", f"refs/tags/{tag}^{{commit}}").decode().strip()
+
+    sample = ", ".join(sorted(known)[:8]) if known else "none"
+    raise ValueError(f"unknown cultivar '{wanted}' in {c_repo} (available: {sample})")
+
+
+def revisions(repos, cultivar_repo=None, cultivar_ref="HEAD", cultivar=None):
     repos = Path(repos).resolve()
     c_repo = cultivar_repo_path(repos, cultivar_repo)
     if not (c_repo / ".git").exists():
         raise ValueError(f"tamlinux: local cultivar repository required in {c_repo}")
-    product = git(c_repo, "rev-parse", f"{cultivar_ref}^{{commit}}").decode().strip()
+    product = resolve_cultivar_ref(c_repo, cultivar=cultivar, cultivar_ref=cultivar_ref)
     lock = git(c_repo, "show", f"{product}:components.lock").decode()
     pins = {}
     for line in lock.splitlines():
@@ -172,7 +229,7 @@ def clone_tree(source, destination):
                 raise
 
 
-def build(repos, work, cultivar_repo=None, cultivar_ref="HEAD"):
+def build(repos, work, cultivar_repo=None, cultivar_ref="HEAD", cultivar=None):
     if os.geteuid() == 0:
         raise ValueError("run build as your regular user")
     problems = build_problems(BUILD_ENV)
@@ -180,7 +237,7 @@ def build(repos, work, cultivar_repo=None, cultivar_ref="HEAD"):
         raise ValueError("missing build prerequisites:\n  " + "\n  ".join(problems))
     repos = Path(repos).resolve()
     c_repo = cultivar_repo_path(repos, cultivar_repo)
-    pins = revisions(repos, c_repo, cultivar_ref)
+    pins = revisions(repos, c_repo, cultivar_ref, cultivar=cultivar)
     version = git(c_repo, "show", f"{pins['tamlinux']}:VERSION").decode().strip()
     cultivar = git(c_repo, "show", f"{pins['tamlinux']}:CULTIVAR").decode().strip()
     changelog = git(c_repo, "show", f"{pins['tamlinux']}:CHANGELOG.md").decode()

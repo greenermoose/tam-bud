@@ -8,9 +8,8 @@ controller may be absent from Linux.
 ## Live image
 
 Use an x86-64 Archiso squashfs profile with the standard overlay and mkinitcpio
-Archiso hook. Stage the Tamlinux command with `PREFIX=/usr`, its runtime
-libraries, `/usr/bin/tam-wipe`, the Arch `python` package, and
-`/usr/share/tamlinux/wipe/profiles.json`. Use a root VT, no automatic mounts,
+Archiso hook. Stage the Tamlinux command (`tam`) with `PREFIX=/usr`, its runtime
+libraries, and `/usr/share/tamlinux/wipe/profiles.json`. Use a root VT, no automatic mounts,
 no swap, and no services that open or activate target disks. Boot a USB written
 as the raw ISO image with explicit `copytoram=n`. The live root uses a
 RAM-backed overlay over the read-only squashfs and leaves the boot USB
