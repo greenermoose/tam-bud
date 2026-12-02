@@ -2,9 +2,9 @@ WHATNOW
 
 STATE
 
-  tam-bud 0.76.1 owns the scion grow engine and the essential Guide.
-  W8 removes Hyprland from the Northern Torch prerequisite checks.
+  Stage only the native desktop. See W9-native-grow-layout.
 
 NEXT
 
-  1. Verify the pinned Northern Torch stage in an isolated root.
+  1. Verify the exact 0.7.11 grow and rollback.
+  2. Bind the delivery to the approved live Test target.

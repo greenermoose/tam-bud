@@ -98,7 +98,7 @@ def render_commands(directory: Path, current: str = CURRENT) -> None:
             f'Path("{share}/desktop/test-battery")',
         )
         if command.name in (
-            "tam-desktop", "tam-shell", "tam-hyprland-session", "tam-pane-session", "tam-session-init",
+            "tam-desktop", "tam-shell", "tam-pane-session", "tam-session-init",
         ):
             first, _, rest = content.partition("\n")
             content = first + (
@@ -107,10 +107,10 @@ def render_commands(directory: Path, current: str = CURRENT) -> None:
                 '  exit 1\n'
                 'fi\n'
             ) + rest
-        if command.name in ("tam-hyprland-session", "tam-pane-session"):
+        if command.name == "tam-pane-session":
             wait = '/usr/bin/python3 -I "$session_dir/wait-stopped.py" || exit $?'
-            session_name = "hyprland" if command.name == "tam-hyprland-session" else "pane"
-            config_file = "hyprland.lua" if session_name == "hyprland" else "tam-pane.lua"
+            session_name = "pane"
+            config_file = "tam-pane.lua"
             config = f'config="${{XDG_CONFIG_HOME:-$HOME/.config}}/tamlinux/session/{config_file}"'
             if content.count(wait) != 1 or content.count(config) != 1:
                 raise ValueError("Expected the installed session launch sequence")
@@ -256,8 +256,6 @@ def install(stage: Path, current: str = CURRENT) -> None:
         f'#!/bin/sh\nexec {BROWSER_POLICY_EXEC} "$@"\n'.encode(), 0o755)
     put(private / "lib/browser_policy.py", (native / "browser_policy.py").read_bytes())
 
-    guard = native / "hyprland-reload-guard"
-    put(private / "lib/hyprland-reload-guard", guard.read_bytes(), 0o755)
     put(usr / "lib/tmpfiles.d/tamlinux.conf", (integration / "tamlinux.conf").read_bytes())
     policy = (integration / "org.tamlinux.native.policy").read_bytes().replace(
         b"/usr/bin/tam-theme-set-browser-policy", BROWSER_POLICY_EXEC.encode(),
@@ -266,10 +264,7 @@ def install(stage: Path, current: str = CURRENT) -> None:
     )
     put(usr / "share/polkit-1/actions/org.tamlinux.native.policy", policy)
     for hook in sorted(integration.glob("*.hook")):
-        data = hook.read_bytes().replace(
-            b"/usr/lib/tamlinux/hyprland-reload-guard", f"{current}/lib/hyprland-reload-guard".encode(),
-        )
-        put(usr / "share/libalpm/hooks" / hook.name, data)
+        put(usr / "share/libalpm/hooks" / hook.name, hook.read_bytes())
 
     # Remove the intermediate staged native/ tree once integration drop-ins are placed.
     shutil.rmtree(native)
@@ -286,8 +281,6 @@ def install(stage: Path, current: str = CURRENT) -> None:
     shutil.copytree(staged_share / "user-defaults/bash", bash)
     (bash / "env").write_text("# Tamlinux commands use /etc/profile.d/tamlinux.sh.\n")
     home = private / "defaults/home"
-    put(home / ".config/tamlinux/session/hyprland.lua",
-        f'dofile("{share}/session/entry.lua")\n'.encode())
     put(home / ".config/tamlinux/session/tam-pane.lua", (
         f'local code, err = tp.read_file("{share}/session/tam-pane.lua")\n'
         f'assert(code, err)\n'
@@ -300,8 +293,6 @@ def install(stage: Path, current: str = CURRENT) -> None:
     ).encode())
     put(home / ".config/autostart/org.fcitx.Fcitx5.desktop",
         b"[Desktop Entry]\nType=Application\nName=Fcitx 5\nHidden=true\n")
-    put(home / ".config/xdg-desktop-portal/hyprland-portals.conf",
-        b"[preferred]\ndefault=hyprland;gtk\norg.freedesktop.impl.portal.FileChooser=gtk\n")
     put(home / ".config/xdg-desktop-portal/tam-pane-portals.conf", (
         b"[preferred]\n"
         b"default=gtk\n"

@@ -1964,3 +1964,5 @@ wlroots remain only as peer projects, generic technical examples or explicit
 statements that they are not planned. The corpus-authoring source table now
 points at the current product plans. This is a corpus correction; command
 version, stage promotion and installation remain developer-directed.
+
+- **2026-12-02:** Command 0.76.2 (patch): Stage and verify only the native tam-pane desktop for Northern Torch.

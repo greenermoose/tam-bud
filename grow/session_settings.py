@@ -14,20 +14,7 @@ import tempfile
 
 LIMIT = 1024 * 1024
 LEGACY = b"/usr/lib/tamlinux/source/current/"
-COMMON_REQUIRED = ("uwsm/env.d/10-tamlinux.sh",)
-SESSION_REQUIRED = {
-    "hyprland": (
-        "tamlinux/session/hyprland.lua",
-        "xdg-desktop-portal/hyprland-portals.conf",
-    ),
-    "pane": (
-        "tamlinux/session/tam-pane.lua",
-        "xdg-desktop-portal/tam-pane-portals.conf",
-    ),
-}
 REQUIRED = (
-    "tamlinux/session/hyprland.lua",
-    "xdg-desktop-portal/hyprland-portals.conf",
     "tamlinux/session/tam-pane.lua",
     "xdg-desktop-portal/tam-pane-portals.conf",
     "uwsm/env.d/10-tamlinux.sh",
@@ -35,11 +22,9 @@ REQUIRED = (
 
 
 def required_for(session=None):
-    if session is None:
-        return REQUIRED
-    if session not in SESSION_REQUIRED:
+    if session not in (None, "pane"):
         raise ValueError(f"unknown session: {session}")
-    return SESSION_REQUIRED[session] + COMMON_REQUIRED
+    return REQUIRED
 
 
 def roots(environ):
@@ -256,10 +241,10 @@ def run_cli(argv=None):
         sys.exit("Tamlinux session settings must run as your regular user")
     argv = sys.argv[1:] if argv is None else argv
     session = None
-    if len(argv) == 2 and argv[0] == "--session" and argv[1] in SESSION_REQUIRED:
+    if len(argv) == 2 and argv[0] == "--session" and argv[1] == "pane":
         session = argv[1]
     elif argv:
-        raise ValueError("session_settings.py accepts only optional --session hyprland|pane")
+        raise ValueError("session_settings.py accepts only optional --session pane")
     program = Path(__file__).resolve()
     SessionSettings().ready(program.parents[3] / "defaults/home",
                             Path("/var/lib/tamlinux/active.json"),

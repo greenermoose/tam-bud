@@ -1,0 +1,20 @@
+W9 STAGE ONLY THE NATIVE DESKTOP
+
+Date: 2026-12-02
+AI harness: Codex CLI 0.173.0
+AI model: gpt-6.2-sol
+Commits: This record's commit.
+Transcript: Retained privately by the author.
+
+GUIDANCE
+
+  Fred: "Implement the plan."
+
+DONE
+
+  Stop staging the legacy session, hooks, and portal defaults. Preserve
+older generations and user files. All 39 grow tests passed.
+
+HANDOFF
+
+  Verify the exact staged cultivar and its rollback.

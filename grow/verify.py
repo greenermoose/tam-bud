@@ -148,7 +148,7 @@ def session_problems(system):
     if system.root != Path("/"):
         return problems
     config = Path(os.environ.get("XDG_CONFIG_HOME") or Path(os.environ["HOME"]) / ".config")
-    for rel in ("tamlinux/session/hyprland.lua", "tamlinux/session/tam-pane.lua", "uwsm/env.d/10-tamlinux.sh"):
+    for rel in ("tamlinux/session/tam-pane.lua", "uwsm/env.d/10-tamlinux.sh"):
         target = config / rel
         if not target.is_file() or not os.access(target, os.R_OK):
             continue

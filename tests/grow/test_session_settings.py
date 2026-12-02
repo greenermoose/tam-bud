@@ -25,8 +25,6 @@ def source_fixture(stage):
     shutil.copyfile(GROW_DIR / "session_settings.py", session)
     defaults = runtime / "defaults/home/.config"
     for relative, text in zip(REQUIRED, (
-        'dofile("/usr/lib/tamlinux/current/share/tamlinux/session/entry.lua")\n',
-        '[preferred]\ndefault=hyprland;gtk\norg.freedesktop.impl.portal.FileChooser=gtk\n',
         'local code, err = tp.read_file("/usr/lib/tamlinux/current/share/tamlinux/session/tam-pane.lua")\n'
         'assert(code, err)\n'
         'assert(load(code, "@/usr/lib/tamlinux/current/share/tamlinux/session/tam-pane.lua", "t"))()\n',
@@ -124,7 +122,7 @@ class SourceSessionTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "installation is incomplete"):
                     settings.ready(defaults, system.active, system.pending)
 
-    def test_hyprland_starts_with_tam_pane_configuration_unavailable(self):
+    def test_pane_requires_native_settings_and_preserves_legacy_user_files(self):
         with tempfile.TemporaryDirectory() as temp:
             base = Path(temp)
             home = base / "home"
@@ -135,52 +133,27 @@ class SourceSessionTests(unittest.TestCase):
             root.mkdir()
             stage = base / "first"
             source_fixture(stage)
-            # Remove tam-pane.lua from defaults too so recovery works even if defaults lack it.
-            (stage / "payload" / PAYLOAD_CURRENT / "defaults/home/.config/tamlinux/session/tam-pane.lua").unlink()
             system = Installation(root)
             local_make_install(base / "clones", root, stage)
             env = {"HOME": str(home), "XDG_CONFIG_HOME": str(config)}
-            with patch.dict(os.environ, env, clear=True):
+            with patch.dict(os.environ, env, clear=True), patch("session_settings.reload_units"):
                 defaults = system.runtime / "defaults/home"
                 settings = SessionSettings()
+                settings.ready(defaults, system.active, system.pending, session="pane")
                 pane_cfg = config / "tamlinux/session/tam-pane.lua"
-                with patch("session_settings.reload_units"):
-                    # Missing tam-pane.lua in both user config and defaults must not block Hyprland.
-                    settings.ready(defaults, system.active, system.pending, session="hyprland")
-                    # Broken symlink, empty file, or retired path at tam-pane.lua must not block Hyprland.
-                    pane_cfg.symlink_to(home / "does-not-exist")
-                    settings.ready(defaults, system.active, system.pending, session="hyprland")
-                    pane_cfg.unlink()
-                    pane_cfg.write_text("")
-                    settings.ready(defaults, system.active, system.pending, session="hyprland")
-                    pane_cfg.write_text('dofile("/nix/store/retired/tam-pane.lua")\n')
-                    settings.ready(defaults, system.active, system.pending, session="hyprland")
-                    # Pane session itself still fails closed when tam-pane.lua is invalid.
-                    with self.assertRaisesRegex(ValueError, "tam-pane.lua"):
-                        settings.ready(defaults, system.active, system.pending, session="pane")
-                    # Valid tam-pane.lua allows pane session even if hyprland.lua is empty,
-                    # and auto-publishes missing tam-pane-portals.conf on existing ready.json hosts.
-                    pane_cfg.write_text('tp.config{}\n')
-                    pane_portals = config / "xdg-desktop-portal/tam-pane-portals.conf"
-                    pane_portals.unlink(missing_ok=True)
-                    (config / "tamlinux/session/hyprland.lua").write_text("")
+                legacy = pane_cfg.with_name("hyprland.lua")
+                legacy.write_text("personal configuration")
+                pane_cfg.write_text("")
+                with self.assertRaisesRegex(ValueError, "tam-pane.lua"):
                     settings.ready(defaults, system.active, system.pending, session="pane")
-                    self.assertIn("org.freedesktop.impl.portal.ScreenCast=wlr", pane_portals.read_text())
-                    # Broken tam-pane-portals.conf blocks pane but does not block Hyprland recovery.
-                    pane_portals.write_text("")
-                    with self.assertRaisesRegex(ValueError, "tam-pane-portals.conf"):
-                        settings.ready(defaults, system.active, system.pending, session="pane")
-                    (config / "tamlinux/session/hyprland.lua").write_text('dofile("/usr/lib/tamlinux/current/share/tamlinux/session/entry.lua")\n')
-                    settings.ready(defaults, system.active, system.pending, session="hyprland")
-                with self.assertRaises(ValueError):
-                    settings.ready(defaults, system.active, system.pending, session="sway")
+                self.assertEqual(legacy.read_text(), "personal configuration")
 
     def test_run_cli_accepts_optional_session_flag(self):
-        for flag, expected in (([], None), (["--session", "hyprland"], "hyprland"), (["--session", "pane"], "pane")):
+        for flag, expected in (([], None), (["--session", "pane"], "pane")):
             with self.subTest(flag=flag), patch.object(SessionSettings, "ready") as ready, \
                     patch("session_settings.SessionSettings.__init__", return_value=None):
                 run_cli(flag)
             self.assertEqual(ready.call_args.kwargs["session"], expected)
-        for bad in (["--session"], ["--session", "sway"], ["--unknown"]):
+        for bad in (["--session"], ["--session", "hyprland"], ["--session", "sway"], ["--unknown"]):
             with self.subTest(bad=bad), self.assertRaises(ValueError):
                 run_cli(bad)
