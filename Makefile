@@ -175,7 +175,7 @@ corpus-identity:
 	@$(LUAJIT) tools/corpus_pipeline.lua identity
 
 corpus-check: command
-	@$(RUN_TIMED) "Corpus checks" $(ASSEMBLE) --check --reader "$(abspath $(TAM))"
+	@$(RUN_TIMED) "Corpus checks" env TAM_BUILD_REPOS="$(abspath $(REPOS))" $(ASSEMBLE) --check --reader "$(abspath $(TAM))"
 
 # Direct output requests share the same generation, including under make -j.
 $(INDEX): corpus

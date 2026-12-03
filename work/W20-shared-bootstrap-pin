@@ -1,0 +1,27 @@
+W20 SHARED BOOTSTRAP PIN
+
+Date: 2026-12-03
+AI harness: Codex 0.173.0
+AI model: gpt-6.2-sol
+
+GUIDANCE
+
+  Fred: "Do a code review of libtam, tam-bud, tam-stem, and tam-twig.
+  Look for code that has bugs, is in the wrong repo, and is poorly
+  structured. Prune and refactor so that the code base is easier to
+  understand and maintain."
+  Fred: "Implement the plan."
+
+DONE
+
+  - Read the bootstrap pin and version from source-build.json.
+  - Bootstrap, 62 corpus pages, 46 linter tests and 42 Grow tests passed.
+  - Alternate REPOS and mismatched library version checks passed.
+
+FAILED
+
+  Nothing.
+
+HANDOFF
+
+  The changes are ready for local integration. See WHATNOW.

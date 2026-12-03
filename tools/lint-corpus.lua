@@ -224,7 +224,8 @@ function M.entity_source(root)
         if type(revision) ~= "string" or #revision ~= 40 or not revision:match("^[0-9a-f]+$") then
             source_error("source-build.json: invalid libtam_revision")
         end
-        local libtam = posix.join(posix.dirname(checkout), "libtam")
+        local repos = os.getenv("TAM_BUILD_REPOS") or posix.dirname(checkout)
+        local libtam = posix.join(repos, "libtam")
         local result = proc.run({
             "git", "-C", libtam, "show", revision .. ":src/render/html_entities.inc",
         }, { capture = true })

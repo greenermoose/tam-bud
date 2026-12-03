@@ -4,17 +4,17 @@
 standalone `/usr/bin/tam` and `/usr/share/doc/tamlinux/` on a bare
 rootstock.
 
-- **Current version:** `0.78.0` (branch `dev`)
+- **Current version:** `0.78.1` (branch `dev`)
 - **Progress:** 1 phase in progress (PH01: bootstrap and Guide split)
 - **Versioning:** `VERSION` tracks the program, not repository layout or
   documentation changes. `test` and `main` move only on Fred's word.
 
-**Current Command Version:** `0.78.0`.
+**Current Command Version:** `0.78.1`.
 **Current Corpus Version:** `0.147.3`.
 
 | Branch | Command / corpus |
 | --- | --- |
-| `dev` | 0.78.0 / 0.147.3 |
+| `dev` | 0.78.1 / 0.147.3 |
 
 ## Phase summary
 
@@ -28,7 +28,7 @@ rootstock.
   a bare rootstock (no package manager, no `/usr/lib/libtam*`).
 - The grown scion lives in one immutable tree under `/usr/lib/tamlinux/`,
   exposed through four atomic symlinks for fast rollbacks.
-- Bootstrap builds pin libtam in components.lock.
+- Bootstrap builds pin libtam in `source-build.json`.
   Volume 0 lives in knowledge/.
 
 ## Phases and milestones
@@ -39,12 +39,13 @@ rootstock.
 | --- | --- | --- |
 | **0.1.0** | Standalone `/usr/bin/tam` with static `libtam.a`, initial docs subset, and bare-rootstock lifecycle test (grow, upgrade, rollback, uninstall) | Done |
 | **0.2.0** | Repository follows `tam-idol` standard (layout/docs only; program `VERSION` stays `0.1.0`) | Done (2026-11-20) |
-| **0.3.0** | Refresh `components.lock` pins and `bud-docs.list` as `libtam`, `tam`, and the corpus evolve | Planned |
+| **0.3.0** | Refresh `source-build.json` pins and `bud-docs.list` as `libtam`, `tam`, and the corpus evolve | Planned |
 | **1.0.0** | A Tamlinux release uses `tam-bud` (moving `main`, tagging, and releasing require Fred's word) | Planned |
 
 | **0.74.0 command** | Command and bootstrap move to tam-bud | In progress |
 | **0.74.1 command** | Report Release as unavailable before tam-bud has a Run branch | Done |
 | **0.75.0 command** | Migrate scion grow engine, layout builder, and rootstock tools into tam-bud behind `tam grow` / `tam install` | Done |
+| **0.78.1 command** | Share the bootstrap and corpus validation pin | Develop |
 | **0.78.0 command** | Use retained libtam HTML layout for all reader output | Develop |
 | **0.77.0 command** | Prototype retained HTML layout in the terminal pager | Done |
 | **0.76.7 command** | Share reader URI helpers and pinned source snapshots | Done |

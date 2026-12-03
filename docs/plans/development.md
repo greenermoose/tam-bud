@@ -453,6 +453,9 @@ record remains explicit in that plan and the index; it is not silently closed.
 
 ## Decision record
 
+- **2026-12-03:** Command 0.78.1 (patch). Use one libtam source pin for
+  the bootstrap and corpus validation.
+
 - **2026-12-03:** Command 0.78.0 (minor). Use libtam-render for HTML in the
   pager and piped output. Remove the experimental build and environment
   switches. The reader owns fold boxes, shell sandbox rows, compact tables,

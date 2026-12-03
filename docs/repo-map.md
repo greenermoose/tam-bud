@@ -44,6 +44,5 @@ Categories:
 - `CHECKLISTS.md` — *you edit*. Monotonic `TCK<N>` checklist counter and minting rules across plans.
 - `COPYRIGHT` — *you edit*. Repository copyright statement.
 - `LICENSE` — *you edit*. GNU General Public License v3 text.
-- `source-build.json` — *you edit*. Declarative build manifest read by `tam upgrade` when building source generations.
-- `components.lock` — *you edit*. Bootstrap libtam pin.
+- `source-build.json` — *you edit*. Source build pins shared by the bootstrap, corpus validator, and `tam upgrade`.
 - `work/history/` — *history, read-only*. Carried forward evidence.

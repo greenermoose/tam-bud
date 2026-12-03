@@ -7,6 +7,7 @@ package.path = root_guess .. "/tools/lib/?.lua;" .. package.path
 local posix = require("posix")
 local proc = require("proc")
 local cli = require("cli")
+local json = require("json")
 
 local ROOT = posix.realpath(root_guess) or posix.abspath(root_guess)
 
@@ -17,23 +18,14 @@ local BUILD_ENV = {
     GIT_NO_LAZY_FETCH = "1",
 }
 
-local function read_pins(lock_path)
-    local text = assert(posix.read_file(lock_path), "cannot read " .. lock_path)
-    local pins = {}
-    for line in text:gmatch("[^\n]+") do
-        line = line:match("^%s*(.-)%s*$")
-        if line ~= "" and line:sub(1, 1) ~= "#" then
-            local name, rev = line:match("^(%S+)%s+(%S+)$")
-            if not name or not rev or not rev:match("^[0-9a-f]+$") or #rev ~= 40 then
-                error("invalid commit pin: " .. line)
-            end
-            pins[name] = rev
-        end
+local function read_manifest()
+    local path = posix.join(ROOT, "source-build.json")
+    local manifest = json.decode(assert(posix.read_file(path), "cannot read " .. path))
+    local revision = manifest.libtam_revision
+    if type(revision) ~= "string" or #revision ~= 40 or not revision:match("^[0-9a-f]+$") then
+        error("source-build.json: invalid libtam_revision")
     end
-    if not pins.libtam then
-        error("missing libtam pin in " .. lock_path)
-    end
-    return pins
+    return manifest
 end
 
 local function snapshot_git(repo, revision, target, env)
@@ -61,11 +53,8 @@ local function main()
     end
     local repos = posix.realpath(opts.repos) or posix.abspath(opts.repos)
     local out = posix.abspath(opts.out)
-    local pins = read_pins(posix.join(ROOT, "components.lock"))
+    local manifest = read_manifest()
     local jobs = "-j" .. tostring(posix.cpu_count())
-
-    if posix.exists(out) then posix.rmtree(out) end
-    assert(posix.makedirs(out))
 
     local tmp = assert(posix.mkdtemp("tam-bud-"))
     local ok, err = pcall(function()
@@ -77,7 +66,11 @@ local function main()
         -- 1. Stage the static libtam archives in a temporary prefix.
         local libtam_src = posix.join(tmp, "libtam-src")
         local libtam_prefix = posix.join(tmp, "libtam-prefix")
-        snapshot_git(posix.join(repos, "libtam"), pins.libtam, libtam_src, BUILD_ENV)
+        snapshot_git(posix.join(repos, "libtam"), manifest.libtam_revision, libtam_src, BUILD_ENV)
+        local version = assert(posix.read_file(posix.join(libtam_src, "VERSION")))
+        if version:match("^%s*(.-)%s*$") ~= manifest.libtam_version then
+            error("libtam source version does not match source-build.json")
+        end
         proc.run({ "/usr/bin/make", "-C", libtam_src, jobs, "install", "PREFIX=" .. libtam_prefix }, {
             env = env,
             check = true,
@@ -94,6 +87,7 @@ local function main()
             "DOCDIR=/usr/share/doc",
         }, { env = env, check = true })
 
+        if posix.exists(out) then posix.rmtree(out) end
         local command = posix.join(out, "usr/bin/tam")
         assert(posix.makedirs(posix.dirname(command)))
         assert(posix.copy_file(posix.join(tam_build, "tam"), command, true))

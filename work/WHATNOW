@@ -1,10 +1,12 @@
 WHATNOW
 
-Updated: 2026-12-03, with W19
+Updated: 2026-12-03, with W20
 
 STATE
 
-  Command 0.78.0 uses retained libtam 0.24.1 for the pager and piped
+  Command 0.78.1 shares one libtam source pin with the corpus checks.
+
+  The command uses retained libtam 0.24.1 for the pager and piped
   text. W18 removed the old HTML parser and the opt-in switches.
   Tam-bud still renders fold frames, sandbox controls, compact tables
   and the link footer from shared text and annotations.

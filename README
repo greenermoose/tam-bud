@@ -14,6 +14,8 @@ cultivar versions that tam-bud grows onto a rootstock.
   make test-grow             run scion grow/preflight/transaction/verify tests
   make command             build the command against installed libtam
   make corpus              build Volume 0 under build/guide
+  make corpus-check REPOS=..
+                            check the Guide with the pinned libtam sources
   make corpus TAM_ALOT_SRC=../tam-alot
                             build both volumes as one Guide
   make test TAM_ALOT_SRC=../tam-alot
@@ -23,7 +25,7 @@ cultivar versions that tam-bud grows onto a rootstock.
 
 The command links libtam and libtam-render 0.24.1 or later. Use
 LIBTAM_PREFIX to select a library build. The bootstrap uses the libtam
-revision pinned in components.lock and needs no package manager.
+revision pinned in source-build.json and needs no package manager.
 
 Follows the tam-idol 1.5.1 standard.
 
