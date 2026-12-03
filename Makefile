@@ -204,7 +204,7 @@ _test-command: command corpus $(BUILD)/tam-test $(BUILD)/test_wipe $(BUILD)/test
 	@$(RUN_TIMED) "Look C unit tests (test_look)" $(BUILD)/test_look
 	@$(RUN_TIMED) "Start C unit tests (test_start)" $(BUILD)/test_start
 	@$(RUN_TIMED) "Upgrade tests (test_upgrade.lua)" $(LUAJIT) tools/lib/test.lua -q tests/test_upgrade.lua
-	@$(RUN_TIMED) "Renderer golden tests (tests/render.sh)" tests/render.sh $(CURDIR)/$(TAM)
+	@$(RUN_TIMED) "Renderer golden tests" $(LUAJIT) tests/render.lua $(CURDIR)/$(TAM)
 
 _command-checks: _test-command
 	@$(MAKE) --no-print-directory check-repo
@@ -301,7 +301,7 @@ grow-verify:
 	/usr/bin/python3 -I -B grow/main.py verify $(if $(SOURCE_ROOT),--root "$(SOURCE_ROOT)")
 
 test-grow:
-	PYTHONPATH="$(CURDIR)/grow" python3 -B -m unittest discover -s tests/grow -p 'test_*.py' -v
+	$(LUAJIT) tests/vendor/tam_test/run.lua tests/grow/test_*.lua
 
 build:
 	$(LUAJIT) src/build_bud.lua --repos "$(or $(REPOS),..)" --out "$(BUILD)/bootstrap"

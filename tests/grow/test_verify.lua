@@ -1,0 +1,100 @@
+local T = require("tam_test")
+local P = require("tam_test.process")
+package.path = "tools/lib/?.lua;" .. package.path
+local json = require("json")
+local S = T.suite("Grow verify")
+local function run(argv, opts)
+    local r = P.run(argv, opts)
+    T.eq(r.code, 0, r.stderr)
+    return r.stdout
+end
+local function probe(...)
+    return json.decode(run({ "python3", "-B", "tests/grow/verify_probe.py", ... },
+        { env = { PYTHONPATH = "grow" } }))
+end
+local function file(path, data, mode)
+    run({ "mkdir", "-p", path:match("^(.*)/[^/]+$") })
+    P.write(path, data)
+    run({ "chmod", mode or "644", path })
+end
+
+local function installation(fn)
+    T.with_tempdir(function(dir)
+        local root, stage = dir .. "/root", dir .. "/stage"
+        run({ "mkdir", root })
+        local payload = probe("payload", root).path
+        local stage_root = stage .. "/payload/" .. payload
+        file(stage_root .. "/bin/tam", "#!/bin/sh\n", "755")
+        file(stage_root .. "/VERSION", "0.6.36\n")
+        file(stage_root .. "/share/tamlinux/version-notes.txt", "Tamlinux 0.6.36 version notes\n\n- fix\n")
+        probe("activate", root, stage)
+        file(root .. "/usr/share/icons/default/index.theme", "[Icon Theme]\nInherits=Adwaita\n")
+        file(root .. "/usr/share/icons/Adwaita/cursors/left_ptr", "cursor")
+        for _, name in ipairs({ "foot", "xdg-terminal-exec", "chromium" }) do
+            file(root .. "/usr/bin/" .. name, "#!/bin/sh\n", "755")
+        end
+        fn(root, root .. "/" .. payload, dir)
+    end)
+end
+
+S.test("intact installation", function()
+    installation(function(root) T.eq(probe("verify", root), {}) end)
+end)
+
+local function broken(name, expected, mutation)
+    S.test(name, function()
+        installation(function(root, payload)
+            mutation(root, payload)
+            local problems = probe("verify", root)
+            T.contains(table.concat(problems, "\n"), expected)
+        end)
+    end)
+end
+
+broken("missing cursor", "cursor", function(root)
+    assert(os.remove(root .. "/usr/share/icons/Adwaita/cursors/left_ptr"))
+end)
+broken("incorrect version notes header", "version notes header", function(_, payload)
+    P.write(payload .. "/share/tamlinux/version-notes.txt", "Tamlinux 0.6.36\n\n- missing words\n")
+end)
+broken("missing terminal", "foot", function(root)
+    assert(os.remove(root .. "/usr/bin/foot"))
+end)
+broken("missing browser", "chromium", function(root)
+    assert(os.remove(root .. "/usr/bin/chromium"))
+end)
+broken("unreadable installed file", "unreadable", function(_, payload)
+    run({ "chmod", "000", payload .. "/bin/tam" })
+end)
+
+S.test("man lookup with a login profile and no MANPATH", function()
+    if P.run({ "which", "man" }).code ~= 0 or P.run({ "test", "-f", "/etc/profile" }).code ~= 0 then
+        T.skip("requires man-db and /etc/profile")
+    end
+    installation(function(root, payload, dir)
+        file(payload .. "/share/man/man1/tam-journal.1", ".TH TAM-JOURNAL 1\n.SH NAME\ntam-journal \\- open journal\n")
+        local profile = root .. "/etc/profile.d/tamlinux.sh"
+        local bin = payload .. "/bin"
+        file(profile, ([[
+if [ -d "%s" ]; then
+  PATH="${PATH:+$PATH:}%s"
+  export PATH
+fi
+]]):format(bin, bin))
+        T.eq(probe("verify", root), {})
+        local result = run({ "/usr/bin/bash", "-l", "-c",
+            '. /etc/profile; . "$1"; unset MANPATH; test -z "${MANPATH:-}" && man -w tam-journal && man -w pacman && man -w 2 open',
+            "test", profile }, { clear_env = true, env = { HOME = dir }, timeout = 10 })
+        local lines = {}
+        for line in result:gmatch("[^\n]+") do
+            local trimmed = line:match("^%s*(.-)%s*$")
+            if trimmed ~= "" then lines[#lines + 1] = trimmed end
+        end
+        T.eq(#lines, 3, table.concat(lines, "\n"))
+        T.match(lines[1], "/share/man/man1/tam%-journal%.1$")
+        T.contains(lines[2], "/man8/pacman.8")
+        T.contains(lines[3], "/man2/open.2")
+    end)
+end)
+
+return S

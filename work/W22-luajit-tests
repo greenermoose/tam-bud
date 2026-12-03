@@ -1,0 +1,26 @@
+W22 LUAJIT TESTS
+
+Date: 2026-12-03
+AI harness: Codex 0.173.0
+AI model: gpt-6.2-sol
+Transcript: Retained privately by the author.
+
+GUIDANCE
+
+  Fred: "Port our testing scripts for libtam, tam-bud, tam-alot, tam-stem,
+  and tam-twig to lua from python or shell or whatever other languages have
+  been used. Make them modular and runnable using LuaJIT. The goal is to
+  have a consistent testing framework so we don't have to keep rewriting
+  tests. We have determined that LuaJIT is overall the most efficient way to
+  run tests, so standardize on that."
+  Fred: "Implement the plan."
+
+DONE
+
+  The renderer goldens and 42 Grow cases use the shared LuaJIT runner.
+  Python probes invoke Grow internals and return observations to Lua.
+  The renderer goldens and Grow suite passed.
+
+FAILED OR PENDING
+
+  The default command checks need a compatible libtam build prefix.

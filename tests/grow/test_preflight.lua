@@ -1,0 +1,312 @@
+local T = require("tam_test")
+local P = require("tam_test.process")
+package.path = "tools/lib/?.lua;" .. package.path
+local json = require("json")
+local S = T.suite("Grow preflight")
+local out = { PYTHONPATH = "grow" }
+
+local function good(r)
+    T.eq(r.code, 0, r.stderr)
+    return r.stdout
+end
+local function cmd(argv, opts) return good(P.run(argv, opts)) end
+local function probe(action, data, env)
+    env = env or {}
+    env.PYTHONPATH = out.PYTHONPATH
+    return json.decode(cmd({ "/usr/bin/python3", "-B", "tests/grow/preflight_probe.py", action },
+        { stdin = json.encode(data or {}), env = env }))
+end
+local function file(path, text, mode)
+    cmd({ "mkdir", "-p", path:match("^(.*)/[^/]+$") })
+    P.write(path, text)
+    cmd({ "chmod", mode or "644", path })
+end
+local function exists(path) return P.run({ "test", "-e", path }).code == 0 end
+local function package_name(spec) return spec:match("^([^>=]+)") end
+
+local function fixture(fn)
+    if not exists("/usr/bin/pacman") then T.skip("requires native Pacman") end
+    T.with_tempdir(function(root)
+        local f = { root = root, release = root .. "/usr/lib/os-release", db = root .. "/var/lib/pacman/local" }
+        file(f.release, "ID=arch\n")
+        file(f.db .. "/ALPM_DB_VERSION", "9\n")
+        function f.package(name, version, paths)
+            local entry = f.db .. "/" .. name .. "-" .. version
+            file(entry .. "/desc", ("%%NAME%%\n%s\n\n%%VERSION%%\n%s\n\n"):format(name, version))
+            file(entry .. "/files", "%FILES%\n" .. table.concat(paths or {}, "\n") .. "\n\n")
+        end
+        function f.runtime(twig, env) return probe("runtime", { root = root, twig = twig }, env) end
+        function f.owned(...) return probe("owner", { root = root, paths = { ... } }) end
+        function f.install(action, ...)
+            return P.run({ "/usr/bin/python3", "-I", "-B", "grow/transaction.py", action, "--root", root, ... })
+        end
+        fn(f)
+    end)
+end
+
+local function providers(f, skip, include_minimum)
+    local info, packages, paths = probe("providers"), {}, {}
+    for name, spec in pairs(info.commands) do
+        if name ~= skip then packages[spec], paths["usr/bin/" .. name] = true, "755" end
+    end
+    for path, spec in pairs(info.files) do packages[spec], paths[path] = true, "644" end
+    local versions = {}
+    for spec in pairs(packages) do
+        local name = package_name(spec)
+        local minimum = spec:match(">=(.+)$")
+        if minimum or not versions[name] then versions[name] = minimum or "1" end
+    end
+    for name, minimum in pairs(versions) do f.package(name, (include_minimum and minimum or "99") .. "-1") end
+    for path, mode in pairs(paths) do
+        if path:match("^lib64/") and not exists(f.root .. "/lib64") then
+            cmd({ "mkdir", "-p", f.root .. "/usr/lib" })
+            cmd({ "ln", "-s", "usr/lib", f.root .. "/lib64" })
+        end
+        file(f.root .. "/" .. path, "", mode)
+    end
+end
+
+S.test("absent legacy desktop does not block runtime", function()
+    fixture(function(f)
+        providers(f, "gum")
+        local missing = f.runtime()
+        T.contains(missing, "missing Arch package dependency: gum")
+        T.contains(missing, "missing native executable /usr/bin/gum (Arch package: gum)")
+        f.package("gum", "1-1")
+        file(f.root .. "/usr/bin/gum", "", "755")
+        T.eq(f.runtime(), {})
+    end)
+end)
+
+S.test("native clipboard replaces the package dependency", function()
+    fixture(function(f)
+        T.contains(f.runtime(), "missing Arch package dependency: wl-clipboard")
+        local twig = f.runtime(true)
+        T.not_contains(twig, "missing Arch package dependency: wl-clipboard")
+        T.not_contains(table.concat(twig, "\n"), "/usr/bin/wl-copy ")
+        T.contains(probe("missing", { root = f.root }), "wl-clipboard")
+        T.not_contains(probe("missing", { root = f.root, twig = true }), "wl-clipboard")
+    end)
+end)
+
+S.test("staged clipboard programs must be executable", function()
+    fixture(function()
+        local path = probe("providers").payload .. "/bin/"
+        local receipt = { components = { ["tam-twig"] = "commit" }, files = {} }
+        for _, name in ipairs({ "tam-copy", "tam-paste", "wl-copy", "wl-paste" }) do
+            receipt.files[path .. name] = { 493, "hash" }
+        end
+        T.eq(probe("clipboard", { receipt = receipt }), {})
+        receipt.files[path .. "tam-paste"][1] = 420
+        T.eq(probe("clipboard", { receipt = receipt }), { "tam-twig did not stage an executable tam-paste" })
+    end)
+end)
+
+S.test("unsupported host", function()
+    fixture(function(f)
+        P.write(f.release, "ID=debian\n")
+        T.contains(f.runtime()[1], "requires x86_64 Arch Linux")
+    end)
+end)
+
+S.test("runtime tools require a native executable and its package", function()
+    fixture(function(f)
+        local localbin = f.root .. "/home/user/.local/bin"
+        for _, tool in ipairs({ "gum", "ffmpeg" }) do
+            T.contains(probe("providers").declared, tool)
+            file(localbin .. "/" .. tool, "", "755")
+            local path = "usr/bin/" .. tool
+            local package = "missing Arch package dependency: " .. tool
+            local native = "missing native executable /" .. path .. " (Arch package: " .. tool .. ")"
+            local problems = f.runtime(false, { PATH = localbin })
+            T.contains(problems, package)
+            T.contains(problems, native)
+            f.package(tool, "1-1", { path })
+            problems = f.runtime()
+            T.not_contains(problems, package)
+            T.contains(problems, native)
+            file(f.root .. "/" .. path, "", "755")
+            problems = f.runtime()
+            T.not_contains(problems, package)
+            T.not_contains(problems, native)
+        end
+    end)
+end)
+
+S.test("default cursor needs installed theme data", function()
+    fixture(function(f)
+        file(f.root .. "/usr/share/icons/default/index.theme", "[Icon Theme]\nInherits=Adwaita\n")
+        f.package("default-cursors", "3-1")
+        local package = "missing Arch package dependency: adwaita-cursors"
+        T.contains(f.runtime(), package)
+        f.package("adwaita-cursors", "51.0-1")
+        local cursor = "usr/share/icons/Adwaita/cursors/left_ptr"
+        local missing = "missing native file /" .. cursor .. " (Arch package: adwaita-cursors)"
+        T.contains(f.runtime(), missing)
+        file(f.root .. "/" .. cursor, "")
+        local final = f.runtime()
+        T.not_contains(final, package)
+        T.not_contains(final, missing)
+    end)
+end)
+
+S.test("a local override cannot satisfy a native command", function()
+    fixture(function(f)
+        f.package("gum", "2.0.2-1", { "usr/bin/gum" })
+        local localbin, system = f.root .. "/home/user/.local/bin", f.root .. "/usr/bin"
+        file(localbin .. "/gum", "", "755")
+        cmd({ "mkdir", system })
+        cmd({ "ln", "-s", localbin .. "/gum", system .. "/gum" })
+        T.contains(f.runtime(false, { PATH = localbin }), "missing native executable /usr/bin/gum (Arch package: gum)")
+        file(system .. "/gum-real", "", "755")
+        assert(os.remove(system .. "/gum"))
+        cmd({ "ln", "-s", "gum-real", system .. "/gum" })
+        T.not_contains(table.concat(f.runtime(), "\n"), "/usr/bin/gum ")
+    end)
+end)
+
+S.test("unreadable package database fails closed", function()
+    fixture(function(f)
+        P.remove_tree(f.db)
+        T.contains(f.owned("usr/bin/tam").error, "cannot read the local Pacman database")
+    end)
+end)
+
+S.test("a missing destination can still be package-owned", function()
+    fixture(function(f)
+        f.package("tam-nut", "0.14.0-1", { "usr/bin/start" })
+        T.eq(exists(f.root .. "/usr/bin/start"), false)
+        T.eq(f.owned("usr/bin/start", "usr/bin/tam"),
+            { "source destination /usr/bin/start is owned by Arch package tam-nut" })
+    end)
+end)
+
+S.test("install refuses package-owned cultivar links", function()
+    fixture(function(f)
+        local stage = f.root .. "/stage"
+        file(stage .. "/payload/etc/profile.d/tamlinux.sh", "# profile\n")
+        local digest = assert(probe("seal", { stage = stage, manifest = {} }).digest)
+        for _, path in ipairs({ "usr/bin/tam", "usr/share/doc/tamlinux" }) do
+            f.package("conflict-pkg", "1.0-1", { path })
+            local r = f.install("install", "--stage", stage, "--digest", digest)
+            T.eq(r.code, 1)
+            T.contains(r.stderr, "source destination /" .. path .. " is owned by Arch package conflict-pkg")
+            P.remove_tree(f.db .. "/conflict-pkg-1.0-1")
+        end
+    end)
+end)
+
+S.test("read-only preview validates retained rollback and Make installation", function()
+    fixture(function(f)
+        providers(f, nil, true)
+        local operator, state = f.root .. "/operator", f.root .. "/var/lib/tamlinux"
+        cmd({ "mkdir", "-p", operator .. "/grow" })
+        cmd({ "cp", "Makefile", operator .. "/Makefile" })
+        cmd({ "cp", "grow/transaction.py", "grow/preflight.py", operator .. "/grow" })
+        local plan_file = operator .. "/plan.json"
+        local function stage(version, text)
+            local path = f.root .. "/stage-" .. version
+            local relative = "/payload/etc/profile.d/tamlinux.sh"
+            file(path .. relative, text)
+            local digest = assert(probe("seal", { stage = path, manifest = {
+                version = version, components = {},
+            } }).digest)
+            local function preview() return f.install("preview", "--stage", path, "--digest", digest) end
+            local function keep()
+                local target = operator .. "/" .. digest
+                assert(os.rename(path, target))
+                path = target
+                return path .. relative
+            end
+            return digest, preview, keep
+        end
+        local digest, preview, keep = stage("0.0.1", "one")
+        local first = json.decode(good(preview()))
+        T.eq(first.rollback, { kind = "clean" })
+        T.eq(exists(state), false)
+        local binary = keep()
+        local host = cmd({ "uname", "-n" }):gsub("\n+$", "")
+        local function plan(name, target)
+            P.write(plan_file, json.encode({ host = name, target = target }))
+        end
+        local function install()
+            return P.run({ "/usr/bin/make", "grow-install", "SOURCE_PLAN=" .. plan_file }, { cwd = operator })
+        end
+        plan("", first)
+        T.contains(install().stderr, "host or root identity changed")
+        plan(host, first)
+        cmd({ "chmod", "755", binary })
+        T.contains(install().stderr, "stage files differ")
+        cmd({ "chmod", "644", binary })
+        f.package("another-owner", "1-1", { "etc/profile.d/tamlinux.sh" })
+        T.contains(install().stderr, "is owned by Arch package another-owner")
+        local integration = f.root .. "/etc/profile.d/tamlinux.sh"
+        T.eq(exists(integration), false)
+        P.remove_tree(f.db .. "/another-owner-1-1")
+        for _ = 1, 2 do good(install()) end
+        local current = { kind = "source", manifest = digest }
+        T.eq(json.decode(good(preview())).rollback, current)
+
+        local _, preview_second, keep_second = stage("0.0.2", "two")
+        local second = json.decode(good(preview_second()))
+        T.eq(second.rollback, current)
+        keep_second()
+        plan(host, second)
+        good(install())
+        T.eq(P.read(integration), "two")
+        good(f.install("rollback"))
+        T.eq(P.read(integration), "one")
+        local pending = state .. "/pending.json"
+        P.write(pending, "{}")
+        T.contains(preview().stderr, "pending installation")
+        assert(os.remove(pending))
+        cmd({ "chmod", "755", binary })
+        T.contains(preview().stderr, "stage files differ")
+        cmd({ "chmod", "644", binary })
+        P.write(state .. "/integration/" .. digest .. "/etc/profile.d/tamlinux.sh", "changed")
+        T.contains(preview().stderr, "retained integration file differs")
+        T.eq(exists(pending), false)
+    end)
+end)
+
+S.test("missing build tools list Arch packages", function()
+    local problems = probe("build")
+    T.contains(problems, "cc (Arch package: gcc)")
+    T.contains(problems, "pkg-config (Arch package: pkgconf)")
+end)
+
+S.test("package list covers build and native runtime providers", function()
+    local info = probe("providers")
+    local declared = {}
+    for _, spec in ipairs(info.declared) do declared[package_name(spec)] = true end
+    for _, list in ipairs({ info.build, info.headers, info.commands, info.files }) do
+        for _, spec in pairs(list) do T.ok(declared[package_name(spec)], "undeclared package " .. spec) end
+    end
+    for _, name in ipairs({ "hyprland", "hyprland-plugin-hyprbars", "hypridle", "quickshell", "python-fonttools" }) do
+        T.eq(declared[name], nil)
+    end
+    for _, name in ipairs({ "adwaita-cursors", "foot", "xdg-terminal-exec", "chromium" }) do
+        T.ok(declared[name], "missing declared package " .. name)
+    end
+    T.ok(info.commands.chromium)
+end)
+
+S.test("version notes require the requested section and wrap at 72 columns", function()
+    local absent = probe("notes", { changelog = "# Changelog\n\n## Unreleased\n\n- stale item\n", version = "0.6.32" })
+    T.contains(absent.error, "no '## [0.6.32]' section")
+    local notes = probe("notes", { changelog = [[
+# Changelog
+
+## [0.6.37]
+
+- real fix with a long bullet description that exceeds seventy-two columns so it wraps cleanly on normal monitors
+
+## Unreleased
+
+- stale
+]], version = "0.6.37" }).text
+    T.match(notes, "^Tamlinux 0%.6%.37 version notes\n\n%- real fix")
+    for line in notes:gmatch("[^\n]+") do T.ok(#line <= 72, line) end
+end)
+
+return S

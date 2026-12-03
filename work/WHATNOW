@@ -4,6 +4,8 @@ Updated: 2026-12-03, with W20
 
 STATE
 
+  W22 records the test migration. The renderer goldens and 42 Grow cases use the shared LuaJIT runner.
+
   W21 records native Grow payload.
 
   Command 0.78.1 shares one libtam source pin with the corpus checks.
