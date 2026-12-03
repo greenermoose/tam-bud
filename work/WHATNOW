@@ -2,6 +2,8 @@ WHATNOW
 
 STATE
 
+  W15 shares reader URI handling and pinned source extraction.
+
   Grow stages the Tamlinux portal and systemd session, replacing the
   stock wlr selection while preserving user overrides. See W14.
 

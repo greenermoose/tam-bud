@@ -51,7 +51,8 @@ def local_make_install(base, root, stage):
     rules = bud_checkout / "grow"
     rules.mkdir(parents=True)
     shutil.copyfile(BUD_ROOT / "Makefile", bud_checkout / "Makefile")
-    for file in ("main.py", "build.py", "layout.py", "transaction.py", "preflight.py", "session_settings.py"):
+    for file in ("main.py", "build.py", "layout.py", "transaction.py", "preflight.py",
+                 "session_settings.py", "source_snapshot.py"):
         shutil.copyfile(GROW_DIR / file, rules / file)
 
     def commit(directory):

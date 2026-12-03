@@ -45,21 +45,32 @@ static void decode_into(const char *src, const char *end, char *buf, size_t cap)
     buf[used] = '\0';
 }
 
-int tam_addr_param(const char *href, const char *key, char *buf, size_t cap)
+static const char *query_value(const char *href, const char *key,
+                               const char *delimiters, const char **value_end)
 {
-    if (href == NULL || key == NULL || cap == 0) return 0;
+    if (!href || !key) return NULL;
     const char *q = strchr(href, '?');
     size_t klen = strlen(key);
     while (q != NULL) {
         q++;
-        const char *end = q + strcspn(q, "&#");
-        if ((size_t)(end - q) >= klen && strncmp(q, key, klen) == 0 && q[klen] == '=') {
-            decode_into(q + klen + 1, end, buf, cap);
-            return 1;
+        const char *end = q + strcspn(q, delimiters);
+        if ((size_t)(end - q) > klen && strncmp(q, key, klen) == 0 && q[klen] == '=') {
+            *value_end = end;
+            return q + klen + 1;
         }
         q = *end == '&' ? end : NULL;
     }
-    return 0;
+    return NULL;
+}
+
+int tam_addr_param(const char *href, const char *key, char *buf, size_t cap)
+{
+    if (cap == 0) return 0;
+    const char *end;
+    const char *value = query_value(href, key, "&#", &end);
+    if (!value) return 0;
+    decode_into(value, end, buf, cap);
+    return 1;
 }
 
 int tam_addr_take_param(char *href, const char *key, char *buf, size_t cap)
@@ -348,4 +359,47 @@ tam_document_t *tam_address_load(void *vctx, const char *href, int width)
     if (r != NULL && r->load != NULL)
         return r->load(ctx, href, width);
     return NULL;
+}
+
+static char *query_decode_range(const char *start, const char *end)
+{
+    size_t cap = (size_t)(end - start) + 1;
+    char *out = malloc(cap);
+    if (out) decode_into(start, end, out, cap);
+    return out;
+}
+
+char *tam_query_decode(const char *src)
+{
+    return src ? query_decode_range(src, src + strlen(src)) : NULL;
+}
+
+char *tam_query_encode(const char *src)
+{
+    if (src == NULL) return NULL;
+    static const char hex[] = "0123456789ABCDEF";
+    size_t n = strlen(src);
+    if (n > (SIZE_MAX - 1) / 3) return NULL;
+    char *out = malloc(n * 3 + 1);
+    if (out == NULL) return NULL;
+    size_t w = 0;
+    for (size_t i = 0; i < n; i++) {
+        unsigned char c = (unsigned char)src[i];
+        if (isalnum(c) || c == '-' || c == '_' || c == '.' || c == '~') {
+            out[w++] = (char)c;
+        } else {
+            out[w++] = '%';
+            out[w++] = hex[c >> 4];
+            out[w++] = hex[c & 15];
+        }
+    }
+    out[w] = '\0';
+    return out;
+}
+
+char *tam_query_parameter(const char *uri, const char *key)
+{
+    const char *end;
+    const char *value = query_value(uri, key, "&", &end);
+    return value ? query_decode_range(value, end) : NULL;
 }

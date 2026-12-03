@@ -35,77 +35,6 @@ extern char *tam_find_knowledge_root(void);
 /* String and URI Helpers                                                     */
 /* ------------------------------------------------------------------------- */
 
-static char *uri_decode(const char *src)
-{
-    if (src == NULL) return NULL;
-    size_t n = strlen(src);
-    char *out = malloc(n + 1);
-    if (out == NULL) return NULL;
-    size_t r = 0, w = 0;
-    while (r < n) {
-        if (src[r] == '%' && r + 2 < n &&
-            isxdigit((unsigned char)src[r + 1]) &&
-            isxdigit((unsigned char)src[r + 2])) {
-            char hex[3] = {src[r + 1], src[r + 2], '\0'};
-            out[w++] = (char)num_hex2(hex);
-            r += 3;
-        } else if (src[r] == '+') {
-            out[w++] = ' ';
-            r++;
-        } else {
-            out[w++] = src[r++];
-        }
-    }
-    out[w] = '\0';
-    return out;
-}
-
-static char *uri_encode(const char *src)
-{
-    if (src == NULL) return NULL;
-    static const char hex[] = "0123456789ABCDEF";
-    size_t n = strlen(src);
-    char *out = malloc(n * 3 + 1);
-    if (out == NULL) return NULL;
-    size_t w = 0;
-    for (size_t i = 0; i < n; i++) {
-        unsigned char c = (unsigned char)src[i];
-        if (isalnum(c) || c == '-' || c == '_' || c == '.' || c == '~') {
-            out[w++] = (char)c;
-        } else {
-            out[w++] = '%';
-            out[w++] = hex[c >> 4];
-            out[w++] = hex[c & 15];
-        }
-    }
-    out[w] = '\0';
-    return out;
-}
-
-static char *uri_parameter(const char *uri, const char *key)
-{
-    if (uri == NULL || key == NULL) return NULL;
-    char needle[48];
-    snprintf(needle, sizeof(needle), "%s=", key);
-    size_t klen = strlen(needle);
-    const char *p = strchr(uri, '?');
-    if (p == NULL) return NULL;
-    p++;
-    while (*p != '\0') {
-        const char *end = strchr(p, '&');
-        size_t n = end ? (size_t)(end - p) : strlen(p);
-        if (n >= klen && strncmp(p, needle, klen) == 0) {
-            char *raw = strndup(p + klen, n - klen);
-            char *dec = uri_decode(raw);
-            free(raw);
-            return dec;
-        }
-        if (end == NULL) break;
-        p = end + 1;
-    }
-    return NULL;
-}
-
 /* ------------------------------------------------------------------------- */
 /* Directory Resolution and Command Name Normalization                        */
 /* ------------------------------------------------------------------------- */
@@ -926,9 +855,9 @@ static tam_document_t *tldr_list_document(const char *tldr_root, const char *uri
             "The curated tldr index is unavailable.", width);
     }
 
-    char *letter = uri_parameter(uri, "letter");
-    char *platform = uri_parameter(uri, "platform");
-    char *offset_str = uri_parameter(uri, "offset");
+    char *letter = tam_query_parameter(uri, "letter");
+    char *platform = tam_query_parameter(uri, "platform");
+    char *offset_str = tam_query_parameter(uri, "offset");
     size_t offset = 0;
     if (offset_str != NULL) {
         unsigned long v = num_ufield(offset_str, 0);
@@ -1001,7 +930,7 @@ static tam_document_t *tldr_list_document(const char *tldr_root, const char *uri
                 next_uri = tam_str_cat_printf(next_uri, "letter=%c&amp;", letter[0]);
             }
             if (platform != NULL && platform[0] != '\0') {
-                char *enc_p = uri_encode(platform);
+                char *enc_p = tam_query_encode(platform);
                 next_uri = tam_str_cat_printf(next_uri, "platform=%s&amp;", enc_p ? enc_p : "");
                 free(enc_p);
             }
@@ -1097,7 +1026,7 @@ static tam_document_t *tldr_keyword_document(const char *tldr_root, const char *
         }
         body = tam_str_cat(body, "</table>\n");
         if (offset + shown < nhits) {
-            char *enc_q = uri_encode(query);
+            char *enc_q = tam_query_encode(query);
             body = tam_str_cat_printf(body,
                 "<p><a href=\"tam:tldr:keyword?query=%s&amp;offset=%zu\">More results</a></p>\n",
                 enc_q ? enc_q : "", offset + TLDR_RESULTS_PER_PAGE);
@@ -1142,7 +1071,7 @@ tam_document_t *tam_tldr_uri_document(const char *uri, int width, int plain_outp
     }
 
     if (strncmp(uri, "tam:tldr:open?", 14) == 0) {
-        char *query = uri_parameter(uri, "query");
+        char *query = tam_query_parameter(uri, "query");
         if (query == NULL || query[0] == '\0') {
             free(query);
             free(tldr_root);
@@ -1167,8 +1096,8 @@ tam_document_t *tam_tldr_uri_document(const char *uri, int width, int plain_outp
     }
 
     if (strncmp(uri, "tam:tldr:keyword?", 17) == 0) {
-        char *query = uri_parameter(uri, "query");
-        char *offset_str = uri_parameter(uri, "offset");
+        char *query = tam_query_parameter(uri, "query");
+        char *offset_str = tam_query_parameter(uri, "offset");
         size_t offset = 0;
         if (offset_str != NULL) {
             unsigned long v = num_ufield(offset_str, 0);
@@ -1279,12 +1208,12 @@ int tam_cmd_tldr(int n, char **args)
     if (list_mode || search_kw != NULL || cmd_len == 0) {
         char uri[256];
         if (search_kw != NULL) {
-            char *enc = uri_encode(search_kw);
+            char *enc = tam_query_encode(search_kw);
             snprintf(uri, sizeof(uri), "tam:tldr:keyword?query=%s", enc ? enc : "");
             free(enc);
         } else if (list_mode) {
             if (platform != NULL && platform[0] != '\0') {
-                char *enc = uri_encode(platform);
+                char *enc = tam_query_encode(platform);
                 snprintf(uri, sizeof(uri), "tam:tldr:list?platform=%s", enc ? enc : "");
                 free(enc);
             } else {

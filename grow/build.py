@@ -7,12 +7,12 @@ import re
 import shutil
 import stat
 import subprocess
-import tarfile
 import tempfile
 import textwrap
 
 from layout import install as arrange_layout
 from preflight import build_problems
+from source_snapshot import snapshot
 from transaction import PAYLOAD_CURRENT, _clone_or_copy, inventory, write_json
 
 COMPONENTS = (
@@ -138,16 +138,6 @@ def revisions(repos, cultivar_repo=None, cultivar_ref="HEAD", cultivar=None):
     if bud_manifest.get("tam_alot_revision") != pins["tam-alot"]:
         raise ValueError("tam-alot lock must match tam-bud/source-build.json")
     return {"tamlinux": product, **pins}
-
-
-def snapshot(repo, revision, target):
-    target.mkdir()
-    with tempfile.TemporaryFile() as archive:
-        subprocess.run(["/usr/bin/git", "-C", repo, "archive", revision],
-                       stdout=archive, env=BUILD_ENV, check=True)
-        archive.seek(0)
-        with tarfile.open(fileobj=archive) as tree:
-            tree.extractall(target, filter="data")
 
 
 def wrap_version_notes(body, width=72):
@@ -288,7 +278,7 @@ def build(repos, work, cultivar_repo=None, cultivar_ref="HEAD", cultivar=None):
     def build_libtam(tmp_dir, target):
         src_dir = tmp_dir / "src"
         dest_root = tmp_dir / "dest"
-        snapshot(repos / "libtam", pins["libtam"], src_dir)
+        snapshot(repos / "libtam", pins["libtam"], src_dir, BUILD_ENV)
         run_make(src_dir, make_env(tmp_dir), "install", "install-dbus", "install-display", "install-session",
                  f"PREFIX={target}", f"DESTDIR={dest_root}")
         return dest_root / str(target).lstrip("/")
@@ -306,7 +296,7 @@ def build(repos, work, cultivar_repo=None, cultivar_ref="HEAD", cultivar=None):
     def build_atom(tmp_dir, _target):
         src_dir = tmp_dir / "src"
         dest = tmp_dir / "dest"
-        snapshot(repos / "tam-atom", pins["tam-atom"], src_dir)
+        snapshot(repos / "tam-atom", pins["tam-atom"], src_dir, BUILD_ENV)
         run_make(src_dir, make_env(tmp_dir, library), "install",
                  f"PREFIX={private}", f"DESTDIR={dest}", link)
         return dest
@@ -325,7 +315,7 @@ def build(repos, work, cultivar_repo=None, cultivar_ref="HEAD", cultivar=None):
         src_dir = tmp_dir / "src"
         dest = tmp_dir / "dest"
         dest.mkdir()
-        snapshot(repos / "tam-stem", pins["tam-stem"], src_dir)
+        snapshot(repos / "tam-stem", pins["tam-stem"], src_dir, BUILD_ENV)
         env = make_env(tmp_dir, library)
         run_make(
             src_dir, env, "install",
@@ -379,7 +369,7 @@ def build(repos, work, cultivar_repo=None, cultivar_ref="HEAD", cultivar=None):
 
     def install_tam_bud(src, dest, env):
         alot = src.parent / "tam-alot"
-        snapshot(repos / "tam-alot", pins["tam-alot"], alot)
+        snapshot(repos / "tam-alot", pins["tam-alot"], alot, BUILD_ENV)
         run_make(src, env, "install-full", f"PREFIX={private}", f"DESTDIR={dest}", link,
                  f"TAM_ALOT_SRC={alot}", f"CULTIVAR_ROOT={private}",
                  f"DATADIR={private}/share/doc/knowledge", f"DOCDIR={private}/share/doc")
@@ -433,7 +423,7 @@ def build(repos, work, cultivar_repo=None, cultivar_ref="HEAD", cultivar=None):
             src_dir = tmp_dir / "src"
             dest = tmp_dir / "dest"
             dest.mkdir()
-            snapshot(component_checkout(repos, _comp), pins[_comp], src_dir)
+            snapshot(component_checkout(repos, _comp), pins[_comp], src_dir, BUILD_ENV)
             _runner(src_dir, dest, make_env(tmp_dir, library))
             return dest
 

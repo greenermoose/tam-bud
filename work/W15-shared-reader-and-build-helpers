@@ -1,0 +1,22 @@
+W15 SHARED READER AND BUILD HELPERS
+
+Date: 2026-12-02
+AI harness: codex 0.173.0
+AI model: gpt-6.2-sol
+
+GUIDANCE
+
+  Fred: "Implement the plan."
+
+DONE
+
+  Guide query handling uses one decoder and shared lookup. Bootstrap
+  and Grow extract pinned Git trees using one helper.
+
+VERIFICATION
+
+  Command checks, 42 Grow tests, and an isolated bootstrap build passed.
+
+HANDOFF
+
+  First-pass consolidation is complete for this repository.

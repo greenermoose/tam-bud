@@ -32,77 +32,6 @@ extern char *tam_find_knowledge_root(void);
 /* String and URI Helpers                                                     */
 /* ------------------------------------------------------------------------- */
 
-static char *uri_decode(const char *src)
-{
-    if (src == NULL) return NULL;
-    size_t n = strlen(src);
-    char *out = malloc(n + 1);
-    if (out == NULL) return NULL;
-    size_t r = 0, w = 0;
-    while (r < n) {
-        if (src[r] == '%' && r + 2 < n &&
-            isxdigit((unsigned char)src[r + 1]) &&
-            isxdigit((unsigned char)src[r + 2])) {
-            char hex[3] = {src[r + 1], src[r + 2], '\0'};
-            out[w++] = (char)num_hex2(hex);
-            r += 3;
-        } else if (src[r] == '+') {
-            out[w++] = ' ';
-            r++;
-        } else {
-            out[w++] = src[r++];
-        }
-    }
-    out[w] = '\0';
-    return out;
-}
-
-static char *uri_encode(const char *src)
-{
-    if (src == NULL) return NULL;
-    static const char hex[] = "0123456789ABCDEF";
-    size_t n = strlen(src);
-    char *out = malloc(n * 3 + 1);
-    if (out == NULL) return NULL;
-    size_t w = 0;
-    for (size_t i = 0; i < n; i++) {
-        unsigned char c = (unsigned char)src[i];
-        if (isalnum(c) || c == '-' || c == '_' || c == '.' || c == '~') {
-            out[w++] = (char)c;
-        } else {
-            out[w++] = '%';
-            out[w++] = hex[c >> 4];
-            out[w++] = hex[c & 15];
-        }
-    }
-    out[w] = '\0';
-    return out;
-}
-
-static char *uri_parameter(const char *uri, const char *key)
-{
-    if (uri == NULL || key == NULL) return NULL;
-    char needle[48];
-    snprintf(needle, sizeof(needle), "%s=", key);
-    size_t klen = strlen(needle);
-    const char *p = strchr(uri, '?');
-    if (p == NULL) return NULL;
-    p++;
-    while (*p != '\0') {
-        const char *end = strchr(p, '&');
-        size_t n = end ? (size_t)(end - p) : strlen(p);
-        if (n >= klen && strncmp(p, needle, klen) == 0) {
-            char *raw = strndup(p + klen, n - klen);
-            char *dec = uri_decode(raw);
-            free(raw);
-            return dec;
-        }
-        if (end == NULL) break;
-        p = end + 1;
-    }
-    return NULL;
-}
-
 static const char *ci_strstr(const char *hay, const char *needle)
 {
     if (hay == NULL || needle == NULL) return NULL;
@@ -152,7 +81,7 @@ static int is_hex_hash_slug(const char *slug)
 
 static char *slug_to_title(const char *slug)
 {
-    char *dec = uri_decode(slug);
+    char *dec = tam_query_decode(slug);
     if (dec == NULL) return NULL;
     for (char *p = dec; *p != '\0'; p++) {
         if (*p == '_') *p = ' ';
@@ -875,8 +804,8 @@ static tam_document_t *archwiki_list_document(const char *root, const char *uri,
             "Offline Arch Wiki pages are not available.", width);
     }
 
-    char *letter = uri_parameter(uri, "letter");
-    char *offset_str = uri_parameter(uri, "offset");
+    char *letter = tam_query_parameter(uri, "letter");
+    char *offset_str = tam_query_parameter(uri, "offset");
     size_t offset = 0;
     if (offset_str != NULL) {
         unsigned long v = num_ufield(offset_str, 0);
@@ -1021,7 +950,7 @@ static tam_document_t *archwiki_keyword_document(const char *root, const char *q
         body = tam_str_cat(body, "</ul>\n");
 
         if (end_idx < matched) {
-            char *enc = uri_encode(query);
+            char *enc = tam_query_encode(query);
             body = tam_str_cat_printf(body,
                 "<p><a href=\"tam:archwiki:keyword?query=%s&amp;offset=%zu\">More results</a></p>\n",
                 enc ? enc : "", end_idx);
@@ -1043,8 +972,8 @@ static tam_document_t *archwiki_keyword_document(const char *root, const char *q
 
 static tam_document_t *archwiki_broken_document(const char *uri, int width)
 {
-    char *target = uri_parameter(uri, "target");
-    char *from = uri_parameter(uri, "from");
+    char *target = tam_query_parameter(uri, "target");
+    char *from = tam_query_parameter(uri, "from");
     char *etarget = tam_html_escape(target && target[0] ? target : "unknown target");
     char *efrom = tam_html_escape(from && from[0] ? from : "");
 
@@ -1085,7 +1014,7 @@ static tam_document_t *archwiki_broken_document(const char *uri, int width)
         for (char *p = search_buf; *p; p++) {
             if (*p == '_' || *p == '/') *p = ' ';
         }
-        char *enc = uri_encode(search_buf);
+        char *enc = tam_query_encode(search_buf);
         char *esearch = tam_html_escape(search_buf);
         body = tam_str_cat_printf(body,
             "<li><a href=\"tam:archwiki:keyword?query=%s\">Search Arch Wiki for %s</a></li>\n",
@@ -1128,7 +1057,7 @@ tam_document_t *tam_archwiki_uri_document(const char *uri, int width)
     }
 
     if (strncmp(uri, "tam:archwiki:open?", 18) == 0) {
-        char *query = uri_parameter(uri, "query");
+        char *query = tam_query_parameter(uri, "query");
         if (query == NULL || query[0] == '\0') {
             free(query);
             free(root);
@@ -1148,8 +1077,8 @@ tam_document_t *tam_archwiki_uri_document(const char *uri, int width)
     }
 
     if (strncmp(uri, "tam:archwiki:keyword?", 21) == 0) {
-        char *query = uri_parameter(uri, "query");
-        char *offset_str = uri_parameter(uri, "offset");
+        char *query = tam_query_parameter(uri, "query");
+        char *offset_str = tam_query_parameter(uri, "offset");
         size_t offset = 0;
         if (offset_str != NULL) {
             unsigned long v = num_ufield(offset_str, 0);
@@ -1237,7 +1166,7 @@ int tam_cmd_archwiki(int n, char **args)
     if (list_mode || search_kw != NULL || page_len == 0) {
         char uri[256];
         if (search_kw != NULL) {
-            char *enc = uri_encode(search_kw);
+            char *enc = tam_query_encode(search_kw);
             snprintf(uri, sizeof(uri), "tam:archwiki:keyword?query=%s", enc ? enc : "");
             free(enc);
         } else if (list_mode) {

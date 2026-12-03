@@ -78,4 +78,9 @@ typedef struct {
  * cannot be opened, and always for actions and external links. */
 tam_document_t *tam_address_load(void *ctx, const char *href, int width);
 
+/* Return newly allocated strings. Query decoding maps + to space. */
+char *tam_query_encode(const char *text);
+char *tam_query_decode(const char *text);
+char *tam_query_parameter(const char *uri, const char *key);
+
 #endif /* TAM_ADDRESS_H */

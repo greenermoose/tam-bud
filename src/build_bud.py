@@ -6,10 +6,13 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
-import tarfile
+import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "grow"))
+from source_snapshot import snapshot
+
 BUILD_ENV = {
     "PATH": "/usr/bin:/bin",
     "LC_ALL": "C.UTF-8",
@@ -31,16 +34,6 @@ def read_pins(lock_path):
     if "libtam" not in pins:
         raise ValueError(f"missing libtam pin in {lock_path}")
     return pins
-
-
-def snapshot(repo, revision, target):
-    target.mkdir(parents=True)
-    with tempfile.TemporaryFile() as archive:
-        subprocess.run(["/usr/bin/git", "-C", repo, "archive", revision],
-                       stdout=archive, env=BUILD_ENV, check=True)
-        archive.seek(0)
-        with tarfile.open(fileobj=archive) as tree:
-            tree.extractall(target, filter="data")
 
 
 def main():
@@ -65,7 +58,7 @@ def main():
         # 1. Build static libtam.a into a temporary prefix.
         libtam_src = tmp_path / "libtam-src"
         libtam_prefix = tmp_path / "libtam-prefix"
-        snapshot(repos / "libtam", pins["libtam"], libtam_src)
+        snapshot(repos / "libtam", pins["libtam"], libtam_src, BUILD_ENV)
         subprocess.run(
             ["/usr/bin/make", "-C", libtam_src, jobs, "install", f"PREFIX={libtam_prefix}"],
             env=env, check=True,

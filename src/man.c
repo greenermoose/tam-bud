@@ -95,41 +95,6 @@ static lookup_result_t run_lookup(const char *const argv[])
     return run_lookup_with_limit(argv, MAN_LOOKUP_LIMIT);
 }
 
-static char *uri_decode(const char *text)
-{
-    size_t n = strlen(text);
-    char *out = malloc(n + 1);
-    if (out == NULL) return NULL;
-    size_t used = 0;
-    for (size_t i = 0; i < n; i++) {
-        if (text[i] == '%' && i + 2 < n && isxdigit((unsigned char)text[i + 1]) &&
-            isxdigit((unsigned char)text[i + 2])) {
-            char hex[3] = {text[i + 1], text[i + 2], 0};
-            out[used++] = (char)num_hex2(hex);
-            i += 2;
-        } else if (text[i] == '+') out[used++] = ' ';
-        else out[used++] = text[i];
-    }
-    out[used] = '\0';
-    return out;
-}
-
-static char *uri_encode(const char *text)
-{
-    static const char hex[] = "0123456789ABCDEF";
-    size_t n = strlen(text);
-    char *out = malloc(n * 3 + 1);
-    if (out == NULL) return NULL;
-    size_t used = 0;
-    for (size_t i = 0; i < n; i++) {
-        unsigned char c = (unsigned char)text[i];
-        if (isalnum(c) || c == '-' || c == '_' || c == '.' || c == '~') out[used++] = (char)c;
-        else { out[used++] = '%'; out[used++] = hex[c >> 4]; out[used++] = hex[c & 15]; }
-    }
-    out[used] = '\0';
-    return out;
-}
-
 static char *literal_apropos_pattern(const char *text)
 {
     static const char special[] = ".^$*+?()[]{}|\\";
@@ -582,28 +547,6 @@ tam_document_t *tam_man_load(const char *spec, int width)
     return doc;
 }
 
-static char *uri_parameter(const char *uri, const char *key)
-{
-    char needle[48];
-    snprintf(needle, sizeof(needle), "%s=", key);
-    const char *p = strchr(uri, '?');
-    if (p == NULL) return NULL;
-    p++;
-    while (*p != '\0') {
-        const char *end = strchr(p, '&');
-        size_t n = end ? (size_t)(end - p) : strlen(p);
-        if (n >= strlen(needle) && strncmp(p, needle, strlen(needle)) == 0) {
-            char *value = strndup(p + strlen(needle), n - strlen(needle));
-            char *decoded = value ? uri_decode(value) : NULL;
-            free(value);
-            return decoded;
-        }
-        if (end == NULL) break;
-        p = end + 1;
-    }
-    return NULL;
-}
-
 static int valid_section(const char *section)
 {
     if (section == NULL || section[0] == '\0' || strlen(section) > 8) return 0;
@@ -784,7 +727,7 @@ tam_document_t *tam_man_uri_document(const char *uri, int width)
 {
     if (uri == NULL || strcmp(uri, "tam:man") == 0) return man_landing_document(width);
     if (strncmp(uri, "tam:man:open?", 13) == 0) {
-        char *query = uri_parameter(uri, "query");
+        char *query = tam_query_parameter(uri, "query");
         if (!valid_lookup_text(query)) {
             free(query);
             return lookup_error_document("Open a manual page", "Enter a page name, optionally followed by a section.", width);
@@ -856,7 +799,7 @@ tam_document_t *tam_man_uri_document(const char *uri, int width)
     if (strncmp(uri, "tam:man:keyword?", 16) == 0 ||
         strncmp(uri, "tam:man:section?", 16) == 0) {
         int section_mode = strncmp(uri, "tam:man:section?", 16) == 0;
-        char *query = uri_parameter(uri, section_mode ? "section" : "query");
+        char *query = tam_query_parameter(uri, section_mode ? "section" : "query");
         if (!valid_lookup_text(query)) {
             free(query);
             return lookup_error_document(section_mode ? "Browse a manual section" : "Find a manual by keyword",
@@ -866,7 +809,7 @@ tam_document_t *tam_man_uri_document(const char *uri, int width)
             free(query);
             return lookup_error_document("Browse a manual section", "Section names use letters and digits, up to eight characters.", width);
         }
-        char *offset_text = uri_parameter(uri, "offset");
+        char *offset_text = tam_query_parameter(uri, "offset");
         size_t offset = 0;
         if (offset_text != NULL) {
             unsigned long parsed = num_ufield(offset_text, ULONG_MAX);
@@ -904,7 +847,7 @@ tam_document_t *tam_man_uri_document(const char *uri, int width)
         }
         tam_str_t body = tam_str_new("<table><tr><th>Page</th><th>Description</th></tr>\n");
         int count = 0, more = 0;
-        char *encoded_query = uri_encode(query);
+        char *encoded_query = tam_query_encode(query);
         char more_uri[512];
         snprintf(more_uri, sizeof(more_uri), section_mode ?
             "tam:man:section?section=%s" : "tam:man:keyword?query=%s",

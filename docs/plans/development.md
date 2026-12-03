@@ -452,6 +452,8 @@ record remains explicit in that plan and the index; it is not silently closed.
   without interactive consent.
 
 ## Decision record
+
+- **2026-12-02:** Command 0.76.7 (patch). Share reader URI helpers and pinned source snapshots across bootstrap and Grow.
  
 - **2026-12-02:** Command 0.76.6 (patch). Validate native clipboard artifacts in Twig deliveries and retire the corresponding native package prerequisite.
 - **2026-12-02:** Command 0.76.5 (patch). Resolve tam-twig and historical tam-dock pins in the source installer.

@@ -32,7 +32,6 @@ static void pager_draw_prompt(pager_t *st, const char *label,
                        const char *query, size_t qlen);
 static int pager_read_prompt(pager_t *st, const char *label,
                       char *query, size_t query_cap);
-static char *pager_uri_encode(const char *text);
 
 static const char *tam_casestr(const char *haystack, const char *needle)
 {
@@ -263,27 +262,6 @@ void pager_search_prompt(pager_t *st)
     }
 }
 
-static char *pager_uri_encode(const char *text)
-{
-    static const char hex[] = "0123456789ABCDEF";
-    size_t n = strlen(text);
-    char *out = malloc(n * 3 + 1);
-    if (out == NULL) return NULL;
-    size_t used = 0;
-    for (size_t i = 0; i < n; i++) {
-        unsigned char c = (unsigned char)text[i];
-        if (isalnum(c) || c == '-' || c == '_' || c == '.' || c == '~')
-            out[used++] = (char)c;
-        else {
-            out[used++] = '%';
-            out[used++] = hex[c >> 4];
-            out[used++] = hex[c & 15];
-        }
-    }
-    out[used] = '\0';
-    return out;
-}
-
 int pager_prompt_action(pager_t *st, const char *href, char *out,
                         size_t out_cap)
 {
@@ -351,7 +329,7 @@ int pager_prompt_action(pager_t *st, const char *href, char *out,
     out[0] = '\0';
     if (!pager_read_prompt(st, label, input, sizeof(input)) || input[0] == '\0')
         return 1;
-    char *encoded = pager_uri_encode(input);
+    char *encoded = tam_query_encode(input);
     if (encoded == NULL) {
         snprintf(st->msg, sizeof(st->msg), "could not encode lookup input");
         return 1;
