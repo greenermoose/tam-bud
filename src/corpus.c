@@ -687,7 +687,7 @@ tam_document_t *tam_corpus_page_document(const tam_loader_ctx_t *ctx,
         free(open);
         return NULL;
     }
-    tam_document_t *doc = tam_fold_render(src, strlen(src), content_width, open, 0);
+    tam_document_t *doc = tam_fold_render_page(src, strlen(src), content_width, open, 0);
     free(open);
     free(src);
     if (doc != NULL) {

@@ -202,15 +202,20 @@ static void transform(transform_t *x, size_t from, size_t to, buf_t *out,
         add(out, s + i, t.end - i); i = t.end;
     }
 }
-tam_document_t *tam_fold_render(const char *src, size_t len, int width,
-                                const char *open, int pipe)
+static tam_document_t *fold_render(const char *src, size_t len, int width,
+                                   const char *open, int pipe, int pager_html)
 {
     transform_t x = { .s = src, .open = open, .pipe = pipe };
     buf_t out = {0}, answers = {0};
     transform(&x, 0, len, &out, &answers, 0);
     answers_end(&out, &answers);
     tam_document_t *doc = NULL;
-    if (!out.failed && !x.failed) doc = tam_doc_render_html(out.s ? out.s : "", out.n, width);
+    if (!out.failed && !x.failed) {
+        if (pager_html && !pipe && x.nfolds == 0)
+            doc = tam_doc_render_pager_html(out.s ? out.s : "", out.n, width);
+        else
+            doc = tam_doc_render_html(out.s ? out.s : "", out.n, width);
+    }
     free(out.s);
     if (doc && pipe) {
         for (size_t i = 0; i < doc->nsandboxes; i++)
@@ -220,6 +225,19 @@ tam_document_t *tam_fold_render(const char *src, size_t len, int width,
     else free(x.folds);
     return doc;
 }
+
+tam_document_t *tam_fold_render(const char *src, size_t len, int width,
+                                const char *open, int pipe)
+{
+    return fold_render(src, len, width, open, pipe, 0);
+}
+
+tam_document_t *tam_fold_render_page(const char *src, size_t len, int width,
+                                     const char *open, int pipe)
+{
+    return fold_render(src, len, width, open, pipe, 1);
+}
+
 char *tam_fold_split_href(const char *href, char **open)
 {
     *open = NULL;

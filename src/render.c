@@ -1,5 +1,9 @@
 #include <tam.h>
 #include <tam_uni.h>
+#ifdef TAM_HAVE_RETAINED_HTML
+#include <tam_render.h>
+#include <unistd.h>
+#endif
 #include "address.h"
 #include "display.h"
 #include "external.h"
@@ -1621,7 +1625,8 @@ static int next_tag(const char *src, size_t len, size_t *i, tam_tag_t *t)
     return 0;
 }
 
-static tam_line_t extract_location(const char *src, size_t len)
+static tam_line_t extract_location(const char *src, size_t len,
+                                   size_t *breadcrumb_start, size_t *breadcrumb_end)
 {
     spanlist_t spans = {0};
     tam_tag_t t;
@@ -1634,12 +1639,15 @@ static tam_line_t extract_location(const char *src, size_t len)
                 strcasecmp(label, "Breadcrumb") == 0;
         body = t.end;
     }
+    size_t nav_start = found ? t.start : 0;
     found = 0;
     while (!found && next_tag(src, len, &i, &t)) {
         found = tam_tag_is(&t, "nav", 1);
         nav_end = t.start;
     }
     if (!found) return (tam_line_t){0};
+    *breadcrumb_start = nav_start;
+    *breadcrumb_end = t.end;
 
     size_t cursor = body;
     size_t link_id = 0;
@@ -3126,7 +3134,8 @@ static void layout_document(const blocklist_t *blocks,
 /* Public API                                                                 */
 /* ------------------------------------------------------------------------- */
 
-static tam_document_t *render_html(const char *src, size_t len, int width, int manual)
+static tam_document_t *render_html(const char *src, size_t len, int width, int manual,
+                                   size_t *breadcrumb_start, size_t *breadcrumb_end)
 {
     parser_t p;
     memset(&p, 0, sizeof(p));
@@ -3228,7 +3237,7 @@ static tam_document_t *render_html(const char *src, size_t len, int width, int m
     }
     const char *title = p.title ? tam_str_trim(p.title, " \t\r\n") : NULL;
     doc->title = strdup((title != NULL && title[0] != '\0') ? title : "tam");
-    doc->location = extract_location(src, len);
+    doc->location = extract_location(src, len, breadcrumb_start, breadcrumb_end);
     doc->lines = out.v;
     doc->nlines = out.n;
     doc->nlead = lead_lines(&backing->blocks, &out);
@@ -3248,12 +3257,14 @@ static tam_document_t *render_html(const char *src, size_t len, int width, int m
 
 tam_document_t *tam_doc_render_html(const char *src, size_t len, int width)
 {
-    return render_html(src, len, width, 0);
+    size_t start, end;
+    return render_html(src, len, width, 0, &start, &end);
 }
 
 tam_document_t *tam_doc_render_man_html(const char *src, size_t len, int width)
 {
-    return render_html(src, len, width, 1);
+    size_t start, end;
+    return render_html(src, len, width, 1, &start, &end);
 }
 
 static void document_lines_free(tam_line_t *lines, size_t nlines)
@@ -3268,9 +3279,185 @@ static void document_lines_free(tam_line_t *lines, size_t nlines)
     free(lines);
 }
 
+#ifdef TAM_HAVE_RETAINED_HTML
+static unsigned html_span_style(unsigned char style)
+{
+    switch (style) {
+    case TAM_RENDER_STYLE_H1:
+    case TAM_RENDER_STYLE_H2:
+    case TAM_RENDER_STYLE_H3: return TAM_STYLE_HEADING;
+    case TAM_RENDER_STYLE_BOLD:
+    case TAM_RENDER_STYLE_TABLE_HDR: return TAM_STYLE_BOLD;
+    case TAM_RENDER_STYLE_ITALIC: return TAM_STYLE_ITALIC;
+    case TAM_RENDER_STYLE_CODE: return TAM_STYLE_CODE;
+    case TAM_RENDER_STYLE_STRIKE:
+    case TAM_RENDER_STYLE_QUOTE:
+    case TAM_RENDER_STYLE_RULE: return TAM_STYLE_DIM;
+    default: return 0;
+    }
+}
+
+static int project_html_rows(tam_document_t *doc, struct tam_html_document *html,
+                             int width)
+{
+    if (tam_html_document_reflow(html, width) < 0)
+        return -1;
+    size_t count = tam_html_document_row_count(html);
+    size_t capacity = tam_render_row_capacity(width);
+    char *text = malloc(capacity);
+    off_t *bytes = tam_reallocarray(NULL, capacity, sizeof(*bytes));
+    tam_line_t *lines = calloc(count ? count : 1, sizeof(*lines));
+    if (!text || !bytes || !lines)
+        goto fail;
+
+    const struct tam_render_styles *styles = tam_html_document_styles(html);
+    const struct tam_render_links *links = tam_html_document_links(html);
+    const layout_backing_t *legacy = doc->layout;
+    bool has_lead = legacy->blocks.n && legacy->blocks.v[0].kind == B_META;
+    size_t style_index = 0, link_index = 0, lead = count;
+    for (size_t row = 0; row < count; row++) {
+        struct tam_position position;
+        if (!tam_html_document_row_position(html, row, &position) ||
+            tam_html_document_row_bytes(html, row, text, bytes) != TAM_RENDER_ROW)
+            goto fail;
+        lines[row].logical_block = position.tab_left;
+        lines[row].logical_offset = (size_t)position.byte;
+        spanlist_t spans = {0};
+        for (size_t i = 0; text[i];) {
+            off_t byte = bytes[i];
+            while (style_index < styles->count && styles->spans[style_index].end <= byte)
+                style_index++;
+            while (link_index < links->span_count && links->spans[link_index].end <= byte)
+                link_index++;
+            const struct tam_render_span *style_span =
+                style_index < styles->count ? &styles->spans[style_index] : NULL;
+            const struct tam_render_link_span *link_span =
+                link_index < links->span_count ? &links->spans[link_index] : NULL;
+            unsigned style = 0;
+            const char *href = NULL;
+            int id = 0;
+            off_t end = INT64_MAX;
+            if (style_span) {
+                if (style_span->start <= byte) {
+                    style = html_span_style(style_span->style);
+                    end = style_span->end;
+                } else {
+                    end = style_span->start;
+                }
+            }
+            if (link_span) {
+                off_t edge = link_span->start;
+                if (edge <= byte) {
+                    style |= TAM_STYLE_LINK;
+                    id = (int)link_span->link_index + 1;
+                    href = links->items[link_span->link_index].url;
+                    edge = link_span->end;
+                }
+                if (edge < end) end = edge;
+            }
+            if (has_lead && lead == count && style_span &&
+                style_span->start <= byte && style_span->style == TAM_RENDER_STYLE_H1)
+                lead = row;
+            size_t j = i + 1;
+            while (text[j] && bytes[j] < end) j++;
+            if (spanlist_append(&spans, text + i, j - i, style, href, id) < 0) {
+                spanlist_free(&spans);
+                goto fail;
+            }
+            i = j;
+        }
+        lines[row].spans = spans.v;
+        lines[row].nspans = spans.n;
+    }
+
+    document_lines_free(doc->lines, doc->nlines);
+    doc->lines = lines;
+    doc->nlines = count ? count : 1;
+    doc->nlead = lead < count ? lead : 0;
+    free(bytes);
+    free(text);
+    return 0;
+
+fail:
+    if (lines) document_lines_free(lines, count);
+    free(bytes);
+    free(text);
+    return -1;
+}
+#endif
+
+tam_document_t *tam_doc_render_pager_html(const char *src, size_t len, int width)
+{
+    size_t start = 0, end = 0;
+    tam_document_t *doc = render_html(src, len, width, 0, &start, &end);
+#ifdef TAM_HAVE_RETAINED_HTML
+    const char *opt = getenv("TAM_HTML_RENDERER");
+    if (!doc || doc->nsandboxes || !opt || strcmp(opt, "retained") ||
+        !isatty(STDOUT_FILENO) || len > TAM_RENDER_MAX_INPUT)
+        return doc;
+
+    char *body = NULL;
+    if (end > start) {
+        /* The pager displays this breadcrumb in its fixed header. */
+        body = malloc(len - (end - start) + 1);
+        if (!body) return doc;
+        memcpy(body, src, start);
+        memcpy(body + start, src + end, len - end);
+        src = body;
+        len -= end - start;
+    }
+    struct tam_html_document *html = tam_html_document_open(src, len, width, false);
+    free(body);
+    if (html) {
+        if (project_html_rows(doc, html, width) == 0)
+            doc->retained_html = html;
+        else
+            tam_html_document_free(html);
+    }
+#endif
+    return doc;
+}
+
+void tam_document_legacy_layout(tam_document_t *doc, int width)
+{
+#ifdef TAM_HAVE_RETAINED_HTML
+    if (doc && doc->retained_html) {
+        struct tam_html_document *html = doc->retained_html;
+        doc->retained_html = NULL;
+        if (tam_document_reflow(doc, width) == 0)
+            tam_html_document_free(html);
+        else
+            doc->retained_html = html;
+    }
+#else
+    (void)doc;
+    (void)width;
+#endif
+}
+
+int tam_document_html_line(const tam_document_t *doc, size_t tab_left, size_t byte)
+{
+    /* Search the rows that were successfully projected into pager spans. */
+    size_t lo = 0, hi = doc->nlines;
+    while (lo < hi) {
+        size_t mid = lo + (hi - lo) / 2;
+        const tam_line_t *line = &doc->lines[mid];
+        if (line->logical_offset < byte ||
+            (line->logical_offset == byte && line->logical_block >= tab_left))
+            lo = mid + 1;
+        else
+            hi = mid;
+    }
+    return lo ? (int)(lo - 1) : -1;
+}
+
 int tam_document_reflow(tam_document_t *doc, int content_width)
 {
     if (doc == NULL || doc->layout == NULL || content_width < 1) return -1;
+#ifdef TAM_HAVE_RETAINED_HTML
+    if (doc->retained_html)
+        return project_html_rows(doc, doc->retained_html, content_width);
+#endif
     layout_backing_t *backing = doc->layout;
     linelist_t out;
     memset(&out, 0, sizeof(out));
@@ -3357,6 +3544,9 @@ void tam_document_free(tam_document_t *doc)
         return;
     }
     document_lines_free(doc->lines, doc->nlines);
+#ifdef TAM_HAVE_RETAINED_HTML
+    tam_html_document_free(doc->retained_html);
+#endif
     for (size_t i = 0; i < doc->location.nspans; i++) {
         free(doc->location.spans[i].text);
         free(doc->location.spans[i].href);
@@ -3385,6 +3575,19 @@ int tam_document_anchor_line(const tam_document_t *doc, const char *id)
 {
     if (doc == NULL || doc->layout == NULL || id == NULL || id[0] == '\0')
         return -1;
+#ifdef TAM_HAVE_RETAINED_HTML
+    if (doc->retained_html) {
+        const struct tam_render_links *links = tam_html_document_links(doc->retained_html);
+        const struct tam_render_anchor *folded = NULL;
+        for (size_t i = 0; i < links->anchor_count; i++) {
+            const struct tam_render_anchor *anchor = &links->anchors[i];
+            if (!strcmp(anchor->id, id))
+                return tam_document_html_line(doc, 0, (size_t)anchor->byte);
+            if (!folded && !strcasecmp(anchor->id, id)) folded = anchor;
+        }
+        return folded ? tam_document_html_line(doc, 0, (size_t)folded->byte) : -1;
+    }
+#endif
     const anchorlist_t *al = &((const layout_backing_t *)doc->layout)->anchors;
     const anchor_t *hit = NULL;
     for (size_t i = 0; i < al->n && hit == NULL; i++) {

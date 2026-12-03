@@ -453,6 +453,10 @@ record remains explicit in that plan and the index; it is not silently closed.
 
 ## Decision record
 
+- **2026-12-03:** Command 0.77.0 (minor). Add the experimental retained HTML
+  pager for Guide and streamed HTML pages. Build with `RETAINED_HTML=1`
+  against libtam 0.23.0 and select it with `TAM_HTML_RENDERER=retained`.
+  The default and pages with folds or sandboxes use the legacy renderer.
 - **2026-12-02:** Command 0.76.7 (patch). Share reader URI helpers and pinned source snapshots across bootstrap and Grow.
  
 - **2026-12-02:** Command 0.76.6 (patch). Validate native clipboard artifacts in Twig deliveries and retire the corresponding native package prerequisite.

@@ -446,7 +446,7 @@ static int view_document(const char *root, const char *href, const char *src,
 
     char *numbered = info == NULL ? tam_fold_number(src, len) : NULL;
     tam_document_t *doc = (info == NULL && numbered == NULL) ? NULL :
-        tam_fold_render(numbered ? numbered : src, numbered ? strlen(numbered) : len,
+        tam_fold_render_page(numbered ? numbered : src, numbered ? strlen(numbered) : len,
                         width, NULL, !interactive);
     free(numbered);
     if (doc == NULL) {

@@ -1,12 +1,19 @@
 WHATNOW
 
+Updated: 2026-12-03, with W17
+
 STATE
+
+  Command 0.77.0 can use retained HTML in the Guide and streamed HTML
+  pager. Build with RETAINED_HTML=1 and libtam 0.23.0, then start tam
+  with TAM_HTML_RENDERER=retained. The legacy renderer is the default
+  and still handles folds, sandboxes, manual pages and piped text.
 
   W16 rewrote all tam-bud Makefile scripts, corpus tools, unit/integration
   tests (including tests/run.lua and tests/guide.lua), src/build_bud.lua,
   and bin/tam-upgrade from Python/shell into pure LuaJIT 2.1 + FFI with
-  byte-for-byte corpus parity. grow/ and tests/grow/ remain in Python for
-  a separate pass.
+  byte-for-byte corpus parity. W16 is committed in d61d0fd. The Grow
+  engine and its tests still use Python.
 
   W15 shares reader URI handling and pinned source extraction.
 
@@ -15,6 +22,10 @@ STATE
 
 NEXT
 
-  1. Review and commit the W16 LuaJIT rewrite on dev.
+  1. Check prose wrapping parity before switching the pager default.
+     W17 verified Tab, Enter, and history at 100 and 56 columns, and
+     both explicit anchor forms through 20-column resize. Retained
+     prose can split a word across rows. Narrow tables, folds,
+     sandboxes, manual URL discovery and serialization are deferred.
   2. Verify clean Arch installation and the retained 0.7.13 rollback.
   3. Verify the native session and capture with a physical Test.

@@ -47,6 +47,15 @@ LIBTAM_LIBS   = $(if $(LIBTAM_FOUND),$(shell $(PKG_CONFIG) --libs libtam))
 LIBTAM_ERROR  = $(if $(LIBTAM_FOUND),,$(PKG_CONFIG) cannot find libtam 0.20.7 or later)
 endif
 
+# Experimental pager backend. The shipped build can still use its pinned
+# libtam. Enable this build option with libtam-render 0.23.0 or later.
+ifeq ($(RETAINED_HTML),1)
+override CPPFLAGS += -D_FILE_OFFSET_BITS=64 -DTAM_HAVE_RETAINED_HTML
+LIBTAM_RENDER_LIBS ?= -ltam-render
+export TAM_TEST_RETAINED_HTML := 1
+endif
+COMMAND_LIBTAM_LIBS = $(if $(filter 1,$(RETAINED_HTML)),$(LIBTAM_RENDER_LIBS)) $(LIBTAM_LIBS)
+
 LDFLAGS  ?=
 LDLIBS   ?= -lz
 TERMINFO_CFLAGS ?= $(shell pkg-config --cflags ncursesw 2>/dev/null)
@@ -83,8 +92,9 @@ CPPFLAGS += -DTAM_CULTIVAR_ROOT=\"$(CULTIVAR_ROOT)\" -DTAM_DOCDIR=\"$(DOCDIR)\"
 CPPFLAGS += -DTAM_DATADIR=\"$(DATADIR)\"
 IDENTITY_FLAGS = -DTAM_BUILD=\"$(TAM_BUILD_ID)\" -DTAM_SOURCE_REVISION=\"$(TAM_SOURCE_REVISION)\" -DTAM_SOURCE_DIRTY=$(TAM_SOURCE_DIRTY)
 COMPILE_CONFIG = $(CC) $(CPPFLAGS) $(CFLAGS) $(TERMINFO_CFLAGS) $(CPUID_CFLAGS) $(LIBTAM_CFLAGS)
-LINK_CONFIG = $(CC) $(LDFLAGS) $(LIBTAM_LIBS) $(CPUID_LIBS) $(LDLIBS) $(TERMINFO_LIBS)
-LIBTAM_ARCHIVE = $(wildcard $(if $(LIBTAM_PREFIX),$(LIBTAM_PREFIX)/lib,$(shell $(PKG_CONFIG) --variable=libdir libtam 2>/dev/null))/libtam.a)
+LINK_CONFIG = $(CC) $(LDFLAGS) $(COMMAND_LIBTAM_LIBS) $(CPUID_LIBS) $(LDLIBS) $(TERMINFO_LIBS)
+LIBTAM_ARCHIVE = $(or $(filter %.a,$(LIBTAM_LIBS)),$(wildcard $(if $(LIBTAM_PREFIX),$(LIBTAM_PREFIX)/lib,$(shell $(PKG_CONFIG) --variable=libdir libtam 2>/dev/null))/libtam.a))
+LIBTAM_RENDER_ARCHIVE = $(if $(filter 1,$(RETAINED_HTML)),$(or $(filter %.a,$(LIBTAM_RENDER_LIBS)),$(wildcard $(dir $(LIBTAM_ARCHIVE))libtam-render.a)))
 TAM_READER ?=
 CORPUS_CACHE ?= 1
 export CORPUS_CACHE TAM_READER SKIP_COVERAGE_CHECK
@@ -121,15 +131,15 @@ $(BUILD)/tam.o $(BUILD)/upgrade.o: private CPPFLAGS += $(IDENTITY_FLAGS)
 $(BUILD)/tam.o $(BUILD)/upgrade.o: $(BUILD)/identity-config
 
 .SECONDEXPANSION:
-$(TAM): $(OBJS) $$(LIBTAM_ARCHIVE) $(BUILD)/link-config | $(BUILD)/.directory
-	$(CC) $(OBJS) $(LDFLAGS) $(LIBTAM_LIBS) $(CPUID_LIBS) $(LDLIBS) $(TERMINFO_LIBS) -o $@
+$(TAM): $(OBJS) $$(LIBTAM_ARCHIVE) $$(LIBTAM_RENDER_ARCHIVE) $(BUILD)/link-config | $(BUILD)/.directory
+	$(CC) $(OBJS) $(LDFLAGS) $(COMMAND_LIBTAM_LIBS) $(CPUID_LIBS) $(LDLIBS) $(TERMINFO_LIBS) -o $@
 
 # Exercise per-user identity independently of the host's active cultivar.
 $(BUILD)/identity-test.o: src/identity.c $(BUILD)/compile-config | $(BUILD)/.directory libtam-check
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(TERMINFO_CFLAGS) $(CPUID_CFLAGS) $(LIBTAM_CFLAGS) -DTAM_ACTIVE_CULTIVAR_ROOT=\"\" -MMD -MP -c $< -o $@
 
-$(BUILD)/tam-test: $(TEST_OBJS) $$(LIBTAM_ARCHIVE) $(BUILD)/link-config | $(BUILD)/.directory
-	$(CC) $(TEST_OBJS) $(LDFLAGS) $(LIBTAM_LIBS) $(CPUID_LIBS) $(LDLIBS) $(TERMINFO_LIBS) -o $@
+$(BUILD)/tam-test: $(TEST_OBJS) $$(LIBTAM_ARCHIVE) $$(LIBTAM_RENDER_ARCHIVE) $(BUILD)/link-config | $(BUILD)/.directory
+	$(CC) $(TEST_OBJS) $(LDFLAGS) $(COMMAND_LIBTAM_LIBS) $(CPUID_LIBS) $(LDLIBS) $(TERMINFO_LIBS) -o $@
 
 $(BUILD)/test_wipe: tests/test_wipe.c $(BUILD)/wipe.o $$(LIBTAM_ARCHIVE) $(BUILD)/link-config | $(BUILD)/.directory
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(LIBTAM_CFLAGS) tests/test_wipe.c $(BUILD)/wipe.o $(LDFLAGS) $(LIBTAM_LIBS) $(LDLIBS) -o $@

@@ -1,0 +1,48 @@
+W17 OPT-IN RETAINED HTML PAGER
+
+Date: 2026-12-03
+AI harness: codex 0.173.0
+AI model: gpt-6.2-sol
+
+GUIDANCE
+
+  Fred: "Continue the tam-bud HTML renderer migration. Read the workstation
+  and repo instructions and libtam’s work/WHATNOW and work/W41-html-layout.
+  Verify both checkout heads. The first slice is in local libtam commit
+  52d241e (0.22.0), and tam-bud was left at 87b3b98.
+
+  Wire the tam-bud pager to libtam’s retained HTML API behind an opt-in
+  path. Keep the existing renderer as the default. Use width-independent
+  positions to restore the viewport after resize, and use link occurrence
+  IDs to preserve focus when two links share an href.
+
+  Run the relevant terminal tests. Verify that Tab and Enter distinguish the
+  same-href links at 100 and 56 columns, and that explicit id and <a name>
+  jumps land on the intended headings after resize, including at 20 columns.
+  Report any parity gaps, especially prose word wrapping.
+
+  Keep this slice to pager integration and verification. Defer folds,
+  sandboxes, manual URL discovery, narrow-table parity, plain-text
+  serialization, and legacy code deletion."
+
+DONE
+
+  The clean tam-bud checkout had moved from 87b3b98 to d61d0fd.
+  The opt-in build uses the row byte map from libtam c43a3b1.
+  The LuaJIT test harness checked both links at 100 and 56 columns.
+  Enter opens the shared destination and Back restores the occurrence.
+  Literal id and name targets differed from their heading text.
+  Both jumps reached the heading through reflow to 20 columns.
+  make test-command, renderer goldens and external-link PTYs passed.
+
+FAILED
+
+  The isolated build needed links to the upgrade helper and Grow
+  script so the integration harness could find both in the checkout.
+
+HANDOFF
+
+  At 20 columns the retained renderer split remarkable after rema.
+  The legacy renderer moved the word to the next row. The retained
+  renderer also draws heading rules and left-aligns the level line.
+  Keep the migration opt-in while prose wrapping parity is open.

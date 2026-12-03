@@ -255,6 +255,7 @@ function M.start(binary, fixture_dir, term, rows, cols, extra_env, page)
     env.TAM_KNOWLEDGE_DIR = fixture_dir
     env.TERM = term
     env.NO_COLOR = nil
+    env.TAM_HTML_RENDERER = nil
     if extra_env then
         for k, v in pairs(extra_env) do env[k] = v end
     end
@@ -359,28 +360,81 @@ local function check_vanished_forward(binary)
     if not ok then error(err, 0) end
 end
 
-local function check_b4_same_href_resize(binary, fixtures)
-    local pty, screen = M.collect_screen(binary, fixtures .. "/guide", "xterm-256color", 24, 64, nil, "page:b4-same-href.html")
-    for _ = 1, 10 do
-        local rows = focused_rows(screen)
-        if #rows == 1 and screen:line(rows[1]):find("Second label", 1, true) then break end
-        pty:write("\t"); screen:feed(M.read_available(pty, 0.3))
+local function check_b4_same_href_resize(binary, fixtures, env)
+    local pty, screen = M.collect_screen(binary, fixtures .. "/guide",
+        "xterm-256color", 24, 100, env, "page:b4-same-href.html")
+    local function key(bytes)
+        pty:write(bytes); screen:feed(M.read_available(pty, 0.3))
     end
     local function focused_text()
         local rows = focused_rows(screen)
         assert(#rows == 1, "expected 1 focused row")
         local out = {}
         for c = 0, screen.cols - 1 do
-            if screen.cells[rows[1]][c][2].bg236 then out[#out + 1] = screen.cells[rows[1]][c][1] end
+            local cell = screen.cells[rows[1]][c]
+            if cell[2].reverse then out[#out + 1] = cell[1] end
         end
         return table.concat(out)
     end
-    assert(focused_text():find("Second label", 1, true), focused_text())
+    local function expect_focus(label)
+        local text = focused_text()
+        assert(text:gsub("%s+$", "") == label, "expected focus " .. label .. ", got " .. text)
+    end
+    local function follow_and_back(label)
+        expect_focus(label)
+        key("\r")
+        assert(screen:line(0):find("Fixture Welcome", 1, true), screen:line(0))
+        key("\x1b[D")
+        expect_focus(label)
+    end
+    key("\t")
+    follow_and_back("First label")
+    key("\t")
+    follow_and_back("Second label")
     pty:resize(24, 56)
     screen:resize(24, 56)
     screen:feed(M.read_available(pty, 0.3))
-    assert(focused_text():find("Second label", 1, true), focused_text())
-    M.stop(pty)
+    follow_and_back("Second label")
+    key("\x1b[Z")
+    follow_and_back("First label")
+    key("\t")
+    expect_focus("Second label")
+    assert(M.stop(pty) == 0)
+end
+
+local function check_retained_anchors(binary, fixtures, env)
+    local pty, screen = M.collect_screen(binary, fixtures, "xterm-256color",
+        9, 40, env, "pager-anchors")
+    local function key(bytes)
+        pty:write(bytes); screen:feed(M.read_available(pty, 0.3))
+    end
+    local function resize(cols)
+        pty:resize(9, cols); screen:resize(9, cols)
+        screen:feed(M.read_available(pty, 0.3))
+    end
+    local function expect_heading(heading)
+        assert(screen:line(1):find(heading, 1, true), screen:line(1))
+    end
+    key("\t")
+    key("\r")
+    expect_heading("Second part")
+    resize(20)
+    expect_heading("Second part")
+    key("\x1b[D")
+    key("\t")
+    key("\r")
+    expect_heading("Third part")
+    resize(56)
+    expect_heading("Third part")
+    key("\x1b[D")
+    key("\x1b[Z")
+    key("\r")
+    expect_heading("Second part")
+    key("\x1b[D")
+    resize(20)
+    key("\r")
+    expect_heading("Second part")
+    assert(M.stop(pty) == 0)
 end
 
 local function main()
@@ -711,6 +765,12 @@ local function main()
     check_b4_same_href_resize(binary, fixtures)
 
     io.stdout:write("ok - pager PTY screen model: focus, vanished history/forward pages, row diffs, no-op keys, capability fallback, tiny geometry, in-page links, link-destination status styling, the revision stamp row, and B4 same-href resize\n")
+    if os.getenv("TAM_TEST_RETAINED_HTML") == "1" then
+        local env = { TAM_HTML_RENDERER = "retained" }
+        check_b4_same_href_resize(binary, fixtures, env)
+        check_retained_anchors(binary, fixtures, env)
+        io.stdout:write("ok - retained HTML PTY: same-href Tab/Enter and history at 100 and 56 columns, named and explicit anchor jumps through 20-column resize\n")
+    end
 end
 
 if arg and arg[0] and arg[0]:match("pager_screen%.lua$") then
