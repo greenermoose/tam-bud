@@ -453,6 +453,9 @@ record remains explicit in that plan and the index; it is not silently closed.
 
 ## Decision record
 
+- **2026-12-03:** Command 0.78.2 (patch). Keep retired provider tools out of
+  the installed Grow payload and advertise the Arch rootstock in inspection.
+
 - **2026-12-03:** Command 0.78.1 (patch). Use one libtam source pin for
   the bootstrap and corpus validation.
 

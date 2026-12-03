@@ -1,0 +1,19 @@
+NATIVE GROW PAYLOAD
+
+Date: 2026-12-03
+AI harness: Codex 0.173.0
+AI model: gpt-6.2-sol
+
+GUIDANCE
+
+  Fred: "Do an audit for any leftover hyprland or Quickshell code or mentions in docs. Tamlinux is now running on tam-pane. We should have no dependencies left on hyprland or Quickshell."
+  Fred: "Implement the plan."
+
+DONE
+
+  Install the active Grow modules and Arch prerequisites. Keep the old provider
+  contracts and tools out of new installations. Report Arch in inspection.
+
+HANDOFF
+
+  The target-bound bare-rootstock Test remains pending.

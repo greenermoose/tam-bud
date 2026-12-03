@@ -419,7 +419,7 @@ static void get_profiles(const os_release_t *info, char *supported, size_t s_len
 {
     if (strcasecmp(info->id, "arch") == 0 ||
         strcasestr(info->id_like, "arch") != NULL) {
-        snprintf(supported, s_len, "arch-hyprland, arch");
+        snprintf(supported, s_len, "arch");
         snprintf(target_base, t_len, "arch");
     } else if (strcasecmp(info->id, "void") == 0) {
         snprintf(supported, s_len, "void");

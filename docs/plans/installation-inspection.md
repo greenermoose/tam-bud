@@ -80,7 +80,7 @@ Installation Capabilities:
   Graphics device:   /dev/dri/card1 (available)
 
 Installation Profiles:
-  Supported:         arch-hyprland, arch
+  Supported:         arch
   Target base:       arch
 ```
 
