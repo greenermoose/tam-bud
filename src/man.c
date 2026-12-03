@@ -608,7 +608,7 @@ static int compare_lookup_rows(const void *a, const void *b)
 }
 
 static void append_lookup_rows(tam_str_t *body, const lookup_result_t *result,
-                               const char *more_uri, size_t offset, size_t limit,
+                               size_t offset, size_t limit,
                                int *matched, int *more)
 {
     *matched = 0;
@@ -675,16 +675,20 @@ static void append_lookup_rows(tam_str_t *body, const lookup_result_t *result,
         row++;
     }
     *more = (row > offset && row - offset > limit) || result->truncated;
-    if (result->truncated)
-        *body = tam_str_cat(*body, "<p>Output reached the safe lookup limit; results may be incomplete.</p>\n");
-    if (*more && !result->truncated && more_uri != NULL) {
-        *body = tam_str_cat_printf(*body,
-            "<p><a href=\"%s&amp;offset=%zu\">More results</a></p>\n",
-            more_uri ? more_uri : "tam:man", offset + limit);
-    }
 cleanup:
     for (size_t i = 0; i < nrows; i++) free(rows[i].description);
     free(rows);
+}
+
+static tam_str_t append_lookup_notice(tam_str_t body, const lookup_result_t *result,
+                                      int more, const char *more_uri, size_t next)
+{
+    if (result->truncated)
+        return tam_str_cat(body, "<p>Output reached the safe lookup limit; results may be incomplete.</p>\n");
+    if (more && more_uri)
+        return tam_str_cat_printf(body, "<p><a href=\"%s&amp;offset=%zu\">More results</a></p>\n",
+                                  more_uri, next);
+    return body;
 }
 
 static tam_document_t *man_landing_document(int width)
@@ -769,13 +773,15 @@ tam_document_t *tam_man_uri_document(const char *uri, int width)
                 free(page);
                 return lookup_error_document("Open a manual page", msg, width);
             }
-            append_lookup_rows(&body, &r, NULL, 0, 50, &count, &more);
+            append_lookup_rows(&body, &r, 0, 50, &count, &more);
             if (count < 0) {
                 tam_str_free(body); free(r.text); free(page);
                 return lookup_error_document("Open a manual page", "Not enough memory to list the manual entries.", width);
             }
             if (count > 1) {
-                body = tam_str_cat(body, "</table><p>Several installed sections match. Select the intended page.</p>");
+                body = tam_str_cat(body, "</table>");
+                body = append_lookup_notice(body, &r, more, NULL, 0);
+                body = tam_str_cat(body, "<p>Several installed sections match. Select the intended page.</p>");
                 tam_document_t *doc = html_document("Choose a manual section", body, width);
                 tam_str_free(body); free(r.text); free(page);
                 return doc;
@@ -853,17 +859,20 @@ tam_document_t *tam_man_uri_document(const char *uri, int width)
             "tam:man:section?section=%s" : "tam:man:keyword?query=%s",
             encoded_query ? encoded_query : "");
         free(encoded_query);
-        append_lookup_rows(&body, &r, more_uri, section_mode ? 0 : offset,
+        append_lookup_rows(&body, &r, section_mode ? 0 : offset,
                            section_mode ? SIZE_MAX : MAN_RESULTS_PER_PAGE, &count, &more);
         if (count < 0) {
             tam_str_free(body); free(r.text); free(query);
             return lookup_error_document(title, "Not enough memory to list the manual entries.", width);
         }
+        body = tam_str_cat(body, "</table>");
+        body = append_lookup_notice(body, &r, more, section_mode ? NULL : more_uri,
+                                    offset + MAN_RESULTS_PER_PAGE);
         if (count == 0) {
             body = tam_str_cat(body, section_mode ?
-                "</table><p>No installed manual pages were found in this section.</p>" :
-                "</table><p>No manual entries matched this keyword.</p>");
-        } else body = tam_str_cat(body, "</table>");
+                "<p>No installed manual pages were found in this section.</p>" :
+                "<p>No manual entries matched this keyword.</p>");
+        }
         body = tam_str_cat(body, "<p><a href=\"tam:prompt:man-keyword\">Find another keyword</a> · <a href=\"tam:prompt:man-section\">Browse another section</a></p>");
         tam_document_t *doc = html_document(title, body, width);
         tam_str_free(body); free(r.text); free(query);

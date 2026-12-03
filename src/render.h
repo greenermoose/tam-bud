@@ -43,8 +43,8 @@ typedef struct {
 typedef struct {
     tam_span_t *spans;
     size_t      nspans;
-    size_t      logical_block;  /* Retained HTML uses the tab remainder. */
-    size_t      logical_offset; /* Byte offset in the block or retained HTML. */
+    size_t      logical_block;  /* Index of the HTML part or pager widget. */
+    size_t      logical_offset; /* Width-independent position in the part. */
     int         sandbox_id;   /* 1-based sandbox index, or 0 */
     int         sandbox_role; /* 0=none, 1=border, 2=body, 3=input */
     int         sandbox_cursor_col; /* Display column on the sandbox input line */
@@ -70,27 +70,24 @@ typedef struct {
     size_t      nfolds;
     tam_sandbox_spec_t *sandboxes;
     size_t      nsandboxes;
-    void       *layout; /* private parsed blocks, retained for width reflow */
-    struct tam_html_document *retained_html;
+    void       *layout; /* retained reader parts for width reflow */
 } tam_document_t;
 
 /* Parse an HTML subset (len bytes) and lay it out to `width` columns. */
 tam_document_t *tam_doc_render_html(const char *src, size_t len, int width);
-tam_document_t *tam_doc_render_pager_html(const char *src, size_t len, int width);
 /* Render groff HTML, discovering bare web URLs in manual text. */
 tam_document_t *tam_doc_render_man_html(const char *src, size_t len, int width);
 void tam_document_free(tam_document_t *doc);
 /* Atomically relayout a retained parsed document at the requested width. */
 int tam_document_reflow(tam_document_t *doc, int content_width);
-void tam_document_legacy_layout(tam_document_t *doc, int width);
 /* Re-render one sandbox. Expanded with a NULL state prints the exercise. */
 int tam_document_sync_sandbox(tam_document_t *doc, int content_width,
                               int sandbox_id, const tam_sandbox_state_t *state,
                               int expanded);
 /* First line of the block holding an id= or <a name=> anchor, or -1. */
 int tam_document_anchor_line(const tam_document_t *doc, const char *id);
-/* Map the saved (tab remainder, byte) of a retained HTML row to a line. */
-int tam_document_html_line(const tam_document_t *doc, size_t tab_left, size_t byte);
+/* Find the visible row at a saved part position. */
+int tam_document_html_line(const tam_document_t *doc, size_t part, size_t position);
 /* Ensure a generated/manual document has a truthful location row. */
 void tam_document_ensure_location(tam_document_t *doc, const char *href);
 

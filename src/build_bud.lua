@@ -74,7 +74,7 @@ local function main()
         env.HOME = tmp
         env.GIT_CEILING_DIRECTORIES = tmp
 
-        -- 1. Build static libtam.a into a temporary prefix.
+        -- 1. Stage the static libtam archives in a temporary prefix.
         local libtam_src = posix.join(tmp, "libtam-src")
         local libtam_prefix = posix.join(tmp, "libtam-prefix")
         snapshot_git(posix.join(repos, "libtam"), pins.libtam, libtam_src, BUILD_ENV)
@@ -83,7 +83,7 @@ local function main()
             check = true,
         })
 
-        -- 2. Build tam command linked statically against libtam.a.
+        -- 2. Link the tam command against those archives.
         local tam_build = posix.join(tmp, "tam-build")
         proc.run({
             "/usr/bin/make", "-C", ROOT, jobs, "command",

@@ -1,13 +1,13 @@
 WHATNOW
 
-Updated: 2026-12-03, with W17
+Updated: 2026-12-03, with W18
 
 STATE
 
-  Command 0.77.0 can use retained HTML in the Guide and streamed HTML
-  pager. Build with RETAINED_HTML=1 and libtam 0.23.0, then start tam
-  with TAM_HTML_RENDERER=retained. The legacy renderer is the default
-  and still handles folds, sandboxes, manual pages and piped text.
+  Command 0.78.0 uses retained libtam 0.24.1 for the pager and piped
+  text. W18 removed the old HTML parser and the opt-in switches.
+  Tam-bud still renders fold frames, sandbox controls, compact tables
+  and the link footer from shared text and annotations.
 
   W16 rewrote all tam-bud Makefile scripts, corpus tools, unit/integration
   tests (including tests/run.lua and tests/guide.lua), src/build_bud.lua,
@@ -22,10 +22,5 @@ STATE
 
 NEXT
 
-  1. Check prose wrapping parity before switching the pager default.
-     W17 verified Tab, Enter, and history at 100 and 56 columns, and
-     both explicit anchor forms through 20-column resize. Retained
-     prose can split a word across rows. Narrow tables, folds,
-     sandboxes, manual URL discovery and serialization are deferred.
-  2. Verify clean Arch installation and the retained 0.7.13 rollback.
-  3. Verify the native session and capture with a physical Test.
+  1. Verify clean Arch installation and the retained 0.7.13 rollback.
+  2. Verify the native session and capture with a physical Test.

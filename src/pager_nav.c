@@ -29,7 +29,7 @@
 #include "num.h"
 
 static int nearest_logical_line(const tam_document_t *doc, size_t block,
-                         size_t offset, int fallback, int prefer_blank);
+                         size_t offset, int fallback);
 static int history_push(pager_t *st, const char *href, int top,
                  int cursor_line);
 static int forward_push(pager_t *st, const char *href, int top,
@@ -48,31 +48,11 @@ static void select_fold(pager_t *st, unsigned id);
 static void toggle_fold(pager_t *st, unsigned id);
 
 static int nearest_logical_line(const tam_document_t *doc, size_t block,
-                                size_t offset, int fallback, int prefer_blank)
+                                size_t offset, int fallback)
 {
     if (doc == NULL || doc->nlines == 0) return 0;
-    if (doc->retained_html) {
-        int line = tam_document_html_line(doc, block, offset);
-        return line < 0 ? 0 : line;
-    }
-    size_t best_distance = (size_t)-1;
-    int best = -1;
-    for (size_t i = 0; i < doc->nlines; i++) {
-        if (doc->lines[i].logical_block != block) continue;
-        size_t at = doc->lines[i].logical_offset;
-        size_t distance = at > offset ? at - offset : offset - at;
-        /* -1 leaves equal-distance blank/text ties in their existing order. */
-        int is_preferred = prefer_blank >= 0 &&
-            ((doc->lines[i].nspans == 0) == (prefer_blank != 0));
-        int best_is_preferred = best >= 0 && prefer_blank >= 0 &&
-            ((doc->lines[best].nspans == 0) == (prefer_blank != 0));
-        if (distance < best_distance ||
-            (distance == best_distance && is_preferred && !best_is_preferred)) {
-            best_distance = distance;
-            best = (int)i;
-        }
-    }
-    if (best >= 0) return best;
+    int line = tam_document_html_line(doc, block, offset);
+    if (line >= 0) return line;
     if (fallback < 0) return 0;
     if ((size_t)fallback >= doc->nlines) return (int)doc->nlines - 1;
     return fallback;
@@ -99,24 +79,20 @@ void pager_reflow(pager_t *st, int width)
 {
     if (width < 1 || width == st->layout_width || st->doc == NULL) return;
     size_t cursor_block = 0, cursor_offset = 0, top_block = 0, top_offset = 0;
-    int cursor_blank = 0;
     if (st->doc->nlines > 0) {
         size_t ci = (size_t)st->cursor_line < st->doc->nlines ? (size_t)st->cursor_line : 0;
         size_t ti = (size_t)st->top < st->doc->nlines ? (size_t)st->top : 0;
         cursor_block = st->doc->lines[ci].logical_block;
         cursor_offset = st->doc->lines[ci].logical_offset;
-        cursor_blank = st->doc->lines[ci].nspans == 0;
         top_block = st->doc->lines[ti].logical_block;
         top_offset = st->doc->lines[ti].logical_offset;
     }
-    int cursor_row = st->cursor_line - st->top;
-    if (cursor_row < 0) cursor_row = 0;
     int old_link = st->selected;
     int old_link_id = old_link >= 0 && (size_t)old_link < st->nlinks
         ? st->links[old_link].link_id : 0;
     int old_header = old_link >= 0 && (size_t)old_link < st->nlinks
         ? st->links[old_link].header : 0;
-    char *old_href = !st->doc->retained_html && old_link >= 0 &&
+    char *old_href = old_link_id == 0 && old_link >= 0 &&
                      (size_t)old_link < st->nlinks &&
                      st->links[old_link].href != NULL
         ? strdup(st->links[old_link].href) : NULL;
@@ -154,12 +130,11 @@ void pager_reflow(pager_t *st, int width)
         input_line = sandbox_line(st, st->active_sandbox, 3);
     st->cursor_line = input_line >= 0 ? input_line :
         nearest_logical_line(st->doc, cursor_block, cursor_offset,
-                             st->cursor_line, cursor_blank);
-    st->top = nearest_logical_line(st->doc, top_block, top_offset, st->top, -1);
-    if (!st->doc->retained_html) st->top = st->cursor_line - cursor_row;
+                             st->cursor_line);
+    st->top = nearest_logical_line(st->doc, top_block, top_offset, st->top);
     if (st->top < 0) st->top = 0;
     pager_build_links(st);
-    if (st->doc->retained_html) st->selected = -1;
+    st->selected = -1;
     if (old_link_id > 0 || old_href != NULL) {
         int found = -1;
         if (old_link_id > 0) {
@@ -211,8 +186,7 @@ void pager_reflow(pager_t *st, int width)
             for (size_t i = 0; i < st->nhits; i++) {
                 size_t li = st->hits[i].line_idx;
                 if (li >= st->doc->nlines ||
-                    (!st->doc->retained_html &&
-                     st->doc->lines[li].logical_block != hit_block)) continue;
+                    (st->doc->lines[li].logical_block != hit_block)) continue;
                 size_t at = st->doc->lines[li].logical_offset;
                 size_t distance = at > hit_offset ? at - hit_offset : hit_offset - at;
                 if (distance < best_distance) { best_distance = distance; best = (int)i; }
@@ -221,7 +195,7 @@ void pager_reflow(pager_t *st, int width)
             st->cursor_line = (int)st->hits[best].line_idx;
         }
     }
-    if (st->doc->retained_html) {
+    {
         const linkref_t *link = selected_link(st);
         if (link && !link->header &&
             ((size_t)st->cursor_line < link->line_start ||
@@ -376,9 +350,9 @@ static void restore_logical_nav_state(pager_t *st, const nav_state_t *nav)
     restore_nav_state(st, nav->top, nav->cursor_line);
     if (nav->width != content_width(st) && st->doc != NULL && st->doc->nlines > 0) {
         st->cursor_line = nearest_logical_line(st->doc, nav->cursor_block,
-                                               nav->cursor_offset, st->cursor_line, -1);
+                                               nav->cursor_offset, st->cursor_line);
         st->top = nearest_logical_line(st->doc, nav->top_block,
-                                       nav->top_offset, st->top, -1);
+                                       nav->top_offset, st->top);
         int usable = content_rows(st);
         if (st->cursor_line < st->top) st->top = st->cursor_line;
         if (st->cursor_line >= st->top + usable)

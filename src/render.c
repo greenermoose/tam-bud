@@ -1,38 +1,20 @@
 #include <tam.h>
-#include <tam_uni.h>
-#ifdef TAM_HAVE_RETAINED_HTML
 #include <tam_render.h>
-#include <unistd.h>
-#endif
+#include <tam_uni.h>
+
 #include "address.h"
 #include "display.h"
 #include "external.h"
-#include "render.h"
 #include "html_scan.h"
+#include "num.h"
+#include "render.h"
 
 #include <ctype.h>
+#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
-
-/* ------------------------------------------------------------------------- */
-/* Block model (internal)                                                     */
-/* ------------------------------------------------------------------------- */
-
-enum {
-    B_HEAD = 1,
-    B_PARA,
-    B_LIST,
-    B_PRE,
-    B_QUOTE,
-    B_HR,
-    B_DT,
-    B_DD,
-    B_TABLE,
-    B_META, /* <p class="level-line">: dimmed, right-aligned when it fits */
-    B_SANDBOX
-};
 
 enum {
     ALIGN_LEFT = 0,
@@ -62,24 +44,6 @@ typedef struct {
 } tam_table_t;
 
 typedef struct {
-    int          kind;
-    int          level;   /* heading level, list depth, or B_PARA alignment */
-    int          ordered;
-    int          number;
-    int          box;     /* non-zero when inside <tam-box> */
-    int          tight_before;
-    tam_span_t  *runs;
-    size_t       nruns;
-    tam_table_t *table;  /* non-NULL for B_TABLE */
-} tam_block_t;
-
-typedef struct {
-    tam_block_t *v;
-    size_t       n;
-    size_t       cap;
-} blocklist_t;
-
-typedef struct {
     tam_span_t *v;
     size_t      n;
     size_t      cap;
@@ -91,31 +55,33 @@ typedef struct {
     size_t      cap;
     size_t      logical_block;
     size_t      logical_offset;
+    bool        failed;
 } linelist_t;
 
-/* An in-page link target (id= on any element, or name= on <a>), recorded by
- * block so it survives width reflow. */
-typedef struct {
-    char  *id;
-    size_t block;
-} anchor_t;
+enum reader_part_kind { READER_HTML, READER_LEVEL, READER_RULE,
+                        READER_TABLE, READER_SANDBOX };
 
 typedef struct {
-    anchor_t *v;
-    size_t    n;
-    size_t    cap;
-} anchorlist_t;
+    enum reader_part_kind kind;
+    struct tam_html_document *html;
+    tam_table_t *table;
+    char *id;
+    tam_vec_t table_anchors;
+    int link_base;
+    unsigned style;
+    unsigned level_style;
+    off_t level_start, level_end;
+    unsigned box;
+    int align;
+    bool tight;
+    bool box_header;
+    int sandbox;
+} reader_part_t;
 
 typedef struct {
-    blocklist_t          blocks;
-    anchorlist_t         anchors;
-    tam_sandbox_spec_t  *sandboxes;
-    size_t               nsandboxes;
-} layout_backing_t;
-
-/* ------------------------------------------------------------------------- */
-/* Small dynamic-array helpers                                               */
-/* ------------------------------------------------------------------------- */
+    tam_vec_t parts;
+    int next_link_id;
+} reader_layout_t;
 
 static int spanlist_append(spanlist_t *l, const char *text, size_t len,
                            unsigned style, const char *href, int link_id)
@@ -177,27 +143,6 @@ static void spanlist_free(spanlist_t *l)
     l->v = NULL;
     l->n = 0;
     l->cap = 0;
-}
-
-/* Work on decoded text, using byte offsets to keep the original styles. */
-static int copy_url_runs(spanlist_t *out, const tam_span_t **run,
-                         size_t *offset, size_t len, const char *url, int id)
-{
-    while (len > 0) {
-        size_t available = strlen((*run)->text + *offset);
-        size_t count = len < available ? len : available;
-        unsigned style = (*run)->style | (url != NULL ? TAM_STYLE_LINK : 0);
-        if (spanlist_append(out, (*run)->text + *offset, count, style, url, id) < 0)
-            return -1;
-        len -= count;
-        if (count == available) {
-            (*run)++;
-            *offset = 0;
-        } else {
-            *offset += count;
-        }
-    }
-    return 0;
 }
 
 static int url_delimiter(const char *s, size_t len)
@@ -267,71 +212,6 @@ static char *manual_url(const char *text, size_t len, size_t start, size_t schem
     return NULL;
 }
 
-/* Explicit anchors divide the text into independent scan ranges. */
-static void link_manual_urls(tam_span_t **runs, size_t *nruns, int *next_id)
-{
-    spanlist_t result = {0};
-    int id = *next_id;
-    for (size_t i = 0; i < *nruns;) {
-        tam_span_t *span = *runs + i;
-        if (span->href != NULL) {
-            if (spanlist_append(&result, span->text, strlen(span->text),
-                                span->style, span->href, span->link_id) < 0) goto fail;
-            i++;
-            continue;
-        }
-
-        tam_str_t text = tam_str_new("");
-        if (text == NULL) goto fail;
-        while (i < *nruns && (*runs)[i].href == NULL) {
-            tam_str_t next = tam_str_cat(text, (*runs)[i].text);
-            if (next == NULL) {
-                tam_str_free(text);
-                goto fail;
-            }
-            text = next;
-            i++;
-        }
-        size_t len = tam_str_len(text);
-        const tam_span_t *run = span;
-        size_t offset = 0, copied = 0;
-        for (size_t start = 0; start < len;) {
-            size_t scheme = strncasecmp(text + start, "https://", 8) == 0 ? 8 :
-                            strncasecmp(text + start, "http://", 7) == 0 ? 7 : 0;
-            if (!scheme || (start > 0 && (isalnum((unsigned char)text[start - 1]) ||
-                                          strchr("+.-/", text[start - 1]) != NULL))) {
-                start++;
-                continue;
-            }
-            size_t end, resume;
-            char *url = manual_url(text, len, start, scheme, &end, &resume);
-            if (url != NULL) {
-                int failed = copy_url_runs(&result, &run, &offset, start - copied, NULL, 0) < 0 ||
-                             copy_url_runs(&result, &run, &offset, end - start, url, ++id) < 0;
-                free(url);
-                if (failed) {
-                    tam_str_free(text);
-                    goto fail;
-                }
-                copied = end;
-            }
-            start = resume;
-        }
-        tam_str_free(text);
-        if (copy_url_runs(&result, &run, &offset, len - copied, NULL, 0) < 0) goto fail;
-    }
-    if (id != *next_id) {
-        spanlist_t old = {.v = *runs, .n = *nruns};
-        spanlist_free(&old);
-        *runs = result.v;
-        *nruns = result.n;
-        *next_id = id;
-        return;
-    }
-fail:
-    spanlist_free(&result);
-}
-
 static void spanlist_init(spanlist_t *l)
 {
     l->v = NULL;
@@ -339,18 +219,25 @@ static void spanlist_init(spanlist_t *l)
     l->cap = 0;
 }
 
-static void linelist_grow(linelist_t *l)
+static bool linelist_grow(linelist_t *l)
 {
+    if (l->failed) return false;
     if (l->n == l->cap) {
         size_t cap = l->cap ? l->cap * 2 : 16;
-        l->v = realloc(l->v, cap * sizeof(*l->v));
+        void *next = tam_reallocarray(l->v, cap, sizeof(*l->v));
+        if (!next) {
+            l->failed = true;
+            return false;
+        }
+        l->v = next;
         l->cap = cap;
     }
+    return true;
 }
 
 static void linelist_push(linelist_t *ll, spanlist_t *sl)
 {
-    linelist_grow(ll);
+    if (!linelist_grow(ll)) { spanlist_free(sl); return; }
     ll->v[ll->n].spans = sl->v;
     ll->v[ll->n].nspans = sl->n;
     ll->v[ll->n].logical_block = ll->logical_block;
@@ -364,7 +251,7 @@ static void linelist_push(linelist_t *ll, spanlist_t *sl)
 
 static void linelist_push_blank(linelist_t *ll)
 {
-    linelist_grow(ll);
+    if (!linelist_grow(ll)) return;
     ll->v[ll->n].spans = NULL;
     ll->v[ll->n].nspans = 0;
     ll->v[ll->n].logical_block = ll->logical_block;
@@ -384,27 +271,6 @@ static void linelist_blank(linelist_t *ll)
         return;
     }
     linelist_push_blank(ll);
-}
-
-static void blocklist_add(blocklist_t *bl, int kind, int level, int ordered,
-                          int number, int box, int tight_before,
-                          tam_span_t *runs, size_t nruns)
-{
-    if (bl->n == bl->cap) {
-        size_t cap = bl->cap ? bl->cap * 2 : 8;
-        bl->v = realloc(bl->v, cap * sizeof(*bl->v));
-        bl->cap = cap;
-    }
-    tam_block_t *b = &bl->v[bl->n++];
-    b->kind = kind;
-    b->level = level;
-    b->ordered = ordered;
-    b->number = number;
-    b->box = box;
-    b->tight_before = tight_before;
-    b->runs = runs;
-    b->nruns = nruns;
-    b->table = NULL;
 }
 
 static void table_free(tam_table_t *t)
@@ -428,843 +294,25 @@ static void table_free(tam_table_t *t)
     free(t);
 }
 
-static void blocklist_add_table(blocklist_t *bl, int box, int tight_before,
-                                tam_table_t *table)
-{
-    if (bl->n == bl->cap) {
-        size_t cap = bl->cap ? bl->cap * 2 : 8;
-        bl->v = realloc(bl->v, cap * sizeof(*bl->v));
-        bl->cap = cap;
-    }
-    tam_block_t *b = &bl->v[bl->n++];
-    b->kind = B_TABLE;
-    b->level = 0;
-    b->ordered = 0;
-    b->number = 0;
-    b->box = box;
-    b->tight_before = tight_before;
-    b->runs = NULL;
-    b->nruns = 0;
-    b->table = table;
-}
-
-static void anchorlist_add(anchorlist_t *al, char *id, size_t block)
-{
-    if (id == NULL || id[0] == '\0') {
-        free(id);
-        return;
-    }
-    if (al->n == al->cap) {
-        size_t cap = al->cap ? al->cap * 2 : 8;
-        al->v = realloc(al->v, cap * sizeof(*al->v));
-        al->cap = cap;
-    }
-    al->v[al->n].id = id;
-    al->v[al->n].block = block;
-    al->n++;
-}
-
-static void anchorlist_free(anchorlist_t *al)
-{
-    for (size_t i = 0; i < al->n; i++) {
-        free(al->v[i].id);
-    }
-    free(al->v);
-    memset(al, 0, sizeof(*al));
-}
-
-static void blocklist_free(blocklist_t *bl)
-{
-    for (size_t i = 0; i < bl->n; i++) {
-        if (bl->v[i].table != NULL) {
-            table_free(bl->v[i].table);
-        }
-        for (size_t j = 0; j < bl->v[i].nruns; j++) {
-            free(bl->v[i].runs[j].text);
-            free(bl->v[i].runs[j].href);
-        }
-        free(bl->v[i].runs);
-    }
-    free(bl->v);
-    bl->v = NULL;
-    bl->n = 0;
-    bl->cap = 0;
-}
-
-/* ------------------------------------------------------------------------- */
-/* Entities                                                                   */
-/* ------------------------------------------------------------------------- */
-
-#include "html_entities.inc"
-#include "num.h"
-
-static int compare_entity(const void *key, const void *entry)
-{
-    const html_entity_t *entity = entry;
-    return strcmp(key, entity->name);
-}
-
-static int entity_digit(unsigned char c, unsigned base)
-{
-    if (c >= '0' && c <= '9') return c - '0';
-    if (base == 16 && c >= 'a' && c <= 'f') return c - 'a' + 10;
-    if (base == 16 && c >= 'A' && c <= 'F') return c - 'A' + 10;
-    return -1;
-}
-
-static uint32_t numeric_entity_value(uint32_t cp)
-{
-    /* Printable assignments from the HTML numeric-reference C1 table.
-     * Zero entries are control characters without a printable mapping. */
-    static const uint32_t c1[] = {
-        0x20ac, 0, 0x201a, 0x0192, 0x201e, 0x2026, 0x2020, 0x2021,
-        0x02c6, 0x2030, 0x0160, 0x2039, 0x0152, 0, 0x017d, 0,
-        0, 0x2018, 0x2019, 0x201c, 0x201d, 0x2022, 0x2013, 0x2014,
-        0x02dc, 0x2122, 0x0161, 0x203a, 0x0153, 0, 0x017e, 0x0178
-    };
-    if (cp >= 0x80 && cp <= 0x9f) cp = c1[cp - 0x80];
-    if ((cp < 0x20 && cp != '\t' && cp != '\n') || cp == 0x7f ||
-        cp > 0x10ffff || (cp >= 0xd800 && cp <= 0xdfff) ||
-        (cp >= 0xfdd0 && cp <= 0xfdef) || (cp & 0xfffe) == 0xfffe)
-        return 0xfffd;
-    return cp;
-}
-
-/* Scan the source once. Decoded output is never tokenized as markup or fed
- * back into the decoder. Unknown and incomplete references remain literal. */
-static char *decode_html_entities(const char *s, size_t n, size_t *outlen, int visible)
-{
-    tam_str_t out = tam_str_new("");
-    if (out == NULL) return NULL;
-    size_t literal = 0;
-    for (size_t i = 0; i < n;) {
-        const char *amp = memchr(s + i, '&', n - i);
-        if (amp == NULL) break;
-        i = (size_t)(amp - s);
-        size_t end = i + 1;
-        uint32_t first = 0, second = 0;
-        if (end < n && s[end] == '#') {
-            end++;
-            unsigned base = 10;
-            if (end < n && (s[end] == 'x' || s[end] == 'X')) {
-                base = 16;
-                end++;
-            }
-            size_t digits = end;
-            uint32_t value = 0;
-            int digit;
-            while (end < n && (digit = entity_digit((unsigned char)s[end], base)) >= 0) {
-                /* Saturate before the next multiplication can overflow. */
-                if (value <= 0x10ffff) value = value * base + (unsigned)digit;
-                end++;
-            }
-            if (end > digits && end < n && s[end] == ';')
-                first = numeric_entity_value(value);
-        } else {
-            size_t name_start = end;
-            while (end < n && end - name_start < HTML_ENTITY_MAX_NAME) {
-                unsigned char c = (unsigned char)s[end];
-                if (!((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') ||
-                      (c >= '0' && c <= '9'))) break;
-                end++;
-            }
-            if (end > name_start && end < n && s[end] == ';') {
-                char name[HTML_ENTITY_MAX_NAME + 1];
-                size_t len = end - name_start;
-                memcpy(name, s + name_start, len);
-                name[len] = '\0';
-                const html_entity_t *entry = bsearch(name, html_entities,
-                    sizeof(html_entities) / sizeof(html_entities[0]),
-                    sizeof(html_entities[0]), compare_entity);
-                if (entry != NULL) {
-                    first = visible && strcmp(name, "bull") == 0 ? '*' : entry->first;
-                    second = entry->second;
-                }
-            }
-        }
-        i = end;
-        if (first == 0) continue;
-
-        char utf8[8];
-        size_t len = tam_utf8_encode(first, utf8);
-        if (second != 0) len += tam_utf8_encode(second, utf8 + len);
-        tam_str_t next = tam_str_cat_len(out, s + literal, (size_t)(amp - s) - literal);
-        if (next == NULL) goto fail;
-        out = next;
-        next = tam_str_cat_len(out, utf8, len);
-        if (next == NULL) goto fail;
-        out = next;
-        literal = ++i;
-    }
-    tam_str_t next = tam_str_cat_len(out, s + literal, n - literal);
-    if (next == NULL) goto fail;
-    out = next;
-    char *decoded = strdup(out);
-    if (outlen != NULL) *outlen = decoded != NULL ? strlen(decoded) : 0;
-    tam_str_free(out);
-    return decoded;
-
-fail:
-    tam_str_free(out);
-    return NULL;
-}
-
 static char *decode_entities(const char *s, size_t n, size_t *outlen)
 {
-    return decode_html_entities(s, n, outlen, 1);
+    char *decoded = tam_html_decode_entities(s, n);
+    if (outlen) *outlen = decoded ? strlen(decoded) : 0;
+    return decoded;
 }
 
-/* ------------------------------------------------------------------------- */
-/* Attribute extraction                                                       */
-/* ------------------------------------------------------------------------- */
-
-/* Attribute `attr` of the attribute list s..end, entities decoded; NULL
- * when absent. */
 static char *extract_attr(const char *s, const char *end, const char *attr)
 {
     size_t v, len;
     if (s >= end || !tam_html_attr(s, 0, (size_t)(end - s), attr, &v, &len)) {
         return NULL;
     }
-    return decode_html_entities(s + v, len, NULL, 0);
+    return tam_html_decode_entities(s + v, len);
 }
 
-/* ------------------------------------------------------------------------- */
-/* Parser                                                                     */
-/* ------------------------------------------------------------------------- */
-
-typedef struct {
-    int ordered;
-    int counter;
-} listctx_t;
-
-typedef struct {
-    blocklist_t  blocks;
-    anchorlist_t anchors;
-
-    int        kind;
-    int        level;
-    int        ordered;
-    int        number;
-    int        has_block;
-    spanlist_t runs;
-
-    unsigned   style;
-    char      *href;
-    int        link_id;
-    int        next_link_id;
-
-    listctx_t *lists;
-    size_t     nlists;
-    size_t     cap_lists;
-
-    int        in_pre;
-    int        in_title;
-    tam_str_t  title;
-    char       skip[16];
-
-    tam_table_t *curr_table;
-    int          in_table;
-    int          in_tr;
-    int          in_cell;
-    int          cell_is_header;
-    size_t       cell_colspan;
-
-    char        *nav_next;
-    char        *nav_prev;
-    char        *nav_up;
-    char        *nav_top;
-    int           in_breadcrumb;
-    int           box_depth;
-    int           box_seq;
-    int           tight_next;
-    int           block_tight;
-    tam_sandbox_spec_t *sandboxes;
-    size_t              nsandboxes;
-} parser_t;
-
-static void list_push(parser_t *p, int ordered)
-{
-    if (p->nlists == p->cap_lists) {
-        size_t cap = p->cap_lists ? p->cap_lists * 2 : 4;
-        p->lists = realloc(p->lists, cap * sizeof(*p->lists));
-        p->cap_lists = cap;
-    }
-    p->lists[p->nlists].ordered = ordered;
-    p->lists[p->nlists].counter = 0;
-    p->nlists++;
-}
-
-static void list_pop(parser_t *p)
-{
-    if (p->nlists > 0) {
-        p->nlists--;
-    }
-}
-
-static void parser_end_block(parser_t *p)
-{
-    if (!p->has_block) {
-        return;
-    }
-    if (p->kind == B_HR || p->runs.n > 0) {
-        int box = p->box_depth > 0 ? p->box_seq : 0;
-        blocklist_add(&p->blocks, p->kind, p->level, p->ordered, p->number,
-                      box, p->block_tight, p->runs.v, p->runs.n);
-        spanlist_init(&p->runs);
-    } else {
-        if (p->block_tight) {
-            p->tight_next = 1;
-        }
-        spanlist_free(&p->runs);
-    }
-    p->block_tight = 0;
-    p->has_block = 0;
-    p->kind = 0;
-}
-
-static void parser_finish_cell(parser_t *p)
-{
-    if (!p->in_cell || p->curr_table == NULL || p->curr_table->nrows == 0) {
-        return;
-    }
-    tam_table_row_t *row = &p->curr_table->rows[p->curr_table->nrows - 1];
-    if (row->ncells == row->cap_cells) {
-        size_t cap = row->cap_cells ? row->cap_cells * 2 : 4;
-        row->cells = realloc(row->cells, cap * sizeof(tam_table_cell_t));
-        row->cap_cells = cap;
-    }
-    tam_table_cell_t *c = &row->cells[row->ncells++];
-    c->runs = p->runs.v;
-    c->nruns = p->runs.n;
-    c->is_header = p->cell_is_header;
-    c->colspan = p->cell_colspan ? p->cell_colspan : 1;
-    if (c->is_header) {
-        row->is_header_row = 1;
-        for (size_t k = 0; k < c->nruns; k++) {
-            c->runs[k].style |= TAM_STYLE_BOLD;
-        }
-    }
-    size_t row_cols = 0;
-    for (size_t i = 0; i < row->ncells; i++) {
-        row_cols += row->cells[i].colspan ? row->cells[i].colspan : 1;
-    }
-    if (row_cols > p->curr_table->ncols) {
-        p->curr_table->ncols = row_cols;
-    }
-    spanlist_init(&p->runs);
-    p->in_cell = 0;
-    p->cell_colspan = 0;
-}
-
-static void parser_begin_block(parser_t *p, int kind, int level, int ordered,
-                               int number)
-{
-    parser_end_block(p);
-    p->kind = kind;
-    p->level = level;
-    p->ordered = ordered;
-    p->number = number;
-    p->block_tight = p->tight_next;
-    p->tight_next = 0;
-    p->has_block = 1;
-}
-
-static void parser_add_text(parser_t *p, const char *s, size_t n)
-{
-    if (p->in_breadcrumb) return;
-    size_t dl = 0;
-    char *dec = decode_entities(s, n, &dl);
-    if (dec == NULL) {
-        return;
-    }
-
-    if (p->in_title) {
-        p->title = tam_str_cat_len(p->title, dec, dl);
-        free(dec);
-        return;
-    }
-
-    if (p->in_pre) {
-        if (!p->has_block) {
-            parser_begin_block(p, B_PRE, 0, 0, 0);
-        }
-        spanlist_append(&p->runs, dec, dl, p->style | TAM_STYLE_CODE, p->href,
-                        p->link_id);
-        free(dec);
-        return;
-    }
-
-    int has_nonspace = 0;
-    for (size_t i = 0; i < dl; i++) {
-        if (!isspace((unsigned char)dec[i])) {
-            has_nonspace = 1;
-            break;
-        }
-    }
-    if (!has_nonspace && !p->has_block && !p->in_cell) {
-        free(dec);
-        return;
-    }
-    if (!p->has_block && !p->in_cell) {
-        parser_begin_block(p, B_PARA, 0, 0, 0);
-    }
-
-    size_t i = 0;
-    size_t start = 0;
-    while (i < dl) {
-        if (isspace((unsigned char)dec[i])) {
-            if (i > start) {
-                spanlist_append(&p->runs, dec + start, i - start, p->style,
-                                p->href, p->link_id);
-            }
-            spanlist_append(&p->runs, " ", 1, p->style, p->href, p->link_id);
-            while (i + 1 < dl && isspace((unsigned char)dec[i + 1])) {
-                i++;
-            }
-            start = i + 1;
-        }
-        i++;
-    }
-    if (dl > start) {
-        spanlist_append(&p->runs, dec + start, dl - start, p->style, p->href,
-                        p->link_id);
-    }
-    free(dec);
-}
-
-static void parser_begin_list_item(parser_t *p)
-{
-    if (p->nlists == 0) {
-        list_push(p, 0);
-    }
-    int idx = (int)p->nlists - 1;
-    int ord = p->lists[idx].ordered;
-    int num = 0;
-    if (ord) {
-        p->lists[idx].counter++;
-        num = p->lists[idx].counter;
-    }
-    parser_begin_block(p, B_LIST, idx, ord, num);
-}
-
-/* Handle one complete tag t of src: s..end are its attributes. */
-static void parser_handle_tag(parser_t *p, const char *src, const tam_tag_t *t)
-{
-    const char *name = t->name;
-    int closing = t->closing;
-    const char *s = src + t->attrs;
-    const char *end = src + t->end - 1;
-    if (name[0] == '\0') {
-        return;
-    }
-
-    if (strcmp(name, "nav") == 0) {
-        if (closing) {
-            p->in_breadcrumb = 0;
-        } else {
-            char *label = extract_attr(s, end, "aria-label");
-            if (label != NULL && strcasecmp(label, "Breadcrumb") == 0)
-                p->in_breadcrumb = 1;
-            free(label);
-        }
-        return;
-    }
-    if (p->in_breadcrumb) return;
-
-    if (!closing) {
-        /* The open block, or the next one, takes index blocks.n when it ends. */
-        anchorlist_add(&p->anchors, extract_attr(s, end, "id"), p->blocks.n);
-        if (strcmp(name, "a") == 0)
-            anchorlist_add(&p->anchors, extract_attr(s, end, "name"), p->blocks.n);
-    }
-
-    if (strcmp(name, "a") == 0) {
-        if (closing) {
-            p->style &= ~TAM_STYLE_LINK;
-            free(p->href);
-            p->href = NULL;
-            p->link_id = 0;
-        } else {
-            char *h = extract_attr(s, end, "href");
-            free(p->href);
-            p->href = h;
-            if (h != NULL) {
-                p->style |= TAM_STYLE_LINK;
-                p->link_id = ++p->next_link_id;
-            } else {
-                p->style &= ~TAM_STYLE_LINK;
-                p->link_id = 0;
-            }
-        }
-        return;
-    }
-    if (strcmp(name, "link") == 0) {
-        if (!closing) {
-            char *rel = extract_attr(s, end, "rel");
-            char *href = extract_attr(s, end, "href");
-            if (rel != NULL && href != NULL) {
-                if (strcasecmp(rel, "next") == 0) {
-                    free(p->nav_next);
-                    p->nav_next = strdup(href);
-                } else if (strcasecmp(rel, "prev") == 0) {
-                    free(p->nav_prev);
-                    p->nav_prev = strdup(href);
-                } else if (strcasecmp(rel, "up") == 0) {
-                    free(p->nav_up);
-                    p->nav_up = strdup(href);
-                } else if (strcasecmp(rel, "top") == 0) {
-                    free(p->nav_top);
-                    p->nav_top = strdup(href);
-                }
-            }
-            free(rel);
-            free(href);
-        }
-        return;
-    }
-    if (strcmp(name, "meta") == 0) {
-        if (!closing) {
-            char *m_name = extract_attr(s, end, "name");
-            char *m_content = extract_attr(s, end, "content");
-            if (m_name != NULL && m_content != NULL) {
-                if (strcasecmp(m_name, "next") == 0) {
-                    free(p->nav_next);
-                    p->nav_next = strdup(m_content);
-                } else if (strcasecmp(m_name, "prev") == 0) {
-                    free(p->nav_prev);
-                    p->nav_prev = strdup(m_content);
-                } else if (strcasecmp(m_name, "up") == 0) {
-                    free(p->nav_up);
-                    p->nav_up = strdup(m_content);
-                } else if (strcasecmp(m_name, "top") == 0) {
-                    free(p->nav_top);
-                    p->nav_top = strdup(m_content);
-                }
-            }
-            free(m_name);
-            free(m_content);
-        }
-        return;
-    }
-    if (strcmp(name, "code") == 0) {
-        if (closing) {
-            p->style &= ~TAM_STYLE_CODE;
-        } else {
-            p->style |= TAM_STYLE_CODE;
-        }
-        return;
-    }
-    if (strcmp(name, "strong") == 0 || strcmp(name, "b") == 0) {
-        if (closing) {
-            p->style &= ~TAM_STYLE_BOLD;
-        } else {
-            p->style |= TAM_STYLE_BOLD;
-        }
-        return;
-    }
-    if (strcmp(name, "em") == 0 || strcmp(name, "i") == 0 || strcmp(name, "dfn") == 0) {
-        if (closing) {
-            p->style &= ~TAM_STYLE_ITALIC;
-        } else {
-            p->style |= TAM_STYLE_ITALIC;
-        }
-        return;
-    }
-    if (strcmp(name, "span") == 0) {
-        if (closing) {
-            p->style &= ~TAM_STYLE_LVL_MASK;
-        } else {
-            char *cls = extract_attr(s, end, "class");
-            if (cls != NULL) {
-                if (strcmp(cls, "lvl-0") == 0) {
-                    p->style |= TAM_STYLE_LVL_0;
-                } else if (strcmp(cls, "lvl-1") == 0) {
-                    p->style |= TAM_STYLE_LVL_1;
-                } else if (strcmp(cls, "lvl-2") == 0) {
-                    p->style |= TAM_STYLE_LVL_2;
-                } else if (strcmp(cls, "lvl-3") == 0) {
-                    p->style |= TAM_STYLE_LVL_3;
-                }
-                free(cls);
-            }
-        }
-        return;
-    }
-    if (strcmp(name, "title") == 0) {
-        p->in_title = closing ? 0 : 1;
-        return;
-    }
-    if (strcmp(name, "script") == 0 || strcmp(name, "style") == 0) {
-        if (!closing) {
-            snprintf(p->skip, sizeof(p->skip), "%s", name);
-        }
-        return;
-    }
-    if (strcmp(name, "br") == 0) {
-        if (p->has_block) {
-            spanlist_append(&p->runs, "\n", 1, p->style, p->href, p->link_id);
-        }
-        return;
-    }
-    if (strcmp(name, "hr") == 0) {
-        parser_begin_block(p, B_HR, 0, 0, 0);
-        parser_end_block(p);
-        return;
-    }
-    if (strcmp(name, "section") == 0 || strcmp(name, "article") == 0 ||
-        strcmp(name, "div") == 0) {
-        parser_end_block(p);
-        return;
-    }
-    if (strcmp(name, "tam-box") == 0) {
-        parser_end_block(p);
-        p->tight_next = 0;
-        if (closing) {
-            if (p->box_depth > 0) {
-                p->box_depth--;
-            }
-        } else {
-            char *cls = extract_attr(s, end, "class");
-            if (cls != NULL && strcmp(cls, "tight") == 0) {
-                p->tight_next = 1;
-            }
-            free(cls);
-            if (p->box_depth == 0) {
-                p->box_seq++;
-            }
-            p->box_depth++;
-        }
-        return;
-    }
-    if (strcmp(name, "p") == 0) {
-        if (closing) {
-            parser_end_block(p);
-        } else {
-            char *cls = extract_attr(s, end, "class");
-            int meta = cls != NULL && strcmp(cls, "level-line") == 0;
-            free(cls);
-            int align = ALIGN_LEFT;
-            char *al = extract_attr(s, end, "align");
-            if (al != NULL) {
-                if (strcasecmp(al, "center") == 0) {
-                    align = ALIGN_CENTER;
-                } else if (strcasecmp(al, "right") == 0) {
-                    align = ALIGN_RIGHT;
-                } else if (strcasecmp(al, "left") == 0) {
-                    align = ALIGN_LEFT;
-                }
-                free(al);
-            }
-            parser_begin_block(p, meta ? B_META : B_PARA, align, 0, 0);
-        }
-        return;
-    }
-    if (name[0] == 'h' && name[1] >= '1' && name[1] <= '6' && name[2] == '\0') {
-        if (closing) {
-            parser_end_block(p);
-        } else {
-            parser_begin_block(p, B_HEAD, name[1] - '0', 0, 0);
-        }
-        return;
-    }
-    if (strcmp(name, "ul") == 0) {
-        parser_end_block(p);
-        if (closing) {
-            list_pop(p);
-        } else {
-            list_push(p, 0);
-        }
-        return;
-    }
-    if (strcmp(name, "ol") == 0) {
-        parser_end_block(p);
-        if (closing) {
-            list_pop(p);
-        } else {
-            list_push(p, 1);
-        }
-        return;
-    }
-    if (strcmp(name, "li") == 0) {
-        if (closing) {
-            parser_end_block(p);
-        } else {
-            parser_begin_list_item(p);
-        }
-        return;
-    }
-    if (strcmp(name, "aside") == 0) {
-        parser_end_block(p);
-        if (!closing) {
-            char *classes = extract_attr(s, end, "class");
-            static const struct { const char *key, *label; } labels[] = {
-                {"note", "Note:"}, {"tip", "Tip:"}, {"caution", "Caution:"},
-                {"tamlinux", "On Tamlinux:"}, {"why", "Why:"},
-                {"peek", "Peek under the hood:"}
-            };
-            char *save = NULL;
-            for (char *c = classes ? strtok_r(classes, " \t\r\n", &save) : NULL;
-                 c; c = strtok_r(NULL, " \t\r\n", &save)) {
-                for (size_t i = 0; i < sizeof(labels)/sizeof(labels[0]); i++) {
-                    if (strcmp(c, labels[i].key)) continue;
-                    parser_begin_block(p, B_PARA, 0, 0, 0);
-                    spanlist_append(&p->runs, labels[i].label, strlen(labels[i].label),
-                                    TAM_STYLE_BOLD, NULL, 0);
-                    parser_end_block(p);
-                    goto aside_done;
-                }
-            }
-        aside_done:
-            free(classes);
-        }
-        return;
-    }
-    if (strcmp(name, "pre") == 0) {
-        if (closing) {
-            parser_end_block(p);
-            p->in_pre = 0;
-        } else {
-            char *risk = extract_attr(s, end, "data-risk");
-            static const struct { const char *key, *label; } risks[] = {
-                {"read-only", "[read-only]"}, {"scratch", "[scratch directory]"},
-                {"user", "[changes your files]"}, {"system", "[changes the system]"},
-                {"boot", "[affects boot]"}
-            };
-            for (size_t i = 0; risk && i < sizeof(risks)/sizeof(risks[0]); i++) {
-                if (strcmp(risk, risks[i].key)) continue;
-                parser_begin_block(p, B_PARA, 0, 0, 0);
-                spanlist_append(&p->runs, risks[i].label, strlen(risks[i].label),
-                                TAM_STYLE_BOLD, NULL, 0);
-                parser_end_block(p);
-            }
-            free(risk);
-            parser_begin_block(p, B_PRE, 0, 0, 0);
-            p->in_pre = 1;
-        }
-        return;
-    }
-    if (strcmp(name, "blockquote") == 0) {
-        if (closing) {
-            parser_end_block(p);
-        } else {
-            parser_begin_block(p, B_QUOTE, 0, 0, 0);
-        }
-        return;
-    }
-    if (strcmp(name, "dl") == 0) {
-        parser_end_block(p);
-        return;
-    }
-    if (strcmp(name, "dt") == 0) {
-        if (closing) {
-            parser_end_block(p);
-        } else {
-            parser_begin_block(p, B_DT, 0, 0, 0);
-        }
-        return;
-    }
-    if (strcmp(name, "dd") == 0) {
-        if (closing) {
-            parser_end_block(p);
-        } else {
-            parser_begin_block(p, B_DD, 0, 0, 0);
-        }
-        return;
-    }
-    if (strcmp(name, "table") == 0) {
-        if (closing) {
-            parser_finish_cell(p);
-            p->in_cell = 0;
-            p->in_tr = 0;
-            p->in_table = 0;
-            if (p->curr_table != NULL) {
-                if (p->curr_table->nrows > 0) {
-                    int box = p->box_depth > 0 ? p->box_seq : 0;
-                    blocklist_add_table(&p->blocks, box, p->tight_next,
-                                        p->curr_table);
-                    p->tight_next = 0;
-                } else {
-                    table_free(p->curr_table);
-                }
-                p->curr_table = NULL;
-            }
-        } else {
-            parser_end_block(p);
-            p->curr_table = calloc(1, sizeof(tam_table_t));
-            p->in_table = 1;
-            p->in_tr = 0;
-            p->in_cell = 0;
-        }
-        return;
-    }
-    if (strcmp(name, "thead") == 0 || strcmp(name, "tbody") == 0 ||
-        strcmp(name, "tfoot") == 0) {
-        return;
-    }
-    if (strcmp(name, "tr") == 0) {
-        if (!p->in_table || p->curr_table == NULL) {
-            return;
-        }
-        if (closing) {
-            parser_finish_cell(p);
-            p->in_tr = 0;
-        } else {
-            parser_finish_cell(p);
-            if (p->curr_table->nrows == p->curr_table->cap_rows) {
-                size_t cap = p->curr_table->cap_rows ? p->curr_table->cap_rows * 2 : 4;
-                p->curr_table->rows = realloc(p->curr_table->rows, cap * sizeof(tam_table_row_t));
-                p->curr_table->cap_rows = cap;
-            }
-            tam_table_row_t *row = &p->curr_table->rows[p->curr_table->nrows++];
-            memset(row, 0, sizeof(*row));
-            p->in_tr = 1;
-        }
-        return;
-    }
-    if (strcmp(name, "th") == 0 || strcmp(name, "td") == 0) {
-        if (!p->in_table || p->curr_table == NULL || !p->in_tr) {
-            return;
-        }
-        if (closing) {
-            parser_finish_cell(p);
-        } else {
-            parser_finish_cell(p);
-            p->in_cell = 1;
-            p->cell_is_header = (strcmp(name, "th") == 0);
-            p->cell_colspan = 1;
-            char *cs = extract_attr(s, end, "colspan");
-            if (cs != NULL) {
-                unsigned long val = num_ufield(cs, 0);
-                if (val >= 1 && val <= 64) {
-                    p->cell_colspan = (size_t)val;
-                }
-                free(cs);
-            }
-            spanlist_init(&p->runs);
-        }
-        return;
-    }
-}
-
-static const char *find_sub(const char *hay, size_t hn, const char *needle,
-                            size_t nn)
-{
-    if (nn == 0 || nn > hn) {
-        return NULL;
-    }
-    for (size_t i = 0; i + nn <= hn; i++) {
-        if (memcmp(hay + i, needle, nn) == 0) {
-            return hay + i;
-        }
-    }
-    return NULL;
-}
-
-static size_t parse_tam_sandbox(parser_t *p, const char *src, size_t n,
+static size_t parse_tam_sandbox(tam_document_t *doc, const char *src, size_t n,
                                 const tam_tag_t *open_tag)
 {
-    parser_end_block(p);
 
     tam_sandbox_spec_t spec;
     memset(&spec, 0, sizeof(spec));
@@ -1521,67 +569,15 @@ static size_t parse_tam_sandbox(parser_t *p, const char *src, size_t n,
     free(cur_rule.cwd);
     tam_str_free(cap_buf);
 
-    tam_sandbox_spec_t *ns = realloc(p->sandboxes,
-        (p->nsandboxes + 1) * sizeof(*ns));
+    tam_sandbox_spec_t *ns = realloc(doc->sandboxes,
+        (doc->nsandboxes + 1) * sizeof(*ns));
     if (ns != NULL) {
-        p->sandboxes = ns;
-        p->sandboxes[p->nsandboxes++] = spec;
-        int box = p->box_depth > 0 ? p->box_seq : 0;
-        blocklist_add(&p->blocks, B_SANDBOX, 0, 0, (int)p->nsandboxes,
-                      box, p->tight_next, NULL, 0);
-        p->tight_next = 0;
+        doc->sandboxes = ns;
+        doc->sandboxes[doc->nsandboxes++] = spec;
     } else {
         tam_sandbox_spec_free(&spec);
     }
     return i;
-}
-
-static void parser_parse(parser_t *p, const char *src, size_t n)
-{
-    size_t i = 0;
-
-    while (i < n) {
-        if (p->skip[0] != '\0') {
-            char close[24];
-            int cl = snprintf(close, sizeof(close), "</%s", p->skip);
-            const char *f = find_sub(src + i, n - i, close, (size_t)cl);
-            if (f == NULL) {
-                i = n;
-                break;
-            }
-            const char *g = memchr(f, '>', n - (size_t)(f - src));
-            if (g == NULL) {
-                i = n;
-                break;
-            }
-            p->skip[0] = '\0';
-            i = (size_t)(g - src) + 1;
-            continue;
-        }
-
-        if (src[i] == '<') {
-            tam_tag_t t;
-            int complete = tam_tag_read(src, n, i, &t);
-            if (t.comment) {
-                i = t.end;
-            } else if (!complete) {
-                /* A '<' that opens no tag is text. */
-                parser_add_text(p, src + i, 1);
-                i++;
-            } else if (!t.closing && strcmp(t.name, "tam-sandbox") == 0) {
-                i = parse_tam_sandbox(p, src, n, &t);
-            } else {
-                parser_handle_tag(p, src, &t);
-                i = t.end;
-            }
-            continue;
-        }
-
-        const char *lt = memchr(src + i, '<', n - i);
-        size_t j = lt ? (size_t)(lt - src) : n;
-        parser_add_text(p, src + i, j - i);
-        i = j;
-    }
 }
 
 static char *plain_fragment(const char *start, size_t len)
@@ -1616,11 +612,17 @@ static int next_tag(const char *src, size_t len, size_t *i, tam_tag_t *t)
         const char *lt = memchr(src + *i, '<', len - *i);
         if (lt == NULL) return 0;
         size_t at = (size_t)(lt - src);
+        size_t name = at + 1;
+        if (name < len && src[name] == '/') name++;
+        if (name >= len || (!isalpha((unsigned char)src[name]) && src[name] != '!')) {
+            *i = at + 1;
+            continue;
+        }
         if (tam_tag_read(src, len, at, t) && !t->comment) {
             *i = t->end;
             return 1;
         }
-        *i = t->complete ? t->end : at + 1;
+        *i = t->end;
     }
     return 0;
 }
@@ -1755,24 +757,6 @@ void tam_document_ensure_location(tam_document_t *doc, const char *href)
     location_append(doc, doc->title ? doc->title : href, NULL);
 }
 
-/* ------------------------------------------------------------------------- */
-/* Layout                                                                     */
-/* ------------------------------------------------------------------------- */
-
-static void start_line(spanlist_t *line, const char *prefix, size_t lead,
-                       int first)
-{
-    spanlist_init(line);
-    if (first) {
-        spanlist_append(line, prefix, lead, 0, NULL, 0);
-        return;
-    }
-    char sp[160];
-    size_t m = lead < sizeof(sp) ? lead : sizeof(sp) - 1;
-    memset(sp, ' ', m);
-    spanlist_append(line, sp, m, 0, NULL, 0);
-}
-
 static size_t dwidth(const char *s, size_t n)
 {
     return tam_cells_width(s, n);
@@ -1858,189 +842,6 @@ static size_t peek_unspaced_and_punct(const tam_span_t *runs, size_t nruns,
         w += dwidth(t + s, k - s);
     }
     return w + peek_following_punct(runs, nruns, rr, k);
-}
-
-static void layout_flow(linelist_t *out, const tam_span_t *runs, size_t nruns,
-                        int width, const char *prefix)
-{
-    size_t lead = strlen(prefix);
-    if ((int)lead > width - 8) {
-        lead = (size_t)(width > 8 ? width - 8 : 0);
-    }
-
-    spanlist_t line;
-    int col = 0;
-    int had_space = 0;
-    size_t run_base = 0;
-    size_t line_offset = 0;
-
-    start_line(&line, prefix, lead, 1);
-    col = (int)lead;
-
-    for (size_t r = 0; r < nruns; r++) {
-        const char *t = runs[r].text;
-        size_t tl = strlen(t);
-        size_t i = 0;
-        while (i < tl) {
-            if (t[i] == '\n') {
-                out->logical_offset = line_offset;
-                linelist_push(out, &line);
-                line_offset = run_base + i + 1;
-                start_line(&line, prefix, lead, 0);
-                col = (int)lead;
-                had_space = 0;
-                i++;
-                continue;
-            }
-            if (isspace((unsigned char)t[i])) {
-                had_space = 1;
-                i++;
-                continue;
-            }
-            size_t ws = i;
-            while (i < tl && !isspace((unsigned char)t[i]) && t[i] != '\n') {
-                i++;
-            }
-            size_t wb = i - ws;
-            size_t wl = dwidth(t + ws, wb);
-            int sep = (col > (int)lead && had_space) ? 1 : 0;
-            size_t extra = had_space
-                ? peek_unspaced_and_punct(runs, nruns, r, i)
-                : 0;
-            int should_break = had_space
-                ? (col > (int)lead && !all_punct(t + ws, wb) &&
-                   col + sep + (int)(wl + extra) > width)
-                : (col > (int)lead && col + (int)wl > width);
-            if (should_break) {
-                out->logical_offset = line_offset;
-                linelist_push(out, &line);
-                line_offset = run_base + ws;
-                start_line(&line, prefix, lead, 0);
-                col = (int)lead;
-                sep = 0;
-            }
-            if (sep) {
-                spanlist_append(&line, " ", 1, runs[r].style, runs[r].href,
-                                runs[r].link_id);
-                col++;
-            }
-            if (wl > (size_t)(width - (int)lead)) {
-                size_t off = ws;
-                while (off < i) {
-                    size_t char_start = off;
-                    size_t bytes = 0;
-                    wchar_t wc;
-                    int cells = 0;
-                    (void)tam_cells_next(t, i, &off, &bytes, &wc, &cells);
-                    if (cells > 0 && col > (int)lead && col + cells > width) {
-                        out->logical_offset = run_base + char_start;
-                        linelist_push(out, &line);
-                        start_line(&line, prefix, lead, 0);
-                        col = (int)lead;
-                    }
-                    if (cells > width - col) {
-                        spanlist_append(&line, "?", 1, runs[r].style,
-                                        runs[r].href, runs[r].link_id);
-                        col++;
-                    } else {
-                        spanlist_append(&line, wc == 0xfffd ? "?" : t + char_start,
-                                        wc == 0xfffd ? 1 : bytes,
-                                        runs[r].style, runs[r].href,
-                                        runs[r].link_id);
-                        col += cells;
-                    }
-                }
-                had_space = 0;
-                continue;
-            }
-            spanlist_append(&line, t + ws, wb, runs[r].style, runs[r].href,
-                            runs[r].link_id);
-            col += (int)wl;
-            had_space = 0;
-        }
-        run_base += tl;
-    }
-    out->logical_offset = line_offset;
-    linelist_push(out, &line);
-}
-
-static void layout_pre(linelist_t *out, const tam_span_t *runs, size_t nruns,
-                       int width)
-{
-    int indent = width > 2 ? 2 : width - 1;
-    if (indent < 0) indent = 0;
-    spanlist_t line;
-    spanlist_init(&line);
-    for (int i = 0; i < indent; i++) spanlist_append(&line, " ", 1, 0, NULL, 0);
-    int col = indent;
-    size_t run_base = 0;
-    size_t line_offset = 0;
-
-    for (size_t r = 0; r < nruns; r++) {
-        const char *t = runs[r].text;
-        size_t len = strlen(t);
-        size_t off = 0;
-        while (off < len) {
-            size_t char_start = off;
-            size_t bytes = 0;
-            wchar_t wc;
-            int cells = 0;
-            (void)tam_cells_next(t, len, &off, &bytes, &wc, &cells);
-            if (t[char_start] == '\n') {
-                out->logical_offset = line_offset;
-                linelist_push(out, &line);
-                line_offset = run_base + off;
-                spanlist_init(&line);
-                for (int i = 0; i < indent; i++) spanlist_append(&line, " ", 1, 0, NULL, 0);
-                col = indent;
-                continue;
-            }
-            if (cells > 0 && col + cells > width && col > indent) {
-                out->logical_offset = line_offset;
-                linelist_push(out, &line);
-                line_offset = run_base + char_start;
-                spanlist_init(&line);
-                for (int i = 0; i < indent; i++) spanlist_append(&line, " ", 1, 0, NULL, 0);
-                col = indent;
-            }
-            if (cells > width - col) {
-                spanlist_append(&line, "?", 1, runs[r].style, runs[r].href,
-                                runs[r].link_id);
-                col++;
-            } else {
-                spanlist_append(&line, wc == 0xfffd ? "?" : t + char_start,
-                                wc == 0xfffd ? 1 : bytes, runs[r].style,
-                                runs[r].href, runs[r].link_id);
-                col += cells;
-            }
-        }
-        run_base += len;
-    }
-    out->logical_offset = line_offset;
-    linelist_push(out, &line);
-}
-
-static void block_prefix(const tam_block_t *b, char *buf, size_t cap)
-{
-    if (b->kind == B_LIST) {
-        int indent = b->level * 2;
-        if (indent > 20) {
-            indent = 20;
-        }
-        if (b->ordered) {
-            snprintf(buf, cap, "%*s%d. ", indent, "", b->number);
-        } else {
-            snprintf(buf, cap, "%*s- ", indent, "");
-        }
-    } else if (b->kind == B_QUOTE) {
-        snprintf(buf, cap, "  ");
-    } else if (b->kind == B_DT) {
-        snprintf(buf, cap, "%s", "");
-    } else if (b->kind == B_DD) {
-        snprintf(buf, cap, "    ");
-    } else {
-        snprintf(buf, cap, "%s", "");
-    }
 }
 
 static size_t cell_text_len(const tam_table_cell_t *cell)
@@ -2270,7 +1071,13 @@ static void layout_table_stacked(linelist_t *out, const tam_table_t *t, int widt
                     spanlist_append(&runs, sp->text, strlen(sp->text), sp->style,
                                     sp->href, sp->link_id);
             }
-            layout_flow(out, runs.v, runs.n, width, "");
+            tam_table_cell_t entry = {.runs = runs.v, .nruns = runs.n};
+            spanlist_t *lines;
+            size_t count;
+            cell_wrap(&entry, width, &lines, &count);
+            for (size_t line = 0; line < count; line++)
+                linelist_push(out, &lines[line]);
+            free(lines);
             spanlist_free(&runs);
             col += span;
         }
@@ -2553,18 +1360,6 @@ static void layout_table(linelist_t *out, const tam_table_t *t, int width)
     free(col_w);
 }
 
-/* Number of leading lines laid out from level-line blocks. The pager letters
- * them (b, c, ...) so the title is line 1. */
-static size_t lead_lines(const blocklist_t *blocks, const linelist_t *out)
-{
-    size_t n = 0;
-    while (n < out->n && out->v[n].logical_block < blocks->n &&
-           blocks->v[out->v[n].logical_block].kind == B_META) {
-        n++;
-    }
-    return n < out->n ? n : 0;
-}
-
 static size_t line_display_width(const tam_line_t *line)
 {
     size_t used = 0;
@@ -2574,26 +1369,20 @@ static size_t line_display_width(const tam_line_t *line)
     return used;
 }
 
-static void pad_line_left(tam_line_t *line, size_t pad)
+static bool pad_line_left(tam_line_t *line, size_t pad)
 {
-    if (pad == 0 || line->nspans == 0) {
-        return;
-    }
-    tam_span_t *spans = realloc(line->spans, (line->nspans + 1) * sizeof(*spans));
-    if (spans == NULL) {
-        return;
-    }
+    if (pad == 0) return true;
     char *text = malloc(pad + 1);
-    if (text == NULL) {
-        line->spans = spans;
-        return;
-    }
+    if (!text) return false;
+    tam_span_t *spans = tam_reallocarray(line->spans, line->nspans + 1, sizeof(*spans));
+    if (!spans) { free(text); return false; }
     memset(text, ' ', pad);
     text[pad] = '\0';
     memmove(spans + 1, spans, line->nspans * sizeof(*spans));
     spans[0] = (tam_span_t){ .text = text };
     line->spans = spans;
     line->nspans++;
+    return true;
 }
 
 /* Pad a line on the left so it ends at the right margin. A level-line that
@@ -2615,53 +1404,6 @@ static void align_center(tam_line_t *line, int width)
         return;
     }
     pad_line_left(line, ((size_t)width - used) / 2);
-}
-
-static void layout_single_block(const blocklist_t *blocks, size_t i, int width,
-                                linelist_t *out, int right_align_meta)
-{
-    out->logical_block = i;
-    out->logical_offset = 0;
-    const tam_block_t *b = &blocks->v[i];
-
-    if (b->kind == B_HR) {
-        spanlist_t l;
-        spanlist_init(&l);
-        int n = width < 72 ? width : 72;
-        if (n < 3) {
-            n = 3;
-        }
-        char *dash = malloc((size_t)n + 1);
-        memset(dash, '-', (size_t)n);
-        dash[n] = '\0';
-        spanlist_append(&l, dash, (size_t)n, 0, NULL, 0);
-        free(dash);
-        linelist_push(out, &l);
-        return;
-    }
-    if (b->kind == B_PRE) {
-        layout_pre(out, b->runs, b->nruns, width);
-        return;
-    }
-    if (b->kind == B_TABLE && b->table != NULL) {
-        layout_table(out, b->table, width);
-        return;
-    }
-    char pfx[80];
-    block_prefix(b, pfx, sizeof(pfx));
-    size_t first = out->n;
-    layout_flow(out, b->runs, b->nruns, width, pfx);
-    if (b->kind == B_META && right_align_meta && out->n == first + 1) {
-        align_right(&out->v[first], width);
-    } else if (b->kind == B_PARA && b->level == ALIGN_CENTER) {
-        for (size_t ln = first; ln < out->n; ln++) {
-            align_center(&out->v[ln], width);
-        }
-    } else if (b->kind == B_PARA && b->level == ALIGN_RIGHT) {
-        for (size_t ln = first; ln < out->n; ln++) {
-            align_right(&out->v[ln], width);
-        }
-    }
 }
 
 static void layout_box_push_border(linelist_t *out, size_t logical_block,
@@ -2686,127 +1428,6 @@ static void layout_box_push_border(linelist_t *out, size_t logical_block,
     linelist_push(out, &l);
 }
 
-static int blocks_are_tight(const tam_block_t *prev, const tam_block_t *b)
-{
-    return b->tight_before ||
-           prev->kind == B_META ||
-           (b->kind == B_LIST && prev->kind == B_LIST &&
-            b->level == prev->level) ||
-           (b->kind == B_DD && prev->kind == B_DT) ||
-           (b->kind == B_PRE && prev->kind == B_DT);
-}
-
-static void layout_box(const blocklist_t *blocks, size_t start, size_t end,
-                       int width, linelist_t *out)
-{
-    linelist_t hdr;
-    memset(&hdr, 0, sizeof(hdr));
-    layout_single_block(blocks, start, width, &hdr, 1);
-
-    size_t hdr_w = hdr.n > 0 ? line_display_width(&hdr.v[hdr.n - 1]) : 0;
-
-    int inner_max = width > 5 ? width - 5 : 1;
-    linelist_t body;
-    memset(&body, 0, sizeof(body));
-    for (size_t k = start + 1; k < end; k++) {
-        if (k > start + 1 && !blocks_are_tight(&blocks->v[k - 1], &blocks->v[k])) {
-            body.logical_block = k;
-            body.logical_offset = 0;
-            linelist_blank(&body);
-        }
-        layout_single_block(blocks, k, inner_max, &body, 0);
-    }
-
-    size_t max_body_w = 0;
-    for (size_t k = 0; k < body.n; k++) {
-        size_t w = line_display_width(&body.v[k]);
-        if (w > max_body_w) {
-            max_body_w = w;
-        }
-    }
-
-    size_t box_inner_w = max_body_w;
-    if (hdr_w >= 2 && box_inner_w < hdr_w - 2) {
-        box_inner_w = hdr_w - 2;
-    }
-
-    for (size_t k = 0; k < body.n; k++) {
-        size_t lb = body.v[k].logical_block;
-        if (blocks->v[lb].kind == B_META && body.v[k].nspans > 0) {
-            int single = !(k > 0 && body.v[k - 1].nspans > 0 &&
-                           body.v[k - 1].logical_block == lb) &&
-                         !(k + 1 < body.n && body.v[k + 1].nspans > 0 &&
-                           body.v[k + 1].logical_block == lb);
-            if (single) {
-                align_right(&body.v[k], (int)box_inner_w);
-            }
-        }
-    }
-
-    for (size_t k = 0; k + 1 < hdr.n; k++) {
-        out->logical_block = hdr.v[k].logical_block;
-        out->logical_offset = hdr.v[k].logical_offset;
-        linelist_grow(out);
-        out->v[out->n++] = hdr.v[k];
-    }
-    if (hdr.n > 0) {
-        tam_line_t top = hdr.v[hdr.n - 1];
-        size_t total_w = 5 + box_inner_w;
-        size_t dashes = total_w > hdr_w + 2 ? total_w - hdr_w - 2 : 1;
-        spanlist_t sl = { .v = top.spans, .n = top.nspans, .cap = top.nspans };
-        char *tail = malloc(1 + dashes + 2);
-        if (tail != NULL) {
-            tail[0] = ' ';
-            memset(tail + 1, '-', dashes);
-            tail[1 + dashes] = '+';
-            tail[2 + dashes] = '\0';
-            spanlist_append(&sl, tail, dashes + 2, 0, NULL, 0);
-            free(tail);
-        }
-        out->logical_block = start;
-        out->logical_offset = 0;
-        linelist_push(out, &sl);
-    }
-    free(hdr.v);
-
-    layout_box_push_border(out, start + 1 < end ? start + 1 : start,
-                           " |", ' ', box_inner_w + 2, "|");
-
-    for (size_t k = 0; k < body.n; k++) {
-        tam_line_t *bl = &body.v[k];
-        size_t lw = line_display_width(bl);
-        size_t rpad = box_inner_w > lw ? box_inner_w - lw + 1 : 1;
-        tam_span_t *spans = malloc((bl->nspans + 2) * sizeof(*spans));
-        if (spans != NULL) {
-            spans[0] = (tam_span_t){ .text = strdup(" | ") };
-            for (size_t m = 0; m < bl->nspans; m++) {
-                spans[1 + m] = bl->spans[m];
-            }
-            char *right = malloc(rpad + 2);
-            if (right != NULL) {
-                memset(right, ' ', rpad);
-                right[rpad] = '|';
-                right[rpad + 1] = '\0';
-            }
-            spans[1 + bl->nspans] = (tam_span_t){ .text = right };
-            free(bl->spans);
-            out->logical_block = bl->logical_block;
-            out->logical_offset = bl->logical_offset;
-            linelist_grow(out);
-            out->v[out->n++] = (tam_line_t){
-                .spans = spans,
-                .nspans = bl->nspans + 2,
-                .logical_block = bl->logical_block,
-                .logical_offset = bl->logical_offset
-            };
-        }
-    }
-    free(body.v);
-
-    layout_box_push_border(out, end - 1, " |", ' ', box_inner_w + 2, "|");
-    layout_box_push_border(out, end - 1, " +", '-', box_inner_w + 2, "+");
-}
-
 enum { SANDBOX_MAX_INNER_WIDTH = 96 };
 
 static void sb_begin_body_line(spanlist_t *line)
@@ -2826,6 +1447,7 @@ static void sb_end_body_line(linelist_t *out, spanlist_t *line, size_t logical_b
     out->logical_block = logical_block;
     out->logical_offset = 0;
     linelist_push(out, line);
+    if (out->failed) return;
     out->v[out->n - 1].sandbox_id = sb_id;
     out->v[out->n - 1].sandbox_role = role;
 }
@@ -2874,6 +1496,7 @@ static void sb_push_border_line(linelist_t *out, size_t logical_block,
     out->logical_block = logical_block;
     out->logical_offset = 0;
     linelist_push(out, &sl);
+    if (out->failed) return;
     out->v[out->n - 1].sandbox_id = sb_id;
     out->v[out->n - 1].sandbox_role = 1;
 }
@@ -2905,6 +1528,7 @@ static void layout_sandbox_toggle(const tam_sandbox_spec_t *spec, int sb_id,
     out->logical_block = logical_block;
     out->logical_offset = 0;
     linelist_push(out, &sl);
+    if (out->failed) return;
     out->v[out->n - 1].sandbox_id = sb_id;
     out->v[out->n - 1].sandbox_role = 1;
 }
@@ -3014,6 +1638,7 @@ static void layout_sandbox_input(const tam_sandbox_state_t *state, const char *p
     spanlist_append(&line, input + unstyled, end - unstyled,
                     TAM_STYLE_SB_USER | TAM_STYLE_SB_BG, NULL, 0);
     sb_end_body_line(out, &line, logical_block, sb_id, 3, available - input_cells);
+    if (out->failed) return;
     out->v[out->n - 1].sandbox_cursor_col = (int)(3 + prompt_cells + cursor_cells);
 }
 
@@ -3091,182 +1716,6 @@ static void layout_sandbox_state(const tam_sandbox_spec_t *spec,
     sb_push_border_line(out, logical_block, sb_id, box_inner_w, 0, NULL);
 }
 
-static void layout_document(const blocklist_t *blocks,
-                            const tam_sandbox_spec_t *sandboxes,
-                            size_t nsandboxes, int width, linelist_t *out)
-{
-    if (width < 1) width = 1;
-
-    for (size_t i = 0; i < blocks->n;) {
-        const tam_block_t *b = &blocks->v[i];
-        if (i > 0) {
-            const tam_block_t *prev = &blocks->v[i - 1];
-            int tight = (b->box == 0 && prev->box == 0 &&
-                         blocks_are_tight(prev, b)) ||
-                        (b->box > 0 && prev->box != b->box && b->tight_before);
-            if (!tight) {
-                out->logical_block = i;
-                out->logical_offset = 0;
-                linelist_blank(out);
-            }
-        }
-        if (b->kind == B_SANDBOX && b->number >= 1 &&
-            (size_t)b->number <= nsandboxes) {
-            layout_sandbox_toggle(&sandboxes[b->number - 1], b->number, i, width, out);
-            i++;
-            continue;
-        }
-        if (b->box > 0) {
-            size_t end = i + 1;
-            while (end < blocks->n && blocks->v[end].box == b->box) {
-                end++;
-            }
-            layout_box(blocks, i, end, width, out);
-            i = end;
-            continue;
-        }
-        layout_single_block(blocks, i, width, out, 1);
-        i++;
-    }
-}
-
-/* ------------------------------------------------------------------------- */
-/* Public API                                                                 */
-/* ------------------------------------------------------------------------- */
-
-static tam_document_t *render_html(const char *src, size_t len, int width, int manual,
-                                   size_t *breadcrumb_start, size_t *breadcrumb_end)
-{
-    parser_t p;
-    memset(&p, 0, sizeof(p));
-    p.title = tam_str_new("");
-
-    parser_parse(&p, src, len);
-    parser_end_block(&p);
-    if (p.curr_table != NULL) {
-        parser_finish_cell(&p);
-        if (p.curr_table->nrows > 0) {
-            int box = p.box_depth > 0 ? p.box_seq : 0;
-            blocklist_add_table(&p.blocks, box, p.tight_next, p.curr_table);
-            p.tight_next = 0;
-        } else {
-            table_free(p.curr_table);
-        }
-        p.curr_table = NULL;
-    }
-
-    for (size_t i = 0; i < p.blocks.n; i++) {
-        if (manual) {
-            tam_block_t *block = &p.blocks.v[i];
-            link_manual_urls(&block->runs, &block->nruns, &p.next_link_id);
-            if (block->table != NULL) {
-                for (size_t r = 0; r < block->table->nrows; r++) {
-                    tam_table_row_t *row = &block->table->rows[r];
-                    for (size_t c = 0; c < row->ncells; c++) {
-                        tam_table_cell_t *cell = &row->cells[c];
-                        link_manual_urls(&cell->runs, &cell->nruns, &p.next_link_id);
-                    }
-                }
-            }
-        }
-        if (p.blocks.v[i].kind == B_HEAD) {
-            for (size_t j = 0; j < p.blocks.v[i].nruns; j++) {
-                p.blocks.v[i].runs[j].style |= TAM_STYLE_HEADING;
-            }
-        } else if (p.blocks.v[i].kind == B_DT) {
-            for (size_t j = 0; j < p.blocks.v[i].nruns; j++) {
-                p.blocks.v[i].runs[j].style |= TAM_STYLE_BOLD;
-            }
-        } else if (p.blocks.v[i].kind == B_META) {
-            for (size_t j = 0; j < p.blocks.v[i].nruns; j++) {
-                if (!(p.blocks.v[i].runs[j].style & TAM_STYLE_LVL_MASK)) {
-                    p.blocks.v[i].runs[j].style |= TAM_STYLE_DIM;
-                }
-            }
-        }
-    }
-
-    for (size_t i = 0; i < p.anchors.n; i++) {
-        if (p.anchors.v[i].block >= p.blocks.n)
-            p.anchors.v[i].block = p.blocks.n > 0 ? p.blocks.n - 1 : 0;
-    }
-
-    layout_backing_t *backing = calloc(1, sizeof(*backing));
-    if (backing == NULL) {
-        tam_str_free(p.title);
-        blocklist_free(&p.blocks);
-        anchorlist_free(&p.anchors);
-        free(p.lists);
-        free(p.href);
-        return NULL;
-    }
-    backing->blocks = p.blocks;
-    memset(&p.blocks, 0, sizeof(p.blocks));
-    backing->anchors = p.anchors;
-    memset(&p.anchors, 0, sizeof(p.anchors));
-    backing->sandboxes = p.sandboxes;
-    backing->nsandboxes = p.nsandboxes;
-    memset(&p.sandboxes, 0, sizeof(p.sandboxes));
-    p.nsandboxes = 0;
-
-    linelist_t out;
-    memset(&out, 0, sizeof(out));
-    layout_document(&backing->blocks, backing->sandboxes, backing->nsandboxes,
-                    width, &out);
-    if (out.n == 0) {
-        linelist_push_blank(&out);
-    }
-
-    tam_document_t *doc = calloc(1, sizeof(*doc));
-    if (doc == NULL) {
-        for (size_t i = 0; i < out.n; i++) {
-            for (size_t j = 0; j < out.v[i].nspans; j++) {
-                free(out.v[i].spans[j].text);
-                free(out.v[i].spans[j].href);
-            }
-            free(out.v[i].spans);
-        }
-        free(out.v);
-        blocklist_free(&backing->blocks);
-        anchorlist_free(&backing->anchors);
-        free(backing);
-        tam_str_free(p.title);
-        free(p.lists);
-        free(p.href);
-        return NULL;
-    }
-    const char *title = p.title ? tam_str_trim(p.title, " \t\r\n") : NULL;
-    doc->title = strdup((title != NULL && title[0] != '\0') ? title : "tam");
-    doc->location = extract_location(src, len, breadcrumb_start, breadcrumb_end);
-    doc->lines = out.v;
-    doc->nlines = out.n;
-    doc->nlead = lead_lines(&backing->blocks, &out);
-    doc->nav_next = p.nav_next;
-    doc->nav_prev = p.nav_prev;
-    doc->nav_up = p.nav_up;
-    doc->nav_top = p.nav_top;
-    doc->sandboxes = backing->sandboxes;
-    doc->nsandboxes = backing->nsandboxes;
-    doc->layout = backing;
-
-    tam_str_free(p.title);
-    free(p.lists);
-    free(p.href);
-    return doc;
-}
-
-tam_document_t *tam_doc_render_html(const char *src, size_t len, int width)
-{
-    size_t start, end;
-    return render_html(src, len, width, 0, &start, &end);
-}
-
-tam_document_t *tam_doc_render_man_html(const char *src, size_t len, int width)
-{
-    size_t start, end;
-    return render_html(src, len, width, 1, &start, &end);
-}
-
 static void document_lines_free(tam_line_t *lines, size_t nlines)
 {
     for (size_t i = 0; i < nlines; i++) {
@@ -3279,7 +1728,6 @@ static void document_lines_free(tam_line_t *lines, size_t nlines)
     free(lines);
 }
 
-#ifdef TAM_HAVE_RETAINED_HTML
 static unsigned html_span_style(unsigned char style)
 {
     switch (style) {
@@ -3287,9 +1735,11 @@ static unsigned html_span_style(unsigned char style)
     case TAM_RENDER_STYLE_H2:
     case TAM_RENDER_STYLE_H3: return TAM_STYLE_HEADING;
     case TAM_RENDER_STYLE_BOLD:
+    case TAM_RENDER_STYLE_HANGING_PREFIX:
     case TAM_RENDER_STYLE_TABLE_HDR: return TAM_STYLE_BOLD;
     case TAM_RENDER_STYLE_ITALIC: return TAM_STYLE_ITALIC;
-    case TAM_RENDER_STYLE_CODE: return TAM_STYLE_CODE;
+    case TAM_RENDER_STYLE_CODE:
+    case TAM_RENDER_STYLE_PREFORMATTED: return TAM_STYLE_CODE;
     case TAM_RENDER_STYLE_STRIKE:
     case TAM_RENDER_STYLE_QUOTE:
     case TAM_RENDER_STYLE_RULE: return TAM_STYLE_DIM;
@@ -3297,184 +1747,773 @@ static unsigned html_span_style(unsigned char style)
     }
 }
 
-static int project_html_rows(tam_document_t *doc, struct tam_html_document *html,
-                             int width)
+static int project_spans(spanlist_t *out, const char *text, size_t len,
+                         const off_t *bytes, const struct tam_render_styles *styles,
+                         const struct tam_render_links *links, size_t *si, size_t *li,
+                         int link_base, const reader_part_t *part)
 {
-    if (tam_html_document_reflow(html, width) < 0)
+    for (size_t i = 0; i < len;) {
+        off_t byte = bytes ? bytes[i] : (off_t)i;
+        while (*si < styles->count && styles->spans[*si].end <= byte) ++*si;
+        while (*li < links->span_count && links->spans[*li].end <= byte) ++*li;
+        unsigned style = part ? part->style : 0;
+        off_t until = INT64_MAX;
+        if (*si < styles->count) {
+            const struct tam_render_span *span = &styles->spans[*si];
+            until = span->start;
+            if (span->start <= byte) {
+                style |= html_span_style(span->style);
+                until = span->end;
+            }
+        }
+        if (part && part->level_style) {
+            off_t edge = part->level_start;
+            if (part->level_start <= byte && byte < part->level_end) {
+                style = (style & ~TAM_STYLE_DIM) | part->level_style;
+                edge = part->level_end;
+            }
+            if (edge > byte && edge < until) until = edge;
+        }
+        const char *href = NULL;
+        int id = 0;
+        if (*li < links->span_count) {
+            const struct tam_render_link_span *span = &links->spans[*li];
+            off_t edge = span->start;
+            if (edge <= byte) {
+                href = links->items[span->link_index].url;
+                id = link_base + (int)span->link_index + 1;
+                style |= TAM_STYLE_LINK;
+                edge = span->end;
+            }
+            if (edge < until) until = edge;
+        }
+        size_t end = i + 1;
+        while (end < len && (bytes ? bytes[end] : (off_t)end) < until) end++;
+        if (spanlist_append(out, text + i, end - i, style, href, id) < 0)
+            return -1;
+        i = end;
+    }
+    return 0;
+}
+
+/* Discover bare URLs on decoded text, before a width can split them.
+ * Existing link occurrences keep their IDs and delimit scan ranges. */
+static int reader_manual_links(struct tam_render_buf *b)
+{
+    struct tam_render_links *links = &b->links;
+    struct tam_render_link_span *old = links->spans;
+    size_t count = links->span_count;
+    links->spans = NULL;
+    links->span_count = links->span_cap = 0;
+    size_t i = 0;
+    for (size_t k = 0; k <= count; k++) {
+        size_t stop = k < count ? (size_t)old[k].start : b->len;
+        while (i < stop) {
+            size_t scheme = i + 8 <= stop && !strncasecmp(b->data + i, "https://", 8) ? 8 :
+                            i + 7 <= stop && !strncasecmp(b->data + i, "http://", 7) ? 7 : 0;
+            if (!scheme || (i && (isalnum((unsigned char)b->data[i - 1]) ||
+                                  strchr("+.-/", b->data[i - 1])))) {
+                i++;
+                continue;
+            }
+            size_t end, resume;
+            char *url = manual_url(b->data, stop, i, scheme, &end, &resume);
+            if (url) {
+                ssize_t id = tam_render_links_add_item(links, url, strlen(url), (off_t)i);
+                free(url);
+                if (id < 0 || !tam_render_links_push_span(links, (off_t)i, (off_t)end, (size_t)id))
+                    goto fail;
+            }
+            i = resume;
+        }
+        if (k < count) {
+            if (!tam_render_links_push_span(links, old[k].start, old[k].end, old[k].link_index))
+                goto fail;
+            i = (size_t)old[k].end;
+        }
+    }
+    free(old);
+    return 0;
+fail:
+    free(old);
+    return -1;
+}
+
+static void reader_part_free(reader_part_t *part)
+{
+    tam_html_document_free(part->html);
+    table_free(part->table);
+    free(part->id);
+    char **anchors = part->table_anchors.data;
+    for (size_t i = 0; i < part->table_anchors.len; i++) free(anchors[i]);
+    tam_vec_free(&part->table_anchors);
+}
+
+static int reader_part_add(reader_layout_t *layout, reader_part_t part)
+{
+    if (tam_vec_push(&layout->parts, &part) < 0) {
+        reader_part_free(&part);
         return -1;
-    size_t count = tam_html_document_row_count(html);
+    }
+    return 0;
+}
+
+static void reader_level_style(reader_part_t *part, const struct tam_render_buf *buf,
+                               const char *src, size_t len)
+{
+    if (part->kind != READER_LEVEL || !buf->len) return;
+    part->style |= TAM_STYLE_DIM;
+    size_t cursor = 0;
+    tam_tag_t tag, close;
+    while (next_tag(src, len, &cursor, &tag)) {
+        char cls[16];
+        if (!tam_tag_is(&tag, "span", 0) ||
+            !tam_tag_attr(src, &tag, "class", cls, sizeof(cls)) ||
+            strlen(cls) != 5 || strncmp(cls, "lvl-", 4) ||
+            cls[4] < '0' || cls[4] > '3')
+            continue;
+        size_t at = tag.end;
+        if (!next_tag(src, len, &at, &close) || !tam_tag_is(&close, "span", 1))
+            continue;
+        char *label = plain_fragment(src + tag.end, close.start - tag.end);
+        if (label) {
+            const char *match = *label ? strstr(buf->data, label) : NULL;
+            if (match) {
+                part->level_style = TAM_STYLE_LVL_0 << (cls[4] - '0');
+                part->level_start = (off_t)(match - buf->data);
+                part->level_end = part->level_start + (off_t)strlen(label);
+                if (part->level_start > 0 && match[-1] == ' ')
+                    part->level_start--;
+            }
+            free(label);
+        }
+        break;
+    }
+}
+
+static int reader_add_html(reader_layout_t *layout, reader_part_t part,
+                           const char *src, size_t len, int width, bool manual)
+{
+    struct tam_render_buf buf = {0};
+    tam_render_html_reader(&buf, src, len, width);
+    if (buf.oom || buf.len > (SIZE_MAX - 8) / 16 ||
+        (manual && reader_manual_links(&buf) < 0) ||
+        buf.links.count > (size_t)(INT_MAX - layout->next_link_id))
+        goto fail;
+    if (!buf.len) {
+        reader_part_free(&part);
+        tam_render_buf_free(&buf);
+        return 0;
+    }
+    part.link_base = layout->next_link_id;
+    reader_level_style(&part, &buf, src, len);
+    layout->next_link_id += (int)buf.links.count;
+    part.html = tam_html_document_from_text(&buf, width);
+    if (!part.html) goto fail;
+    tam_render_buf_free(&buf);
+    return reader_part_add(layout, part);
+fail:
+    reader_part_free(&part);
+    tam_render_buf_free(&buf);
+    return -1;
+}
+
+static int reader_add_cell(reader_layout_t *layout, tam_table_row_t *row,
+                           const char *src, size_t len, size_t colspan, bool header,
+                           bool manual)
+{
+    struct tam_render_buf buf = {0};
+    spanlist_t spans = {0};
+    size_t si = 0, li = 0;
+    tam_render_html_reader(&buf, src, len, 72);
+    if (buf.oom || (manual && reader_manual_links(&buf) < 0) ||
+        buf.links.count > (size_t)(INT_MAX - layout->next_link_id))
+        goto fail;
+    while (buf.len && isspace((unsigned char)buf.data[buf.len - 1]))
+        buf.len--;
+    if (project_spans(&spans, buf.data, buf.len, NULL, &buf.styles, &buf.links,
+                      &si, &li, layout->next_link_id, NULL) < 0)
+        goto fail;
+    if (row->ncells == row->cap_cells) {
+        size_t cap = row->cap_cells ? row->cap_cells * 2 : 4;
+        void *next = tam_reallocarray(row->cells, cap, sizeof(*row->cells));
+        if (!next) goto fail;
+        row->cells = next;
+        row->cap_cells = cap;
+    }
+    row->cells[row->ncells++] = (tam_table_cell_t){
+        .runs = spans.v, .nruns = spans.n, .is_header = header, .colspan = colspan,
+    };
+    row->is_header_row |= header;
+    layout->next_link_id += (int)buf.links.count;
+    tam_render_buf_free(&buf);
+    return 0;
+fail:
+    spanlist_free(&spans);
+    tam_render_buf_free(&buf);
+    return -1;
+}
+
+static int reader_add_table(reader_layout_t *layout, reader_part_t part,
+                            const char *src, size_t len, bool manual)
+{
+    tam_table_t *table = calloc(1, sizeof(*table));
+    if (!table) { reader_part_free(&part); return -1; }
+    part.table = table;
+    part.table_anchors = TAM_VEC_INIT(char *);
+    size_t cursor = 0, cell_start = 0, columns = 0, colspan = 1;
+    bool active_cell = false, header = false;
+    tam_tag_t tag;
+    for (;;) {
+        bool next = next_tag(src, len, &cursor, &tag);
+        bool row = next && tam_tag_is(&tag, "tr", 0);
+        bool cell = next && (tam_tag_is(&tag, "td", 0) || tam_tag_is(&tag, "th", 0));
+        bool ends_cell = !next || row || cell || tam_tag_is(&tag, "td", 1) ||
+                         tam_tag_is(&tag, "th", 1) || tam_tag_is(&tag, "tr", 1);
+        if (active_cell && ends_cell) {
+            size_t stop = next ? tag.start : len;
+            if (reader_add_cell(layout, &table->rows[table->nrows - 1],
+                                src + cell_start, stop - cell_start,
+                                colspan, header, manual) < 0)
+                goto fail;
+            active_cell = false;
+            columns += colspan;
+            if (columns > table->ncols) table->ncols = columns;
+        }
+        if (!next) break;
+        if (!tag.closing) {
+            const char *attrs = src + tag.attrs;
+            const char *end = src + tag.end - 1;
+            char *id = extract_attr(attrs, end, "id");
+            if (id && tam_vec_push(&part.table_anchors, &id) < 0) { free(id); goto fail; }
+            if (tam_tag_is(&tag, "a", 0)) {
+                char *name = extract_attr(attrs, end, "name");
+                if (name && tam_vec_push(&part.table_anchors, &name) < 0) { free(name); goto fail; }
+            }
+        }
+        if (row || (cell && !table->nrows)) {
+            if (table->nrows == table->cap_rows) {
+                size_t cap = table->cap_rows ? table->cap_rows * 2 : 4;
+                void *grown = tam_reallocarray(table->rows, cap, sizeof(*table->rows));
+                if (!grown) goto fail;
+                table->rows = grown;
+                table->cap_rows = cap;
+            }
+            table->rows[table->nrows++] = (tam_table_row_t){0};
+            columns = 0;
+        }
+        if (cell) {
+            char value[8];
+            colspan = tam_tag_attr(src, &tag, "colspan", value, sizeof(value))
+                ? num_ufield(value, 1) : 1;
+            if (!colspan || colspan > 64) colspan = 1;
+            cell_start = tag.end;
+            header = tam_tag_is(&tag, "th", 0);
+            active_cell = true;
+        }
+    }
+    if (!table->ncols) { reader_part_free(&part); return 0; }
+    return reader_part_add(layout, part);
+fail:
+    reader_part_free(&part);
+    return -1;
+}
+
+static tam_tag_t reader_close_tag(const char *src, size_t len, tam_tag_t open)
+{
+    size_t cursor = open.end;
+    tam_tag_t tag;
+    size_t depth = 1;
+    while (next_tag(src, len, &cursor, &tag)) {
+        if (tam_tag_is(&open, "head", 0) && tam_tag_is(&tag, "body", 0))
+            return (tam_tag_t){ .start = tag.start, .end = tag.start };
+        if (tam_tag_is(&tag, open.name, 0)) depth++;
+        if (tam_tag_is(&tag, open.name, 1) && --depth == 0) return tag;
+    }
+    return (tam_tag_t){ .start = len, .end = len };
+}
+
+static void reader_head_tag(tam_document_t *doc, const char *src,
+                            size_t len, const tam_tag_t *tag)
+{
+    if (tam_tag_is(tag, "title", 0)) {
+        tam_tag_t close = reader_close_tag(src, len, *tag);
+        char *title = tam_html_decode_entities(src + tag->end, close.start - tag->end);
+        if (!title) return;
+        char *begin = title;
+        while (isspace((unsigned char)*begin)) begin++;
+        size_t size = strlen(begin);
+        while (size && isspace((unsigned char)begin[size - 1])) size--;
+        if (!size) { free(title); return; }
+        memmove(title, begin, size);
+        title[size] = '\0';
+        free(doc->title);
+        doc->title = title;
+        return;
+    }
+    if (!tam_tag_is(tag, "meta", 0) && !tam_tag_is(tag, "link", 0)) return;
+    bool meta = tam_tag_is(tag, "meta", 0);
+    const char *attrs = src + tag->attrs;
+    const char *end = src + tag->end - 1;
+    char *name = extract_attr(attrs, end, meta ? "name" : "rel");
+    if (!name) return;
+    char **target = !strcasecmp(name, "next") ? &doc->nav_next :
+                    !strcasecmp(name, "prev") ? &doc->nav_prev :
+                    !strcasecmp(name, "up") ? &doc->nav_up :
+                    !strcasecmp(name, "top") ? &doc->nav_top : NULL;
+    if (target) {
+        char *value = extract_attr(attrs, end, meta ? "content" : "href");
+        if (value) { free(*target); *target = value; }
+    }
+    free(name);
+}
+
+static const char *reader_label(const char *src, const tam_tag_t *tag)
+{
+    char value[128];
+    if (tam_tag_is(tag, "aside", 0) &&
+        tam_tag_attr(src, tag, "class", value, sizeof(value))) {
+        static const struct { const char *key, *label; } labels[] = {
+            { "note", "Note:" }, { "tip", "Tip:" }, { "caution", "Caution:" },
+            { "tamlinux", "On Tamlinux:" }, { "why", "Why:" },
+            { "peek", "Peek under the hood:" },
+        };
+        char *save = NULL;
+        for (char *word = strtok_r(value, " \t\r\n", &save); word;
+             word = strtok_r(NULL, " \t\r\n", &save)) {
+            for (size_t i = 0; i < TAM_ARRAY_LEN(labels); i++)
+                if (!strcmp(word, labels[i].key)) return labels[i].label;
+        }
+    }
+    if (tam_tag_is(tag, "pre", 0) &&
+        tam_tag_attr(src, tag, "data-risk", value, sizeof(value))) {
+        static const struct { const char *key, *label; } labels[] = {
+            { "read-only", "[read-only]" }, { "scratch", "[scratch directory]" },
+            { "user", "[changes your files]" }, { "system", "[changes the system]" },
+            { "boot", "[affects boot]" },
+        };
+        for (size_t i = 0; i < TAM_ARRAY_LEN(labels); i++)
+            if (!strcmp(value, labels[i].key)) return labels[i].label;
+    }
+    return NULL;
+}
+
+static int reader_scan(tam_document_t *doc, reader_layout_t *layout,
+                       const char *src, size_t len, int width, bool manual)
+{
+    size_t breadcrumb_start = 0, breadcrumb_end = 0;
+    doc->location = extract_location(src, len, &breadcrumb_start, &breadcrumb_end);
+    size_t start = 0, cursor = 0;
+    unsigned box = 0, box_serial = 0, box_depth = 0;
+    bool box_header = false, tight = false;
+    tam_tag_t tag;
+    while (next_tag(src, len, &cursor, &tag)) {
+        reader_part_t part = { .box = box };
+        tam_tag_t close = tag;
+        bool head = tam_tag_is(&tag, "head", 0);
+        bool breadcrumb = breadcrumb_end && tag.start == breadcrumb_start;
+        bool box_tag = tam_tag_is(&tag, "tam-box", tag.closing);
+        bool paragraph = tam_tag_is(&tag, "p", 0);
+        bool pre = tam_tag_is(&tag, "pre", 0);
+        bool skip_body = tam_tag_is(&tag, "script", 0) || tam_tag_is(&tag, "style", 0);
+        if (skip_body) {
+            cursor = reader_close_tag(src, len, tag).end;
+            continue;
+        }
+        if (head || tam_tag_is(&tag, "title", 0)) {
+            close = reader_close_tag(src, len, tag);
+        } else if (breadcrumb) {
+            close.end = breadcrumb_end;
+        } else if (tam_tag_is(&tag, "table", 0)) {
+            part.kind = READER_TABLE;
+            close = reader_close_tag(src, len, tag);
+        } else if (tam_tag_is(&tag, "tam-sandbox", 0)) {
+            part.kind = READER_SANDBOX;
+        } else if (tam_tag_is(&tag, "hr", 0)) {
+            part.kind = READER_RULE;
+        } else if (paragraph) {
+            char attr[40];
+            if (tam_tag_attr(src, &tag, "class", attr, sizeof(attr)) && !strcmp(attr, "level-line"))
+                part.kind = READER_LEVEL;
+            if (tam_tag_attr(src, &tag, "align", attr, sizeof(attr)))
+                part.align = !strcasecmp(attr, "right") ? ALIGN_RIGHT :
+                             !strcasecmp(attr, "center") ? ALIGN_CENTER : ALIGN_LEFT;
+            if (part.kind == READER_LEVEL || part.align || box_header)
+                close = reader_close_tag(src, len, tag);
+        }
+
+        const char *label = reader_label(src, &tag);
+        bool special = head || breadcrumb || tam_tag_is(&tag, "title", 0) || box_tag ||
+                       part.kind != READER_HTML || part.align || (paragraph && box_header);
+        if ((special || label) &&
+            reader_add_html(layout, (reader_part_t){ .box = box },
+                            src + start, tag.start - start, width, manual) < 0)
+            return -1;
+        if (label && reader_add_html(layout, (reader_part_t){ .box = box, .style = TAM_STYLE_BOLD },
+                                    label, strlen(label), width, false) < 0)
+            return -1;
+        if (!special) {
+            reader_head_tag(doc, src, len, &tag);
+            if (label) start = tag.start;
+            if (pre) cursor = reader_close_tag(src, len, tag).end;
+            continue;
+        }
+
+        if (head) {
+            size_t at = tag.end;
+            tam_tag_t child;
+            while (next_tag(src, close.start, &at, &child)) {
+                reader_head_tag(doc, src, close.start, &child);
+                if (tam_tag_is(&child, "script", 0) || tam_tag_is(&child, "style", 0) ||
+                    tam_tag_is(&child, "title", 0))
+                    at = reader_close_tag(src, close.start, child).end;
+            }
+        } else if (tam_tag_is(&tag, "title", 0)) {
+            reader_head_tag(doc, src, len, &tag);
+        } else if (box_tag) {
+            if (!tag.closing && box_depth++ == 0) {
+                char attr[32];
+                box = ++box_serial;
+                box_header = true;
+                tight = tam_tag_attr(src, &tag, "class", attr, sizeof(attr)) && !strcmp(attr, "tight");
+            } else if (tag.closing && box_depth && --box_depth == 0) {
+                box = 0;
+                box_header = false;
+            }
+        } else if (part.kind == READER_SANDBOX) {
+            size_t before = doc->nsandboxes;
+            close.end = parse_tam_sandbox(doc, src, len, &tag);
+            if (doc->nsandboxes != before) {
+                part.sandbox = (int)doc->nsandboxes;
+                part.id = extract_attr(src + tag.attrs, src + tag.end - 1, "id");
+                if (reader_part_add(layout, part) < 0) return -1;
+            }
+        } else if (part.kind == READER_TABLE) {
+            part.id = extract_attr(src + tag.attrs, src + tag.end - 1, "id");
+            if (reader_add_table(layout, part, src + tag.end, close.start - tag.end, manual) < 0)
+                return -1;
+        } else if (part.kind == READER_RULE) {
+            part.id = extract_attr(src + tag.attrs, src + tag.end - 1, "id");
+            if (reader_part_add(layout, part) < 0) return -1;
+        } else if (!breadcrumb) {
+            if (box_header) {
+                part.box_header = true;
+                part.tight = tight;
+                box_header = false;
+            }
+            if (part.kind == READER_LEVEL)
+                part.align = ALIGN_RIGHT;
+            if (reader_add_html(layout, part, src + tag.start, close.end - tag.start,
+                                width, manual) < 0)
+                return -1;
+        }
+        start = cursor = close.end;
+    }
+    return reader_add_html(layout, (reader_part_t){ .box = box },
+                           src + start, len - start, width, manual);
+}
+
+static size_t reader_position(struct tam_position position)
+{
+    return (size_t)position.byte * 16 + 8 - position.tab_left;
+}
+
+static int project_html_part(const reader_part_t *part, int width, linelist_t *out)
+{
+    if (tam_html_document_reflow(part->html, width) < 0) return -1;
+    size_t count = tam_html_document_row_count(part->html);
     size_t capacity = tam_render_row_capacity(width);
     char *text = malloc(capacity);
     off_t *bytes = tam_reallocarray(NULL, capacity, sizeof(*bytes));
-    tam_line_t *lines = calloc(count ? count : 1, sizeof(*lines));
-    if (!text || !bytes || !lines)
-        goto fail;
+    if (!text || !bytes) { free(text); free(bytes); return -1; }
 
-    const struct tam_render_styles *styles = tam_html_document_styles(html);
-    const struct tam_render_links *links = tam_html_document_links(html);
-    const layout_backing_t *legacy = doc->layout;
-    bool has_lead = legacy->blocks.n && legacy->blocks.v[0].kind == B_META;
-    size_t style_index = 0, link_index = 0, lead = count;
+    const struct tam_render_styles *styles = tam_html_document_styles(part->html);
+    const struct tam_render_links *links = tam_html_document_links(part->html);
+    size_t si = 0, li = 0;
     for (size_t row = 0; row < count; row++) {
         struct tam_position position;
-        if (!tam_html_document_row_position(html, row, &position) ||
-            tam_html_document_row_bytes(html, row, text, bytes) != TAM_RENDER_ROW)
+        if (!tam_html_document_row_position(part->html, row, &position) ||
+            tam_html_document_row_bytes(part->html, row, text, bytes) != TAM_RENDER_ROW)
             goto fail;
-        lines[row].logical_block = position.tab_left;
-        lines[row].logical_offset = (size_t)position.byte;
+        out->logical_offset = reader_position(position);
         spanlist_t spans = {0};
-        for (size_t i = 0; text[i];) {
-            off_t byte = bytes[i];
-            while (style_index < styles->count && styles->spans[style_index].end <= byte)
-                style_index++;
-            while (link_index < links->span_count && links->spans[link_index].end <= byte)
-                link_index++;
-            const struct tam_render_span *style_span =
-                style_index < styles->count ? &styles->spans[style_index] : NULL;
-            const struct tam_render_link_span *link_span =
-                link_index < links->span_count ? &links->spans[link_index] : NULL;
-            unsigned style = 0;
-            const char *href = NULL;
-            int id = 0;
-            off_t end = INT64_MAX;
-            if (style_span) {
-                if (style_span->start <= byte) {
-                    style = html_span_style(style_span->style);
-                    end = style_span->end;
-                } else {
-                    end = style_span->start;
-                }
-            }
-            if (link_span) {
-                off_t edge = link_span->start;
-                if (edge <= byte) {
-                    style |= TAM_STYLE_LINK;
-                    id = (int)link_span->link_index + 1;
-                    href = links->items[link_span->link_index].url;
-                    edge = link_span->end;
-                }
-                if (edge < end) end = edge;
-            }
-            if (has_lead && lead == count && style_span &&
-                style_span->start <= byte && style_span->style == TAM_RENDER_STYLE_H1)
-                lead = row;
-            size_t j = i + 1;
-            while (text[j] && bytes[j] < end) j++;
-            if (spanlist_append(&spans, text + i, j - i, style, href, id) < 0) {
-                spanlist_free(&spans);
-                goto fail;
-            }
-            i = j;
+        if (project_spans(&spans, text, strlen(text), bytes, styles, links,
+                          &si, &li, part->link_base, part) < 0) {
+            spanlist_free(&spans);
+            goto fail;
         }
-        lines[row].spans = spans.v;
-        lines[row].nspans = spans.n;
+        linelist_push(out, &spans);
+        if (out->failed) goto fail;
+        tam_line_t *line = &out->v[out->n - 1];
+        if (part->align == ALIGN_CENTER) align_center(line, width);
+        if (part->align == ALIGN_RIGHT && (part->kind != READER_LEVEL || count == 1))
+            align_right(line, width);
     }
-
-    document_lines_free(doc->lines, doc->nlines);
-    doc->lines = lines;
-    doc->nlines = count ? count : 1;
-    doc->nlead = lead < count ? lead : 0;
     free(bytes);
     free(text);
     return 0;
-
 fail:
-    if (lines) document_lines_free(lines, count);
     free(bytes);
     free(text);
     return -1;
 }
-#endif
 
-tam_document_t *tam_doc_render_pager_html(const char *src, size_t len, int width)
+static int project_reader_part(const tam_document_t *doc, const reader_part_t *part,
+                               size_t index, int width, linelist_t *out)
 {
-    size_t start = 0, end = 0;
-    tam_document_t *doc = render_html(src, len, width, 0, &start, &end);
-#ifdef TAM_HAVE_RETAINED_HTML
-    const char *opt = getenv("TAM_HTML_RENDERER");
-    if (!doc || doc->nsandboxes || !opt || strcmp(opt, "retained") ||
-        !isatty(STDOUT_FILENO) || len > TAM_RENDER_MAX_INPUT)
-        return doc;
+    out->logical_block = index;
+    out->logical_offset = 0;
+    switch (part->kind) {
+    case READER_SANDBOX:
+        layout_sandbox_toggle(&doc->sandboxes[part->sandbox - 1], part->sandbox,
+                              index, width, out);
+        return 0;
+    case READER_TABLE:
+        layout_table(out, part->table, width);
+        return 0;
+    case READER_RULE: {
+        char rule[73];
+        size_t len = width > 72 ? 72 : (size_t)width;
+        memset(rule, '-', len);
+        spanlist_t spans = {0};
+        if (spanlist_append(&spans, rule, len, 0, NULL, 0) < 0) return -1;
+        linelist_push(out, &spans);
+        return 0;
+    }
+    case READER_HTML:
+    case READER_LEVEL:
+        return project_html_part(part, width, out);
+    }
+    return -1;
+}
 
-    char *body = NULL;
-    if (end > start) {
-        /* The pager displays this breadcrumb in its fixed header. */
-        body = malloc(len - (end - start) + 1);
-        if (!body) return doc;
-        memcpy(body, src, start);
-        memcpy(body + start, src + end, len - end);
-        src = body;
-        len -= end - start;
+static void reader_take_line(linelist_t *out, tam_line_t *line)
+{
+    if (!linelist_grow(out)) return;
+    out->v[out->n++] = *line;
+    *line = (tam_line_t){0};
+}
+
+static int project_reader_box(const tam_document_t *doc, const reader_part_t *parts,
+                              size_t first, size_t last, int width, linelist_t *out)
+{
+    if (project_reader_part(doc, &parts[first], first, width, out) < 0 || out->failed)
+        return -1;
+    if (!out->n) return 0;
+    size_t header = out->n - 1, header_width = line_display_width(&out->v[header]);
+    size_t inner = header_width > 2 ? header_width - 2 : 0;
+    linelist_t body = {0};
+    int body_width = width > 5 ? width - 5 : 1;
+    for (size_t i = first + 1; i < last; i++) {
+        body.logical_block = i;
+        body.logical_offset = 0;
+        if (i > first + 1 && parts[i - 1].kind != READER_LEVEL)
+            linelist_blank(&body);
+        reader_part_t part = parts[i];
+        if (part.kind == READER_LEVEL) part.align = ALIGN_LEFT;
+        if (project_reader_part(doc, &part, i, body_width, &body) < 0 || body.failed)
+            goto fail;
     }
-    struct tam_html_document *html = tam_html_document_open(src, len, width, false);
-    free(body);
-    if (html) {
-        if (project_html_rows(doc, html, width) == 0)
-            doc->retained_html = html;
-        else
-            tam_html_document_free(html);
+    for (size_t i = 0; i < body.n; i++) {
+        size_t cells = line_display_width(&body.v[i]);
+        if (cells > inner) inner = cells;
     }
-#endif
+    size_t dash = inner + 5 > header_width + 2 ? inner + 5 - header_width - 2 : 1;
+    char *tail = malloc(dash + 2);
+    if (!tail) goto fail;
+    tail[0] = ' ';
+    memset(tail + 1, '-', dash);
+    tail[dash + 1] = '+';
+    tam_line_t *top = &out->v[header];
+    spanlist_t spans = { .v = top->spans, .n = top->nspans, .cap = top->nspans };
+    int ok = spanlist_append(&spans, tail, dash + 2, 0, NULL, 0);
+    free(tail);
+    top->spans = spans.v;
+    top->nspans = spans.n;
+    if (ok < 0) goto fail;
+
+    for (size_t i = 0; i < body.n; i++) {
+        tam_line_t *line = &body.v[i];
+        size_t block = line->logical_block;
+        if (parts[block].kind == READER_LEVEL && line->nspans &&
+            (i == 0 || !body.v[i - 1].nspans || body.v[i - 1].logical_block != block) &&
+            (i + 1 == body.n || !body.v[i + 1].nspans || body.v[i + 1].logical_block != block))
+            align_right(line, (int)inner);
+    }
+    layout_box_push_border(out, first, " |", ' ', inner + 2, "|");
+    for (size_t i = 0; i < body.n; i++) {
+        tam_line_t *line = &body.v[i];
+        size_t cells = line_display_width(line);
+        if (!pad_line_left(line, 3)) goto fail;
+        memcpy(line->spans[0].text, " | ", 3);
+        size_t pad = inner - cells + 1;
+        char *right = malloc(pad + 1);
+        if (!right) goto fail;
+        memset(right, ' ', pad);
+        right[pad] = '|';
+        spans = (spanlist_t){ .v = line->spans, .n = line->nspans, .cap = line->nspans };
+        ok = spanlist_append(&spans, right, pad + 1, 0, NULL, 0);
+        free(right);
+        line->spans = spans.v;
+        line->nspans = spans.n;
+        if (ok < 0) goto fail;
+        reader_take_line(out, line);
+        if (out->failed) goto fail;
+    }
+    free(body.v);
+    layout_box_push_border(out, last - 1, " |", ' ', inner + 2, "|");
+    layout_box_push_border(out, last - 1, " +", '-', inner + 2, "+");
+    return 0;
+
+fail:
+    document_lines_free(body.v, body.n);
+    return -1;
+}
+
+int tam_document_reflow(tam_document_t *doc, int width)
+{
+    if (!doc || !doc->layout || width < 1) return -1;
+    reader_layout_t *layout = doc->layout;
+    const reader_part_t *parts = layout->parts.data;
+    linelist_t out = {0};
+    size_t lead = 0;
+    for (size_t i = 0; i < layout->parts.len;) {
+        size_t next = i + 1;
+        out.logical_block = i;
+        out.logical_offset = 0;
+        if (i && parts[i - 1].kind != READER_LEVEL && !parts[i].tight)
+            linelist_blank(&out);
+        int ok;
+        if (parts[i].box_header && parts[i].box) {
+            while (next < layout->parts.len && parts[next].box == parts[i].box)
+                next++;
+            ok = project_reader_box(doc, parts, i, next, width, &out);
+        } else {
+            ok = project_reader_part(doc, &parts[i], i, width, &out);
+        }
+        if (ok < 0 || out.failed) {
+            document_lines_free(out.v, out.n);
+            return -1;
+        }
+        if (parts[i].kind == READER_LEVEL && lead == i)
+            lead = next;
+        i = next;
+    }
+    size_t nlead = 0;
+    while (nlead < out.n && out.v[nlead].logical_block < lead) nlead++;
+    if (!out.n) linelist_push_blank(&out);
+    if (out.failed) {
+        document_lines_free(out.v, out.n);
+        return -1;
+    }
+    document_lines_free(doc->lines, doc->nlines);
+    doc->lines = out.v;
+    doc->nlines = out.n;
+    doc->nlead = nlead;
+    return 0;
+}
+
+static tam_document_t *render_document(const char *src, size_t len, int width, bool manual)
+{
+    if (!src || width < 1) return NULL;
+    tam_document_t *doc = calloc(1, sizeof(*doc));
+    reader_layout_t *layout = calloc(1, sizeof(*layout));
+    if (!doc || !layout) { free(doc); free(layout); return NULL; }
+    layout->parts = TAM_VEC_INIT(reader_part_t);
+    doc->layout = layout;
+    doc->title = strdup("tam");
+    if (!doc->title || reader_scan(doc, layout, src, len, width, manual) < 0 ||
+        tam_document_reflow(doc, width) < 0) {
+        tam_document_free(doc);
+        return NULL;
+    }
     return doc;
 }
 
-void tam_document_legacy_layout(tam_document_t *doc, int width)
+tam_document_t *tam_doc_render_html(const char *src, size_t len, int width)
 {
-#ifdef TAM_HAVE_RETAINED_HTML
-    if (doc && doc->retained_html) {
-        struct tam_html_document *html = doc->retained_html;
-        doc->retained_html = NULL;
-        if (tam_document_reflow(doc, width) == 0)
-            tam_html_document_free(html);
-        else
-            doc->retained_html = html;
-    }
-#else
-    (void)doc;
-    (void)width;
-#endif
+    return render_document(src, len, width, false);
 }
 
-int tam_document_html_line(const tam_document_t *doc, size_t tab_left, size_t byte)
+tam_document_t *tam_doc_render_man_html(const char *src, size_t len, int width)
 {
-    /* Search the rows that were successfully projected into pager spans. */
-    size_t lo = 0, hi = doc->nlines;
-    while (lo < hi) {
-        size_t mid = lo + (hi - lo) / 2;
-        const tam_line_t *line = &doc->lines[mid];
-        if (line->logical_offset < byte ||
-            (line->logical_offset == byte && line->logical_block >= tab_left))
-            lo = mid + 1;
-        else
-            hi = mid;
-    }
-    return lo ? (int)(lo - 1) : -1;
+    return render_document(src, len, width, true);
 }
 
-int tam_document_reflow(tam_document_t *doc, int content_width)
+int tam_document_html_line(const tam_document_t *doc, size_t block, size_t position)
 {
-    if (doc == NULL || doc->layout == NULL || content_width < 1) return -1;
-#ifdef TAM_HAVE_RETAINED_HTML
-    if (doc->retained_html)
-        return project_html_rows(doc, doc->retained_html, content_width);
-#endif
-    layout_backing_t *backing = doc->layout;
-    linelist_t out;
-    memset(&out, 0, sizeof(out));
-    layout_document(&backing->blocks, backing->sandboxes, backing->nsandboxes,
-                    content_width, &out);
-    if (out.n == 0) linelist_push_blank(&out);
-    if (out.v == NULL || out.n == 0) {
-        free(out.v);
-        return -1;
+    /* A sandbox can temporarily replace a range of rows from a single part.
+     * Select the closest visible row in the part; an exact position wins. */
+    int best = -1;
+    size_t best_position = 0;
+    for (size_t row = 0; row < doc->nlines; row++) {
+        const tam_line_t *line = &doc->lines[row];
+        if (line->logical_block < block) continue;
+        if (line->logical_block > block) break;
+        if (best < 0 || (line->logical_offset <= position &&
+            (line->logical_offset > best_position ||
+             (line->logical_offset == best_position &&
+              doc->lines[best].nspans == 0 && line->nspans > 0)))) {
+            best = (int)row;
+            best_position = line->logical_offset;
+        }
     }
-    tam_line_t *old_lines = doc->lines;
-    size_t old_nlines = doc->nlines;
-    doc->lines = out.v;
-    doc->nlines = out.n;
-    doc->nlead = lead_lines(&backing->blocks, &out);
-    document_lines_free(old_lines, old_nlines);
-    return 0;
+    return best;
+}
+
+int tam_document_anchor_line(const tam_document_t *doc, const char *id)
+{
+    if (!doc || !doc->layout || !id || !*id) return -1;
+    const reader_layout_t *layout = doc->layout;
+    const reader_part_t *parts = layout->parts.data;
+    for (int folded = 0; folded < 2; folded++) {
+        int (*compare)(const char *, const char *) = folded ? strcasecmp : strcmp;
+        for (size_t i = 0; i < layout->parts.len; i++) {
+            const reader_part_t *part = &parts[i];
+            if (part->id && !compare(part->id, id))
+                return tam_document_html_line(doc, i, 0);
+            if (part->kind == READER_TABLE) {
+                char *const *anchors = part->table_anchors.data;
+                for (size_t j = 0; j < part->table_anchors.len; j++)
+                    if (!compare(anchors[j], id))
+                        return tam_document_html_line(doc, i, 0);
+            }
+            if (!part->html) continue;
+            const struct tam_render_links *links = tam_html_document_links(part->html);
+            for (size_t j = 0; j < links->anchor_count; j++) {
+                const struct tam_render_anchor *anchor = &links->anchors[j];
+                if (!compare(anchor->id, id))
+                    return tam_document_html_line(doc, i,
+                        reader_position((struct tam_position){.byte = anchor->byte}));
+            }
+        }
+    }
+    return -1;
+}
+
+void tam_document_free(tam_document_t *doc)
+{
+    if (!doc) return;
+    document_lines_free(doc->lines, doc->nlines);
+    spanlist_free(&(spanlist_t){ .v = doc->location.spans, .n = doc->location.nspans });
+    for (size_t i = 0; i < doc->nsandboxes; i++)
+        tam_sandbox_spec_free(&doc->sandboxes[i]);
+    free(doc->sandboxes);
+    free(doc->folds);
+    free(doc->title);
+    free(doc->revision);
+    free(doc->nav_next);
+    free(doc->nav_prev);
+    free(doc->nav_up);
+    free(doc->nav_top);
+    reader_layout_t *layout = doc->layout;
+    if (layout) {
+        reader_part_t *parts = layout->parts.data;
+        for (size_t i = 0; i < layout->parts.len; i++) reader_part_free(&parts[i]);
+        tam_vec_free(&layout->parts);
+        free(layout);
+    }
+    free(doc);
 }
 
 int tam_document_sync_sandbox(tam_document_t *doc, int content_width,
@@ -3506,8 +2545,8 @@ int tam_document_sync_sandbox(tam_document_t *doc, int content_width,
     } else {
         layout_sandbox_toggle(spec, sandbox_id, logical_block, content_width, &nl);
     }
-    if (nl.n == 0) {
-        free(nl.v);
+    if (nl.n == 0 || nl.failed) {
+        document_lines_free(nl.v, nl.n);
         return -1;
     }
 
@@ -3536,73 +2575,6 @@ int tam_document_sync_sandbox(tam_document_t *doc, int content_width,
     doc->lines = merged;
     doc->nlines = new_nlines;
     return 0;
-}
-
-void tam_document_free(tam_document_t *doc)
-{
-    if (doc == NULL) {
-        return;
-    }
-    document_lines_free(doc->lines, doc->nlines);
-#ifdef TAM_HAVE_RETAINED_HTML
-    tam_html_document_free(doc->retained_html);
-#endif
-    for (size_t i = 0; i < doc->location.nspans; i++) {
-        free(doc->location.spans[i].text);
-        free(doc->location.spans[i].href);
-    }
-    free(doc->location.spans);
-    free(doc->folds);
-    free(doc->title);
-    free(doc->revision);
-    free(doc->nav_next);
-    free(doc->nav_prev);
-    free(doc->nav_up);
-    free(doc->nav_top);
-    if (doc->layout != NULL) {
-        layout_backing_t *backing = doc->layout;
-        blocklist_free(&backing->blocks);
-        anchorlist_free(&backing->anchors);
-        for (size_t i = 0; i < backing->nsandboxes; i++)
-            tam_sandbox_spec_free(&backing->sandboxes[i]);
-        free(backing->sandboxes);
-        free(backing);
-    }
-    free(doc);
-}
-
-int tam_document_anchor_line(const tam_document_t *doc, const char *id)
-{
-    if (doc == NULL || doc->layout == NULL || id == NULL || id[0] == '\0')
-        return -1;
-#ifdef TAM_HAVE_RETAINED_HTML
-    if (doc->retained_html) {
-        const struct tam_render_links *links = tam_html_document_links(doc->retained_html);
-        const struct tam_render_anchor *folded = NULL;
-        for (size_t i = 0; i < links->anchor_count; i++) {
-            const struct tam_render_anchor *anchor = &links->anchors[i];
-            if (!strcmp(anchor->id, id))
-                return tam_document_html_line(doc, 0, (size_t)anchor->byte);
-            if (!folded && !strcasecmp(anchor->id, id)) folded = anchor;
-        }
-        return folded ? tam_document_html_line(doc, 0, (size_t)folded->byte) : -1;
-    }
-#endif
-    const anchorlist_t *al = &((const layout_backing_t *)doc->layout)->anchors;
-    const anchor_t *hit = NULL;
-    for (size_t i = 0; i < al->n && hit == NULL; i++) {
-        if (strcmp(al->v[i].id, id) == 0) hit = &al->v[i];
-    }
-    for (size_t i = 0; i < al->n && hit == NULL; i++) {
-        if (strcasecmp(al->v[i].id, id) == 0) hit = &al->v[i];
-    }
-    if (hit == NULL) return -1;
-    /* A block's leading blank separator shares its logical_block. */
-    for (size_t i = 0; i < doc->nlines; i++) {
-        if (doc->lines[i].logical_block == hit->block && doc->lines[i].nspans > 0)
-            return (int)i;
-    }
-    return -1;
 }
 
 char *tam_document_text(const tam_document_t *doc)

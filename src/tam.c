@@ -1,11 +1,9 @@
 #include <tam.h>
-/* Built and tested against libtam 0.20.7 (libtam work/W36). */
-#if TAM_VERSION_MAJOR == 0 && (TAM_VERSION_MINOR < 20 || \
-    (TAM_VERSION_MINOR == 20 && TAM_VERSION_PATCH < 7))
-#error "tam needs libtam 0.20.7 or later"
+#if TAM_VERSION_MAJOR == 0 && (TAM_VERSION_MINOR < 24 || \
+    (TAM_VERSION_MINOR == 24 && TAM_VERSION_PATCH < 1))
+#error "tam needs libtam 0.24.1 or later"
 #endif
 #include <tam_uni.h>
-
 #include "ask.h"
 #include "depth.h"
 #include "fold.h"
@@ -446,7 +444,7 @@ static int view_document(const char *root, const char *href, const char *src,
 
     char *numbered = info == NULL ? tam_fold_number(src, len) : NULL;
     tam_document_t *doc = (info == NULL && numbered == NULL) ? NULL :
-        tam_fold_render_page(numbered ? numbered : src, numbered ? strlen(numbered) : len,
+        tam_fold_render(numbered ? numbered : src, numbered ? strlen(numbered) : len,
                         width, NULL, !interactive);
     free(numbered);
     if (doc == NULL) {

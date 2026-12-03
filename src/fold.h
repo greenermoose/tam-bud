@@ -9,8 +9,6 @@ char *tam_fold_number(const char *src, size_t len);
  * Pipe output moves answers to the nearest enclosing section's end. */
 tam_document_t *tam_fold_render(const char *src, size_t len, int width,
                                 const char *open, int pipe);
-tam_document_t *tam_fold_render_page(const char *src, size_t len, int width,
-                                     const char *open, int pipe);
 /* Remove the pager's private fold query from an address. Caller frees both. */
 char *tam_fold_split_href(const char *href, char **open);
 

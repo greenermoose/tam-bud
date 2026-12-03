@@ -21,8 +21,9 @@ cultivar versions that tam-bud grows onto a rootstock.
   make install-full TAM_ALOT_SRC=../tam-alot PREFIX=... DESTDIR=...
                             stage the command and full Guide
 
-Use LIBTAM_PREFIX to select the development library. The bootstrap uses
-libtam pinned in components.lock and needs no package manager.
+The command links libtam and libtam-render 0.24.1 or later. Use
+LIBTAM_PREFIX to select a library build. The bootstrap uses the libtam
+revision pinned in components.lock and needs no package manager.
 
 Follows the tam-idol 1.5.1 standard.
 

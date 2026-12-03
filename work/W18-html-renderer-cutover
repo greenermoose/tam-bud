@@ -1,0 +1,37 @@
+W18 HTML RENDERER CUTOVER
+
+Date: 2026-12-03
+AI harness: codex 0.173.0
+AI model: gpt-6.2-sol
+Continues: W17
+
+GUIDANCE
+
+  Fred: "Do the legacy code deletion."
+
+  Fred: "Yes, migrate those remaining callers and then delete the renderer."
+
+DONE
+
+  All reader and pipe paths use libtam-render 0.24.1. Removed the
+  private HTML parser, entity table and renderer-selection switches.
+  Fold boxes, sandbox rows, compact tables and the link footer use the
+  shared rendered text and metadata. Manual URL discovery runs before
+  reflow. Manual lookup notices now follow the table in the HTML.
+  The command suite passed with all nine plain-text goldens unchanged.
+  PTYs checked same-href focus and history at 100 and 56 columns,
+  both explicit anchor forms, and word wrapping at 20 columns.
+  It also checked hanging indentation for lists and code at 20 columns.
+  Compact table frames matched at 20 and 56 columns. The bootstrap
+  built from the pinned library and reproduced the links golden.
+
+FAILED
+
+  The first integration runs found regressions in Guide level styling,
+  folding around blank rows and manual lookup notices. Fixed all three.
+  A narrow comparison caught missing continuation indents. Fixed those.
+
+HANDOFF
+
+  Source builds use libtam d41ed94. The renderer no longer
+  needs an environment or build option.

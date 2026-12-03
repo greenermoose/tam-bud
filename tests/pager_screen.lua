@@ -255,7 +255,6 @@ function M.start(binary, fixture_dir, term, rows, cols, extra_env, page)
     env.TAM_KNOWLEDGE_DIR = fixture_dir
     env.TERM = term
     env.NO_COLOR = nil
-    env.TAM_HTML_RENDERER = nil
     if extra_env then
         for k, v in pairs(extra_env) do env[k] = v end
     end
@@ -360,9 +359,9 @@ local function check_vanished_forward(binary)
     if not ok then error(err, 0) end
 end
 
-local function check_b4_same_href_resize(binary, fixtures, env)
+local function check_b4_same_href_resize(binary, fixtures)
     local pty, screen = M.collect_screen(binary, fixtures .. "/guide",
-        "xterm-256color", 24, 100, env, "page:b4-same-href.html")
+        "xterm-256color", 24, 100, nil, "page:b4-same-href.html")
     local function key(bytes)
         pty:write(bytes); screen:feed(M.read_available(pty, 0.3))
     end
@@ -402,9 +401,9 @@ local function check_b4_same_href_resize(binary, fixtures, env)
     assert(M.stop(pty) == 0)
 end
 
-local function check_retained_anchors(binary, fixtures, env)
+local function check_retained_anchors(binary, fixtures)
     local pty, screen = M.collect_screen(binary, fixtures, "xterm-256color",
-        9, 40, env, "pager-anchors")
+        9, 40, nil, "pager-anchors")
     local function key(bytes)
         pty:write(bytes); screen:feed(M.read_available(pty, 0.3))
     end
@@ -434,6 +433,25 @@ local function check_retained_anchors(binary, fixtures, env)
     resize(20)
     key("\r")
     expect_heading("Second part")
+    assert(M.stop(pty) == 0)
+end
+
+local function check_prose_wrap(binary, fixtures)
+    local pty, screen = M.collect_screen(binary, fixtures, "xterm-256color",
+        20, 40, nil, "pager-wrap")
+    local function row_of(text)
+        for row = 1, screen.rows - 4 do
+            if screen:line(row):find(text, 1, true) then return row end
+        end
+        error("missing " .. text)
+    end
+    row_of("12345678901234 remarkable")
+    pty:resize(20, 20)
+    screen:resize(20, 20)
+    screen:feed(M.read_available(pty, 0.3))
+    assert(row_of("remarkable") == row_of("12345678901234") + 1)
+    assert(row_of("  four five six") == row_of("- one two three") + 1)
+    assert(row_of("  rstuvwxyz") == row_of("  abcdefghijklmnopq") + 1)
     assert(M.stop(pty) == 0)
 end
 
@@ -763,14 +781,10 @@ local function main()
     check_vanished_history(binary)
     check_vanished_forward(binary)
     check_b4_same_href_resize(binary, fixtures)
+    check_retained_anchors(binary, fixtures)
+    check_prose_wrap(binary, fixtures)
 
-    io.stdout:write("ok - pager PTY screen model: focus, vanished history/forward pages, row diffs, no-op keys, capability fallback, tiny geometry, in-page links, link-destination status styling, the revision stamp row, and B4 same-href resize\n")
-    if os.getenv("TAM_TEST_RETAINED_HTML") == "1" then
-        local env = { TAM_HTML_RENDERER = "retained" }
-        check_b4_same_href_resize(binary, fixtures, env)
-        check_retained_anchors(binary, fixtures, env)
-        io.stdout:write("ok - retained HTML PTY: same-href Tab/Enter and history at 100 and 56 columns, named and explicit anchor jumps through 20-column resize\n")
-    end
+    io.stdout:write("ok - pager PTY screen model: same-href Tab/Enter and history at 100 and 56 columns, anchor jumps and word wrapping at 20 columns, focus, row diffs, capability fallback, tiny geometry, link status, and revision stamp\n")
 end
 
 if arg and arg[0] and arg[0]:match("pager_screen%.lua$") then

@@ -20,15 +20,14 @@ local base_env = posix.environ()
 base_env.TAM_KNOWLEDGE_DIR = knowledge
 base_env.TERM = "xterm-256color"
 base_env.NO_COLOR = nil
-base_env.TAM_HTML_RENDERER = nil
 base_env.XDG_STATE_HOME = tmp .. "/state-default"
 base_env.XDG_CACHE_HOME = tmp .. "/cache-default"
 base_env.XDG_RUNTIME_DIR = tmp .. "/runtime-default"
 base_env.TAM_LEVEL = nil
 
 -- The command version is asserted here (checked by tools/check-repo.lua):
--- ^tam command 0.77.0
-local EXPECTED_COMMAND_VERSION = "0.77.0"
+-- ^tam command 0.78.0
+local EXPECTED_COMMAND_VERSION = "0.78.0"
 
 local H = helpers.new({
     TAM = TAM,

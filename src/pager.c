@@ -137,7 +137,6 @@ int tam_reader_run(tam_document_t *initial, const char *initial_href,
 
     tam_terminal_t term;
     if (!tam_terminal_init(&term, STDOUT_FILENO, st.height, st.width)) {
-        tam_document_legacy_layout(st.doc, st.width);
         char *plain = tam_document_text(st.doc);
         int rc = plain == NULL ? 1 : 0;
         if (plain != NULL) { fputs(plain, stdout); free(plain); }

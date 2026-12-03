@@ -3,11 +3,11 @@
 # Builds the command against an installed libtam. The library is a separate
 # dependency and is never built or modified by this Makefile.
 #
-# libtam 0.6.0 or later is linked statically. It is found with
+# libtam 0.24.1 or later and libtam-render are linked statically. Find them with
 # `pkg-config libtam`, wherever it is installed; add
 # <prefix>/lib/pkgconfig to PKG_CONFIG_PATH for a prefix outside pkg-config's
 # default path. Set LIBTAM_PREFIX to name the install prefix instead, or
-# LIBTAM_CFLAGS and LIBTAM_LIBS directly for a custom layout.
+# LIBTAM_CFLAGS, LIBTAM_LIBS and LIBTAM_RENDER_LIBS directly for a custom layout.
 #
 # Two workstream lanes build independently:
 #   make command   the C binary, linking libtam
@@ -39,22 +39,17 @@ PKG_CONFIG ?= pkg-config
 ifdef LIBTAM_PREFIX
 LIBTAM_CFLAGS ?= -I$(LIBTAM_PREFIX)/include
 LIBTAM_LIBS   ?= -L$(LIBTAM_PREFIX)/lib -ltam
-LIBTAM_ERROR  = $(if $(shell grep -s -l tam_run_foreground_opts $(LIBTAM_PREFIX)/include/tam_proc.h),,LIBTAM_PREFIX=$(LIBTAM_PREFIX) has no libtam 0.14.0 or later include/tam_proc.h (0.20.7 or later is checked when compiling))
+LIBTAM_ERROR  = $(if $(shell grep -s -l tam_html_document_from_text $(LIBTAM_PREFIX)/include/tam_render.h),,LIBTAM_PREFIX=$(LIBTAM_PREFIX) has no libtam-render 0.24.1 or later)
 else ifeq ($(origin LIBTAM_LIBS),undefined)
-LIBTAM_FOUND  = $(shell $(PKG_CONFIG) --atleast-version=0.20.7 libtam 2>/dev/null && echo yes)
+LIBTAM_FOUND  = $(shell $(PKG_CONFIG) --atleast-version=0.24.1 libtam 2>/dev/null && echo yes)
 LIBTAM_CFLAGS = $(if $(LIBTAM_FOUND),$(shell $(PKG_CONFIG) --cflags libtam))
 LIBTAM_LIBS   = $(if $(LIBTAM_FOUND),$(shell $(PKG_CONFIG) --libs libtam))
-LIBTAM_ERROR  = $(if $(LIBTAM_FOUND),,$(PKG_CONFIG) cannot find libtam 0.20.7 or later)
+LIBTAM_ERROR  = $(if $(LIBTAM_FOUND),,$(PKG_CONFIG) cannot find libtam 0.24.1 or later)
 endif
 
-# Experimental pager backend. The shipped build can still use its pinned
-# libtam. Enable this build option with libtam-render 0.23.0 or later.
-ifeq ($(RETAINED_HTML),1)
-override CPPFLAGS += -D_FILE_OFFSET_BITS=64 -DTAM_HAVE_RETAINED_HTML
+override CPPFLAGS += -D_FILE_OFFSET_BITS=64
 LIBTAM_RENDER_LIBS ?= -ltam-render
-export TAM_TEST_RETAINED_HTML := 1
-endif
-COMMAND_LIBTAM_LIBS = $(if $(filter 1,$(RETAINED_HTML)),$(LIBTAM_RENDER_LIBS)) $(LIBTAM_LIBS)
+COMMAND_LIBTAM_LIBS = $(LIBTAM_RENDER_LIBS) $(LIBTAM_LIBS)
 
 LDFLAGS  ?=
 LDLIBS   ?= -lz
@@ -94,7 +89,7 @@ IDENTITY_FLAGS = -DTAM_BUILD=\"$(TAM_BUILD_ID)\" -DTAM_SOURCE_REVISION=\"$(TAM_S
 COMPILE_CONFIG = $(CC) $(CPPFLAGS) $(CFLAGS) $(TERMINFO_CFLAGS) $(CPUID_CFLAGS) $(LIBTAM_CFLAGS)
 LINK_CONFIG = $(CC) $(LDFLAGS) $(COMMAND_LIBTAM_LIBS) $(CPUID_LIBS) $(LDLIBS) $(TERMINFO_LIBS)
 LIBTAM_ARCHIVE = $(or $(filter %.a,$(LIBTAM_LIBS)),$(wildcard $(if $(LIBTAM_PREFIX),$(LIBTAM_PREFIX)/lib,$(shell $(PKG_CONFIG) --variable=libdir libtam 2>/dev/null))/libtam.a))
-LIBTAM_RENDER_ARCHIVE = $(if $(filter 1,$(RETAINED_HTML)),$(or $(filter %.a,$(LIBTAM_RENDER_LIBS)),$(wildcard $(dir $(LIBTAM_ARCHIVE))libtam-render.a)))
+LIBTAM_RENDER_ARCHIVE = $(or $(filter %.a,$(LIBTAM_RENDER_LIBS)),$(wildcard $(dir $(LIBTAM_ARCHIVE))libtam-render.a))
 TAM_READER ?=
 CORPUS_CACHE ?= 1
 export CORPUS_CACHE TAM_READER SKIP_COVERAGE_CHECK
@@ -169,7 +164,7 @@ $(BUILD)/.directory:
 libtam-check:
 	@if [ -n '$(LIBTAM_ERROR)' ]; then \
 		printf '%s\n' 'tam: cannot build the command: $(LIBTAM_ERROR).' \
-		'  Install libtam 0.20.7 or later first, or set LIBTAM_PREFIX=<prefix>.' >&2; \
+		'  Install libtam 0.24.1 or later first, or set LIBTAM_PREFIX=<prefix>.' >&2; \
 		exit 1; fi
 
 # --- corpus lane: no compiler, libtam or command prerequisite --------------

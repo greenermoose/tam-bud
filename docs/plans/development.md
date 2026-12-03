@@ -453,6 +453,11 @@ record remains explicit in that plan and the index; it is not silently closed.
 
 ## Decision record
 
+- **2026-12-03:** Command 0.78.0 (minor). Use libtam-render for HTML in the
+  pager and piped output. Remove the experimental build and environment
+  switches. The reader owns fold boxes, shell sandbox rows, compact tables,
+  Guide metadata, and the plain-text footer. Manual lookup notices follow
+  their result tables in the generated HTML.
 - **2026-12-03:** Command 0.77.0 (minor). Add the experimental retained HTML
   pager for Guide and streamed HTML pages. Build with `RETAINED_HTML=1`
   against libtam 0.23.0 and select it with `TAM_HTML_RENDERER=retained`.
