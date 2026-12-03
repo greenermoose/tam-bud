@@ -67,7 +67,7 @@ class GlossaryIndexTests(unittest.TestCase):
             term_page("AGS (Aylur's GTK Shell)", "AGS: GTK shell.", "a")
         )
         (self.knowledge / "glossary" / "y" / "yuv.html").write_text(
-            term_page("YUV", "YUV: Color model.", "y")
+            term_page("YUV (Color Encoding)", "YUV: Color model.", "y")
         )
         (self.knowledge / "glossary" / "s" / "srcinfo.html").write_text(
             term_page(".SRCINFO", ".SRCINFO: AUR metadata.", "s")
@@ -98,7 +98,7 @@ class GlossaryIndexTests(unittest.TestCase):
             '<li><a href="glossary/a/index.html">A : AAD (Additional Authenticated Data) - AWG (American Wire Gauge)</a></li>',
             top,
         )
-        self.assertIn('<li><a href="glossary/y/index.html">Y : YUV</a></li>', top)
+        self.assertIn('<li><a href="glossary/y/index.html">Y : YUV (Color Encoding)</a></li>', top)
         self.assertIn('<li><a href="glossary/s/index.html">S : .SRCINFO</a></li>', top)
         self.assertIn(
             '<li><a href="glossary/numeric/index.html">0\u20139 : 8-bit - 64-bit</a></li>',

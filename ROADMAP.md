@@ -10,11 +10,11 @@ rootstock.
   documentation changes. `test` and `main` move only on Fred's word.
 
 **Current Command Version:** `0.76.6`.
-**Current Corpus Version:** `0.147.2`.
+**Current Corpus Version:** `0.147.3`.
 
 | Branch | Command / corpus |
 | --- | --- |
-| `dev` | 0.76.6 / 0.147.2 |
+| `dev` | 0.76.6 / 0.147.3 |
 
 ## Phase summary
 
@@ -54,6 +54,7 @@ rootstock.
 | **0.76.0 command** | Consolidate `tam wipe` (C rewrite), `tam grow` (default install + `--cultivar`), `tam look` (`tam-hardware` + `tam inspect`), `tam hi`, and `tam start` into `tam` and remove standalone binaries | Done |
 | **0.147.2 corpus** | Native dock layout lesson replaces the legacy plugin exercise | Develop |
 | **0.147.1 corpus** | Volume 0 and the full Guide build from separate sources | In progress |
+| **0.147.3 corpus** | Finish glossary audit fixes: title expansions and first-mention checks | Done (2026-12-02) | Finish glossary audit fixes: title expansions and first-mention checks |
 
 ## How a milestone is done
 

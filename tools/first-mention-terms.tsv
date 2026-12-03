@@ -1,0 +1,19 @@
+# Terms whose first prose mention on a content page must link to their glossary
+# page. The FIRST-MENTION rule keeps the curated list short on purpose: add a
+# term here only when every page that uses it can meet the rule.
+# Columns: term<TAB>glossary target
+3GPP	glossary/numeric/3gpp.html
+GSMA	glossary/g/gsma.html
+ITU-T	glossary/i/itu-t.html
+OSI	glossary/o/osi.html
+LAN	glossary/l/lan.html
+WHATWG	glossary/w/whatwg.html
+IRTF	glossary/i/irtf.html
+CSP	glossary/c/csp.html
+TTY	glossary/t/tty.html
+EWMH	glossary/e/ewmh.html
+ICCCM	glossary/i/icccm.html
+VA-API	glossary/v/va-api.html
+XCB	glossary/x/xcb.html
+DMA-BUF	glossary/d/dma-buf.html
+USB4	glossary/u/usb4.html

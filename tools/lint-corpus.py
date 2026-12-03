@@ -40,6 +40,18 @@ SUMMARY_MAX = 160
 
 TAG = re.compile(r"<(/?)([A-Za-z][A-Za-z0-9]*)(?:[^>\"']|\"[^\"]*\"|'[^']*')*>"
                  r"|<![^>]*>")
+TITLE = re.compile(r"<title>(.*?)</title>", re.I | re.S)
+# A whole glossary title that is only an acronym, such as "SHA-256" or "X11".
+BARE_ACRONYM_TITLE = re.compile(r"^[A-Z][A-Z0-9]{1,9}(?:[./-][A-Z0-9]+)*$")
+ANCHOR = re.compile(r"<a\b([^>]*)>(.*?)</a>", re.I | re.S)
+HREF = re.compile(r"(?<![\w-])href\s*=\s*[\"']([^\"']*)[\"']", re.I)
+OPAQUE = re.compile(r"<(nav|pre|code|script|style)\b[^>]*>.*?</\1\s*>", re.I | re.S)
+# Regions audit-glossary.sh excludes from prose: navigation, code, sample
+# output, file trees, form fields and the head block.
+FIRST_MENTION_SKIP = re.compile(
+    r"<(script|style|code|pre|kbd|samp|textarea|nav|title|head|out|file|"
+    r"tam-sandbox|tam-fs|tam-init|tam-fallback|dir)\b[^>]*>.*?</\1\s*>",
+    re.I | re.S)
 COMMENT = re.compile(r"<!--.*?-->", re.S)
 ENTITY = re.compile(r"&([A-Za-z][A-Za-z0-9]*);")
 HOME = re.compile(r"/home/([A-Za-z0-9_.-]+)")
@@ -65,6 +77,20 @@ def read_source(root, rel):
         return path.read_text(encoding="utf-8", errors="replace")
     except OSError:
         raise SourceError(f"{rel}: cannot read source file")
+
+
+def read_tsv(root, rel):
+    path = root / rel
+    if not path.is_file():
+        return {}
+    rows = {}
+    for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        columns = line.split("\t")
+        if len(columns) >= 2 and columns[0].strip() and columns[1].strip():
+            rows[columns[0].strip()] = columns[1].strip()
+    return rows
 
 
 def load_rules(root):
@@ -95,7 +121,26 @@ def load_rules(root):
                 stubs.add(verb)
     if not verbs:
         raise SourceError("src/install.c: no install verbs found")
-    return entities, subcommands, verbs, stubs
+    title_allowlist = set(read_tsv(root, "tools/glossary-title-allowlist.tsv"))
+    first_mentions = read_tsv(root, "tools/first-mention-terms.tsv")
+    return entities, subcommands, verbs, stubs, title_allowlist, first_mentions
+
+
+def first_mention_pos(prose, term):
+    # First case-sensitive whole-word occurrence, like audit-glossary.sh:
+    # letters and digits on either side belong to a longer token.
+    pattern = re.compile(r"(?<![A-Za-z0-9])" + re.escape(term) + r"(?![A-Za-z0-9])")
+    match = pattern.search(prose)
+    return match.start() if match else -1
+
+
+def normalize_href(href):
+    # Corpus links resolve root-relative: "glossary/c/csp.html" from any
+    # page. Strip fragments, queries and climbing prefixes before compare.
+    target = href.strip().split("#", 1)[0].split("?", 1)[0].lstrip("/")
+    while target.startswith("../"):
+        target = target[3:]
+    return target
 
 
 class PedagogyParser(HTMLParser):
@@ -172,7 +217,8 @@ class PedagogyParser(HTMLParser):
 class Page:
     def __init__(self, rel, text, rules):
         self.rel = rel
-        self.entities, self.subcommands, self.verbs, self.stubs = rules
+        (self.entities, self.subcommands, self.verbs, self.stubs,
+         self.title_allowlist, self.first_mentions) = rules
         # Blank comments but keep their newlines, so offsets keep their lines.
         self.text = COMMENT.sub(lambda m: re.sub(r"[^\n]", " ", m.group(0)), text)
         self.starts = [0] + [m.end() for m in re.finditer("\n", self.text)]
@@ -194,6 +240,8 @@ class Page:
     def check(self):
         self.check_raw()
         self.check_text()
+        self.check_glossary_title()
+        self.check_first_mentions()
         parser = PedagogyParser(self)
         parser.feed(self.text)
         parser.finish()
@@ -305,6 +353,53 @@ class Page:
             for offset, verb in stubs:
                 self.add(offset, "STUB",
                          f"tam install {verb} is not implemented; mark it planned")
+
+    def check_glossary_title(self):
+        # GLOSSARY-TITLE: a whole-acronym glossary title must read
+        # "ACRONYM (Meaning)" unless tools/glossary-title-allowlist.tsv
+        # records it as a product, format or standard name.
+        parts = self.rel.split("/")
+        if len(parts) < 3 or parts[1] != "glossary" or parts[-1] == "index.html":
+            return
+        match = TITLE.search(self.text)
+        if not match:
+            return
+        title = html.unescape(match.group(1)).strip()
+        if BARE_ACRONYM_TITLE.match(title) and title not in self.title_allowlist:
+            self.add(match.start(), "GLOSSARY-TITLE",
+                     f'bare acronym title "{title}"; write "ACRONYM (Meaning)" '
+                     "or allowlist it in tools/glossary-title-allowlist.tsv")
+
+    def check_first_mentions(self):
+        # FIRST-MENTION: each curated term's first prose mention on a
+        # content page must link to its glossary page. Glossary,
+        # bibliography and hub pages are not content pages.
+        if not self.first_mentions:
+            return
+        parts = self.rel.split("/")
+        if "glossary" in parts or "bibliography" in parts:
+            return
+        if parts[-1] == "index.html":
+            return
+        blanked = FIRST_MENTION_SKIP.sub(
+            lambda m: re.sub(r"[^\n]", " ", m.group(0)), self.text)
+        links = []
+        for match in ANCHOR.finditer(blanked):
+            href = HREF.search(match.group(1) or "")
+            if href:
+                links.append((match.start(), match.end(), href.group(1)))
+        prose = TAG.sub(lambda m: re.sub(r"[^\n]", " ", m.group(0)), blanked)
+        for term, target in self.first_mentions.items():
+            pos = first_mention_pos(prose, term)
+            if pos < 0:
+                continue
+            for start, end, href in links:
+                if start <= pos < end and normalize_href(href) == target:
+                    break
+            else:
+                self.add(pos, "FIRST-MENTION",
+                         f'first "{term}" mention must link to {target}; '
+                         "see tools/first-mention-terms.tsv")
 
 
 def main(argv=None):

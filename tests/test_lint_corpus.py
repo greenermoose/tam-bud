@@ -44,12 +44,19 @@ if (strcmp(sub, "plan") == 0) {
 class LintCorpus(unittest.TestCase):
     """Each case writes one page and checks stdout and exit status exactly."""
 
-    def run_lint(self, page, path="t.html", sources=True):
+    def run_lint(self, page, path="t.html", sources=True, titles=None, mentions=None):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             target = root / "knowledge" / path
             target.parent.mkdir(parents=True)
             target.write_text(page)
+            tools = root / "tools"
+            if titles is not None or mentions is not None:
+                tools.mkdir()
+            if titles is not None:
+                (tools / "glossary-title-allowlist.tsv").write_text(titles)
+            if mentions is not None:
+                (tools / "first-mention-terms.tsv").write_text(mentions)
             src = root / "src"
             src.mkdir()
             if sources:
@@ -243,6 +250,58 @@ class LintCorpus(unittest.TestCase):
         self.assertEqual(result.stdout, "")
         self.assertEqual(result.returncode, 2)
         self.assertIn("src/render.c", result.stderr)
+
+    # J: glossary titles
+    def test_j1_bare_acronym_title_flagged(self):
+        self.check("<title>SHA-256</title>",
+                   [self.finding("GLOSSARY-TITLE",
+                                 'bare acronym title "SHA-256"; write "ACRONYM (Meaning)" '
+                                 "or allowlist it in tools/glossary-title-allowlist.tsv",
+                                 page="knowledge/glossary/s/sha-256.html")], 1,
+                   path="glossary/s/sha-256.html")
+
+    def test_j2_expanded_title_passes(self):
+        self.check("<title>SHA-256 (Secure Hash Algorithm 256-bit)</title>", [], 0,
+                   path="glossary/s/sha-256.html")
+
+    def test_j3_allowlisted_title_passes(self):
+        result = self.run_lint("<title>BLAKE2</title>", path="glossary/b/blake2.html",
+                               titles="BLAKE2\thash function name\n")
+        self.assertEqual(result.stdout, "")
+        self.assertEqual(result.returncode, 0)
+
+    def test_j4_title_check_ignores_other_pages(self):
+        self.check("<title>SHA-256</title>", [], 0)
+        self.check("<title>SHA-256</title>", [], 0, path="glossary/s/index.html")
+
+    # K: curated first mentions
+    def test_k1_unlinked_first_mention_flagged(self):
+        result = self.run_lint("<p>TTY is old.</p>",
+                               mentions="TTY\tglossary/t/tty.html\n")
+        self.assertEqual(result.stdout,
+                         "knowledge/t.html:1: FIRST-MENTION: "
+                         'first "TTY" mention must link to glossary/t/tty.html; '
+                         "see tools/first-mention-terms.tsv\n")
+        self.assertEqual(result.returncode, 1)
+
+    def test_k2_linked_first_mention_passes(self):
+        result = self.run_lint('<p><a href="glossary/t/tty.html">TTY</a> is old.</p>',
+                               mentions="TTY\tglossary/t/tty.html\n")
+        self.assertEqual(result.stdout, "")
+        self.assertEqual(result.returncode, 0)
+
+    def test_k3_code_mention_is_not_prose(self):
+        result = self.run_lint("<pre>TTY</pre>",
+                               mentions="TTY\tglossary/t/tty.html\n")
+        self.assertEqual(result.stdout, "")
+        self.assertEqual(result.returncode, 0)
+
+    def test_k4_glossary_and_hub_pages_skipped(self):
+        page = "<p>TTY is old.</p>"
+        for path in ("glossary/t/tty.html", "desktop/index.html"):
+            result = self.run_lint(page, path=path, mentions="TTY\tglossary/t/tty.html\n")
+            self.assertEqual(result.stdout, "")
+            self.assertEqual(result.returncode, 0)
 
 
 if __name__ == "__main__":
