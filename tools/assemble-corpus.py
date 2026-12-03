@@ -87,10 +87,12 @@ def main():
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args()
     sources = [ROOT]
-    if args.alot:
-        sources.append(args.alot.resolve())
-        pipeline.TLDR_BUILDER = sources[1] / "tools/build-tldr-index.py"
     try:
+        if args.alot:
+            if not (args.alot / "knowledge").is_dir():
+                raise ValueError(f"--alot has no knowledge/ directory: {args.alot}")
+            sources.append(args.alot.resolve())
+            pipeline.TLDR_BUILDER = sources[1] / "tools/build-tldr-index.py"
         with TemporaryDirectory(prefix="tam-corpus-") as work:
             tree = Path(work)
             knowledge = materialize(tree, sources)

@@ -269,6 +269,17 @@ class CorpusPipeline(unittest.TestCase):
         self.ok()
         self.assertEqual((self.root / "knowledge/tldr/index.tsv").read_text(), "name\tplatform\tsummary\n")
 
+    def test_missing_alot_directory_fails_plainly(self):
+        shutil.copyfile(REPO / "tools/assemble-corpus.py", self.root / "tools/assemble-corpus.py")
+        missing = self.root / "no-such-alot"
+        result = subprocess.run(
+            [sys.executable, "-B", str(self.root / "tools/assemble-corpus.py"),
+             "--alot", str(missing), "--output", str(self.root / "build" / "out")],
+            cwd=self.root, capture_output=True, text=True, timeout=60,
+            env={**os.environ, "MAKEFLAGS": "", "MFLAGS": ""})
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("no-such-alot", result.stderr)
+
     def test_missing_and_failing_readers_are_actionable(self):
         with patch.dict(os.environ, {"TAM_READER": str(self.root / "missing")}):
             with self.assertRaisesRegex(pipeline.CorpusError, "reader"):
