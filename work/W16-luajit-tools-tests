@@ -1,0 +1,50 @@
+W16 LUAJIT TOOLS AND TESTS
+
+Date: 2026-12-02
+AI harness: agy 1.5.22
+AI model: Gemini 4 Neon
+
+GUIDANCE
+
+  Fred: "Tests have established that LuaJIT is substantially faster than
+  python. Rewrite all tests and make file scripts for tam-bud and tam-alot
+  so they run quickly and reliably in LuaJIT."
+
+  Fred: "1 rewrite bin/tam-upgrade into LuaJIT in this pass
+  2 Rewrite test_bud_lifecycle.py as test_bud_lifecycle.lua
+  Approved. Proceed."
+
+DONE
+
+  - Added a pure-LuaJIT 2.1 + FFI core library under tools/lib/ (posix,
+    re via libpcre2-8 JIT, json, sha256, html, gzip via libz, proc with
+    fork+poll parallel worker pool and PTY driver, cli, test) with zero
+    external LuaRocks dependencies.
+  - Rewrote all 14 tools/*.py scripts, src/build_bud.py, and the
+    self-contained bin/tam-upgrade script into LuaJIT.
+  - Rewrote all 17 tests/*.py suites (including tests/test_bud_lifecycle.lua
+    and tests/test_upgrade.lua), tests/pager_screen.lua,
+    tests/external_links.lua, tests/guide.lua, tests/guide-essential.lua,
+    and tests/run.lua (modularized under tests/run_parts/).
+  - Cut over Makefile, .githooks/pre-push, AGENTS.md, and
+    arch/data-structures.md to LuaJIT and deleted the replaced Python and
+    shell files. Left grow/ and tests/grow/ in Python for a separate pass,
+    and kept C unit tests and tests/render.sh as-is.
+
+VERIFICATION
+
+  - tools/lib/test_lib.lua: 7/7 passed (0.011s).
+  - Full 2,016-page assemble-corpus.lua build: 9/9 outputs byte-for-byte
+    identical to Python (5.04s vs 6.99s).
+  - Full 2,016-page assemble-corpus.lua --check (lint + parallel render +
+    guide.lua): passed (exit 0).
+  - Corpus tooling unit tests: 118/118 passed in 5.98s (vs 9.51s Python).
+  - Dev, guard, upgrade, and update unit tests: 82/82 passed in 9.16s
+    (vs 11.26s Python).
+  - make check-repo, make check-deps, make update DRY_RUN=1, and
+    tests/render.sh: all passed.
+
+HANDOFF
+
+  LuaJIT rewrite of tam-bud tools, tests, and bin/tam-upgrade is complete.
+  Only grow/ and tests/grow/ remain in Python for a future pass.

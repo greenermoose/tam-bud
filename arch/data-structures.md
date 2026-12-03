@@ -129,4 +129,4 @@ publishes changed outputs by replacing each file individually, and retries
 once if it detects changed inputs. Corpus checks can render changed pages
 through the command in a bounded worker pool and cache successful renders.
 The authoritative inputs are the authored pages, tools and Git history.
-[Pipeline](../tools/corpus_pipeline.py) · [Index generation](../tools/build-index.py)
+[Pipeline](../tools/corpus_pipeline.lua) · [Index generation](../tools/build-index.lua)

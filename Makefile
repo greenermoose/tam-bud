@@ -54,10 +54,11 @@ TERMINFO_LIBS   ?= $(shell pkg-config --libs ncursesw 2>/dev/null || echo -ltinf
 CPUID_CFLAGS    ?= $(shell $(PKG_CONFIG) --cflags libcpuid 2>/dev/null)
 CPUID_LIBS      ?= $(shell $(PKG_CONFIG) --libs libcpuid 2>/dev/null || echo -lcpuid)
 
+LUAJIT ?= luajit
 BUILD ?= build
 TAM_ALOT_SRC ?=
 TEST_ALOT_SRC = $(or $(TAM_ALOT_SRC),$(wildcard ../tam-alot))
-ASSEMBLE = python3 -B tools/assemble-corpus.py $(if $(TAM_ALOT_SRC),--alot "$(TAM_ALOT_SRC)")
+ASSEMBLE = $(LUAJIT) tools/assemble-corpus.lua $(if $(TAM_ALOT_SRC),--alot "$(TAM_ALOT_SRC)")
 TAM   := $(BUILD)/tam
 SRC   := src/tam.c src/identity.c src/documentation.c src/corpus.c src/views.c src/address.c src/html.c src/html_scan.c src/render.c src/sandbox.c src/display.c src/pager.c src/pager_draw.c src/pager_input.c src/pager_links.c src/pager_nav.c src/pager_search.c src/pager_screen.c src/external.c src/terminal.c src/install.c src/look_hw.c src/start_cmd.c src/start/frame.c src/start/input.c src/start/menu.c src/start/run.c src/start/screen.c src/start/util.c src/wipe.c src/man.c src/index.c src/depth.c src/fold.c src/ask.c src/info.c src/discovery.c src/tldr.c src/archwiki.c src/upgrade.c
 INDEX := knowledge/index.tsv knowledge/index.json knowledge/index.parents.tsv knowledge/index.kinds.tsv knowledge/index.skills.tsv knowledge/index.paths.tsv knowledge/index.search.tsv knowledge/index.anchors.tsv knowledge/coverage.json knowledge/component-coverage.json
@@ -65,9 +66,9 @@ INDEX := knowledge/index.tsv knowledge/index.json knowledge/index.parents.tsv kn
 OBJS  := $(SRC:src/%.c=$(BUILD)/%.o)
 TEST_OBJS := $(filter-out $(BUILD)/identity.o,$(OBJS)) $(BUILD)/identity-test.o
 
-RUN_TIMED    := $(if $(wildcard $(CURDIR)/tools/timer.py),python3 $(CURDIR)/tools/timer.py run,sh -c 'shift; exec "$$@"' _)
-TIME_SUMMARY := $(if $(wildcard $(CURDIR)/tools/timer.py),python3 $(CURDIR)/tools/timer.py summary,true)
-TIME_RESET   := $(if $(wildcard $(CURDIR)/tools/timer.py),python3 $(CURDIR)/tools/timer.py reset,true)
+RUN_TIMED    := $(if $(wildcard $(CURDIR)/tools/timer.lua),$(LUAJIT) $(CURDIR)/tools/timer.lua run,sh -c 'shift; exec "$$@"' _)
+TIME_SUMMARY := $(if $(wildcard $(CURDIR)/tools/timer.lua),$(LUAJIT) $(CURDIR)/tools/timer.lua summary,true)
+TIME_RESET   := $(if $(wildcard $(CURDIR)/tools/timer.lua),$(LUAJIT) $(CURDIR)/tools/timer.lua reset,true)
 
 # A build from a Git checkout reports its commit in --version; packaged
 # builds have no .git and report the plain version. Only the command's own
@@ -87,26 +88,26 @@ LIBTAM_ARCHIVE = $(wildcard $(if $(LIBTAM_PREFIX),$(LIBTAM_PREFIX)/lib,$(shell $
 TAM_READER ?=
 CORPUS_CACHE ?= 1
 export CORPUS_CACHE TAM_READER SKIP_COVERAGE_CHECK
-SESSION = $(if $(wildcard $(CURDIR)/tools/timer.py),python3 $(CURDIR)/tools/timer.py session,)
+SESSION = $(if $(wildcard $(CURDIR)/tools/timer.lua),$(LUAJIT) $(CURDIR)/tools/timer.lua session,)
 
 .PHONY: all command corpus corpus-check corpus-identity dev update preview bench-corpus check-repo check-clean-tree test test-command corpus-and-test check sanitize install install-archwiki install-corpus uninstall clean libtam-check FORCE _test _test-command _command-checks _corpus-and-test _check corpus-tool-tests
 
 # Whole project (default): the command and the corpus index.
 all: command corpus
 
-dev: ; @python3 tools/dev.py $(if $(DRY_RUN),--dry-run)
+dev: ; @$(LUAJIT) tools/dev.lua $(if $(DRY_RUN),--dry-run)
 
 # Non-interactive single-command corpus update: edit knowledge/ in tam-bud
-# and/or the sibling tam-alot, then run `make update`. See tools/update.py.
+# and/or the sibling tam-alot, then run `make update`. See tools/update.lua.
 # MINOR=1 takes the minor bump, SUMMARY= overrides the commit subject,
 # NO_PUSH=1 skips the dev push, DRY_RUN=1 previews without changing anything.
-update: ; @python3 tools/update.py $(if $(MINOR),--minor) $(if $(SUMMARY),--summary "$(SUMMARY)") --prefix "$(PREFIX)" $(if $(NO_PUSH),--no-push) $(if $(DRY_RUN),--dry-run) $(if $(TAM_ALOT_SRC),--alot "$(TAM_ALOT_SRC)")
+update: ; @$(LUAJIT) tools/update.lua $(if $(MINOR),--minor) $(if $(SUMMARY),--summary "$(SUMMARY)") --prefix "$(PREFIX)" $(if $(NO_PUSH),--no-push) $(if $(DRY_RUN),--dry-run) $(if $(TAM_ALOT_SRC),--alot "$(TAM_ALOT_SRC)")
 
 preview: command corpus
 	@TAM_KNOWLEDGE_DIR="$(abspath $(BUILD)/guide)" "$(TAM)" show $(PAGE)
 
 bench-corpus:
-	@python3 tools/bench-corpus.py $(if $(TAM_READER),--reader "$(TAM_READER)")
+	@$(LUAJIT) tools/bench-corpus.lua $(if $(TAM_READER),--reader "$(TAM_READER)")
 
 # --- command lane: the C binary, no corpus regeneration -------------------
 command: $(TAM)
@@ -166,7 +167,7 @@ corpus:
 	@$(RUN_TIMED) "Corpus build" $(ASSEMBLE) --output "$(BUILD)/guide"
 
 corpus-identity:
-	@python3 tools/corpus_pipeline.py identity
+	@$(LUAJIT) tools/corpus_pipeline.lua identity
 
 corpus-check: command
 	@$(RUN_TIMED) "Corpus checks" $(ASSEMBLE) --check --reader "$(abspath $(TAM))"
@@ -177,7 +178,7 @@ $(INDEX): corpus
 # Session timing starts before recursive make expands any build prerequisites.
 test: check-deps
 	+@$(SESSION) $(MAKE) --no-print-directory _test TAM_ALOT_SRC="$(TEST_ALOT_SRC)"
-	python3 -B -m unittest discover -s tests -p test_bud_lifecycle.py -q
+	$(LUAJIT) tests/test_bud_lifecycle.lua
 
 test-command:
 	+@$(SESSION) $(MAKE) --no-print-directory _command-checks TAM_ALOT_SRC="$(TEST_ALOT_SRC)"
@@ -193,11 +194,11 @@ _test: _test-command
 	+@$(MAKE) --no-print-directory corpus-tool-tests
 
 _test-command: command corpus $(BUILD)/tam-test $(BUILD)/test_wipe $(BUILD)/test_look $(BUILD)/test_start
-	@$(RUN_TIMED) "Command integration tests (tests/run.sh)" env TAM_TEST_KNOWLEDGE_DIR="$(abspath $(BUILD)/guide)" tests/run.sh "$(abspath $(BUILD)/tam-test)"
+	@$(RUN_TIMED) "Command integration tests (tests/run.lua)" env TAM_TEST_KNOWLEDGE_DIR="$(abspath $(BUILD)/guide)" $(LUAJIT) tests/run.lua "$(abspath $(BUILD)/tam-test)"
 	@$(RUN_TIMED) "Wipe C unit tests (test_wipe)" $(BUILD)/test_wipe
 	@$(RUN_TIMED) "Look C unit tests (test_look)" $(BUILD)/test_look
 	@$(RUN_TIMED) "Start C unit tests (test_start)" $(BUILD)/test_start
-	@$(RUN_TIMED) "Upgrade tests (test_upgrade.py)" python3 -B -m unittest discover -s tests -p 'test_upgrade.py' -q
+	@$(RUN_TIMED) "Upgrade tests (test_upgrade.lua)" $(LUAJIT) tools/lib/test.lua -q tests/test_upgrade.lua
 	@$(RUN_TIMED) "Renderer golden tests (tests/render.sh)" tests/render.sh $(CURDIR)/$(TAM)
 
 _command-checks: _test-command
@@ -209,7 +210,7 @@ _corpus-and-test: corpus-check
 
 corpus-tool-tests:
 ifeq ($(SKIP_UNIT_TESTS),)
-	@$(RUN_TIMED) "Corpus tooling unit tests" python3 -B -m unittest -q tests/test_lint_corpus.py tests/test_build_index.py tests/test_component_coverage.py tests/test_corpus_pipeline.py tests/test_glossary_index.py
+	@$(RUN_TIMED) "Corpus tooling unit tests" $(LUAJIT) tools/lib/test.lua -q tests/test_lint_corpus.lua tests/test_build_index.lua tests/test_component_coverage.lua tests/test_corpus_pipeline.lua tests/test_glossary_index.lua
 else
 	@printf '%s\n' 'tam: tooling unit tests skipped (SKIP_UNIT_TESTS).'
 endif
@@ -231,10 +232,10 @@ sanitize:
 
 check-repo:
 	@if [ -d .git ] && [ -d .githooks ]; then git config core.hooksPath .githooks 2>/dev/null || true; fi
-	python3 tools/check-repo.py
+	$(LUAJIT) tools/check-repo.lua
 
 _check: _test
-	@$(RUN_TIMED) "Developer and build guard unit tests" python3 -B -m unittest -q tests/test_dev.py tests/test_install_guard.py tests/test_check_repo.py tests/test_command_build.py
+	@$(RUN_TIMED) "Developer and build guard unit tests" $(LUAJIT) tools/lib/test.lua -q tests/test_dev.lua tests/test_install_guard.lua tests/test_check_repo.lua tests/test_command_build.lua tests/test_update.lua
 
 # A checkout installs only committed sources, so the installed --version names
 # a commit rather than `-dirty`. The check runs after `all`, because rebuilding
@@ -298,7 +299,7 @@ test-grow:
 	PYTHONPATH="$(CURDIR)/grow" python3 -B -m unittest discover -s tests/grow -p 'test_*.py' -v
 
 build:
-	python3 -B src/build_bud.py --repos "$(or $(REPOS),..)" --out "$(BUILD)/bootstrap"
+	$(LUAJIT) src/build_bud.lua --repos "$(or $(REPOS),..)" --out "$(BUILD)/bootstrap"
 
 check-deps: build
 	@! ldd "$(BUILD)/bootstrap/usr/bin/tam" | grep -q libtam

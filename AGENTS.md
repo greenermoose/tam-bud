@@ -60,8 +60,8 @@ work is committed, or when it is cancelled.
 | Lane | Paths | Build | Tests |
 | --- | --- | --- | --- |
 | Command | `src/`, `bin/`, `completions/`, `man/`, `tests/render/`, `tests/render.sh` | `make command` | `make test-command` |
-| Corpus | `knowledge/`, `tools/`, `tests/test_lint_corpus.py`, `tests/test_build_index.py` | `make corpus` | `make corpus-and-test` |
-| Shared | `Makefile`, `tests/run.sh`, `tests/guide.sh`, `ROADMAP.md`, `README`, `AI-BLAME.md`, `docs/plans/` | | `make test` |
+| Corpus | `knowledge/`, `tools/`, `tests/test_lint_corpus.lua`, `tests/test_build_index.lua` | `make corpus` | `make corpus-and-test` |
+| Shared | `Makefile`, `tests/run.lua`, `tests/guide.lua`, `ROADMAP.md`, `README`, `AI-BLAME.md`, `docs/plans/` | | `make test` |
 
 Two agents can work at once if each claims one lane. Claim both lanes for a
 change that couples them, such as new renderer support and the pages that
@@ -70,13 +70,13 @@ new file such as your own `work/` record conflicts with nobody; `work/WHATNOW`
 is shared, so claim it while you revise it.
 
 A corpus-only release stays inside the corpus lane: new pages are discovered by
-`tests/guide.sh`, and the expected corpus version is read from
+`tests/guide.lua`, and the expected corpus version is read from
 `knowledge/version`.
 Command tests must not depend on what the pages say. Interactive pager tests in
-`tests/run.sh` read `tests/fixtures/` (the small guide in `tests/fixtures/guide/`
+`tests/run.lua` read `tests/fixtures/` (the small guide in `tests/fixtures/guide/`
 stands in for the corpus), never `knowledge/`; `make check-repo` enforces this,
-and a deliberate exception needs a `# live-corpus: <reason>` comment on the line
-before it. Live-corpus checks belong in `tests/guide.sh` and must not depend on
+and a deliberate exception needs a `-- live-corpus: <reason>` comment on the line
+before it. Live-corpus checks belong in `tests/guide.lua` and must not depend on
 link order or wording.
 The corpus 0.31.0 knowledge-system plan also needs command support; claim the
 affected paths in both lanes for those slices and keep the versions independent.
@@ -88,7 +88,7 @@ steps for adding a page. Corpus audits follow `docs/corpus-audit.md`.
 ## Versions
 
 - **Command:** `TAM_COMMAND_VERSION` in `src/version.h`, the matching
-  `--version` assertion in `tests/run.sh`, a line in the decision record of
+  `--version` assertion in `tests/run.lua`, a line in the decision record of
   `docs/plans/development.md`, and in `ROADMAP.md`: the
   `**Current Command Version:**` header, the `dev` row in section 3, and a
   `| **<version> command** | ... |` row in section 2 (`Delivered history`).
@@ -99,7 +99,7 @@ steps for adding a page. Corpus audits follow `docs/corpus-audit.md`.
   take the patch bump. Bump in the same change that adds the feature, update
   every place above in the same commit, and run `make check-repo` before
   committing. `.githooks/pre-push` (enabled with
-  `git config core.hooksPath .githooks`) runs `tools/check-repo.py` before
+  `git config core.hooksPath .githooks`) runs `tools/check-repo.lua` before
   every push.
 
 ## Build, test and install

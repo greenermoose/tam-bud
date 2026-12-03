@@ -1,0 +1,516 @@
+#!/usr/bin/env luajit
+-- Incremental results must agree with a fresh build, including failures.
+
+local src = debug.getinfo(1, "S").source:match("^@(.*)$") or arg[0]
+local tests_dir = src:match("^(.*)/[^/]+$") or "."
+local REPO = tests_dir == "." and ".." or (tests_dir:match("^(.*)/[^/]+$") or ".")
+package.path = REPO .. "/tools/lib/?.lua;" .. REPO .. "/tools/?.lua;" .. package.path
+
+local ffi = require("ffi")
+local posix = require("posix")
+local json = require("json")
+local proc = require("proc")
+local T = require("test")
+local pipeline = require("corpus_pipeline")
+
+local S = T.suite("test_corpus_pipeline")
+
+local INDEXES = {
+    "index.tsv", "index.json", "index.parents.tsv", "index.kinds.tsv",
+    "index.skills.tsv", "index.paths.tsv", "index.search.tsv",
+    "index.anchors.tsv", "coverage.json",
+}
+
+local function page(title, track, parent, crumbs, prereqs)
+    track = track or ""
+    local metadata = { '<meta name="track" content="' .. track .. '">' }
+    if parent ~= nil then
+        metadata[#metadata + 1] = '<meta name="parent" content="' .. parent .. '">'
+    end
+    if prereqs ~= nil then
+        metadata[#metadata + 1] = '<meta name="prereqs" content="' .. prereqs .. '">'
+    end
+    local links = { '<a href="index.html">Guide</a>' }
+    if crumbs then
+        for i = 1, #crumbs do
+            links[#links + 1] = '<a href="' .. crumbs[i][1] .. '">' .. crumbs[i][2] .. '</a>'
+        end
+    end
+    local nav = title == "Guide" and "" or
+        ('<nav aria-label="Breadcrumb">' .. table.concat(links, " / ") .. " / " .. title .. "</nav>")
+    return "<!doctype html><html><head><title>" .. title .. "</title>" ..
+        '<meta name="topic" content="' .. title:lower():gsub(" ", "-") .. '">' ..
+        '<meta name="summary" content="' .. title .. ' summary">' ..
+        '<meta name="level" content="novice">' .. table.concat(metadata) ..
+        "</head><body>" .. nav .. "<h1>" .. title .. "</h1></body></html>"
+end
+
+local function with_env(overrides, fn)
+    local saved = {}
+    for k, v in pairs(overrides) do
+        saved[k] = os.getenv(k)
+        if v == false then
+            ffi.C.unsetenv(k)
+        else
+            ffi.C.setenv(k, tostring(v), 1)
+        end
+    end
+    local res = { pcall(fn) }
+    for k, old in pairs(saved) do
+        if old == nil then
+            ffi.C.unsetenv(k)
+        else
+            ffi.C.setenv(k, old, 1)
+        end
+    end
+    if not res[1] then error(res[2], 0) end
+    return unpack(res, 2)
+end
+
+local function capture_io(fn)
+    local buf_out, buf_err = {}, {}
+    local fake_out = {
+        write = function(_, ...)
+            for i = 1, select("#", ...) do buf_out[#buf_out + 1] = tostring(select(i, ...)) end
+        end,
+        flush = function() end,
+    }
+    local fake_err = {
+        write = function(_, ...)
+            for i = 1, select("#", ...) do buf_err[#buf_err + 1] = tostring(select(i, ...)) end
+        end,
+        flush = function() end,
+    }
+    local res
+    T.with_patch(io, "stdout", fake_out, function()
+        T.with_patch(io, "stderr", fake_err, function()
+            res = fn()
+        end)
+    end)
+    return res, table.concat(buf_out), table.concat(buf_err)
+end
+
+local function with_fixture(fn)
+    local tldr_builder = posix.join(posix.dirname(posix.abspath(REPO)), "tam-alot/tools/build-tldr-index.lua")
+    T.with_patch(pipeline, "TLDR_BUILDER", tldr_builder, function()
+        T.with_tempdir(function(tmp)
+            local root = posix.join(tmp, "tam")
+            posix.makedirs(root)
+            posix.copytree(posix.join(REPO, "tools"), posix.join(root, "tools"), function(name)
+                return name == "__pycache__"
+            end)
+            posix.makedirs(posix.join(root, "src"))
+            for _, name in ipairs({ "render.c", "html_entities.inc", "tam.c", "install.c" }) do
+                posix.copy_file(posix.join(REPO, "src", name), posix.join(root, "src", name))
+            end
+            local knowledge = posix.join(root, "knowledge")
+            posix.makedirs(posix.join(knowledge, "use"))
+            posix.write_file(posix.join(knowledge, "index.html"), page("Guide"))
+            posix.write_file(posix.join(knowledge, "use/index.html"), page("Using", "use", "index.html"))
+            posix.write_file(posix.join(knowledge, "version"), "0.39.0\n")
+            posix.makedirs(posix.join(root, "tests"))
+            posix.write_file(posix.join(root, "tests/guide.sh"), '#!/bin/sh\necho check >> build/global-count\n')
+            local reader = posix.join(root, "reader")
+            posix.write_file(reader, '#!/bin/sh\necho render >> "$(dirname "$0")/build/render-count"\nprintf "Page\\nRev 1 Last updated 2026-11-11 12:00\\n"\n')
+            posix.chmod(reader, tonumber("755", 8))
+
+            local env = {
+                TAMLINUX_ROOT = posix.join(tmp, "none"),
+                SKIP_COVERAGE_CHECK = "1",
+                CORPUS_CACHE = "1",
+            }
+            local ctx = { tmp = tmp, root = root, reader = reader }
+
+            function ctx.run_pipeline(mode, cached)
+                mode = mode or "build"
+                if cached == nil then cached = true end
+                return with_env({ CORPUS_CACHE = cached and "1" or "0" }, function()
+                    return capture_io(function()
+                        return pipeline.run(root, mode, reader)
+                    end)
+                end)
+            end
+
+            function ctx.ok(mode, cached)
+                local rc, out, err = ctx.run_pipeline(mode, cached)
+                T.eq(rc, 0, out .. err)
+                return out
+            end
+
+            function ctx.outputs()
+                local out = {}
+                for i = 1, #INDEXES do
+                    local p = INDEXES[i]
+                    out[p] = posix.read_file(posix.join(root, "knowledge", p))
+                end
+                out["component-coverage.json"] = posix.read_file(posix.join(root, "knowledge/component-coverage.json"))
+                return out
+            end
+
+            function ctx.edit(rel, before, after)
+                before = before or "</body>"
+                after = after or "<p>Changed</p></body>"
+                local p = posix.join(root, "knowledge", rel)
+                local text = posix.read_file(p)
+                local s, e = text:find(before, 1, true)
+                T.ok(s ~= nil, "edit target not found: " .. before)
+                posix.write_file(p, text:sub(1, s - 1) .. after .. text:sub(e + 1))
+            end
+
+            with_env(env, function()
+                fn(ctx)
+            end)
+        end)
+    end)
+end
+
+S.test("cached, uncached, and reference outputs match and noop preserves mtimes", function()
+    with_fixture(function(ctx)
+        ctx.ok("check")
+        local baseline = ctx.outputs()
+        local times = {}
+        for p in pairs(baseline) do
+            local st = posix.stat(posix.join(ctx.root, "knowledge", p))
+            times[p] = { st.mtime_sec, st.mtime_nsec }
+        end
+        T.contains(ctx.ok("check"), "0 parsed, 0 rendered")
+        local times_after = {}
+        for p in pairs(baseline) do
+            local st = posix.stat(posix.join(ctx.root, "knowledge", p))
+            times_after[p] = { st.mtime_sec, st.mtime_nsec }
+        end
+        T.eq(times, times_after)
+
+        ctx.ok("check", false)
+        T.eq(baseline, ctx.outputs())
+
+        local builder = pipeline.load_module("build-index")
+        local rc = capture_io(function()
+            return builder.reference_main(ctx.root)
+        end)
+        T.eq(rc, 0)
+        T.eq(baseline, ctx.outputs())
+
+        local coverage = pipeline.load_module("report-component-coverage")
+        T.eq(json.decode(baseline["component-coverage.json"]), coverage.build_report(ctx.root, nil))
+    end)
+end)
+
+S.test("restored mtime does not hide a content edit", function()
+    with_fixture(function(ctx)
+        ctx.ok("check")
+        local p = posix.join(ctx.root, "knowledge/use/index.html")
+        local st = posix.stat(p)
+        ctx.edit("use/index.html", "Using", "Usage")
+        local ts = ffi.new("struct timespec[2]")
+        ts[0].tv_sec = st.atime_sec
+        ts[0].tv_nsec = st.atime_nsec
+        ts[1].tv_sec = st.mtime_sec
+        ts[1].tv_nsec = st.mtime_nsec
+        T.eq(ffi.C.utimensat(posix.AT_FDCWD, p, ts, 0), 0)
+
+        T.contains(ctx.ok("check"), "1 parsed, 1 rendered")
+        local cached = ctx.outputs()
+        ctx.ok("check", false)
+        T.eq(cached, ctx.outputs())
+    end)
+end)
+
+S.test("invalid metadata and lint failures are not cached as success", function()
+    with_fixture(function(ctx)
+        ctx.ok("check")
+        local baseline = ctx.outputs()
+        ctx.edit("use/index.html", 'content="use"', 'content="bogus"')
+        for _, cached in ipairs({ true, true, false }) do
+            local rc, _, err = ctx.run_pipeline("check", cached)
+            T.eq(rc, 1)
+            T.contains(err, "unknown track")
+        end
+        T.eq(baseline, ctx.outputs())
+        ctx.edit("use/index.html", 'content="bogus"', 'content="use"')
+        ctx.edit("use/index.html", "</body>", "<p>the SUPER key</p></body>")
+        local rc, _, err = ctx.run_pipeline("check")
+        T.eq(rc, 1)
+        T.contains(err, "SUPER")
+    end)
+end)
+
+S.test("deletions, renames, and broken links are detected globally", function()
+    with_fixture(function(ctx)
+        ctx.edit("index.html", "</body>", '<a href="use/index.html">Using</a></body>')
+        ctx.ok("check")
+        local p = posix.join(ctx.root, "knowledge/use/index.html")
+        local moved = posix.join(ctx.root, "knowledge/use/moved.html")
+        assert(posix.rename(p, moved))
+        local rc, _, err = ctx.run_pipeline("check")
+        T.eq(rc, 1)
+        T.contains(err, "broken internal link")
+        ctx.edit("index.html", "use/index.html", "use/moved.html")
+        ctx.ok("check")
+        assert(posix.unlink(moved))
+        ctx.edit("index.html", '<a href="use/moved.html">Using</a>', "")
+        ctx.ok("check")
+        T.not_contains(posix.read_file(posix.join(ctx.root, "knowledge/index.json")), "use/moved.html")
+    end)
+end)
+
+S.test("link check rejects cross-page and dead fragments", function()
+    with_fixture(function(ctx)
+        ctx.edit("index.html", "</body>", '<h2 id="section">Section</h2></body>')
+        ctx.edit("index.html", "</body>", '<a href="#section">Anchor</a></body>')
+        ctx.ok("check")
+        ctx.edit("index.html", '#section">Anchor', '#missing">Anchor')
+        local rc, _, err = ctx.run_pipeline("check")
+        T.eq(rc, 1)
+        T.contains(err, "broken internal link: #missing")
+        ctx.edit("index.html", '#missing">Anchor', 'use/index.html#section">Anchor')
+        local rc2, _, err2 = ctx.run_pipeline("check")
+        T.eq(rc2, 1)
+        T.contains(err2, "broken internal link: use/index.html#section")
+    end)
+end)
+
+S.test("link check checks optional generated targets", function()
+    with_fixture(function(ctx)
+        ctx.edit("index.html", "</body>", '<a href="tldr/index.tsv">Examples</a></body>')
+        local rc = ctx.run_pipeline("check")
+        T.eq(rc, 1)
+        posix.makedirs(posix.join(ctx.root, "knowledge/tldr/pages"))
+        ctx.ok("check")
+    end)
+end)
+
+S.test("link check reads markup attributes and ignores example text", function()
+    with_fixture(function(ctx)
+        ctx.edit("index.html", "</body>",
+            '<pre>&lt;link rel="stylesheet" href="style.css"&gt;</pre>' ..
+            '<p data-href="metadata.html">Example</p>' ..
+            '<!-- <a href="comment.html">Draft</a> --></body>')
+        ctx.ok("check")
+        ctx.edit("index.html", "</body>", '<a href = "missing.html">Broken</a></body>')
+        local rc, _, err = ctx.run_pipeline("check")
+        T.eq(rc, 1)
+        T.contains(err, "broken internal link: missing.html")
+    end)
+end)
+
+S.test("registry changes revalidate unchanged pages", function()
+    with_fixture(function(ctx)
+        ctx.ok()
+        local registry = posix.join(ctx.root, "knowledge/learn/skills/skills.json")
+        posix.makedirs(posix.dirname(registry))
+        posix.write_file(registry, '{"version": 2}')
+        for _, cached in ipairs({ true, false }) do
+            local rc, _, err = ctx.run_pipeline("build", cached)
+            T.eq(rc, 1)
+            T.contains(err, "skills.json")
+        end
+    end)
+end)
+
+S.test("tools, rules, reader, and inventory changes invalidate", function()
+    with_fixture(function(ctx)
+        ctx.ok("check")
+        -- A rule change must rerun the linter even though no HTML changed.
+        local rules_path = posix.join(ctx.root, "src/html_entities.inc")
+        local rtext = posix.read_file(rules_path)
+        local s, e = rtext:find('{"amp",', 1, true)
+        T.ok(s ~= nil)
+        posix.write_file(rules_path, rtext:sub(1, s - 1) .. '{"amp-changed",' .. rtext:sub(e + 1))
+        T.contains(ctx.ok("check"), "2 parsed")
+
+        posix.write_file(ctx.reader, posix.read_file(ctx.reader) .. "# different reader\n")
+        T.contains(ctx.ok("check"), "2 rendered")
+
+        local product = posix.join(ctx.tmp, "product")
+        posix.makedirs(posix.join(product, "src/commands/new-command"))
+        with_env({ TAMLINUX_ROOT = product }, function()
+            ctx.ok()
+        end)
+        local report = json.decode(posix.read_file(posix.join(ctx.root, "knowledge/component-coverage.json")))
+        T.eq(report.counts.gap, 1)
+        with_env({ TAMLINUX_ROOT = product, SKIP_COVERAGE_CHECK = "" }, function()
+            local rc = ctx.run_pipeline("check")
+            T.eq(rc, 1)
+        end)
+    end)
+end)
+
+S.test("tldr inputs are independent and missing outputs are restored", function()
+    with_fixture(function(ctx)
+        local md = posix.join(ctx.root, "knowledge/tldr/pages/common/demo.md")
+        posix.makedirs(posix.dirname(md))
+        posix.write_file(md, "# demo\n> First summary.\n")
+        ctx.ok()
+        local index = posix.join(ctx.root, "knowledge/tldr/index.tsv")
+        local first = posix.read_file(index)
+        ctx.edit("use/index.html")
+        ctx.ok()
+        T.eq(first, posix.read_file(index))
+        posix.write_file(md, "# demo\n> Second summary.\n")
+        ctx.ok()
+        T.contains(posix.read_file(index), "Second summary.")
+        posix.write_file(posix.join(ctx.root, "knowledge/index.tsv"), "corrupt\n")
+        assert(posix.unlink(index))
+        ctx.ok()
+        T.contains(posix.read_file(posix.join(ctx.root, "knowledge/index.tsv")), "topic\tpath")
+        T.contains(posix.read_file(index), "Second summary.")
+    end)
+end)
+
+S.test("corrupt cache and concurrent processes recover", function()
+    with_fixture(function(ctx)
+        ctx.ok()
+        local cache = posix.join(ctx.root, "build/corpus/state.json")
+        for _, broken in ipairs({ "{", "[]", '{"payload":"{}","checksum":"wrong"}' }) do
+            posix.write_file(cache, broken)
+            T.contains(ctx.ok(), "2 parsed")
+        end
+        local specs = {}
+        for i = 1, 3 do
+            specs[i] = {
+                argv = { "luajit", posix.join(ctx.root, "tools/corpus_pipeline.lua"), "build", "--root", ctx.root },
+                tag = i,
+            }
+        end
+        local ok_pool, err_pool = proc.run_pool(specs, 3, function(_, res)
+            if res.code ~= 0 then
+                return false, (res.stdout or "") .. (res.stderr or "")
+            end
+            return true
+        end)
+        T.ok(ok_pool, tostring(err_pool))
+        ctx.ok()
+    end)
+end)
+
+S.test("history changes at same HEAD refresh page revisions", function()
+    with_fixture(function(ctx)
+        local function git(...)
+            local argv = {
+                "git", "-c", "core.hooksPath=/dev/null", "-c", "commit.gpgsign=false",
+                "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
+                ...,
+            }
+            local res = proc.run(argv, { cwd = ctx.root, capture = true, timeout = 10 })
+            T.eq(res.code, 0, res.stderr)
+            return (res.stdout or ""):match("^%s*(.-)%s*$")
+        end
+        git("init", "-q")
+        git("add", "knowledge")
+        git("commit", "-qm", "Initial pages")
+        ctx.edit("use/index.html")
+        git("add", "knowledge/use/index.html")
+        git("commit", "-qm", "Page edit")
+        ctx.ok()
+        local function revision()
+            local entries = json.decode(posix.read_file(posix.join(ctx.root, "knowledge/index.json")))
+            for i = 1, #entries do
+                if entries[i].path == "use/index.html" then return entries[i].rev end
+            end
+            return nil
+        end
+        T.eq(revision(), 2)
+        local head = git("rev-parse", "HEAD")
+        posix.write_file(posix.join(ctx.root, ".git/info/grafts"), head .. "\n")
+        ctx.ok()
+        T.eq(git("rev-parse", "HEAD"), head)
+        T.eq(revision(), 1)
+    end)
+end)
+
+S.test("input change during processing retries then fails plainly", function()
+    with_fixture(function(ctx)
+        local coverage = pipeline.load_module("report-component-coverage")
+        local snap = pipeline.snapshot(ctx.root, coverage)
+        ctx.edit("use/index.html")
+        T.raises(function()
+            capture_io(function()
+                pipeline.process(ctx.root, "build", {}, snap, ctx.reader)
+            end)
+        end, "UnstableInputs")
+
+        local orig_sigs = pipeline.signatures
+        local calls = 0
+        local rc, _, err
+        T.with_patch(pipeline, "signatures", function(knowledge)
+            calls = calls + 1
+            local s = orig_sigs(knowledge)
+            -- Mutate on stability checks (even calls) so both attempts detect unstable inputs
+            if calls % 2 == 0 then
+                s["__mutated__"] = { calls, 0, 0 }
+            end
+            return s
+        end, function()
+            rc, _, err = ctx.run_pipeline()
+        end)
+        T.eq(rc, 1)
+        T.contains(err, "kept changing")
+    end)
+end)
+
+S.test("make corpus does not require compiler or pkg-config", function()
+    with_fixture(function(ctx)
+        posix.copy_file(posix.join(REPO, "Makefile"), posix.join(ctx.root, "Makefile"))
+        posix.copy_file(posix.join(REPO, "tools/assemble-corpus.py"), posix.join(ctx.root, "tools/assemble-corpus.py"))
+        local res = proc.run(
+            { "make", "-s", "corpus", "CC=/missing-compiler", "PKG_CONFIG=/missing-pkg-config" },
+            { cwd = ctx.root, capture = true, timeout = 15, env = { MAKEFLAGS = "", MFLAGS = "" }, inherit_env = true }
+        )
+        T.eq(res.code, 0, (res.stdout or "") .. (res.stderr or ""))
+        T.not_contains(res.stderr or "", "missing-pkg-config")
+        T.is_false(posix.exists(posix.join(ctx.root, "build/tam")))
+    end)
+end)
+
+S.test("missing rule sources fail without traceback", function()
+    with_fixture(function(ctx)
+        ctx.ok("check")
+        assert(posix.unlink(posix.join(ctx.root, "src/render.c")))
+        local rc, _, err = ctx.run_pipeline("check")
+        T.eq(rc, 1)
+        T.contains(err, "src/render.c")
+    end)
+end)
+
+S.test("empty tldr directory is an input", function()
+    with_fixture(function(ctx)
+        ctx.ok()
+        posix.makedirs(posix.join(ctx.root, "knowledge/tldr/pages"))
+        ctx.ok()
+        T.eq(posix.read_file(posix.join(ctx.root, "knowledge/tldr/index.tsv")), "name\tplatform\tsummary\n")
+    end)
+end)
+
+S.test("missing alot directory fails plainly", function()
+    with_fixture(function(ctx)
+        local missing = posix.join(ctx.root, "no-such-alot")
+        local res = proc.run(
+            { "luajit", posix.join(ctx.root, "tools/assemble-corpus.lua"),
+              "--alot", missing, "--output", posix.join(ctx.root, "build/out") },
+            { cwd = ctx.root, capture = true, timeout = 60, env = { MAKEFLAGS = "", MFLAGS = "" }, inherit_env = true }
+        )
+        T.neq(res.code, 0)
+        T.contains(res.stderr or "", "no-such-alot")
+    end)
+end)
+
+S.test("missing and failing readers are actionable", function()
+    with_fixture(function(ctx)
+        with_env({ TAM_READER = posix.join(ctx.root, "missing") }, function()
+            T.raises(function()
+                pipeline.reader_path(ctx.root)
+            end, "reader")
+        end)
+        posix.write_file(ctx.reader, "#!/bin/sh\nexit 1\n")
+        local rc, _, err = ctx.run_pipeline("check")
+        T.eq(rc, 1)
+        T.contains(err, "reader produced no text")
+    end)
+end)
+
+if arg and arg[0] and arg[0]:match("test_corpus_pipeline%.lua$") then
+    os.exit(S.run() and 0 or 1)
+end
+
+return S

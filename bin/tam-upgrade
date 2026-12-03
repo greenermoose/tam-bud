@@ -1,1068 +1,2640 @@
-#!/usr/bin/env python3
-# TAM_UPGRADE_RECOVERY_HELPER
-"""Bounded source-stage discovery and activation helper for tam."""
-import argparse
-import base64
-import json
-import os
-import re
-import signal
-import subprocess
-import sys
-import time
-import fcntl
-import stat
-import shutil
-import tempfile
-import uuid
-from pathlib import Path
+#!/usr/bin/env luajit
+-- TAM_UPGRADE_RECOVERY_HELPER
+-- Bounded source-stage discovery and activation helper for tam.
+-- Self-contained pure LuaJIT 2.1 (no external tools/lib dependencies).
 
-API = "https://api.github.com/repos/greenermoose/tam-bud"
-MAX_BODY = 1024 * 1024
-MAX_HEADERS = 32 * 1024
-MAX_DIAGNOSTIC = 8 * 1024
-MAX_SOURCE_TREE = 100 * 1024 * 1024
-MAX_BUILD_LOG = 20 * 1024 * 1024
-SOURCE_OPERATION_SECONDS = 30 * 60
-TOTAL_TIMEOUT = 30
-CONNECT_TIMEOUT = 3
-SOURCE_DEADLINE = None
-STAGES = (("development", "dev"), ("test", "test"), ("run", "main"))
-LOCK_MARKER = b"tam-upgrade lock v1\n"
+local ffi = require("ffi")
+local bit = require("bit")
 
+local script_path = debug.getinfo(1, "S").source:match("^@(.*)$") or (arg and arg[0]) or ""
 
-class CheckError(Exception):
-    def __init__(self, code, message):
-        super().__init__(message)
-        self.code = code
+pcall(ffi.cdef, [[
+typedef long time_t;
+typedef long ssize_t;
+typedef unsigned int mode_t;
+typedef int pid_t;
+typedef unsigned int uid_t;
+typedef unsigned int gid_t;
+typedef unsigned long dev_t;
+typedef unsigned long ino_t;
+typedef unsigned long nlink_t;
+typedef long off_t;
+typedef long blksize_t;
+typedef long blkcnt_t;
 
+struct timespec {
+    time_t tv_sec;
+    long tv_nsec;
+};
 
-def _pairs(pairs):
-    result = {}
-    for key, value in pairs:
-        if key in result:
-            raise ValueError("duplicate JSON field")
-        result[key] = value
-    return result
+struct stat {
+    dev_t st_dev;
+    ino_t st_ino;
+    nlink_t st_nlink;
+    mode_t st_mode;
+    uid_t st_uid;
+    gid_t st_gid;
+    int __pad0;
+    dev_t st_rdev;
+    off_t st_size;
+    blksize_t st_blksize;
+    blkcnt_t st_blocks;
+    struct timespec st_atim;
+    struct timespec st_mtim;
+    struct timespec st_ctim;
+    long __glibc_reserved[3];
+};
 
+struct dirent {
+    ino_t d_ino;
+    off_t d_off;
+    unsigned short d_reclen;
+    unsigned char d_type;
+    char d_name[256];
+};
 
-def parse_json(raw):
-    value = json.loads(raw, object_pairs_hook=_pairs,
-                       parse_constant=lambda _: (_ for _ in ()).throw(ValueError("invalid number")))
-    def depth(node, level=0):
-        if level > 32:
-            raise ValueError("JSON nesting limit exceeded")
-        if isinstance(node, dict):
-            for k, v in node.items():
-                if not isinstance(k, str):
-                    raise ValueError("invalid object key")
-                depth(v, level + 1)
-        elif isinstance(node, list):
-            for v in node:
-                depth(v, level + 1)
-    depth(value)
-    return value
+struct pollfd {
+    int fd;
+    short events;
+    short revents;
+};
 
+typedef void DIR;
+]])
 
-SEMVER = re.compile(r"^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$")
+pcall(ffi.cdef, [[
+int stat(const char *path, struct stat *buf);
+int lstat(const char *path, struct stat *buf);
+int fstat(int fd, struct stat *buf);
+int open(const char *path, int flags, ...);
+int close(int fd);
+ssize_t read(int fd, void *buf, size_t count);
+ssize_t write(int fd, const void *buf, size_t count);
+off_t lseek(int fd, off_t offset, int whence);
+int mkdir(const char *path, mode_t mode);
+int rmdir(const char *path);
+int unlink(const char *path);
+int rename(const char *oldpath, const char *newpath);
+int chmod(const char *path, mode_t mode);
+int symlink(const char *target, const char *linkpath);
+ssize_t readlink(const char *path, char *buf, size_t bufsiz);
+char *realpath(const char *path, char *resolved_path);
+char *getcwd(char *buf, size_t size);
+int chdir(const char *path);
+int access(const char *path, int mode);
+int isatty(int fd);
 
+DIR *opendir(const char *name);
+struct dirent *readdir(DIR *dirp);
+int closedir(DIR *dirp);
+char *mkdtemp(char *template);
 
-def semver(value):
-    if not isinstance(value, str) or len(value) > 128:
-        raise ValueError("invalid semantic version")
-    match = SEMVER.fullmatch(value)
-    if not match:
-        raise ValueError("invalid semantic version")
-    nums = tuple(int(match.group(i)) for i in (1, 2, 3))
-    if any(n > 2**63 - 1 for n in nums):
-        raise ValueError("semantic version component is too large")
-    prerelease = match.group(4)
-    ids = [] if prerelease is None else prerelease.split(".")
-    if any(not x or (x.isdigit() and len(x) > 1 and x[0] == "0") for x in ids):
-        raise ValueError("invalid semantic prerelease")
-    return nums, ids
+int flock(int fd, int operation);
+int fcntl(int fd, int cmd, ...);
+int poll(struct pollfd *fds, unsigned long nfds, int timeout);
 
+int pipe(int pipefd[2]);
+int dup2(int oldfd, int newfd);
+pid_t fork(void);
+void _exit(int status);
+int execv(const char *path, char *const argv[]);
+int execvp(const char *file, char *const argv[]);
+int execve(const char *path, char *const argv[], char *const envp[]);
+pid_t waitpid(pid_t pid, int *status, int options);
+int kill(pid_t pid, int sig);
 
-def compare_semver(a, b):
-    na, pa = semver(a)
-    nb, pb = semver(b)
-    if na != nb:
-        return (na > nb) - (na < nb)
-    if not pa or not pb:
-        return (not pa) - (not pb)
-    for x, y in zip(pa, pb):
-        if x == y:
-            continue
-        xn, yn = x.isdigit(), y.isdigit()
-        if xn and yn:
-            return (int(x) > int(y)) - (int(x) < int(y))
-        if xn != yn:
-            return -1 if xn else 1
-        return (x > y) - (x < y)
-    return (len(pa) > len(pb)) - (len(pa) < len(pb))
+int clock_gettime(int clk_id, struct timespec *tp);
+int nanosleep(const struct timespec *req, struct timespec *rem);
+char *strerror(int errnum);
+void free(void *ptr);
+]])
 
+pcall(ffi.cdef, [[
+int fsync(int fd);
+uid_t getuid(void);
+]])
 
-def comparison(running, remote):
-    if running is None or remote is None:
-        return "unknown"
-    try: order = compare_semver(remote, running)
-    except ValueError: return "unknown"
-    return "newer" if order > 0 else "running_ahead" if order < 0 else "same_version"
+local C = ffi.C
 
+local O_RDONLY   = 0
+local O_WRONLY   = 1
+local O_RDWR     = 2
+local O_CREAT    = 64
+local O_EXCL     = 128
+local O_TRUNC    = 512
+local O_APPEND   = 1024
+local O_NONBLOCK = 2048
+local O_NOFOLLOW = 131072
+local O_CLOEXEC  = 524288
 
-def _read_bounded(proc, deadline):
-    import selectors
-    sel = selectors.DefaultSelector()
-    sel.register(proc.stdout, selectors.EVENT_READ)
-    data = bytearray()
-    header_bytes = 0
-    header_done = False
-    status = None
-    headers = bytearray()
-    while True:
-        remaining = deadline - time.monotonic()
-        if remaining <= 0:
-            proc.kill()
-            proc.wait()
-            raise CheckError("timeout", "request exceeded the 30 second check deadline")
-        events = sel.select(min(remaining, 0.25))
-        if not events:
-            if proc.poll() is not None:
-                break
-            continue
-        chunk = os.read(proc.stdout.fileno(), 8192)
-        if not chunk:
-            break
-        if not header_done:
-            headers.extend(chunk)
-            if len(headers) > MAX_HEADERS + MAX_BODY:
-                proc.kill(); proc.wait()
-                raise CheckError("too_large", "response exceeded the bounded size")
-            marker = headers.find(b"\r\n\r\n")
-            if marker < 0:
-                header_bytes = len(headers)
-                if header_bytes > MAX_HEADERS:
-                    proc.kill(); proc.wait()
-                    raise CheckError("headers_too_large", "response headers exceeded 32 KiB")
-                continue
-            header_bytes = marker + 4
-            if header_bytes > MAX_HEADERS:
-                proc.kill(); proc.wait()
-                raise CheckError("headers_too_large", "response headers exceeded 32 KiB")
-            head = bytes(headers[:marker])
-            line = head.split(b"\r\n", 1)[0].split()
-            if len(line) < 2 or not line[1].isdigit():
-                proc.kill(); proc.wait()
-                raise CheckError("http", "server returned malformed HTTP headers")
-            status = int(line[1])
-            data.extend(headers[marker + 4:])
-            headers.clear()
-            header_done = True
-        else:
-            data.extend(chunk)
-        if len(data) > MAX_BODY:
-            proc.kill(); proc.wait()
-            raise CheckError("too_large", "response body exceeded 1 MiB")
-    rc = proc.wait()
-    if rc != 0:
-        raise CheckError("transport", "curl failed (DNS, TLS, timeout, or network error)")
-    if status is None:
-        raise CheckError("http", "server returned no HTTP response")
-    return status, bytes(data)
+local F_GETFL    = 3
+local F_SETFL    = 4
+local SEEK_SET   = 0
+local LOCK_EX    = 2
+local LOCK_NB    = 4
+local POLLIN     = 0x0001
+local CLOCK_MONOTONIC = 1
+local SIGKILL    = 9
+local WNOHANG    = 1
+local S_IFMT     = 0xf000
+local S_IFDIR    = 0x4000
+local S_IFREG    = 0x8000
+local S_IFLNK    = 0xa000
+local EINTR      = 4
+local EAGAIN     = 11
+local EEXIST     = 17
+local EWOULDBLOCK = 11
 
+local M = {}
 
-def request(path, deadline=None):
-    # "" is the repository root; GitHub answers 404 for a trailing slash.
-    if path and (not path.startswith("/") or path.startswith("//") or path == "/") or "\n" in path:
-        raise CheckError("invalid_request", "invalid fixed-host API path")
-    deadline = deadline if deadline is not None else time.monotonic() + TOTAL_TIMEOUT
-    remaining = max(1, int(deadline - time.monotonic()))
-    env = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "LC_ALL": "C",
-           "HOME": "/nonexistent", "CURL_HOME": "/nonexistent"}
-    argv = ["curl", "--disable", "--silent", "--show-error", "--include",
-            "--proto", "=https", "--max-redirs", "0", "--connect-timeout",
-            str(CONNECT_TIMEOUT), "--max-time", str(remaining), "--header",
-            "Accept: application/vnd.github+json", "--header", "User-Agent: tam-upgrade",
-            API + path]
-    try:
-        proc = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                                stderr=subprocess.DEVNULL, env=env, close_fds=True)
-    except FileNotFoundError:
-        raise CheckError("missing_curl", "curl is required for source checks")
-    try:
-        status, body = _read_bounded(proc, deadline)
-    except BaseException:
-        if proc.poll() is None:
-            proc.kill()
-        proc.wait()
-        proc.stdout.close()
-        raise
-    proc.stdout.close()
-    if status in (301, 302, 303, 307, 308):
-        raise CheckError("redirect", "GitHub API redirected the request")
-    return status, body
+M.API = "https://api.github.com/repos/greenermoose/tam-bud"
+M.MAX_BODY = 1024 * 1024
+M.MAX_HEADERS = 32 * 1024
+M.MAX_DIAGNOSTIC = 8 * 1024
+M.MAX_SOURCE_TREE = 100 * 1024 * 1024
+M.MAX_BUILD_LOG = 20 * 1024 * 1024
+M.SOURCE_OPERATION_SECONDS = 30 * 60
+M.TOTAL_TIMEOUT = 30
+M.CONNECT_TIMEOUT = 3
+M.SOURCE_DEADLINE = nil
+M.STAGES = { { "development", "dev" }, { "test", "test" }, { "run", "main" } }
+M.LOCK_MARKER = "tam-upgrade lock v1\n"
 
+-- Error class ---------------------------------------------------------------
 
-def api_json(path, deadline, allow_404=False):
-    status, raw = request(path, deadline)
-    if status == 404 and allow_404:
-        return None
-    if status == 403 and b"rate limit" in raw.lower():
-        raise CheckError("rate_limited", "GitHub API rate limit reached")
-    if status < 200 or status >= 300:
-        raise CheckError("http", f"GitHub API returned HTTP {status}")
-    try:
-        return parse_json(raw)
-    except (ValueError, UnicodeDecodeError, json.JSONDecodeError, RecursionError):
-        raise CheckError("malformed_json", "GitHub returned malformed JSON")
-
-
-def content_at(path, sha, deadline):
-    from urllib.parse import quote
-    obj = api_json(f"/contents/{path}?ref={quote(sha, safe='')}", deadline)
-    if not isinstance(obj, dict) or not isinstance(obj.get("content"), str):
-        raise CheckError("metadata", f"missing {path} content at selected commit")
-    try:
-        encoded = "".join(obj["content"].split())
-        return base64.b64decode(encoded, validate=True).decode("utf-8")
-    except (ValueError, UnicodeDecodeError):
-        raise CheckError("metadata", f"invalid {path} content at selected commit")
-
-
-def versions_at(sha, deadline):
-    header = content_at("src/version.h", sha, deadline)
-    match = re.search(r'^#define\s+TAM_COMMAND_VERSION\s+"([^"\r\n]+)"\s*$', header, re.M)
-    if not match:
-        raise CheckError("metadata", "source has no valid command version")
-    command = match.group(1)
-    corpus = content_at("knowledge/version", sha, deadline).strip()
-    try:
-        semver(command); semver(corpus)
-    except ValueError:
-        raise CheckError("metadata", "source contains an invalid component version")
-    return command, corpus
-
-
-def resolve_stage(stage, branch, repo_ok, deadline):
-    from urllib.parse import quote
-    ref = api_json("/git/ref/heads/" + quote(branch, safe=""), deadline, allow_404=True)
-    if ref is None:
-        return {"stage": stage, "status": "absent", "branch": branch,
-                "command": None, "corpus": None, "revision": None}
-    try:
-        sha = ref["object"]["sha"]
-        if not isinstance(sha, str) or not re.fullmatch(r"[0-9a-f]{40}", sha):
-            raise ValueError()
-        cmd, corp = versions_at(sha, deadline)
-    except (KeyError, TypeError, ValueError):
-        raise CheckError("metadata", f"invalid {stage} branch metadata")
-    return {"stage": stage, "status": "available", "branch": branch,
-            "command": cmd, "corpus": corp, "revision": sha}
-
-
-def _tag_commit(ref, deadline):
-    obj = ref.get("object") if isinstance(ref, dict) else None
-    for _ in range(8):
-        if not isinstance(obj, dict) or not re.fullmatch(r"[0-9a-f]{40}", str(obj.get("sha", ""))):
-            raise CheckError("metadata", "release ref has an invalid Git object")
-        if obj.get("type") == "commit":
-            return obj["sha"]
-        if obj.get("type") != "tag":
-            raise CheckError("metadata", "release ref does not resolve to a commit")
-        tag = api_json("/git/tags/" + obj["sha"], deadline)
-        obj = tag.get("object") if isinstance(tag, dict) else None
-    raise CheckError("metadata", "annotated release tag nesting limit exceeded")
-
-
-def release_inventory(deadline):
-    main_ref = api_json("/git/ref/heads/main", deadline, allow_404=True)
-    if main_ref is None:
-        return []
-    try:
-        main_sha = main_ref["object"]["sha"]
-        if not re.fullmatch(r"[0-9a-f]{40}", main_sha): raise ValueError()
-    except (KeyError, TypeError, ValueError):
-        raise CheckError("metadata", "main branch metadata is invalid")
-    found = {}
-    count = 0
-    for page in range(1, 42):
-        refs = api_json(f"/git/matching-refs/tags/?per_page=100&page={page}", deadline)
-        if not isinstance(refs, list):
-            raise CheckError("metadata", "release refs response is not a list")
-        if not refs: break
-        for ref in refs:
-            count += 1
-            if count > 4096:
-                raise CheckError("refs_limit", "release discovery exceeded 4096 refs")
-            if not isinstance(ref, dict) or not isinstance(ref.get("ref"), str):
-                raise CheckError("metadata", "release ref has an invalid name")
-            name = ref["ref"].removeprefix("refs/tags/")
-            paired = re.fullmatch(r"tam-(\d+\.\d+\.\d+)-corpus-(\d+\.\d+\.\d+)", name)
-            legacy = re.fullmatch(r"v?(\d+\.\d+\.\d+)", name)
-            if not paired and not legacy: continue
-            sha = _tag_commit(ref, deadline)
-            command, corpus = versions_at(sha, deadline)
-            if paired and (command, corpus) != paired.groups():
-                raise CheckError("release_conflict", f"release tag {name} disagrees with source versions")
-            if legacy and command != legacy.group(1):
-                raise CheckError("release_conflict", f"legacy release tag {name} disagrees with source command version")
-            pair = (command, corpus)
-            prior = found.get(pair)
-            if prior and prior["revision"] != sha:
-                raise CheckError("release_conflict", f"multiple release tags identify {command}/{corpus} at different commits")
-            ancestry = api_json(f"/compare/{sha}...{main_sha}", deadline)
-            if not isinstance(ancestry, dict) or ancestry.get("status") not in ("ahead", "identical"):
-                raise CheckError("invalid_release_history", f"release tag {name} is outside Run history")
-            found[pair] = {"tag": name, "command": command, "corpus": corpus,
-                           "revision": sha, "stage": "release", "status": "available"}
-        if len(refs) < 100: break
-    from functools import cmp_to_key
-    def order(a, b):
-        first = compare_semver(a["command"], b["command"])
-        return first if first else compare_semver(a["corpus"], b["corpus"])
-    return sorted(found.values(), key=cmp_to_key(order))
-
-
-def resolve_release(version, corpus_version, deadline):
-    releases = release_inventory(deadline)
-    if version is None:
-        if not releases:
-            return {"stage": "release", "status": "absent", "command": None,
-                    "corpus": None, "revision": None}
-        return releases[-1]
-    matches = [r for r in releases if r["command"] == version and
-               (corpus_version is None or r["corpus"] == corpus_version)]
-    if len(matches) != 1:
-        if len(matches) > 1:
-            raise CheckError("ambiguous_release", "command version identifies multiple corpus pairs; provide --corpus-version")
-        raise CheckError("release_absent", "requested paired release is unavailable")
-    return matches[0]
-
-
-# Audited pre-manifest builds. Each pair below is recorded in a Tamlinux
-# package delivery; all used libtam 0.2.0 at the exact pin shown. The old
-# sources use the stable PREFIX/LIBTAM_PREFIX make interface. New sources
-# carry their own source-build.json pin.
-LEGACY_BUILDS = {
-    "efbd1037b1fab10375e8c729d7dd793358123217": {"evidence": "tamlinux-packages delivery arch-hyprland-first-extraction.json"},
-    "cacdd78922950d9e9b907be607e1326fad67888d": {"evidence": "tamlinux-packages delivery tamlinux-0.4.1.json"},
-    "abc1380dea7033d5ebab5336d66ec216b99e1e66": {"evidence": "tamlinux-packages delivery tamlinux-0.4.2-c.json"},
-    "81b9f0cdc6e14a2136e257561589dbb0ad208cd4": {"evidence": "tamlinux-packages delivery tamlinux-0.4.4-b.json"},
-    "46169798e6bdb4e371faaa4719897c5cf7184b11": {"evidence": "tamlinux-packages delivery tamlinux-0.4.4-c.json"},
+local CheckError_mt = {
+    __tostring = function(self)
+        return self.message
+    end,
 }
-for _legacy_pin in LEGACY_BUILDS.values():
-    _legacy_pin.update({"libtam_revision": "c081708b5ed2c8ade4ecdf171cebc110c2cb316f",
-                        "libtam_version": "0.2.0", "dependencies": ["cc", "make", "pkg-config", "python3", "zlib", "ncursesw", "dbus-1"]})
+M.CheckError = CheckError_mt
 
+function M.check_error(code, message)
+    error(setmetatable({ is_check_error = true, code = code, message = tostring(message) }, CheckError_mt), 0)
+end
 
-def source_build_manifest(sha, deadline):
-    from urllib.parse import quote
-    obj = api_json("/contents/source-build.json?ref=" + quote(sha, safe=""), deadline,
-                   allow_404=True)
-    if obj is None:
-        raise CheckError("missing_build_pin", "this source has no audited libtam build pin")
-    try:
-        encoded = "".join(obj["content"].split())
-        manifest = parse_json(base64.b64decode(encoded, validate=True))
-        rev = manifest["libtam_revision"]
-        alot_revision = manifest["tam_alot_revision"]
-        version = manifest["libtam_version"]
-        deps = manifest["dependencies"]
-        if (manifest.get("schema_version") != 2 or
-                not all(re.fullmatch(r"[0-9a-f]{40}", pin) for pin in (rev, alot_revision))):
-            raise ValueError()
-        semver(version)
-        if not isinstance(deps, list) or not all(isinstance(x, str) for x in deps):
-            raise ValueError()
-        if semver(version)[0] < (0, 8, 0):
-            raise CheckError("libtam_pin_incompatible",
-                             "source-build.json pins libtam %s but this command requires libtam 0.8.0 or later" % version)
-        return {"libtam_revision": rev, "libtam_version": version,
-                "tam_alot_revision": alot_revision,
-                "dependencies": deps, "evidence": "source-build.json at selected tam commit"}
-    except (KeyError, TypeError, ValueError, json.JSONDecodeError):
-        raise CheckError("invalid_build_pin", "source-build.json is invalid")
+function M.is_check_error(err)
+    return type(err) == "table" and err.is_check_error == true
+end
 
+-- Low-level OS/POSIX helpers ------------------------------------------------
 
-def selection(stage, channel, version, corpus_version):
-    deadline = time.monotonic() + TOTAL_TIMEOUT
-    repo = api_json("", deadline)
-    if not isinstance(repo, dict) or not isinstance(repo.get("full_name"), str) or repo["full_name"].lower() != "greenermoose/tam-bud":
-        raise CheckError("repository", "GitHub response does not identify greenermoose/tam-bud")
-    if stage in ("development", "develop", "test", "run"):
-        branch = {"development": "dev", "develop": "dev", "test": "test", "run": "main"}[stage]
-        item = resolve_stage(stage, branch, True, deadline)
-        if item["status"] != "available":
-            raise CheckError("absent", f"{stage} stage is unavailable")
-    elif stage == "release":
-        item = resolve_release(version, corpus_version, deadline)
-        if item["status"] != "available":
-            raise CheckError("absent", "no valid Release tag is available")
-    else:
-        raise CheckError("invalid_stage", "unknown stage")
-    if version is not None and (item["command"] != version or (corpus_version is not None and item["corpus"] != corpus_version)):
-        raise CheckError("selection_moved", "selected versions do not match the resolved stage head")
-    item["pinned_release"] = bool(stage == "release" and version is not None)
-    item["build"] = source_build_manifest(item["revision"], deadline)
-    return item
+local function strerror(err)
+    return ffi.string(C.strerror(err or ffi.errno()))
+end
 
+function M.monotonic()
+    local ts = ffi.new("struct timespec")
+    C.clock_gettime(CLOCK_MONOTONIC, ts)
+    return tonumber(ts.tv_sec) + tonumber(ts.tv_nsec) * 1e-9
+end
 
-def run_bounded(argv, env, timeout, output_limit, log_path, cwd=None):
-    global SOURCE_DEADLINE
-    with open(log_path, "ab", buffering=0) as log:
-        proc = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                                stderr=subprocess.STDOUT, env=env, close_fds=True, cwd=cwd)
-        os.set_blocking(proc.stdout.fileno(), False)
-        import selectors
-        selector = selectors.DefaultSelector()
-        selector.register(proc.stdout, selectors.EVENT_READ)
-        start = time.monotonic()
-        total = 0
-        try:
-            while True:
-                if selector.select(0.1):
-                    try: chunk = os.read(proc.stdout.fileno(), 8192)
-                    except BlockingIOError: chunk = b""
-                else:
-                    chunk = b""
-                if chunk:
-                    total += len(chunk)
-                    if total > output_limit:
-                        proc.kill(); proc.wait()
-                        raise CheckError("build_output_limit", "build output exceeded the per-step log limit")
-                    if log.tell() + len(chunk) > MAX_BUILD_LOG:
-                        proc.kill(); proc.wait()
-                        raise CheckError("build_output_limit", "build output exceeded the 20 MiB operation log limit")
-                    log.write(chunk)
-                elif proc.poll() is not None:
-                    break
-                if time.monotonic() - start > timeout:
-                    proc.kill(); proc.wait()
-                    raise CheckError("build_timeout", f"step timed out: {argv[0]}")
-                if SOURCE_DEADLINE is not None and time.monotonic() > SOURCE_DEADLINE:
-                    proc.kill(); proc.wait()
-                    raise CheckError("source_timeout", "source operation exceeded its 30 minute deadline")
-            rc = proc.wait()
-        finally:
-            if proc.poll() is None:
-                proc.kill(); proc.wait()
-            selector.close()
-            proc.stdout.close()
-    if rc:
-        raise CheckError("build_failed", f"step failed ({rc}); see {log_path}")
+local function sleep_sec(sec)
+    if sec <= 0 then return end
+    local s = math.floor(sec)
+    local ns = math.floor((sec - s) * 1e9)
+    local req = ffi.new("struct timespec", { s, ns })
+    C.nanosleep(req, nil)
+end
 
+local function stat_impl(fn, p)
+    local st = ffi.new("struct stat")
+    if fn(p, st) ~= 0 then return nil, ffi.errno() end
+    local m = tonumber(st.st_mode)
+    local fmt = bit.band(m, S_IFMT)
+    return {
+        mode = m,
+        uid = tonumber(st.st_uid),
+        size = tonumber(st.st_size),
+        is_file = fmt == S_IFREG,
+        is_dir = fmt == S_IFDIR,
+        is_link = fmt == S_IFLNK,
+    }
+end
 
-def source_tree_size(root):
-    total = 0
-    for current, dirs, files in os.walk(root, followlinks=False):
-        dirs[:] = [d for d in dirs if not (Path(current) / d).is_symlink()]
-        for name in files:
-            path = Path(current) / name
-            if path.is_symlink(): continue
-            total += path.stat().st_size
-            if total > MAX_SOURCE_TREE:
-                raise CheckError("source_too_large", "detached source tree exceeds the 100 MiB limit")
-    return total
+local function p_stat(p) return stat_impl(C.stat, p) end
+local function p_lstat(p) return stat_impl(C.lstat, p) end
+local function p_exists(p) return p_stat(p) ~= nil end
+local function p_is_file(p) local s = p_stat(p); return s ~= nil and s.is_file end
+local function p_is_dir(p) local s = p_stat(p); return s ~= nil and s.is_dir end
+local function p_is_link(p) local s = p_lstat(p); return s ~= nil and s.is_link end
 
+local function p_dirname(p)
+    p = p:gsub("/+$", "")
+    if p == "" then return "/" end
+    local d = p:match("^(.*)/[^/]+$")
+    if not d then return "." end
+    return d == "" and "/" or d
+end
 
-def safe_root():
-    home = Path(os.path.expanduser("~"))
-    if not home.is_absolute():
-        raise CheckError("home", "HOME must be an absolute path")
-    prefix = home / ".local"
-    state = home / ".local" / "state" / "tam-upgrade"
-    return prefix, state
+local function p_basename(p)
+    p = p:gsub("/+$", "")
+    if p == "" then return "/" end
+    return p:match("([^/]+)$") or p
+end
 
+local function p_join(...)
+    local parts = { ... }
+    local out = nil
+    for i = 1, #parts do
+        local s = parts[i]
+        if s and s ~= "" then
+            if s:sub(1, 1) == "/" then
+                out = s
+            elseif not out or out == "" then
+                out = s
+            elseif out:sub(-1) == "/" then
+                out = out .. s
+            else
+                out = out .. "/" .. s
+            end
+        end
+    end
+    return out or ""
+end
 
-def current_record():
-    prefix, state = safe_root()
-    current = prefix / "opt" / "tam" / "current"
-    if not current.is_symlink(): return None
-    target = os.readlink(current)
-    if not target.startswith("generations/"): return None
-    receipt = state / "receipts" / (Path(target).name + ".json")
-    try:
-        record = parse_json(receipt.read_text(encoding="utf-8"))
-        return record if isinstance(record, dict) and record.get("schema_version") == 1 else None
-    except (OSError, ValueError, json.JSONDecodeError):
-        return None
+local function p_normpath(p)
+    if p == "" then return "." end
+    local abs = p:sub(1, 1) == "/"
+    local stack = {}
+    for seg in p:gmatch("[^/]+") do
+        if seg == "." then
+        elseif seg == ".." then
+            if #stack > 0 and stack[#stack] ~= ".." then
+                stack[#stack] = nil
+            elseif not abs then
+                stack[#stack + 1] = ".."
+            end
+        else
+            stack[#stack + 1] = seg
+        end
+    end
+    local res = table.concat(stack, "/")
+    if abs then return "/" .. res end
+    return res == "" and "." or res
+end
 
+local function p_getcwd()
+    local buf = ffi.new("char[4096]")
+    if C.getcwd(buf, 4096) == nil then return "." end
+    return ffi.string(buf)
+end
 
-def verified_packaged_fallback(prefix, with_version=False):
-    devbin = prefix / "bin"
-    remaining = os.pathsep.join(p for p in os.environ.get("PATH", "").split(os.pathsep)
-                                if os.path.abspath(p) != str(devbin))
-    fallback = shutil.which("tam", path=remaining)
-    if fallback is None:
-        return None
-    try:
-        checked = subprocess.run([fallback, "--version"], stdin=subprocess.DEVNULL,
-                                 stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                                 timeout=10, check=False,
-                                 env={"PATH": remaining, "LC_ALL": "C"})
-    except (OSError, subprocess.TimeoutExpired):
-        return None
-    if checked.returncode or not checked.stdout.startswith(b"tam command ") or len(checked.stdout) > 8192:
-        return None
-    return (fallback, checked.stdout) if with_version else fallback
+local function p_abspath(p)
+    if p:sub(1, 1) == "/" then return p_normpath(p) end
+    return p_normpath(p_join(p_getcwd(), p))
+end
 
+local function p_realpath(p)
+    local r = C.realpath(p, nil)
+    if r == nil then return nil end
+    local s = ffi.string(r)
+    C.free(r)
+    return s
+end
 
-def version_summary(output):
-    command = corpus = "unknown"
-    for raw_line in output.splitlines():
-        line = raw_line.decode("ascii", "ignore")
-        match = re.fullmatch(r"tam command ([0-9A-Za-z.+-]+)(?: \(dev [^()\x00-\x20\x7f]{1,128}\))?", line)
-        if match:
-            candidate = match.group(1)
-            try: semver(candidate); command = candidate
-            except ValueError: pass
-        match = re.fullmatch(r"knowledge corpus ([0-9A-Za-z.+-]+)(?: \(dev [^()\x00-\x20\x7f]{1,128}\))?", line)
-        if match:
-            candidate = match.group(1)
-            try: semver(candidate); corpus = candidate
-            except ValueError: pass
+local function p_relpath(path, start)
+    local a = p_abspath(path)
+    local b = p_abspath(start or ".")
+    local ap, bp = {}, {}
+    for s in a:gmatch("[^/]+") do ap[#ap + 1] = s end
+    for s in b:gmatch("[^/]+") do bp[#bp + 1] = s end
+    local i = 1
+    while i <= #ap and i <= #bp and ap[i] == bp[i] do i = i + 1 end
+    local res = {}
+    for _ = i, #bp do res[#res + 1] = ".." end
+    for j = i, #ap do res[#res + 1] = ap[j] end
+    return #res == 0 and "." or table.concat(res, "/")
+end
+
+local function p_readlink(p)
+    local buf = ffi.new("char[4096]")
+    local n = tonumber(C.readlink(p, buf, 4095))
+    if n < 0 then return nil, strerror() end
+    return ffi.string(buf, n)
+end
+
+local function p_symlink(target, linkpath)
+    if C.symlink(target, linkpath) ~= 0 then
+        error("symlink failed: " .. strerror())
+    end
+end
+
+local function p_mkdir(p, mode)
+    if C.mkdir(p, mode or tonumber("700", 8)) == 0 then return true end
+    return false, ffi.errno()
+end
+
+local function p_makedirs(p, mode)
+    mode = mode or tonumber("755", 8)
+    if p_is_dir(p) then return true end
+    local parent = p_dirname(p)
+    if parent ~= p and parent ~= "." and parent ~= "/" and not p_is_dir(parent) then
+        p_makedirs(parent, mode)
+    end
+    local ok, err = p_mkdir(p, mode)
+    if not ok and err ~= EEXIST then
+        error("mkdir failed for " .. p .. ": " .. strerror(err))
+    end
+    return true
+end
+
+local function p_listdir(p)
+    local dir = C.opendir(p)
+    if dir == nil then return nil end
+    local out = {}
+    while true do
+        local ent = C.readdir(dir)
+        if ent == nil then break end
+        local name = ffi.string(ent.d_name)
+        if name ~= "." and name ~= ".." then
+            out[#out + 1] = name
+        end
+    end
+    C.closedir(dir)
+    return out
+end
+
+local function p_rmtree(p)
+    local st = p_lstat(p)
+    if not st then return end
+    if st.is_dir and not st.is_link then
+        local entries = p_listdir(p)
+        if entries then
+            for i = 1, #entries do
+                p_rmtree(p .. "/" .. entries[i])
+            end
+        end
+        C.rmdir(p)
+    else
+        C.unlink(p)
+    end
+end
+
+local function p_read_file(p)
+    local f, err = io.open(p, "rb")
+    if not f then return nil, err end
+    local data = f:read("*a")
+    f:close()
+    return data
+end
+
+local function p_write_all_fd(fd, data)
+    local ptr = ffi.cast("const char *", data)
+    local rem = #data
+    local off = 0
+    while rem > 0 do
+        local n = tonumber(C.write(fd, ptr + off, rem))
+        if n < 0 then
+            if ffi.errno() ~= EINTR then
+                error("write failed: " .. strerror())
+            end
+        else
+            off = off + n
+            rem = rem - n
+        end
+    end
+end
+
+local function p_fsync_dir(dir_path)
+    local fd = C.open(dir_path, O_RDONLY)
+    if fd >= 0 then
+        C.fsync(fd)
+        C.close(fd)
+    end
+end
+
+local function p_mkdtemp(prefix, dir)
+    local tmpl = dir .. "/" .. prefix .. "XXXXXX"
+    local buf = ffi.new("char[?]", #tmpl + 1)
+    ffi.copy(buf, tmpl)
+    if C.mkdtemp(buf) == nil then
+        error("mkdtemp failed: " .. strerror())
+    end
+    return ffi.string(buf)
+end
+
+local function p_which(name, path_str)
+    if not name or name == "" then return nil end
+    if name:find("/", 1, true) then
+        if p_is_file(name) and C.access(name, 1) == 0 then return name end
+        return nil
+    end
+    path_str = path_str or os.getenv("PATH") or "/usr/bin:/bin"
+    for dir in path_str:gmatch("[^:]+") do
+        local cand = dir .. "/" .. name
+        if p_is_file(cand) and C.access(cand, 1) == 0 then return cand end
+    end
+    return nil
+end
+
+local function uuid4_hex()
+    local f = io.open("/dev/urandom", "rb")
+    local bytes
+    if f then
+        bytes = f:read(16)
+        f:close()
+    end
+    if not bytes or #bytes < 16 then
+        math.randomseed(os.time() + math.floor(M.monotonic() * 1e6))
+        local t = {}
+        for i = 1, 16 do t[i] = string.char(math.random(0, 255)) end
+        bytes = table.concat(t)
+    end
+    local out = {}
+    for i = 1, 16 do
+        out[i] = string.format("%02x", bytes:byte(i))
+    end
+    return table.concat(out)
+end
+
+local function trim(s)
+    if not s then return "" end
+    return (s:gsub("^%s+", ""):gsub("%s+$", ""))
+end
+
+local function url_quote(s)
+    return (s:gsub("([^A-Za-z0-9_.~-])", function(c)
+        return string.format("%%%02X", c:byte(1))
+    end))
+end
+
+local function is_valid_utf8(s)
+    local i, len = 1, #s
+    while i <= len do
+        local b = s:byte(i)
+        if b < 0x80 then
+            i = i + 1
+        elseif b >= 0xc2 and b <= 0xdf then
+            local b2 = s:byte(i + 1)
+            if not b2 or b2 < 0x80 or b2 > 0xbf then return false end
+            i = i + 2
+        elseif b >= 0xe0 and b <= 0xef then
+            local b2, b3 = s:byte(i + 1), s:byte(i + 2)
+            if not b2 or not b3 or b2 < 0x80 or b2 > 0xbf or b3 < 0x80 or b3 > 0xbf then return false end
+            if b == 0xe0 and b2 < 0xa0 then return false end
+            if b == 0xed and b2 >= 0xa0 then return false end
+            i = i + 3
+        elseif b >= 0xf0 and b <= 0xf4 then
+            local b2, b3, b4 = s:byte(i + 1), s:byte(i + 2), s:byte(i + 3)
+            if not b2 or not b3 or not b4 or b2 < 0x80 or b2 > 0xbf or b3 < 0x80 or b3 > 0xbf or b4 < 0x80 or b4 > 0xbf then return false end
+            if b == 0xf0 and b2 < 0x90 then return false end
+            if b == 0xf4 and b2 > 0x8f then return false end
+            i = i + 4
+        else
+            return false
+        end
+    end
+    return true
+end
+
+-- Strict Base64 decoder -----------------------------------------------------
+
+local B64_MAP = {}
+do
+    local alpha = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+    for i = 1, #alpha do
+        B64_MAP[alpha:byte(i)] = i - 1
+    end
+end
+
+local function b64decode_strict(raw)
+    if type(raw) ~= "string" then error("invalid base64") end
+    local s = raw:gsub("%s+", "")
+    local len = #s
+    if len == 0 then return "" end
+    if len % 4 ~= 0 then error("invalid base64 length") end
+    local out = {}
+    for i = 1, len, 4 do
+        local c1, c2, c3, c4 = s:byte(i, i + 3)
+        local v1, v2 = B64_MAP[c1], B64_MAP[c2]
+        if not v1 or not v2 then error("invalid base64 character") end
+        local pad3 = (c3 == 61) -- '='
+        local pad4 = (c4 == 61)
+        if pad3 and not pad4 then error("invalid base64 padding") end
+        if (pad3 or pad4) and i + 3 < len then error("invalid base64 padding position") end
+        local v3 = pad3 and 0 or B64_MAP[c3]
+        local v4 = pad4 and 0 or B64_MAP[c4]
+        if not v3 or not v4 then error("invalid base64 character") end
+        local n = bit.bor(bit.lshift(v1, 18), bit.lshift(v2, 12), bit.lshift(v3, 6), v4)
+        out[#out + 1] = string.char(bit.band(bit.rshift(n, 16), 0xff))
+        if not pad3 then
+            out[#out + 1] = string.char(bit.band(bit.rshift(n, 8), 0xff))
+        end
+        if not pad4 then
+            out[#out + 1] = string.char(bit.band(n, 0xff))
+        end
+    end
+    return table.concat(out)
+end
+
+-- Self-contained strict JSON parser & encoder -------------------------------
+
+M.null = setmetatable({}, { __tostring = function() return "null" end })
+local array_mt = { __json_array = true }
+function M.array(t)
+    return setmetatable(t or {}, array_mt)
+end
+
+local function is_json_array(t)
+    if type(t) ~= "table" then return false end
+    local mt = getmetatable(t)
+    if mt and mt.__json_array then return true end
+    local n = #t
+    local count = 0
+    for k in pairs(t) do
+        if type(k) ~= "number" or k < 1 or k > n or math.floor(k) ~= k then
+            return false
+        end
+        count = count + 1
+    end
+    return count > 0 and count == n
+end
+
+local JSON_ESC = {
+    ['"'] = '\\"', ['\\'] = '\\\\', ['\b'] = '\\b',
+    ['\f'] = '\\f', ['\n'] = '\\n', ['\r'] = '\\r', ['\t'] = '\\t',
+}
+
+local function encode_json_string(s)
+    local out = { '"' }
+    for i = 1, #s do
+        local c = s:sub(i, i)
+        local b = s:byte(i)
+        local e = JSON_ESC[c]
+        if e then
+            out[#out + 1] = e
+        elseif b < 0x20 then
+            out[#out + 1] = string.format("\\u%04x", b)
+        else
+            out[#out + 1] = c
+        end
+    end
+    out[#out + 1] = '"'
+    return table.concat(out)
+end
+
+function M.encode_json(val, compact)
+    local item_sep = compact and "," or ", "
+    local kv_sep = compact and ":" or ": "
+    local function enc(v)
+        if v == nil or v == M.null then return "null" end
+        local tv = type(v)
+        if tv == "boolean" then return v and "true" or "false" end
+        if tv == "number" then
+            if v ~= v or v == math.huge or v == -math.huge then
+                error("invalid number")
+            end
+            if math.floor(v) == v and math.abs(v) < 2^53 then
+                return string.format("%.0f", v)
+            end
+            return string.format("%.17g", v)
+        end
+        if tv == "string" then return encode_json_string(v) end
+        if tv ~= "table" then error("unsupported JSON type: " .. tv) end
+        if is_json_array(v) then
+            local parts = {}
+            for i = 1, #v do parts[i] = enc(v[i]) end
+            return "[" .. table.concat(parts, item_sep) .. "]"
+        else
+            local keys = {}
+            for k in pairs(v) do
+                if type(k) ~= "string" then error("invalid object key") end
+                keys[#keys + 1] = k
+            end
+            table.sort(keys)
+            local parts = {}
+            for i = 1, #keys do
+                local k = keys[i]
+                parts[i] = encode_json_string(k) .. kv_sep .. enc(v[k])
+            end
+            return "{" .. table.concat(parts, item_sep) .. "}"
+        end
+    end
+    return enc(val)
+end
+
+local function utf8_from_cp(cp)
+    if cp < 0x80 then return string.char(cp) end
+    if cp < 0x800 then
+        return string.char(0xc0 + bit.rshift(cp, 6), 0x80 + bit.band(cp, 0x3f))
+    end
+    if cp < 0x10000 then
+        return string.char(
+            0xe0 + bit.rshift(cp, 12),
+            0x80 + bit.band(bit.rshift(cp, 6), 0x3f),
+            0x80 + bit.band(cp, 0x3f))
+    end
+    return string.char(
+        0xf0 + bit.rshift(cp, 18),
+        0x80 + bit.band(bit.rshift(cp, 12), 0x3f),
+        0x80 + bit.band(bit.rshift(cp, 6), 0x3f),
+        0x80 + bit.band(cp, 0x3f))
+end
+
+local JSON_UNESC = { ['"'] = '"', ['\\'] = '\\', ['/'] = '/', b = '\b', f = '\f', n = '\n', r = '\r', t = '\t' }
+
+function M.parse_json(raw)
+    if type(raw) ~= "string" then error("expected string") end
+    if not is_valid_utf8(raw) then error("invalid UTF-8") end
+    local len = #raw
+    local pos = 1
+
+    local function skip_ws()
+        while pos <= len do
+            local b = raw:byte(pos)
+            if b == 32 or b == 9 or b == 10 or b == 13 then pos = pos + 1 else break end
+        end
+    end
+
+    local parse_value
+
+    local function parse_string()
+        pos = pos + 1
+        local out = {}
+        local start = pos
+        while pos <= len do
+            local b = raw:byte(pos)
+            if b == 34 then
+                if pos > start then out[#out + 1] = raw:sub(start, pos - 1) end
+                pos = pos + 1
+                return table.concat(out)
+            elseif b == 92 then
+                if pos > start then out[#out + 1] = raw:sub(start, pos - 1) end
+                pos = pos + 1
+                if pos > len then error("unterminated escape") end
+                local c = raw:sub(pos, pos)
+                if c == "u" then
+                    local hex = raw:sub(pos + 1, pos + 4)
+                    if not hex:match("^[0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F]$") then
+                        error("invalid \\u escape")
+                    end
+                    local cp = tonumber(hex, 16)
+                    pos = pos + 5
+                    if cp >= 0xd800 and cp <= 0xdbff and raw:sub(pos, pos + 1) == "\\u" then
+                        local hex2 = raw:sub(pos + 2, pos + 5)
+                        local lo = tonumber(hex2, 16)
+                        if lo and lo >= 0xdc00 and lo <= 0xdfff then
+                            cp = 0x10000 + (cp - 0xd800) * 1024 + (lo - 0xdc00)
+                            pos = pos + 6
+                        end
+                    end
+                    out[#out + 1] = utf8_from_cp(cp)
+                elseif JSON_UNESC[c] then
+                    out[#out + 1] = JSON_UNESC[c]
+                    pos = pos + 1
+                else
+                    error("invalid escape")
+                end
+                start = pos
+            elseif b < 0x20 then
+                error("unescaped control character")
+            else
+                pos = pos + 1
+            end
+        end
+        error("unterminated string")
+    end
+
+    local function parse_number()
+        local s = raw:match("^-?%d+%.?%d*[eE]?[+-]?%d*", pos)
+        if not s then error("invalid number") end
+        if not (s:match("^-?0$") or s:match("^-?0[%.eE]") or s:match("^-?[1-9]")) then
+            error("invalid number")
+        end
+        if s:match("%.$") or s:match("[eE][+-]?$") then
+            error("invalid number")
+        end
+        local n = tonumber(s)
+        if not n or n ~= n or n == math.huge or n == -math.huge then
+            error("invalid number")
+        end
+        pos = pos + #s
+        return n
+    end
+
+    local function parse_array(level)
+        if level > 32 then error("JSON nesting limit exceeded") end
+        pos = pos + 1
+        skip_ws()
+        local arr = M.array()
+        if raw:byte(pos) == 93 then pos = pos + 1; return arr end
+        while true do
+            arr[#arr + 1] = parse_value(level + 1)
+            skip_ws()
+            local b = raw:byte(pos)
+            if b == 93 then pos = pos + 1; return arr end
+            if b ~= 44 then error("expected ',' or ']'") end
+            pos = pos + 1
+            skip_ws()
+        end
+    end
+
+    local function parse_object(level)
+        if level > 32 then error("JSON nesting limit exceeded") end
+        pos = pos + 1
+        skip_ws()
+        local obj = {}
+        local seen_keys = {}
+        if raw:byte(pos) == 125 then pos = pos + 1; return obj end
+        while true do
+            if raw:byte(pos) ~= 34 then error("expected string key") end
+            local k = parse_string()
+            if seen_keys[k] then
+                error("duplicate JSON field")
+            end
+            seen_keys[k] = true
+            skip_ws()
+            if raw:byte(pos) ~= 58 then error("expected ':'") end
+            pos = pos + 1
+            skip_ws()
+            obj[k] = parse_value(level + 1)
+            skip_ws()
+            local b = raw:byte(pos)
+            if b == 125 then pos = pos + 1; return obj end
+            if b ~= 44 then error("expected ',' or '}'") end
+            pos = pos + 1
+            skip_ws()
+        end
+    end
+
+    parse_value = function(level)
+        if level > 32 then error("JSON nesting limit exceeded") end
+        skip_ws()
+        if pos > len then error("unexpected end of JSON") end
+        local b = raw:byte(pos)
+        if b == 34 then return parse_string()
+        elseif b == 123 then return parse_object(level)
+        elseif b == 91 then return parse_array(level)
+        elseif b == 116 and raw:sub(pos, pos + 3) == "true" then pos = pos + 4; return true
+        elseif b == 102 and raw:sub(pos, pos + 4) == "false" then pos = pos + 5; return false
+        elseif b == 110 and raw:sub(pos, pos + 3) == "null" then pos = pos + 4; return nil
+        elseif b == 45 or (b >= 48 and b <= 57) then return parse_number()
+        else error("invalid JSON value") end
+    end
+
+    local val = parse_value(0)
+    skip_ws()
+    if pos <= len then error("trailing data") end
+    return val
+end
+
+-- Semver --------------------------------------------------------------------
+
+local MAX_INT64_STR = "9223372036854775807"
+
+local function cmp_uint_str(a, b)
+    if #a ~= #b then
+        return #a > #b and 1 or -1
+    end
+    if a == b then return 0 end
+    return a > b and 1 or -1
+end
+
+function M.semver(value)
+    if type(value) ~= "string" or #value > 128 then
+        error("invalid semantic version")
+    end
+    local rest = value
+    local plus = rest:find("+", 1, true)
+    if plus then
+        local build = rest:sub(plus + 1)
+        if build == "" or not build:match("^[0-9A-Za-z.%-]+$") then
+            error("invalid semantic version")
+        end
+        rest = rest:sub(1, plus - 1)
+    end
+    local prerelease = nil
+    local dash = rest:find("-", 1, true)
+    if dash then
+        prerelease = rest:sub(dash + 1)
+        if prerelease == "" or not prerelease:match("^[0-9A-Za-z.%-]+$") then
+            error("invalid semantic version")
+        end
+        rest = rest:sub(1, dash - 1)
+    end
+    local a, b, c = rest:match("^(%d+)%.(%d+)%.(%d+)$")
+    if not a then
+        error("invalid semantic version")
+    end
+    local raw_nums = { a, b, c }
+    local nums = {}
+    for i = 1, 3 do
+        local s = raw_nums[i]
+        if #s > 1 and s:sub(1, 1) == "0" then
+            error("invalid semantic version")
+        end
+        if #s > 19 or (#s == 19 and s > MAX_INT64_STR) then
+            error("semantic version component is too large")
+        end
+        nums[i] = tonumber(s)
+    end
+    nums._str = raw_nums
+
+    local ids = {}
+    if prerelease ~= nil then
+        local pos = 1
+        local plen = #prerelease
+        while true do
+            local dot = prerelease:find(".", pos, true)
+            local part = dot and prerelease:sub(pos, dot - 1) or prerelease:sub(pos)
+            if part == "" or (part:match("^%d+$") and #part > 1 and part:sub(1, 1) == "0") then
+                error("invalid semantic prerelease")
+            end
+            ids[#ids + 1] = part
+            if not dot then break end
+            pos = dot + 1
+        end
+    end
+    return nums, ids
+end
+
+function M.compare_semver(a, b)
+    local na, pa = M.semver(a)
+    local nb, pb = M.semver(b)
+    for i = 1, 3 do
+        local cmp = cmp_uint_str(na._str[i], nb._str[i])
+        if cmp ~= 0 then return cmp end
+    end
+    if #pa == 0 or #pb == 0 then
+        if #pa == 0 and #pb == 0 then return 0 end
+        return #pa == 0 and 1 or -1
+    end
+    local n = math.min(#pa, #pb)
+    for i = 1, n do
+        local x, y = pa[i], pb[i]
+        if x ~= y then
+            local xn = x:match("^%d+$") ~= nil
+            local yn = y:match("^%d+$") ~= nil
+            if xn and yn then
+                return cmp_uint_str(x, y)
+            end
+            if xn ~= yn then
+                return xn and -1 or 1
+            end
+            return x > y and 1 or -1
+        end
+    end
+    if #pa == #pb then return 0 end
+    return #pa > #pb and 1 or -1
+end
+
+function M.comparison(running, remote)
+    if running == nil or running == M.null or remote == nil or remote == M.null then
+        return "unknown"
+    end
+    local ok, order = pcall(M.compare_semver, remote, running)
+    if not ok then return "unknown" end
+    if order > 0 then return "newer" end
+    if order < 0 then return "running_ahead" end
+    return "same_version"
+end
+
+-- Subprocess helpers --------------------------------------------------------
+
+local function make_c_strarray(list)
+    local n = #list
+    local arr = ffi.new("char*[?]", n + 1)
+    local keep = {}
+    for i = 1, n do
+        local s = tostring(list[i])
+        local buf = ffi.new("char[?]", #s + 1)
+        ffi.copy(buf, s)
+        keep[i] = buf
+        arr[i - 1] = buf
+    end
+    arr[n] = nil
+    return arr, keep
+end
+
+local function make_envp(env_tbl)
+    local list = {}
+    for k, v in pairs(env_tbl) do
+        if v ~= nil then
+            list[#list + 1] = tostring(k) .. "=" .. tostring(v)
+        end
+    end
+    return make_c_strarray(list)
+end
+
+local function set_nonblock(fd)
+    local fl = C.fcntl(fd, F_GETFL, 0)
+    if fl >= 0 then
+        C.fcntl(fd, F_SETFL, ffi.cast("int", bit.bor(fl, O_NONBLOCK)))
+    end
+end
+
+local function decode_wait_status(st)
+    local sig = bit.band(st, 0x7f)
+    if sig == 0 then
+        return bit.rshift(bit.band(st, 0xff00), 8)
+    end
+    return -sig
+end
+
+local function exec_child(argv, env, cwd)
+    if cwd and C.chdir(cwd) ~= 0 then C._exit(127) end
+    local cargv = make_c_strarray(argv)
+    if env then
+        local cenvp = make_envp(env)
+        if argv[1]:find("/", 1, true) then
+            C.execve(argv[1], cargv, cenvp)
+        else
+            local path_str = env.PATH or "/usr/bin:/bin"
+            for dir in path_str:gmatch("[^:]+") do
+                C.execve(dir .. "/" .. argv[1], cargv, cenvp)
+            end
+        end
+    else
+        if argv[1]:find("/", 1, true) then
+            C.execv(argv[1], cargv)
+        else
+            C.execvp(argv[1], cargv)
+        end
+    end
+    C._exit(127)
+end
+
+function M.spawn_pipe(argv, env, merge_stderr, cwd)
+    local p = ffi.new("int[2]")
+    if C.pipe(p) ~= 0 then error("pipe failed") end
+    local pid = C.fork()
+    if pid < 0 then
+        C.close(p[0]); C.close(p[1])
+        error("fork failed")
+    elseif pid == 0 then
+        C.close(p[0])
+        local devnull = C.open("/dev/null", O_RDWR)
+        if devnull >= 0 then
+            C.dup2(devnull, 0)
+            if not merge_stderr then C.dup2(devnull, 2) end
+            if devnull > 2 then C.close(devnull) end
+        end
+        C.dup2(p[1], 1)
+        if merge_stderr then C.dup2(p[1], 2) end
+        C.close(p[1])
+        exec_child(argv, env, cwd)
+    end
+    C.close(p[1])
+    set_nonblock(p[0])
+    return { pid = pid, fd = p[0], closed = false, reaped = false, code = nil }
+end
+
+local function proc_poll(ph)
+    if ph.reaped then return ph.code end
+    local st = ffi.new("int[1]")
+    local r = C.waitpid(ph.pid, st, WNOHANG)
+    if r == ph.pid then
+        ph.reaped = true
+        ph.code = decode_wait_status(st[0])
+        return ph.code
+    end
+    return nil
+end
+
+local function proc_wait(ph)
+    if ph.reaped then return ph.code end
+    local st = ffi.new("int[1]")
+    while C.waitpid(ph.pid, st, 0) < 0 and ffi.errno() == EINTR do end
+    ph.reaped = true
+    ph.code = decode_wait_status(st[0])
+    return ph.code
+end
+
+local function proc_kill(ph)
+    if not ph.reaped then
+        C.kill(ph.pid, SIGKILL)
+    end
+end
+
+local function proc_close(ph)
+    if not ph.closed then
+        ph.closed = true
+        if ph.fd and ph.fd >= 0 then C.close(ph.fd) end
+    end
+end
+
+function M.run_cmd(argv, opts)
+    opts = opts or {}
+    local ph = M.spawn_pipe(argv, opts.env, opts.merge_stderr, opts.cwd)
+    local chunks = {}
+    local buf = ffi.new("char[8192]")
+    local pfd = ffi.new("struct pollfd[1]")
+    pfd[0].fd = ph.fd
+    pfd[0].events = POLLIN
+    local deadline = opts.timeout and (M.monotonic() + opts.timeout) or nil
+    local timed_out = false
+    while true do
+        local wait_ms = 250
+        if deadline then
+            local rem = deadline - M.monotonic()
+            if rem <= 0 then
+                timed_out = true
+                break
+            end
+            wait_ms = math.max(1, math.floor(math.min(rem, 0.25) * 1000))
+        end
+        local rc = C.poll(pfd, 1, wait_ms)
+        if rc > 0 then
+            local n = tonumber(C.read(ph.fd, buf, 8192))
+            if n > 0 then
+                chunks[#chunks + 1] = ffi.string(buf, n)
+            elseif n == 0 then
+                break
+            elseif ffi.errno() ~= EAGAIN and ffi.errno() ~= EINTR then
+                break
+            end
+        elseif rc == 0 then
+            if proc_poll(ph) ~= nil then
+                -- Drain any remaining bytes
+                while true do
+                    local n = tonumber(C.read(ph.fd, buf, 8192))
+                    if n > 0 then chunks[#chunks + 1] = ffi.string(buf, n) else break end
+                end
+                break
+            end
+        elseif ffi.errno() ~= EINTR then
+            break
+        end
+    end
+    proc_close(ph)
+    if timed_out then
+        proc_kill(ph)
+        proc_wait(ph)
+        return { returncode = -9, stdout = table.concat(chunks), timed_out = true }
+    end
+    local code = proc_wait(ph)
+    return { returncode = code, stdout = table.concat(chunks), timed_out = false }
+end
+
+-- Bounded HTTP reader & GitHub API client -----------------------------------
+
+function M._read_bounded(ph, deadline)
+    local pfd = ffi.new("struct pollfd[1]")
+    pfd[0].fd = ph.fd
+    pfd[0].events = POLLIN
+    local buf = ffi.new("char[8192]")
+    local data_chunks = {}
+    local data_len = 0
+    local header_buf = ""
+    local header_done = false
+    local status = nil
+
+    while true do
+        local remaining = deadline - M.monotonic()
+        if remaining <= 0 then
+            proc_kill(ph)
+            proc_wait(ph)
+            M.check_error("timeout", "request exceeded the 30 second check deadline")
+        end
+        local wait_ms = math.max(1, math.floor(math.min(remaining, 0.25) * 1000))
+        local rc = C.poll(pfd, 1, wait_ms)
+        if rc < 0 then
+            if ffi.errno() ~= EINTR then break end
+        elseif rc == 0 then
+            if proc_poll(ph) ~= nil then
+                -- Try one final non-blocking read before breaking
+                local n = tonumber(C.read(ph.fd, buf, 8192))
+                if not n or n <= 0 then break end
+                local chunk = ffi.string(buf, n)
+                if not header_done then
+                    header_buf = header_buf .. chunk
+                else
+                    data_chunks[#data_chunks + 1] = chunk
+                    data_len = data_len + #chunk
+                end
+            end
+        else
+            local n = tonumber(C.read(ph.fd, buf, 8192))
+            if n == 0 then break end
+            if n < 0 then
+                if ffi.errno() ~= EAGAIN and ffi.errno() ~= EINTR then break end
+            else
+                local chunk = ffi.string(buf, n)
+                if not header_done then
+                    header_buf = header_buf .. chunk
+                    if #header_buf > M.MAX_HEADERS + M.MAX_BODY then
+                        proc_kill(ph); proc_wait(ph)
+                        M.check_error("too_large", "response exceeded the bounded size")
+                    end
+                    local marker = header_buf:find("\r\n\r\n", 1, true)
+                    if not marker then
+                        if #header_buf > M.MAX_HEADERS then
+                            proc_kill(ph); proc_wait(ph)
+                            M.check_error("headers_too_large", "response headers exceeded 32 KiB")
+                        end
+                    else
+                        local header_bytes = marker + 3
+                        if header_bytes > M.MAX_HEADERS then
+                            proc_kill(ph); proc_wait(ph)
+                            M.check_error("headers_too_large", "response headers exceeded 32 KiB")
+                        end
+                        local head = header_buf:sub(1, marker - 1)
+                        local first_line = head:match("^([^\r\n]+)") or ""
+                        local code_str = first_line:match("^%S+%s+(%d+)")
+                        if not code_str then
+                            proc_kill(ph); proc_wait(ph)
+                            M.check_error("http", "server returned malformed HTTP headers")
+                        end
+                        status = tonumber(code_str)
+                        local rest = header_buf:sub(marker + 4)
+                        if #rest > 0 then
+                            data_chunks[#data_chunks + 1] = rest
+                            data_len = data_len + #rest
+                        end
+                        header_buf = ""
+                        header_done = true
+                    end
+                else
+                    data_chunks[#data_chunks + 1] = chunk
+                    data_len = data_len + #chunk
+                end
+                if data_len > M.MAX_BODY then
+                    proc_kill(ph); proc_wait(ph)
+                    M.check_error("too_large", "response body exceeded 1 MiB")
+                end
+            end
+        end
+    end
+
+    local rc = proc_wait(ph)
+    if rc ~= 0 then
+        M.check_error("transport", "curl failed (DNS, TLS, timeout, or network error)")
+    end
+    if status == nil then
+        M.check_error("http", "server returned no HTTP response")
+    end
+    return status, table.concat(data_chunks)
+end
+
+function M.request(path, deadline)
+    if (path ~= "" and (path:sub(1, 1) ~= "/" or path:sub(1, 2) == "//" or path == "/")) or path:find("\n", 1, true) then
+        M.check_error("invalid_request", "invalid fixed-host API path")
+    end
+    deadline = deadline or (M.monotonic() + M.TOTAL_TIMEOUT)
+    local remaining = math.max(1, math.floor(deadline - M.monotonic()))
+    local path_env = os.getenv("PATH") or "/usr/bin:/bin"
+    local curl_bin = p_which("curl", path_env)
+    if not curl_bin then
+        M.check_error("missing_curl", "curl is required for source checks")
+    end
+    local env = {
+        PATH = path_env,
+        LC_ALL = "C",
+        HOME = "/nonexistent",
+        CURL_HOME = "/nonexistent",
+    }
+    local argv = {
+        "curl", "--disable", "--silent", "--show-error", "--include",
+        "--proto", "=https", "--max-redirs", "0", "--connect-timeout",
+        tostring(M.CONNECT_TIMEOUT), "--max-time", tostring(remaining), "--header",
+        "Accept: application/vnd.github+json", "--header", "User-Agent: tam-upgrade",
+        M.API .. path,
+    }
+    local ph = M.spawn_pipe(argv, env, false)
+    local ok, status, body = pcall(M._read_bounded, ph, deadline)
+    if not ok then
+        if proc_poll(ph) == nil then proc_kill(ph) end
+        proc_wait(ph)
+        proc_close(ph)
+        error(status, 0)
+    end
+    proc_close(ph)
+    if status == 301 or status == 302 or status == 303 or status == 307 or status == 308 then
+        M.check_error("redirect", "GitHub API redirected the request")
+    end
+    return status, body
+end
+
+function M.api_json(path, deadline, allow_404)
+    local status, raw = M.request(path, deadline)
+    if status == 404 and allow_404 then
+        return nil
+    end
+    if status == 403 and raw:lower():find("rate limit", 1, true) then
+        M.check_error("rate_limited", "GitHub API rate limit reached")
+    end
+    if status < 200 or status >= 300 then
+        M.check_error("http", string.format("GitHub API returned HTTP %d", status))
+    end
+    local ok, val = pcall(M.parse_json, raw)
+    if not ok then
+        M.check_error("malformed_json", "GitHub returned malformed JSON")
+    end
+    return val
+end
+
+function M.content_at(path, sha, deadline)
+    local obj = M.api_json(string.format("/contents/%s?ref=%s", path, url_quote(sha)), deadline)
+    if type(obj) ~= "table" or type(obj.content) ~= "string" then
+        M.check_error("metadata", string.format("missing %s content at selected commit", path))
+    end
+    local ok, decoded = pcall(b64decode_strict, obj.content)
+    if not ok or not is_valid_utf8(decoded) then
+        M.check_error("metadata", string.format("invalid %s content at selected commit", path))
+    end
+    return decoded
+end
+
+local function is_sha40(s)
+    return type(s) == "string" and #s == 40 and s:match("^[0-9a-f]+$") ~= nil
+end
+
+function M.versions_at(sha, deadline)
+    local header = M.content_at("src/version.h", sha, deadline)
+    local command = nil
+    for line in (header .. "\n"):gmatch("([^\n]*)\n") do
+        line = line:gsub("\r$", "")
+        local v = line:match('^#define%s+TAM_COMMAND_VERSION%s+"([^"\r\n]+)"%s*$')
+        if v then
+            command = v
+            break
+        end
+    end
+    if not command then
+        M.check_error("metadata", "source has no valid command version")
+    end
+    local corpus = trim(M.content_at("knowledge/version", sha, deadline))
+    local ok1 = pcall(M.semver, command)
+    local ok2 = pcall(M.semver, corpus)
+    if not ok1 or not ok2 then
+        M.check_error("metadata", "source contains an invalid component version")
+    end
     return command, corpus
+end
 
+function M.resolve_stage(stage, branch, repo_ok, deadline)
+    local ref = M.api_json("/git/ref/heads/" .. url_quote(branch), deadline, true)
+    if ref == nil then
+        return {
+            stage = stage, status = "absent", branch = branch,
+            command = M.null, corpus = M.null, revision = M.null,
+        }
+    end
+    local sha = type(ref) == "table" and type(ref.object) == "table" and ref.object.sha or nil
+    if not is_sha40(sha) then
+        M.check_error("metadata", string.format("invalid %s branch metadata", stage))
+    end
+    local cmd, corp = M.versions_at(sha, deadline)
+    return {
+        stage = stage, status = "available", branch = branch,
+        command = cmd, corpus = corp, revision = sha,
+    }
+end
 
-def acquire_lock(state):
-    path = state / "install.lock"
-    flags = os.O_CREAT | os.O_RDWR | getattr(os, "O_NOFOLLOW", 0)
-    try: fd = os.open(path, flags, 0o600)
-    except OSError as exc: raise CheckError("lock_file", f"cannot open operation lock {path}: {exc.strerror}")
-    try:
-        info = os.fstat(fd)
-        if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid():
-            raise CheckError("ownership", f"refusing unowned operation lock: {path}")
-        try: fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError: raise CheckError("locked", f"another source operation holds {path}")
-        os.lseek(fd, 0, os.SEEK_SET)
-        content = os.read(fd, 128)
-        if content not in (b"", LOCK_MARKER):
-            raise CheckError("ownership", f"refusing unrecognized operation lock: {path}")
-        if not content:
-            os.write(fd, LOCK_MARKER); os.fsync(fd)
+function M._tag_commit(ref, deadline)
+    local obj = type(ref) == "table" and ref.object or nil
+    for _ = 1, 8 do
+        if type(obj) ~= "table" or not is_sha40(obj.sha) then
+            M.check_error("metadata", "release ref has an invalid Git object")
+        end
+        if obj.type == "commit" then
+            return obj.sha
+        end
+        if obj.type ~= "tag" then
+            M.check_error("metadata", "release ref does not resolve to a commit")
+        end
+        local tag = M.api_json("/git/tags/" .. obj.sha, deadline)
+        obj = type(tag) == "table" and tag.object or nil
+    end
+    M.check_error("metadata", "annotated release tag nesting limit exceeded")
+end
+
+function M.release_inventory(deadline)
+    local main_ref = M.api_json("/git/ref/heads/main", deadline, true)
+    if main_ref == nil then
+        return {}
+    end
+    local main_sha = type(main_ref) == "table" and type(main_ref.object) == "table" and main_ref.object.sha or nil
+    if not is_sha40(main_sha) then
+        M.check_error("metadata", "main branch metadata is invalid")
+    end
+    local found = {}
+    local found_list = {}
+    local count = 0
+    for page = 1, 41 do
+        local refs = M.api_json(string.format("/git/matching-refs/tags/?per_page=100&page=%d", page), deadline)
+        if not is_json_array(refs) then
+            M.check_error("metadata", "release refs response is not a list")
+        end
+        if #refs == 0 then break end
+        for i = 1, #refs do
+            local ref = refs[i]
+            count = count + 1
+            if count > 4096 then
+                M.check_error("refs_limit", "release discovery exceeded 4096 refs")
+            end
+            if type(ref) ~= "table" or type(ref.ref) ~= "string" then
+                M.check_error("metadata", "release ref has an invalid name")
+            end
+            local name = ref.ref
+            if name:sub(1, 10) == "refs/tags/" then
+                name = name:sub(11)
+            end
+            local p_cmd, p_corp = name:match("^tam%-(%d+%.%d+%.%d+)%-corpus%-(%d+%.%d+%.%d+)$")
+            local l_cmd = not p_cmd and name:match("^v?(%d+%.%d+%.%d+)$") or nil
+            if p_cmd or l_cmd then
+                local sha = M._tag_commit(ref, deadline)
+                local command, corpus = M.versions_at(sha, deadline)
+                if p_cmd and (command ~= p_cmd or corpus ~= p_corp) then
+                    M.check_error("release_conflict", string.format("release tag %s disagrees with source versions", name))
+                end
+                if l_cmd and command ~= l_cmd then
+                    M.check_error("release_conflict", string.format("legacy release tag %s disagrees with source command version", name))
+                end
+                local pair_key = command .. "\0" .. corpus
+                local prior = found[pair_key]
+                if prior and prior.revision ~= sha then
+                    M.check_error("release_conflict", string.format("multiple release tags identify %s/%s at different commits", command, corpus))
+                end
+                local ancestry = M.api_json(string.format("/compare/%s...%s", sha, main_sha), deadline)
+                if type(ancestry) ~= "table" or (ancestry.status ~= "ahead" and ancestry.status ~= "identical") then
+                    M.check_error("invalid_release_history", string.format("release tag %s is outside Run history", name))
+                end
+                local rec = {
+                    tag = name, command = command, corpus = corpus,
+                    revision = sha, stage = "release", status = "available",
+                }
+                if not prior then
+                    found_list[#found_list + 1] = rec
+                else
+                    for j = 1, #found_list do
+                        if found_list[j] == prior then
+                            found_list[j] = rec
+                            break
+                        end
+                    end
+                end
+                found[pair_key] = rec
+            end
+        end
+        if #refs < 100 then break end
+    end
+    table.sort(found_list, function(a, b)
+        local first = M.compare_semver(a.command, b.command)
+        if first ~= 0 then return first < 0 end
+        return M.compare_semver(a.corpus, b.corpus) < 0
+    end)
+    return found_list
+end
+
+function M.resolve_release(version, corpus_version, deadline)
+    local releases = M.release_inventory(deadline)
+    if version == nil then
+        if #releases == 0 then
+            return {
+                stage = "release", status = "absent", command = M.null,
+                corpus = M.null, revision = M.null,
+            }
+        end
+        return releases[#releases]
+    end
+    local matches = {}
+    for i = 1, #releases do
+        local r = releases[i]
+        if r.command == version and (corpus_version == nil or r.corpus == corpus_version) then
+            matches[#matches + 1] = r
+        end
+    end
+    if #matches ~= 1 then
+        if #matches > 1 then
+            M.check_error("ambiguous_release", "command version identifies multiple corpus pairs; provide --corpus-version")
+        end
+        M.check_error("release_absent", "requested paired release is unavailable")
+    end
+    return matches[1]
+end
+
+M.LEGACY_BUILDS = {
+    ["efbd1037b1fab10375e8c729d7dd793358123217"] = { evidence = "tamlinux-packages delivery arch-hyprland-first-extraction.json" },
+    ["cacdd78922950d9e9b907be607e1326fad67888d"] = { evidence = "tamlinux-packages delivery tamlinux-0.4.1.json" },
+    ["abc1380dea7033d5ebab5336d66ec216b99e1e66"] = { evidence = "tamlinux-packages delivery tamlinux-0.4.2-c.json" },
+    ["81b9f0cdc6e14a2136e257561589dbb0ad208cd4"] = { evidence = "tamlinux-packages delivery tamlinux-0.4.4-b.json" },
+    ["46169798e6bdb4e371faaa4719897c5cf7184b11"] = { evidence = "tamlinux-packages delivery tamlinux-0.4.4-c.json" },
+}
+for _, pin in pairs(M.LEGACY_BUILDS) do
+    pin.libtam_revision = "c081708b5ed2c8ade4ecdf171cebc110c2cb316f"
+    pin.libtam_version = "0.2.0"
+    pin.dependencies = { "cc", "make", "pkg-config", "python3", "zlib", "ncursesw", "dbus-1" }
+end
+
+function M.source_build_manifest(sha, deadline)
+    local obj = M.api_json("/contents/source-build.json?ref=" .. url_quote(sha), deadline, true)
+    if obj == nil then
+        M.check_error("missing_build_pin", "this source has no audited libtam build pin")
+    end
+    local ok, manifest = pcall(function()
+        if type(obj) ~= "table" or type(obj.content) ~= "string" then error("bad content") end
+        local decoded = b64decode_strict(obj.content)
+        return M.parse_json(decoded)
+    end)
+    if not ok or type(manifest) ~= "table" then
+        M.check_error("invalid_build_pin", "source-build.json is invalid")
+    end
+    local rev = manifest.libtam_revision
+    local alot_revision = manifest.tam_alot_revision
+    local version = manifest.libtam_version
+    local deps = manifest.dependencies
+    if manifest.schema_version ~= 2 or not is_sha40(rev) or not is_sha40(alot_revision) then
+        M.check_error("invalid_build_pin", "source-build.json is invalid")
+    end
+    local ok_sv, nums = pcall(M.semver, version)
+    if not ok_sv then
+        M.check_error("invalid_build_pin", "source-build.json is invalid")
+    end
+    if not is_json_array(deps) then
+        M.check_error("invalid_build_pin", "source-build.json is invalid")
+    end
+    for i = 1, #deps do
+        if type(deps[i]) ~= "string" then
+            M.check_error("invalid_build_pin", "source-build.json is invalid")
+        end
+    end
+    if nums[1] == 0 and nums[2] < 8 then
+        M.check_error("libtam_pin_incompatible",
+            string.format("source-build.json pins libtam %s but this command requires libtam 0.8.0 or later", version))
+    end
+    return {
+        libtam_revision = rev,
+        libtam_version = version,
+        tam_alot_revision = alot_revision,
+        dependencies = deps,
+        evidence = "source-build.json at selected tam commit",
+    }
+end
+
+function M.selection(stage, channel, version, corpus_version)
+    local deadline = M.monotonic() + M.TOTAL_TIMEOUT
+    local repo = M.api_json("", deadline)
+    if type(repo) ~= "table" or type(repo.full_name) ~= "string" or repo.full_name:lower() ~= "greenermoose/tam-bud" then
+        M.check_error("repository", "GitHub response does not identify greenermoose/tam-bud")
+    end
+    local item
+    if stage == "development" or stage == "develop" or stage == "test" or stage == "run" then
+        local branches = { development = "dev", develop = "dev", test = "test", run = "main" }
+        item = M.resolve_stage(stage, branches[stage], true, deadline)
+        if item.status ~= "available" then
+            M.check_error("absent", string.format("%s stage is unavailable", stage))
+        end
+    elseif stage == "release" then
+        item = M.resolve_release(version, corpus_version, deadline)
+        if item.status ~= "available" then
+            M.check_error("absent", "no valid Release tag is available")
+        end
+    else
+        M.check_error("invalid_stage", "unknown stage")
+    end
+    if version ~= nil and (item.command ~= version or (corpus_version ~= nil and item.corpus ~= corpus_version)) then
+        M.check_error("selection_moved", "selected versions do not match the resolved stage head")
+    end
+    item.pinned_release = (stage == "release" and version ~= nil)
+    item.build = M.source_build_manifest(item.revision, deadline)
+    return item
+end
+
+function M.run_bounded(argv, env, timeout, output_limit, log_path, cwd)
+    local log_fd = C.open(tostring(log_path), bit.bor(O_CREAT, O_WRONLY, O_APPEND), ffi.cast("int", tonumber("644", 8)))
+    if log_fd < 0 then
+        M.check_error("build_failed", string.format("cannot open build log %s: %s", tostring(log_path), strerror()))
+    end
+    local ph = M.spawn_pipe(argv, env, true, cwd)
+    local pfd = ffi.new("struct pollfd[1]")
+    pfd[0].fd = ph.fd
+    pfd[0].events = POLLIN
+    local buf = ffi.new("char[8192]")
+    local start = M.monotonic()
+    local total = 0
+    local log_size = tonumber(C.lseek(log_fd, 0, 2)) or 0 -- SEEK_END = 2
+
+    local ok, err = pcall(function()
+        while true do
+            local rc = C.poll(pfd, 1, 100)
+            local chunk = ""
+            if rc > 0 then
+                local n = tonumber(C.read(ph.fd, buf, 8192))
+                if n > 0 then
+                    chunk = ffi.string(buf, n)
+                end
+            end
+            if #chunk > 0 then
+                total = total + #chunk
+                if total > output_limit then
+                    proc_kill(ph); proc_wait(ph)
+                    M.check_error("build_output_limit", "build output exceeded the per-step log limit")
+                end
+                if log_size + #chunk > M.MAX_BUILD_LOG then
+                    proc_kill(ph); proc_wait(ph)
+                    M.check_error("build_output_limit", "build output exceeded the 20 MiB operation log limit")
+                end
+                p_write_all_fd(log_fd, chunk)
+                log_size = log_size + #chunk
+            elseif proc_poll(ph) ~= nil then
+                break
+            end
+            if M.monotonic() - start > timeout then
+                proc_kill(ph); proc_wait(ph)
+                M.check_error("build_timeout", "step timed out: " .. argv[1])
+            end
+            if M.SOURCE_DEADLINE ~= nil and M.monotonic() > M.SOURCE_DEADLINE then
+                proc_kill(ph); proc_wait(ph)
+                M.check_error("source_timeout", "source operation exceeded its 30 minute deadline")
+            end
+        end
+    end)
+
+    if proc_poll(ph) == nil then
+        proc_kill(ph)
+        proc_wait(ph)
+    end
+    local code = proc_wait(ph)
+    proc_close(ph)
+    C.close(log_fd)
+
+    if not ok then error(err, 0) end
+    if code ~= 0 then
+        M.check_error("build_failed", string.format("step failed (%d); see %s", code, tostring(log_path)))
+    end
+end
+
+function M.source_tree_size(root)
+    local total = 0
+    local function walk(dir)
+        local entries = p_listdir(dir)
+        if not entries then return end
+        for i = 1, #entries do
+            local p = dir .. "/" .. entries[i]
+            local st = p_lstat(p)
+            if st and not st.is_link then
+                if st.is_dir then
+                    walk(p)
+                else
+                    total = total + st.size
+                    if total > M.MAX_SOURCE_TREE then
+                        M.check_error("source_too_large", "detached source tree exceeds the 100 MiB limit")
+                    end
+                end
+            end
+        end
+    end
+    walk(tostring(root))
+    return total
+end
+
+function M.safe_root()
+    local home = os.getenv("HOME") or ""
+    if home == "" or home:sub(1, 1) ~= "/" then
+        M.check_error("home", "HOME must be an absolute path")
+    end
+    local prefix = p_join(home, ".local")
+    local state = p_join(home, ".local", "state", "tam-upgrade")
+    return prefix, state
+end
+
+function M.current_record()
+    local prefix, state = M.safe_root()
+    local current = p_join(prefix, "opt", "tam", "current")
+    if not p_is_link(current) then return nil end
+    local target = p_readlink(current)
+    if not target or target:sub(1, 12) ~= "generations/" then return nil end
+    local receipt = p_join(state, "receipts", p_basename(target) .. ".json")
+    local text = p_read_file(receipt)
+    if not text then return nil end
+    local ok, record = pcall(M.parse_json, text)
+    if ok and type(record) == "table" and record.schema_version == 1 then
+        return record
+    end
+    return nil
+end
+
+function M.verified_packaged_fallback(prefix, with_version)
+    local devbin = p_join(prefix, "bin")
+    local raw_path = os.getenv("PATH") or ""
+    local kept = {}
+    for p in raw_path:gmatch("[^:]+") do
+        if p_abspath(p) ~= p_abspath(devbin) then
+            kept[#kept + 1] = p
+        end
+    end
+    local remaining = table.concat(kept, ":")
+    local fallback = p_which("tam", remaining)
+    if not fallback then return nil end
+    local ok, checked = pcall(M.run_cmd, { fallback, "--version" }, {
+        timeout = 10,
+        env = { PATH = remaining, LC_ALL = "C" },
+    })
+    if not ok or checked.timed_out or checked.returncode ~= 0 or
+       checked.stdout:sub(1, 12) ~= "tam command " or #checked.stdout > 8192 then
+        return nil
+    end
+    if with_version then
+        return fallback, checked.stdout
+    end
+    return fallback
+end
+
+local function match_version_line(line, prefix)
+    if line:sub(1, #prefix) ~= prefix then return nil end
+    local rest = line:sub(#prefix + 1)
+    local ver, tail = rest:match("^([0-9A-Za-z.+%-]+)(.*)$")
+    if not ver then return nil end
+    if tail == "" then return ver end
+    local label = tail:match("^ %(dev ([^()]+)%)$")
+    if not label or #label < 1 or #label > 128 then return nil end
+    for i = 1, #label do
+        local b = label:byte(i)
+        if b <= 0x20 or b == 0x7f then return nil end
+    end
+    return ver
+end
+
+function M.version_summary(output)
+    local command, corpus = "unknown", "unknown"
+    for raw_line in (output .. "\n"):gmatch("([^\n]*)\n") do
+        local line = raw_line:gsub("\r$", ""):gsub("[\128-\255]", "")
+        local c = match_version_line(line, "tam command ")
+        if c and pcall(M.semver, c) then
+            command = c
+        end
+        local k = match_version_line(line, "knowledge corpus ")
+        if k and pcall(M.semver, k) then
+            corpus = k
+        end
+    end
+    return command, corpus
+end
+
+function M.acquire_lock(state)
+    local path = p_join(tostring(state), "install.lock")
+    local flags = bit.bor(O_CREAT, O_RDWR, O_NOFOLLOW)
+    local fd = C.open(path, flags, ffi.cast("int", tonumber("600", 8)))
+    if fd < 0 then
+        M.check_error("lock_file", string.format("cannot open operation lock %s: %s", path, strerror()))
+    end
+    local ok, res = pcall(function()
+        local st = ffi.new("struct stat")
+        if C.fstat(fd, st) ~= 0 then
+            M.check_error("ownership", "refusing unowned operation lock: " .. path)
+        end
+        local fmt = bit.band(tonumber(st.st_mode), S_IFMT)
+        if fmt ~= S_IFREG or tonumber(st.st_uid) ~= tonumber(C.getuid()) then
+            M.check_error("ownership", "refusing unowned operation lock: " .. path)
+        end
+        if C.flock(fd, bit.bor(LOCK_EX, LOCK_NB)) ~= 0 then
+            local e = ffi.errno()
+            if e == EWOULDBLOCK or e == EAGAIN then
+                M.check_error("locked", "another source operation holds " .. path)
+            end
+            M.check_error("lock_file", string.format("cannot lock %s: %s", path, strerror(e)))
+        end
+        C.lseek(fd, 0, SEEK_SET)
+        local buf = ffi.new("char[128]")
+        local n = tonumber(C.read(fd, buf, 128))
+        local content = (n > 0) and ffi.string(buf, n) or ""
+        if content ~= "" and content ~= M.LOCK_MARKER then
+            M.check_error("ownership", "refusing unrecognized operation lock: " .. path)
+        end
+        if content == "" then
+            p_write_all_fd(fd, M.LOCK_MARKER)
+            C.fsync(fd)
+        end
         return fd
-    except Exception:
-        os.close(fd)
-        raise
+    end)
+    if not ok then
+        C.close(fd)
+        error(res, 0)
+    end
+    return res
+end
 
+function M.stdin_isatty()
+    return C.isatty(0) == 1
+end
 
-def confirm(prompt):
-    if not sys.stdin.isatty():
-        raise CheckError("non_interactive", "source changes require an interactive terminal")
-    try:
-        return input(prompt + " [y/N] ").strip().lower() in ("y", "yes")
-    except EOFError:
-        return False
+function M.confirm(prompt)
+    if not M.stdin_isatty() then
+        M.check_error("non_interactive", "source changes require an interactive terminal")
+    end
+    io.stdout:write(prompt .. " [y/N] ")
+    io.stdout:flush()
+    local line = io.stdin:read("*l")
+    if not line then return false end
+    local ans = trim(line):lower()
+    return ans == "y" or ans == "yes"
+end
 
+function M.preflight(build)
+    local path_env = os.getenv("PATH") or "/usr/bin:/bin"
+    local missing = {}
+    for _, name in ipairs({ "cc", "make", "pkg-config", "python3", "git", "curl" }) do
+        if not p_which(name, path_env) then
+            missing[#missing + 1] = name
+        end
+    end
+    if p_which("pkg-config", path_env) then
+        local probe = M.run_cmd({ "pkg-config", "--exists", "zlib", "ncursesw", "dbus-1" }, {
+            timeout = 5,
+            env = { PATH = path_env, LC_ALL = "C" },
+        })
+        if probe.returncode ~= 0 then
+            missing[#missing + 1] = "pkg-config modules zlib, ncursesw and dbus-1"
+        end
+    end
+    if #missing > 0 then
+        M.check_error("missing_dependencies", "install the required native build dependencies: " .. table.concat(missing, ", "))
+    end
+end
 
-def preflight(build):
-    missing = [name for name in ("cc", "make", "pkg-config", "python3", "git", "curl")
-               if shutil.which(name) is None]
-    if shutil.which("pkg-config"):
-        probe = subprocess.run(["pkg-config", "--exists", "zlib", "ncursesw", "dbus-1"],
-                               stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                               stderr=subprocess.DEVNULL, timeout=5, check=False,
-                               env={"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "LC_ALL": "C"})
-        if probe.returncode:
-            missing.append("pkg-config modules zlib, ncursesw and dbus-1")
-    if missing:
-        raise CheckError("missing_dependencies", "install the required native build dependencies: " + ", ".join(missing))
+local function write_json_atomic(path, tmp_path, obj, exclusive)
+    local flags = bit.bor(O_WRONLY, O_CREAT, exclusive and O_EXCL or O_TRUNC)
+    local fd = C.open(tmp_path, flags, ffi.cast("int", tonumber("644", 8)))
+    if fd < 0 then
+        error("cannot open " .. tmp_path .. ": " .. strerror())
+    end
+    local ok, err = pcall(function()
+        p_write_all_fd(fd, M.encode_json(obj, false) .. "\n")
+        C.fsync(fd)
+    end)
+    C.close(fd)
+    if not ok then
+        C.unlink(tmp_path)
+        error(err, 0)
+    end
+    if C.rename(tmp_path, path) ~= 0 then
+        C.unlink(tmp_path)
+        error("rename failed: " .. strerror())
+    end
+end
 
+local EXPOSED_LINKS = {
+    { "bin/tam", "../opt/tam/current/bin/tam" },
+    { "bin/tam-man", "../opt/tam/current/bin/tam-man" },
+    { "bin/tam-info", "../opt/tam/current/bin/tam-info" },
+    { "bin/tam-upgrade", "../opt/tam/current/bin/tam-upgrade" },
+    { "share/man/man1/tam.1", "../../../opt/tam/current/share/man/man1/tam.1" },
+    { "share/bash-completion/completions/tam", "../../../opt/tam/current/share/bash-completion/completions/tam" },
+}
 
-def activate(selection_item, preview=True):
-    global SOURCE_DEADLINE
-    if not sys.stdin.isatty():
-        raise CheckError("non_interactive", "source changes require an interactive terminal")
-    preflight(selection_item["build"])
-    prefix, state = safe_root()
-    current_before = prefix / "opt" / "tam" / "current"
-    active = current_record() if current_before.is_symlink() else None
-    if current_before.is_symlink():
-        previous = os.readlink(current_before)
-        rollback_target = f"{prefix / 'opt' / 'tam' / previous}"
-        fallback = None
-        fallback_versions = None
-    else:
-        fallback_info = verified_packaged_fallback(prefix, with_version=True)
-        fallback = None if fallback_info is None else fallback_info[0]
-        fallback_versions = None if fallback_info is None else version_summary(fallback_info[1])
+function M.activate(selection_item, preview_flag)
+    if not M.stdin_isatty() then
+        M.check_error("non_interactive", "source changes require an interactive terminal")
+    end
+    M.preflight(selection_item.build)
+    local prefix, state = M.safe_root()
+    local current_before = p_join(prefix, "opt", "tam", "current")
+    local active = p_is_link(current_before) and M.current_record() or nil
+    local rollback_target, fallback, fallback_versions
+    if p_is_link(current_before) then
+        local previous = p_readlink(current_before)
+        rollback_target = p_join(prefix, "opt", "tam", previous)
+    else
+        local fb, fb_out = M.verified_packaged_fallback(prefix, true)
+        fallback = fb
+        if fb_out then
+            local fc, fk = M.version_summary(fb_out)
+            fallback_versions = { fc, fk }
+        end
         rollback_target = fallback or "unavailable"
-    if not current_before.is_symlink() and fallback is None:
-        raise CheckError("no_fallback", "a working packaged tam fallback is required before first activation")
-    running_command = (active or {}).get("command_version") or os.environ.get("TAM_UPGRADE_RUNNING_COMMAND") or "unknown"
-    running_corpus = (active or {}).get("corpus_version") or os.environ.get("TAM_UPGRADE_RUNNING_CORPUS") or "unknown"
-    running_revision = (active or {}).get("tam_revision") or os.environ.get("TAM_UPGRADE_RUNNING_REVISION") or "unknown"
-    rollback_version = ""
-    if fallback_versions is not None:
-        rollback_version = f" (tam {fallback_versions[0]} / corpus {fallback_versions[1]})"
-    preview = (f"Current: tam {running_command} / corpus {running_corpus}; source {running_revision}. "
-               f"Target: tam {selection_item['command']} / corpus {selection_item['corpus']} "
-               f"({selection_item['stage']}); tam {selection_item['revision']}; "
-               f"libtam {selection_item['build']['libtam_version']} at {selection_item['build']['libtam_revision']}. "
-               f"Destination: {prefix}. Rollback target: {rollback_target}{rollback_version}. "
-               "This downloads pinned sources and runs their Makefiles as your user.")
-    if not confirm(preview):
+    end
+    if not p_is_link(current_before) and not fallback then
+        M.check_error("no_fallback", "a working packaged tam fallback is required before first activation")
+    end
+    local running_command = (active and active.command_version) or os.getenv("TAM_UPGRADE_RUNNING_COMMAND") or "unknown"
+    local running_corpus = (active and active.corpus_version) or os.getenv("TAM_UPGRADE_RUNNING_CORPUS") or "unknown"
+    local running_revision = (active and active.tam_revision) or os.getenv("TAM_UPGRADE_RUNNING_REVISION") or "unknown"
+    local rollback_version = ""
+    if fallback_versions then
+        rollback_version = string.format(" (tam %s / corpus %s)", fallback_versions[1], fallback_versions[2])
+    end
+    local preview_text = string.format(
+        "Current: tam %s / corpus %s; source %s. " ..
+        "Target: tam %s / corpus %s (%s); tam %s; " ..
+        "libtam %s at %s. " ..
+        "Destination: %s. Rollback target: %s%s. " ..
+        "This downloads pinned sources and runs their Makefiles as your user.",
+        running_command, running_corpus, running_revision,
+        selection_item.command, selection_item.corpus, selection_item.stage, selection_item.revision,
+        selection_item.build.libtam_version, selection_item.build.libtam_revision,
+        prefix, rollback_target, rollback_version
+    )
+    if not M.confirm(preview_text) then
         print("Cancelled; installation unchanged")
         return 0
-    opt = prefix / "opt" / "tam"
-    receipts = state / "receipts"
-    generations = opt / "generations"
-    directories = (prefix.parent, prefix, prefix / "opt", opt, generations,
-                   state.parent, state, receipts)
-    for directory in directories:
-        if directory.is_symlink():
-            raise CheckError("ownership", f"refusing symlink directory endpoint: {directory}")
-        if directory.exists():
-            if not directory.is_dir():
-                raise CheckError("ownership", f"refusing non-directory endpoint: {directory}")
-        else:
-            directory.mkdir(mode=0o700)
-    lock_fd = acquire_lock(state)
-    SOURCE_DEADLINE = time.monotonic() + SOURCE_OPERATION_SECONDS
-    try:
-        current = opt / "current"
-        old_target = os.readlink(current) if current.is_symlink() else None
-        if current.exists() and not current.is_symlink():
-            raise CheckError("ownership", f"refusing unowned endpoint: {current}")
-        if old_target is not None:
-            if not old_target.startswith("generations/") or not (opt / old_target).is_dir():
-                raise CheckError("broken_pointer", "managed current pointer is broken or points outside owned generations")
-        gen_id = f"{selection_item['command']}-{selection_item['corpus']}-{selection_item['revision'][:12]}-{uuid.uuid4().hex[:8]}"
-        generation = generations / gen_id
-        devbin = prefix / "bin"
-        exposed = {Path("bin/tam"): "../opt/tam/current/bin/tam",
-                   Path("bin/tam-man"): "../opt/tam/current/bin/tam-man",
-                   Path("bin/tam-info"): "../opt/tam/current/bin/tam-info",
-                   Path("bin/tam-upgrade"): "../opt/tam/current/bin/tam-upgrade",
-                   Path("share/man/man1/tam.1"): "../../../opt/tam/current/share/man/man1/tam.1",
-                   Path("share/bash-completion/completions/tam"): "../../../opt/tam/current/share/bash-completion/completions/tam"}
-        if devbin.is_symlink():
-            raise CheckError("ownership", f"refusing symlink development bin directory: {devbin}")
-        for relative, target in exposed.items():
-            endpoint = prefix / relative
-            parent = endpoint.parent
-            while parent != prefix and parent != parent.parent:
-                if parent.is_symlink():
-                    raise CheckError("ownership", f"refusing symlink endpoint directory: {parent}")
-                parent = parent.parent
-            if endpoint.exists() or endpoint.is_symlink():
-                if not endpoint.is_symlink() or os.readlink(endpoint) != target:
-                    raise CheckError("ownership", f"refusing pre-existing unowned endpoint: {endpoint}")
-        if old_target is not None:
-            receipt_path = receipts / (Path(old_target).name + ".json")
-            try: active_record = parse_json(receipt_path.read_text(encoding="utf-8"))
-            except (OSError, ValueError, json.JSONDecodeError): active_record = None
-            if isinstance(active_record, dict) and active_record.get("tam_revision") == selection_item["revision"]:
-                active_record["stage"] = selection_item["stage"]
-                active_record["pinned_release"] = selection_item.get("pinned_release", False)
-                active_record["updated_at"] = int(time.time())
-                temp = receipts / (receipt_path.name + ".tmp")
-                with open(temp, "x", encoding="utf-8") as stream:
-                    json.dump(active_record, stream, sort_keys=True); stream.write("\n"); stream.flush(); os.fsync(stream.fileno())
-                os.replace(temp, receipt_path)
-                print(f"Selected {selection_item['stage']} at the already active source {selection_item['revision']}")
+    end
+
+    local opt = p_join(prefix, "opt", "tam")
+    local receipts = p_join(state, "receipts")
+    local generations = p_join(opt, "generations")
+    local directories = {
+        p_dirname(prefix), prefix, p_join(prefix, "opt"), opt, generations,
+        p_dirname(state), state, receipts,
+    }
+    for i = 1, #directories do
+        local d = directories[i]
+        if p_is_link(d) then
+            M.check_error("ownership", "refusing symlink directory endpoint: " .. d)
+        end
+        if p_exists(d) then
+            if not p_is_dir(d) then
+                M.check_error("ownership", "refusing non-directory endpoint: " .. d)
+            end
+        else
+            local ok_m, err_m = p_mkdir(d, tonumber("700", 8))
+            if not ok_m and err_m ~= EEXIST then
+                M.check_error("ownership", string.format("cannot create directory %s: %s", d, strerror(err_m)))
+            end
+        end
+    end
+
+    local lock_fd = M.acquire_lock(state)
+    M.SOURCE_DEADLINE = M.monotonic() + M.SOURCE_OPERATION_SECONDS
+
+    local ok_outer, res_outer = pcall(function()
+        local current = p_join(opt, "current")
+        local old_target = p_is_link(current) and p_readlink(current) or nil
+        if p_exists(current) and not p_is_link(current) then
+            M.check_error("ownership", "refusing unowned endpoint: " .. current)
+        end
+        if old_target ~= nil then
+            if old_target:sub(1, 12) ~= "generations/" or not p_is_dir(p_join(opt, old_target)) then
+                M.check_error("broken_pointer", "managed current pointer is broken or points outside owned generations")
+            end
+        end
+        local gen_id = string.format("%s-%s-%s-%s",
+            selection_item.command, selection_item.corpus,
+            selection_item.revision:sub(1, 12), uuid4_hex():sub(1, 8))
+        local generation = p_join(generations, gen_id)
+        local devbin = p_join(prefix, "bin")
+        if p_is_link(devbin) then
+            M.check_error("ownership", "refusing symlink development bin directory: " .. devbin)
+        end
+        for i = 1, #EXPOSED_LINKS do
+            local relative, target = EXPOSED_LINKS[i][1], EXPOSED_LINKS[i][2]
+            local endpoint = p_join(prefix, relative)
+            local parent = p_dirname(endpoint)
+            while parent ~= prefix and parent ~= p_dirname(parent) do
+                if p_is_link(parent) then
+                    M.check_error("ownership", "refusing symlink endpoint directory: " .. parent)
+                end
+                parent = p_dirname(parent)
+            end
+            if p_exists(endpoint) or p_is_link(endpoint) then
+                if not p_is_link(endpoint) or p_readlink(endpoint) ~= target then
+                    M.check_error("ownership", "refusing pre-existing unowned endpoint: " .. endpoint)
+                end
+            end
+        end
+
+        if old_target ~= nil then
+            local receipt_path = p_join(receipts, p_basename(old_target) .. ".json")
+            local text = p_read_file(receipt_path)
+            local ok_r, active_record = pcall(M.parse_json, text or "")
+            if ok_r and type(active_record) == "table" and active_record.tam_revision == selection_item.revision then
+                active_record.stage = selection_item.stage
+                active_record.pinned_release = selection_item.pinned_release == true
+                active_record.updated_at = os.time()
+                local temp = p_join(receipts, p_basename(receipt_path) .. ".tmp")
+                write_json_atomic(receipt_path, temp, active_record, true)
+                print(string.format("Selected %s at the already active source %s", selection_item.stage, selection_item.revision))
                 return 0
-        generation.mkdir(mode=0o700)
-        work = Path(tempfile.mkdtemp(prefix="build-", dir=state))
-        log = state / ("build-" + gen_id + ".log")
-        env = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": str(Path.home()),
-               "LC_ALL": "C", "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull,
-               "GIT_TERMINAL_PROMPT": "0", "GIT_OPTIONAL_LOCKS": "0", "GIT_ALLOW_PROTOCOL": "https"}
-        env["TAM_UPGRADE_TEST_SKIP_OLLAMA"] = "1"
-        activated = False
-        try:
-            repos = (("tam", "https://github.com/greenermoose/tam-bud.git", selection_item["revision"]),
-                     ("libtam", "https://github.com/greenermoose/libtam.git", selection_item["build"]["libtam_revision"]),
-                     ("tam-alot", "https://github.com/greenermoose/tam-alot.git", selection_item["build"]["tam_alot_revision"]))
-            for name, url, sha in repos:
-                clone = work / name
-                run_bounded(["git", "init", "--quiet", str(clone)],
-                            env, 30, MAX_BODY * 2, log, cwd=work)
-                run_bounded(["git", "-C", str(clone), "-c", "core.hooksPath=/dev/null",
-                             "remote", "add", "origin", url], env, 10, MAX_BODY, log, cwd=work)
-                run_bounded(["git", "-C", str(clone), "-c", "core.hooksPath=/dev/null",
-                             "fetch", "--quiet", "--no-tags", "--filter=blob:limit=10m", "origin", sha],
-                            env, 180, MAX_BODY * 5, log, cwd=work)
-                run_bounded(["git", "-C", str(clone), "-c", "core.hooksPath=/dev/null",
-                             "checkout", "--quiet", "--detach", sha], env, 60, MAX_BODY * 5, log, cwd=work)
-                actual = subprocess.run(["git", "-C", str(clone), "rev-parse", "HEAD"],
-                                        check=True, capture_output=True, text=True, timeout=5,
-                                        env=env).stdout.strip()
-                if actual != sha:
-                    raise CheckError("source_revision", f"downloaded {name} source does not match the previewed commit")
-                source_tree_size(clone)
-            lib = work / "libtam"
-            tam = work / "tam"
-            header = (lib / "include" / "tam.h").read_text(encoding="utf-8")
-            match = re.search(r'^#define\s+TAM_VERSION_STRING\s+"([^"\r\n]+)"', header, re.M)
-            if not match or match.group(1) != selection_item["build"]["libtam_version"]:
-                raise CheckError("libtam_version", "libtam source version does not match its pinned build manifest")
-            genprefix = str(generation)
-            run_bounded(["make", "test"], env, 300, MAX_BODY * 5, log, cwd=lib)
-            run_bounded(["make", "install", "PREFIX=" + genprefix], env, 120, MAX_BODY * 5, log, cwd=lib)
-            make_options = ["PREFIX=" + genprefix, "LIBTAM_PREFIX=" + genprefix,
-                            "DOCDIR=" + genprefix + "/share/doc",
-                            "TAM_ALOT_SRC=" + str(work / "tam-alot")]
-            run_bounded(["make", "test-command", "corpus-check", *make_options,
-                         "TAM_TEST_SKIP_OLLAMA=1"], env, 600, MAX_BODY * 10, log, cwd=tam)
-            run_bounded(["make", "install-full", *make_options],
-                        env, 180, MAX_BODY * 10, log, cwd=tam)
-            smoke_env = dict(env)
-            smoke_env.pop("TAM_KNOWLEDGE_DIR", None)
-            smoke = subprocess.run([str(generation / "bin" / "tam"), "--version"],
-                                   stdin=subprocess.DEVNULL, capture_output=True, text=True,
-                                   timeout=10, check=False, env=smoke_env, cwd=state)
-            expected = (f"tam command {selection_item['command']}",
-                        f"knowledge corpus {selection_item['corpus']}",
-                        f"libtam {selection_item['build']['libtam_version']}")
-            if smoke.returncode or any(value not in smoke.stdout for value in expected) or len(smoke.stdout) > 8192:
-                raise CheckError("smoke_failed", "installed generation version or library verification failed")
-            (generation / "bin" / "tam").resolve(strict=True)
-            record = {"schema_version": 1, "stage": selection_item["stage"],
-                      "tam_revision": selection_item["revision"],
-                      "tam_alot_revision": selection_item["build"]["tam_alot_revision"],
-                      "libtam_revision": selection_item["build"]["libtam_revision"],
-                      "libtam_version": selection_item["build"]["libtam_version"],
-                      "build_dependencies": selection_item["build"].get("dependencies", []),
-                      "build_pin_evidence": selection_item["build"].get("evidence", "source-build.json"),
-                      "command_version": selection_item["command"], "corpus_version": selection_item["corpus"],
-                      "pinned_release": selection_item.get("pinned_release", False),
-                      "previous_target": old_target, "created_at": int(time.time()),
-                      "log": str(log), "checks": "passed", "activation_state": "prepared",
-                      "exposed_links": [str(p) for p in exposed],
-                      "previous_binary": str((opt / old_target / "bin" / "tam").resolve()) if old_target else None,
-                      "recovery_command": str(opt / "updater" / "tam-upgrade") + " switch --rollback"}
-            updater_dir = opt / "updater"
-            if updater_dir.is_symlink():
-                raise CheckError("ownership", f"refusing symlink recovery directory: {updater_dir}")
-            if updater_dir.exists() and not updater_dir.is_dir():
-                raise CheckError("ownership", f"refusing non-directory recovery endpoint: {updater_dir}")
-            updater_dir.mkdir(mode=0o700, exist_ok=True)
-            updater = updater_dir / "tam-upgrade"
-            helper_source = Path(__file__).resolve()
-            if updater.exists() or updater.is_symlink():
-                if updater.is_symlink() or not updater.is_file():
-                    raise CheckError("ownership", f"refusing unowned recovery launcher: {updater}")
-                try: owned = "TAM_UPGRADE_RECOVERY_HELPER" in updater.read_text(encoding="utf-8")
-                except (OSError, UnicodeDecodeError): owned = False
-                if not owned:
-                    raise CheckError("ownership", f"refusing unowned recovery launcher: {updater}")
-            updater_tmp = updater_dir / ("tam-upgrade." + uuid.uuid4().hex)
-            shutil.copyfile(helper_source, updater_tmp)
-            os.chmod(updater_tmp, 0o755)
-            os.replace(updater_tmp, updater)
-            receipt_tmp = receipts / (gen_id + ".tmp")
-            receipt = receipts / (gen_id + ".json")
-            with open(receipt_tmp, "x", encoding="utf-8") as stream:
-                json.dump(record, stream, sort_keys=True); stream.write("\n"); stream.flush(); os.fsync(stream.fileno())
-            os.replace(receipt_tmp, receipt)
-            fd = os.open(receipts, os.O_RDONLY); os.fsync(fd); os.close(fd)
-            for relative in exposed:
-                (prefix / relative).parent.mkdir(mode=0o755, parents=True, exist_ok=True)
-            made = []
-            pointer_changed = False
-            try:
-                for relative, target in exposed.items():
-                    endpoint = prefix / relative
-                    if not endpoint.is_symlink():
-                        endpoint.symlink_to(target); made.append(endpoint)
-                next_link = opt / ("current." + uuid.uuid4().hex)
-                next_link.symlink_to(os.path.relpath(generation, opt))
-                os.replace(next_link, current)
-                pointer_changed = True
-                fd = os.open(opt, os.O_RDONLY); os.fsync(fd); os.close(fd)
-                linked = subprocess.run([str(prefix / "bin" / "tam"), "--version"],
-                                        stdin=subprocess.DEVNULL, capture_output=True,
-                                        timeout=10, check=False, env=smoke_env, cwd=state)
-                if linked.returncode or any(value.encode() not in linked.stdout for value in expected) or len(linked.stdout) > 8192:
-                    raise CheckError("activation_verify", "activated command, corpus or library did not verify through the exposed path")
-                record["activation_state"] = "active"
-                with open(receipt_tmp, "w", encoding="utf-8") as stream:
-                    json.dump(record, stream, sort_keys=True); stream.write("\n"); stream.flush(); os.fsync(stream.fileno())
-                os.replace(receipt_tmp, receipt)
-                activated = True
-            except Exception:
-                if pointer_changed and not activated:
-                    if old_target:
-                        restore = opt / ("restore." + uuid.uuid4().hex)
-                        restore.symlink_to(old_target)
-                        os.replace(restore, current)
-                    else:
-                        current.unlink(missing_ok=True)
-                if not activated:
-                    for endpoint in made:
-                        relative = endpoint.relative_to(prefix)
-                        if endpoint.is_symlink() and os.readlink(endpoint) == exposed[relative]:
-                            endpoint.unlink()
-                raise
-            print(f"Activated tam {selection_item['command']} / corpus {selection_item['corpus']} at {generation}")
-            print(f"Recovery launcher: {opt / 'updater' / 'tam-upgrade'} switch --rollback")
+            end
+        end
+
+        local ok_g, err_g = p_mkdir(generation, tonumber("700", 8))
+        if not ok_g then
+            M.check_error("build_failed", "cannot create generation directory: " .. strerror(err_g))
+        end
+        local work = p_mkdtemp("build-", state)
+        local log = p_join(state, "build-" .. gen_id .. ".log")
+        local env = {
+            PATH = os.getenv("PATH") or "/usr/bin:/bin",
+            HOME = os.getenv("HOME") or "",
+            LC_ALL = "C",
+            GIT_CONFIG_NOSYSTEM = "1",
+            GIT_CONFIG_GLOBAL = "/dev/null",
+            GIT_TERMINAL_PROMPT = "0",
+            GIT_OPTIONAL_LOCKS = "0",
+            GIT_ALLOW_PROTOCOL = "https",
+            TAM_UPGRADE_TEST_SKIP_OLLAMA = "1",
+        }
+        local activated = false
+
+        local ok_work, res_work = pcall(function()
+            local repos = {
+                { "tam", "https://github.com/greenermoose/tam-bud.git", selection_item.revision },
+                { "libtam", "https://github.com/greenermoose/libtam.git", selection_item.build.libtam_revision },
+                { "tam-alot", "https://github.com/greenermoose/tam-alot.git", selection_item.build.tam_alot_revision },
+            }
+            for i = 1, #repos do
+                local name, url, sha = repos[i][1], repos[i][2], repos[i][3]
+                local clone = p_join(work, name)
+                M.run_bounded({ "git", "init", "--quiet", clone }, env, 30, M.MAX_BODY * 2, log, work)
+                M.run_bounded({ "git", "-C", clone, "-c", "core.hooksPath=/dev/null", "remote", "add", "origin", url },
+                    env, 10, M.MAX_BODY, log, work)
+                M.run_bounded({ "git", "-C", clone, "-c", "core.hooksPath=/dev/null", "fetch", "--quiet", "--no-tags", "--filter=blob:limit=10m", "origin", sha },
+                    env, 180, M.MAX_BODY * 5, log, work)
+                M.run_bounded({ "git", "-C", clone, "-c", "core.hooksPath=/dev/null", "checkout", "--quiet", "--detach", sha },
+                    env, 60, M.MAX_BODY * 5, log, work)
+                local rev_res = M.run_cmd({ "git", "-C", clone, "rev-parse", "HEAD" }, { timeout = 5, env = env })
+                if rev_res.returncode ~= 0 or trim(rev_res.stdout) ~= sha then
+                    M.check_error("source_revision", string.format("downloaded %s source does not match the previewed commit", name))
+                end
+                M.source_tree_size(clone)
+            end
+
+            local lib = p_join(work, "libtam")
+            local tam = p_join(work, "tam")
+            local header = p_read_file(p_join(lib, "include", "tam.h")) or ""
+            local libtam_ver = nil
+            for line in (header .. "\n"):gmatch("([^\n]*)\n") do
+                local v = line:gsub("\r$", ""):match('^#define%s+TAM_VERSION_STRING%s+"([^"\r\n]+)"')
+                if v then libtam_ver = v; break end
+            end
+            if not libtam_ver or libtam_ver ~= selection_item.build.libtam_version then
+                M.check_error("libtam_version", "libtam source version does not match its pinned build manifest")
+            end
+
+            local genprefix = generation
+            M.run_bounded({ "make", "test" }, env, 300, M.MAX_BODY * 5, log, lib)
+            M.run_bounded({ "make", "install", "PREFIX=" .. genprefix }, env, 120, M.MAX_BODY * 5, log, lib)
+            local make_options = {
+                "PREFIX=" .. genprefix,
+                "LIBTAM_PREFIX=" .. genprefix,
+                "DOCDIR=" .. genprefix .. "/share/doc",
+                "TAM_ALOT_SRC=" .. p_join(work, "tam-alot"),
+            }
+            local test_argv = { "make", "test-command", "corpus-check" }
+            for i = 1, #make_options do test_argv[#test_argv + 1] = make_options[i] end
+            test_argv[#test_argv + 1] = "TAM_TEST_SKIP_OLLAMA=1"
+            M.run_bounded(test_argv, env, 600, M.MAX_BODY * 10, log, tam)
+
+            local inst_argv = { "make", "install-full" }
+            for i = 1, #make_options do inst_argv[#inst_argv + 1] = make_options[i] end
+            M.run_bounded(inst_argv, env, 180, M.MAX_BODY * 10, log, tam)
+
+            local smoke_env = {}
+            for k, v in pairs(env) do smoke_env[k] = v end
+            smoke_env.TAM_KNOWLEDGE_DIR = nil
+            local smoke = M.run_cmd({ p_join(generation, "bin", "tam"), "--version" }, {
+                timeout = 10, env = smoke_env, cwd = state,
+            })
+            local expected = {
+                "tam command " .. selection_item.command,
+                "knowledge corpus " .. selection_item.corpus,
+                "libtam " .. selection_item.build.libtam_version,
+            }
+            local smoke_ok = (smoke.returncode == 0 and #smoke.stdout <= 8192)
+            if smoke_ok then
+                for i = 1, #expected do
+                    if not smoke.stdout:find(expected[i], 1, true) then
+                        smoke_ok = false
+                        break
+                    end
+                end
+            end
+            if not smoke_ok then
+                M.check_error("smoke_failed", "installed generation version or library verification failed")
+            end
+            if not p_realpath(p_join(generation, "bin", "tam")) then
+                M.check_error("smoke_failed", "installed generation binary missing")
+            end
+
+            local exposed_names = M.array()
+            for i = 1, #EXPOSED_LINKS do exposed_names[i] = EXPOSED_LINKS[i][1] end
+            local deps_arr = M.array()
+            if selection_item.build.dependencies then
+                for i = 1, #selection_item.build.dependencies do
+                    deps_arr[i] = selection_item.build.dependencies[i]
+                end
+            end
+            local prev_bin = M.null
+            if old_target then
+                prev_bin = p_realpath(p_join(opt, old_target, "bin", "tam")) or p_join(opt, old_target, "bin", "tam")
+            end
+            local record = {
+                schema_version = 1,
+                stage = selection_item.stage,
+                tam_revision = selection_item.revision,
+                tam_alot_revision = selection_item.build.tam_alot_revision,
+                libtam_revision = selection_item.build.libtam_revision,
+                libtam_version = selection_item.build.libtam_version,
+                build_dependencies = deps_arr,
+                build_pin_evidence = selection_item.build.evidence or "source-build.json",
+                command_version = selection_item.command,
+                corpus_version = selection_item.corpus,
+                pinned_release = selection_item.pinned_release == true,
+                previous_target = old_target or M.null,
+                created_at = os.time(),
+                log = log,
+                checks = "passed",
+                activation_state = "prepared",
+                exposed_links = exposed_names,
+                previous_binary = prev_bin,
+                recovery_command = p_join(opt, "updater", "tam-upgrade") .. " switch --rollback",
+            }
+
+            local updater_dir = p_join(opt, "updater")
+            if p_is_link(updater_dir) then
+                M.check_error("ownership", "refusing symlink recovery directory: " .. updater_dir)
+            end
+            if p_exists(updater_dir) and not p_is_dir(updater_dir) then
+                M.check_error("ownership", "refusing non-directory recovery endpoint: " .. updater_dir)
+            end
+            p_mkdir(updater_dir, tonumber("700", 8))
+
+            local updater = p_join(updater_dir, "tam-upgrade")
+            local helper_source = p_realpath(script_path) or p_abspath(script_path)
+            if p_exists(updater) or p_is_link(updater) then
+                if p_is_link(updater) or not p_is_file(updater) then
+                    M.check_error("ownership", "refusing unowned recovery launcher: " .. updater)
+                end
+                local utext = p_read_file(updater)
+                if not utext or not utext:find("TAM_UPGRADE_RECOVERY_HELPER", 1, true) then
+                    M.check_error("ownership", "refusing unowned recovery launcher: " .. updater)
+                end
+            end
+            local updater_tmp = p_join(updater_dir, "tam-upgrade." .. uuid4_hex())
+            local helper_bytes = p_read_file(helper_source)
+            if not helper_bytes then
+                M.check_error("ownership", "cannot read recovery launcher source: " .. helper_source)
+            end
+            local ufd = C.open(updater_tmp, bit.bor(O_WRONLY, O_CREAT, O_EXCL), ffi.cast("int", tonumber("755", 8)))
+            if ufd < 0 then
+                M.check_error("ownership", "cannot write recovery launcher: " .. strerror())
+            end
+            p_write_all_fd(ufd, helper_bytes)
+            C.fsync(ufd)
+            C.close(ufd)
+            C.chmod(updater_tmp, tonumber("755", 8))
+            C.rename(updater_tmp, updater)
+
+            local receipt_tmp = p_join(receipts, gen_id .. ".tmp")
+            local receipt = p_join(receipts, gen_id .. ".json")
+            write_json_atomic(receipt, receipt_tmp, record, true)
+            p_fsync_dir(receipts)
+
+            for i = 1, #EXPOSED_LINKS do
+                p_makedirs(p_dirname(p_join(prefix, EXPOSED_LINKS[i][1])), tonumber("755", 8))
+            end
+
+            local made = {}
+            local pointer_changed = false
+            local ok_act, err_act = pcall(function()
+                for i = 1, #EXPOSED_LINKS do
+                    local relative, target = EXPOSED_LINKS[i][1], EXPOSED_LINKS[i][2]
+                    local endpoint = p_join(prefix, relative)
+                    if not p_is_link(endpoint) then
+                        p_symlink(target, endpoint)
+                        made[#made + 1] = { endpoint, target }
+                    end
+                end
+                local next_link = p_join(opt, "current." .. uuid4_hex())
+                p_symlink(p_relpath(generation, opt), next_link)
+                if C.rename(next_link, current) ~= 0 then
+                    C.unlink(next_link)
+                    error("rename current failed: " .. strerror())
+                end
+                pointer_changed = true
+                p_fsync_dir(opt)
+
+                local linked = M.run_cmd({ p_join(prefix, "bin", "tam"), "--version" }, {
+                    timeout = 10, env = smoke_env, cwd = state,
+                })
+                local linked_ok = (linked.returncode == 0 and #linked.stdout <= 8192)
+                if linked_ok then
+                    for i = 1, #expected do
+                        if not linked.stdout:find(expected[i], 1, true) then
+                            linked_ok = false
+                            break
+                        end
+                    end
+                end
+                if not linked_ok then
+                    M.check_error("activation_verify", "activated command, corpus or library did not verify through the exposed path")
+                end
+                record.activation_state = "active"
+                write_json_atomic(receipt, receipt_tmp, record, false)
+                activated = true
+            end)
+
+            if not ok_act then
+                if pointer_changed and not activated then
+                    if old_target then
+                        local restore = p_join(opt, "restore." .. uuid4_hex())
+                        p_symlink(old_target, restore)
+                        C.rename(restore, current)
+                    else
+                        C.unlink(current)
+                    end
+                end
+                if not activated then
+                    for i = 1, #made do
+                        local endpoint, target = made[i][1], made[i][2]
+                        if p_is_link(endpoint) and p_readlink(endpoint) == target then
+                            C.unlink(endpoint)
+                        end
+                    end
+                end
+                error(err_act, 0)
+            end
+
+            print(string.format("Activated tam %s / corpus %s at %s", selection_item.command, selection_item.corpus, generation))
+            print(string.format("Recovery launcher: %s switch --rollback", p_join(opt, "updater", "tam-upgrade")))
             print("Run `hash -r` in your shell to refresh its command cache.")
             return 0
-        except Exception:
-            if not activated:
-                shutil.rmtree(generation, ignore_errors=True)
-            raise
-        finally:
-            shutil.rmtree(work, ignore_errors=True)
-    finally:
-        SOURCE_DEADLINE = None
-        os.close(lock_fd)
+        end)
 
+        p_rmtree(work)
+        if not ok_work then
+            if not activated then p_rmtree(generation) end
+            error(res_work, 0)
+        end
+        return res_work
+    end)
 
-def _rollback_locked():
-    prefix, state = safe_root()
-    opt = prefix / "opt" / "tam"
-    receipts = state / "receipts"
-    current = opt / "current"
-    if not current.is_symlink():
-        raise CheckError("no_install", "there is no managed source generation to roll back")
-    target = os.readlink(current)
-    if not target.startswith("generations/") or not (opt / target).is_dir():
-        raise CheckError("broken_pointer", "managed current pointer is broken or outside owned generations")
-    receipt = receipts / (Path(target).name + ".json")
-    if not receipt.is_file(): receipt = None
-    if receipt is None:
-        raise CheckError("receipt", "current generation has no matching ownership receipt")
-    try: record = parse_json(receipt.read_text(encoding="utf-8"))
-    except (OSError, ValueError, json.JSONDecodeError):
-        raise CheckError("receipt", "current generation receipt is invalid")
-    previous = record.get("previous_target")
-    if previous:
-        if not isinstance(previous, str) or not previous.startswith("generations/"):
-            raise CheckError("receipt", "previous target is outside managed generations")
-        restored_path = opt / previous
-        restored_receipt = receipts / (restored_path.name + ".json")
-        if not restored_path.is_dir() or not restored_receipt.is_file():
-            raise CheckError("previous_missing", "previous generation or its receipt is missing")
-        try: restored = parse_json(restored_receipt.read_text(encoding="utf-8"))
-        except (OSError, ValueError, json.JSONDecodeError):
-            raise CheckError("receipt", "previous generation receipt is invalid")
-        binary = restored_path / "bin" / "tam"
-        if not binary.is_file():
-            raise CheckError("previous_missing", "previous generation command is missing")
-        try:
-            verified = subprocess.run([str(binary), "--version"], stdin=subprocess.DEVNULL,
-                                      capture_output=True, timeout=10, check=False,
-                                      env={"PATH": os.environ.get("PATH", "/usr/bin:/bin"),
-                                           "HOME": os.path.expanduser("~"), "LC_ALL": "C"})
-        except (OSError, subprocess.TimeoutExpired):
-            raise CheckError("previous_unusable", "previous generation command could not be verified")
-        expected = (f"tam command {restored.get('command_version')}",
-                    f"knowledge corpus {restored.get('corpus_version')}",
-                    f"libtam {restored.get('libtam_version')}")
-        if verified.returncode or len(verified.stdout) > 8192 or any(x.encode() not in verified.stdout for x in expected):
-            raise CheckError("previous_unusable", "previous command, corpus or library failed verification")
-        restored["previous_target"] = target
-        temp = receipts / (restored_path.name + ".rollback.tmp")
-        with open(temp, "x", encoding="utf-8") as stream:
-            json.dump(restored, stream, sort_keys=True); stream.write("\n"); stream.flush(); os.fsync(stream.fileno())
-        os.replace(temp, restored_receipt)
-        next_link = opt / ("rollback." + uuid.uuid4().hex)
-        next_link.symlink_to(previous)
-        os.replace(next_link, current)
-        fd = os.open(opt, os.O_RDONLY); os.fsync(fd); os.close(fd)
-        print(f"Rolled back to {previous}")
+    M.SOURCE_DEADLINE = nil
+    C.close(lock_fd)
+    if not ok_outer then error(res_outer, 0) end
+    return res_outer
+end
+
+function M._rollback_locked()
+    local prefix, state = M.safe_root()
+    local opt = p_join(prefix, "opt", "tam")
+    local receipts = p_join(state, "receipts")
+    local current = p_join(opt, "current")
+    if not p_is_link(current) then
+        M.check_error("no_install", "there is no managed source generation to roll back")
+    end
+    local target = p_readlink(current)
+    if not target or target:sub(1, 12) ~= "generations/" or not p_is_dir(p_join(opt, target)) then
+        M.check_error("broken_pointer", "managed current pointer is broken or outside owned generations")
+    end
+    local receipt = p_join(receipts, p_basename(target) .. ".json")
+    if not p_is_file(receipt) then
+        M.check_error("receipt", "current generation has no matching ownership receipt")
+    end
+    local rtext = p_read_file(receipt)
+    local ok_r, record = pcall(M.parse_json, rtext or "")
+    if not ok_r or type(record) ~= "table" then
+        M.check_error("receipt", "current generation receipt is invalid")
+    end
+    local previous = record.previous_target
+    if previous then
+        if type(previous) ~= "string" or previous:sub(1, 12) ~= "generations/" then
+            M.check_error("receipt", "previous target is outside managed generations")
+        end
+        local restored_path = p_join(opt, previous)
+        local restored_receipt = p_join(receipts, p_basename(restored_path) .. ".json")
+        if not p_is_dir(restored_path) or not p_is_file(restored_receipt) then
+            M.check_error("previous_missing", "previous generation or its receipt is missing")
+        end
+        local rr_text = p_read_file(restored_receipt)
+        local ok_rr, restored = pcall(M.parse_json, rr_text or "")
+        if not ok_rr or type(restored) ~= "table" then
+            M.check_error("receipt", "previous generation receipt is invalid")
+        end
+        local binary = p_join(restored_path, "bin", "tam")
+        if not p_is_file(binary) then
+            M.check_error("previous_missing", "previous generation command is missing")
+        end
+        local ok_v, verified = pcall(M.run_cmd, { binary, "--version" }, {
+            timeout = 10,
+            env = {
+                PATH = os.getenv("PATH") or "/usr/bin:/bin",
+                HOME = os.getenv("HOME") or "",
+                LC_ALL = "C",
+            },
+        })
+        if not ok_v or verified.timed_out then
+            M.check_error("previous_unusable", "previous generation command could not be verified")
+        end
+        local expected = {
+            "tam command " .. tostring(restored.command_version),
+            "knowledge corpus " .. tostring(restored.corpus_version),
+            "libtam " .. tostring(restored.libtam_version),
+        }
+        local ver_ok = (verified.returncode == 0 and #verified.stdout <= 8192)
+        if ver_ok then
+            for i = 1, #expected do
+                if not verified.stdout:find(expected[i], 1, true) then
+                    ver_ok = false
+                    break
+                end
+            end
+        end
+        if not ver_ok then
+            M.check_error("previous_unusable", "previous command, corpus or library failed verification")
+        end
+        restored.previous_target = target
+        local temp = p_join(receipts, p_basename(restored_path) .. ".rollback.tmp")
+        write_json_atomic(restored_receipt, temp, restored, true)
+        local next_link = p_join(opt, "rollback." .. uuid4_hex())
+        p_symlink(previous, next_link)
+        C.rename(next_link, current)
+        p_fsync_dir(opt)
+        print("Rolled back to " .. previous)
         return 0
-    # First install: ensure an existing packaged command is visible after removing
-    # our exposure links; do not disturb endpoints that changed ownership later.
-    devbin = prefix / "bin"
-    fallback = verified_packaged_fallback(prefix)
-    if fallback is None:
-        raise CheckError("no_fallback", "packaged tam fallback is unavailable; leaving the managed generation active")
-    for relative, expected in ((Path("bin/tam"), "../opt/tam/current/bin/tam"),
-                               (Path("bin/tam-man"), "../opt/tam/current/bin/tam-man"),
-                               (Path("bin/tam-info"), "../opt/tam/current/bin/tam-info"),
-                               (Path("bin/tam-upgrade"), "../opt/tam/current/bin/tam-upgrade"),
-                               (Path("share/man/man1/tam.1"), "../../../opt/tam/current/share/man/man1/tam.1"),
-                               (Path("share/bash-completion/completions/tam"), "../../../opt/tam/current/share/bash-completion/completions/tam")):
-        endpoint = prefix / relative
-        if endpoint.is_symlink() and os.readlink(endpoint) == expected:
-            endpoint.unlink()
-    current.unlink()
-    print(f"Rolled back to packaged command {fallback}")
+    end
+
+    local fallback = M.verified_packaged_fallback(prefix)
+    if not fallback then
+        M.check_error("no_fallback", "packaged tam fallback is unavailable; leaving the managed generation active")
+    end
+    for i = 1, #EXPOSED_LINKS do
+        local relative, expected = EXPOSED_LINKS[i][1], EXPOSED_LINKS[i][2]
+        local endpoint = p_join(prefix, relative)
+        if p_is_link(endpoint) and p_readlink(endpoint) == expected then
+            C.unlink(endpoint)
+        end
+    end
+    C.unlink(current)
+    print("Rolled back to packaged command " .. fallback)
     return 0
+end
 
+function M.rollback()
+    local prefix, state = M.safe_root()
+    local current = p_join(prefix, "opt", "tam", "current")
+    if not p_is_link(current) then
+        M.check_error("no_install", "there is no managed source generation to roll back")
+    end
+    p_makedirs(state, tonumber("700", 8))
+    local lock_fd = M.acquire_lock(state)
+    local ok, res = pcall(M._rollback_locked)
+    C.close(lock_fd)
+    if not ok then error(res, 0) end
+    return res
+end
 
-def rollback():
-    prefix, state = safe_root()
-    current = prefix / "opt" / "tam" / "current"
-    if not current.is_symlink():
-        raise CheckError("no_install", "there is no managed source generation to roll back")
-    state.mkdir(mode=0o700, parents=True, exist_ok=True)
-    lock_fd = acquire_lock(state)
-    try:
-        return _rollback_locked()
-    finally:
-        os.close(lock_fd)
+function M.check_stages(requested)
+    local deadline = M.monotonic() + M.TOTAL_TIMEOUT
+    local running_cmd = os.getenv("TAM_UPGRADE_RUNNING_COMMAND")
+    local running_corp = os.getenv("TAM_UPGRADE_RUNNING_CORPUS")
+    if running_corp == "" then running_corp = nil end
+    local running_rev = os.getenv("TAM_UPGRADE_RUNNING_REVISION") or "unknown"
+    local running_dirty = (os.getenv("TAM_UPGRADE_RUNNING_DIRTY") == "true")
+    local corpus_origin = os.getenv("TAM_UPGRADE_CORPUS_ORIGIN")
+    local rec = M.current_record()
+    local selected_stage = os.getenv("TAM_UPGRADE_STAGE")
+    if not selected_stage or selected_stage == "" then
+        selected_stage = rec and rec.stage or nil
+    end
 
+    local result = {
+        schema_version = 1,
+        running = {
+            command = running_cmd or M.null,
+            corpus = running_corp or M.null,
+            revision = running_rev,
+            dirty = running_dirty,
+            corpus_origin = corpus_origin or M.null,
+        },
+        selected_stage = selected_stage or M.null,
+        stages = M.array(),
+    }
+    local errors = {}
 
-def check_stages(requested):
-    deadline = time.monotonic() + TOTAL_TIMEOUT
-    result = {"schema_version": 1, "running": {
-        "command": os.environ.get("TAM_UPGRADE_RUNNING_COMMAND"),
-        "corpus": os.environ.get("TAM_UPGRADE_RUNNING_CORPUS") or None,
-        "revision": os.environ.get("TAM_UPGRADE_RUNNING_REVISION", "unknown"),
-        "dirty": os.environ.get("TAM_UPGRADE_RUNNING_DIRTY") == "true",
-        "corpus_origin": os.environ.get("TAM_UPGRADE_CORPUS_ORIGIN")},
-        "selected_stage": os.environ.get("TAM_UPGRADE_STAGE") or (current_record() or {}).get("stage"), "stages": []}
-    errors = []
-    # Establish repository identity before treating a missing ref as absence.
-    try:
-        repo = api_json("", deadline)
-        if not isinstance(repo, dict) or not isinstance(repo.get("full_name"), str) or repo["full_name"].lower() != "greenermoose/tam-bud":
-            raise CheckError("repository", "GitHub response does not identify greenermoose/tam-bud")
-    except CheckError as exc:
-        for stage, branch in requested:
-            result["stages"].append({"stage": stage, "status": "error", "command": None,
-                                     "corpus": None, "revision": None,
-                                     "command_comparison": "unknown", "corpus_comparison": "unknown",
-                                     "revision_comparison": "unknown", "update_available": None,
-                                     "error": exc.code})
+    local ok_repo, repo = pcall(function()
+        local r = M.api_json("", deadline)
+        if type(r) ~= "table" or type(r.full_name) ~= "string" or r.full_name:lower() ~= "greenermoose/tam-bud" then
+            M.check_error("repository", "GitHub response does not identify greenermoose/tam-bud")
+        end
+        return r
+    end)
+    if not ok_repo then
+        if not M.is_check_error(repo) then error(repo, 0) end
+        for i = 1, #requested do
+            local stage = requested[i][1]
+            result.stages[#result.stages + 1] = {
+                stage = stage, status = "error", command = M.null,
+                corpus = M.null, revision = M.null,
+                command_comparison = "unknown", corpus_comparison = "unknown",
+                revision_comparison = "unknown", update_available = M.null,
+                error = repo.code,
+            }
+        end
         return result, 1
-    for stage, branch in requested:
-        try:
-            item = resolve_release(None, None, deadline) if stage == "release" else resolve_stage(stage, branch, True, deadline)
-            if item["status"] == "available":
-                item["command_comparison"] = comparison(result["running"]["command"], item["command"])
-                item["corpus_comparison"] = comparison(result["running"]["corpus"], item["corpus"])
-                local_sha = result["running"]["revision"]
-                item["revision_comparison"] = ("same_clean_commit" if local_sha == item["revision"] and result["running"]["dirty"] is False else
-                                                "different_commit" if local_sha not in (None, "unknown") and local_sha != item["revision"] else "unknown")
-                newer = item["command_comparison"] == "newer" or item["corpus_comparison"] == "newer"
-                unknown = item["command_comparison"] == "unknown" or item["corpus_comparison"] == "unknown"
-                item["update_available"] = True if newer else None if unknown else False
-                item["error"] = None
-            else:
-                item.update({"command_comparison":"unknown", "corpus_comparison":"unknown",
-                             "revision_comparison":"unknown", "update_available":None, "error":None})
-            result["stages"].append(item)
-        except CheckError as exc:
-            errors.append(exc)
-            result["stages"].append({"stage": stage, "status": "error", "command": None,
-                                     "corpus": None, "revision": None,
-                                     "command_comparison": "unknown", "corpus_comparison": "unknown",
-                                     "revision_comparison": "unknown", "update_available": None,
-                                     "error": exc.code})
-    return result, 1 if errors else 0
+    end
 
+    for i = 1, #requested do
+        local stage, branch = requested[i][1], requested[i][2]
+        local ok_s, item = pcall(function()
+            if stage == "release" then
+                return M.resolve_release(nil, nil, deadline)
+            else
+                return M.resolve_stage(stage, branch, true, deadline)
+            end
+        end)
+        if ok_s then
+            if item.status == "available" then
+                item.command_comparison = M.comparison(running_cmd, item.command)
+                item.corpus_comparison = M.comparison(running_corp, item.corpus)
+                local local_sha = running_rev
+                if local_sha == item.revision and running_dirty == false then
+                    item.revision_comparison = "same_clean_commit"
+                elseif local_sha ~= nil and local_sha ~= "unknown" and local_sha ~= item.revision then
+                    item.revision_comparison = "different_commit"
+                else
+                    item.revision_comparison = "unknown"
+                end
+                local newer = (item.command_comparison == "newer" or item.corpus_comparison == "newer")
+                local unknown = (item.command_comparison == "unknown" or item.corpus_comparison == "unknown")
+                if newer then
+                    item.update_available = true
+                elseif unknown then
+                    item.update_available = M.null
+                else
+                    item.update_available = false
+                end
+                item.error = M.null
+            else
+                item.command_comparison = "unknown"
+                item.corpus_comparison = "unknown"
+                item.revision_comparison = "unknown"
+                item.update_available = M.null
+                item.error = M.null
+            end
+            result.stages[#result.stages + 1] = item
+        elseif M.is_check_error(item) then
+            errors[#errors + 1] = item
+            result.stages[#result.stages + 1] = {
+                stage = stage, status = "error", command = M.null,
+                corpus = M.null, revision = M.null,
+                command_comparison = "unknown", corpus_comparison = "unknown",
+                revision_comparison = "unknown", update_available = M.null,
+                error = item.code,
+            }
+        else
+            error(item, 0)
+        end
+    end
+    return result, (#errors > 0 and 1 or 0)
+end
 
-def help_text(verb):
-    if verb == "upgrade":
-        return ("Usage: tam upgrade [--check|--apply] [--channel STAGE] [--json]\n"
-                "Checks Development, Test, Run and Release source metadata. Checks use bounded HTTPS.\n"
-                "--apply builds and switches the tracked stage after an interactive confirmation.\n"
-                "Source builds require Git, curl, a C toolchain, make, pkg-config, Python and headers.\n"
-                "The development override is under ~/.local; rollback is offline with tam switch --rollback.\n")
-    return ("Usage: tam switch STAGE [--version X.Y.Z --corpus-version A.B.C]\n"
-            "       tam switch --rollback\n"
-            "Selects Development, Test, Run or Release source. Downgrades require confirmation.\n"
-            "Source builds require Git, curl, a C toolchain, make, pkg-config, Python and headers.\n"
-            "The development override is under ~/.local; rollback is offline.\n")
+function M.help_text(verb)
+    if verb == "upgrade" then
+        return "Usage: tam upgrade [--check|--apply] [--channel STAGE] [--json]\n" ..
+               "Checks Development, Test, Run and Release source metadata. Checks use bounded HTTPS.\n" ..
+               "--apply builds and switches the tracked stage after an interactive confirmation.\n" ..
+               "Source builds require Git, curl, a C toolchain, make, pkg-config, Python and headers.\n" ..
+               "The development override is under ~/.local; rollback is offline with tam switch --rollback.\n"
+    end
+    return "Usage: tam switch STAGE [--version X.Y.Z --corpus-version A.B.C]\n" ..
+           "       tam switch --rollback\n" ..
+           "Selects Development, Test, Run or Release source. Downgrades require confirmation.\n" ..
+           "Source builds require Git, curl, a C toolchain, make, pkg-config, Python and headers.\n" ..
+           "The development override is under ~/.local; rollback is offline.\n"
+end
 
+local VALID_STAGES = { development = true, develop = true, test = true, run = true, release = true }
 
-def main(argv):
-    verb, args = argv[1], argv[2:]
-    if "--help" in args or "-h" in args:
-        if len(args) != 1:
-            print("tam: help cannot be combined with other options", file=sys.stderr); return 2
-        print(help_text(verb), end=""); return 0
-    if verb == "switch":
-        parser = argparse.ArgumentParser(add_help=False, prog="tam switch")
-        parser.add_argument("stage", nargs="?")
-        parser.add_argument("--version")
-        parser.add_argument("--corpus-version")
-        parser.add_argument("--rollback", action="store_true")
-        try:
-            ns = parser.parse_args(args)
-        except SystemExit as exc:
-            return int(exc.code)
-        if ns.rollback:
-            if ns.stage or ns.version or ns.corpus_version:
-                print("tam switch: --rollback cannot be combined with a stage or version", file=sys.stderr); return 2
-            if not sys.stdin.isatty():
-                print("tam switch: rollback requires an interactive terminal", file=sys.stderr); return 1
-            if not confirm("Switch to the previous managed generation or packaged fallback? This uses local state and no network."):
-                print("Cancelled; installation unchanged"); return 0
-            try: return rollback()
-            except CheckError as exc:
-                print(f"tam switch: {exc}", file=sys.stderr); return 1
-        if ns.stage not in ("development", "develop", "test", "run", "release"):
-            print("tam switch: expected development, test, run, or release", file=sys.stderr); return 2
-        if ns.corpus_version is not None and ns.version is None or (ns.stage != "release" and (ns.version is not None or ns.corpus_version is not None)):
-            print("tam switch: version flags are valid only for Release, and --corpus-version requires --version", file=sys.stderr); return 2
-        if not sys.stdin.isatty():
-            print("tam switch: source changes require an interactive terminal", file=sys.stderr); return 1
-        try:
-            chosen = selection(ns.stage, None, ns.version, ns.corpus_version)
-            return activate(chosen)
-        except CheckError as exc:
-            print(f"tam switch: {exc}", file=sys.stderr); return 1
-    parser = argparse.ArgumentParser(add_help=False, prog="tam upgrade")
-    group = parser.add_mutually_exclusive_group()
-    group.add_argument("--check", action="store_true")
-    group.add_argument("--apply", action="store_true")
-    parser.add_argument("--channel", choices=("development", "develop", "test", "run", "release"))
-    parser.add_argument("--json", action="store_true")
-    try:
-        ns = parser.parse_args(args)
-    except SystemExit as exc:
-        return int(exc.code)
-    if ns.apply and ns.json:
-        print("tam upgrade: --json cannot be combined with --apply", file=sys.stderr); return 2
-    if ns.apply and not sys.stdin.isatty():
-        print("tam upgrade: source changes require an interactive terminal", file=sys.stderr); return 1
-    requested = [(stage, branch) for stage, branch in STAGES
-                 if ns.channel is None or ns.channel in (stage, "develop" if stage == "development" else stage)]
-    if ns.channel in (None, "release"):
-        requested.append(("release", None))
-    if ns.apply:
-        stage = ns.channel
-        if stage in (None, "develop"): stage = "development"
-        if stage is None:
-            record = current_record()
-            if record:
-                stage = record.get("stage")
-                if stage == "release" and record.get("pinned_release"):
-                    print(f"tam upgrade --apply: Release is pinned to tam {record.get('command_version')} / corpus {record.get('corpus_version')}; use tam switch release to select a different pair")
+local function title_case(s)
+    return s:sub(1, 1):upper() .. s:sub(2)
+end
+
+local function parse_switch_args(args)
+    local ns = { stage = nil, version = nil, corpus_version = nil, rollback = false }
+    local i = 1
+    while i <= #args do
+        local a = args[i]
+        if a == "--rollback" then
+            ns.rollback = true
+            i = i + 1
+        elseif a == "--version" then
+            if i + 1 > #args then return nil, "option --version requires an argument" end
+            ns.version = args[i + 1]
+            i = i + 2
+        elseif a:sub(1, 10) == "--version=" then
+            ns.version = a:sub(11)
+            i = i + 1
+        elseif a == "--corpus-version" then
+            if i + 1 > #args then return nil, "option --corpus-version requires an argument" end
+            ns.corpus_version = args[i + 1]
+            i = i + 2
+        elseif a:sub(1, 17) == "--corpus-version=" then
+            ns.corpus_version = a:sub(18)
+            i = i + 1
+        elseif a:sub(1, 1) == "-" then
+            return nil, "unrecognized arguments: " .. a
+        else
+            if ns.stage ~= nil then return nil, "unrecognized arguments: " .. a end
+            ns.stage = a
+            i = i + 1
+        end
+    end
+    return ns
+end
+
+local function parse_upgrade_args(args)
+    local ns = { check = false, apply = false, channel = nil, json = false }
+    local i = 1
+    while i <= #args do
+        local a = args[i]
+        if a == "--check" then
+            ns.check = true
+            i = i + 1
+        elseif a == "--apply" then
+            ns.apply = true
+            i = i + 1
+        elseif a == "--json" then
+            ns.json = true
+            i = i + 1
+        elseif a == "--channel" then
+            if i + 1 > #args then return nil, "option --channel requires an argument" end
+            ns.channel = args[i + 1]
+            i = i + 2
+        elseif a:sub(1, 10) == "--channel=" then
+            ns.channel = a:sub(11)
+            i = i + 1
+        else
+            return nil, "unrecognized arguments: " .. a
+        end
+    end
+    if ns.check and ns.apply then
+        return nil, "argument --apply: not allowed with argument --check"
+    end
+    if ns.channel ~= nil and not VALID_STAGES[ns.channel] then
+        return nil, string.format("argument --channel: invalid choice: %q", ns.channel)
+    end
+    return ns
+end
+
+function M.main(argv)
+    local verb = argv[1]
+    local args = {}
+    for i = 2, #argv do args[#args + 1] = argv[i] end
+
+    for i = 1, #args do
+        if args[i] == "--help" or args[i] == "-h" then
+            if #args ~= 1 then
+                io.stderr:write("tam: help cannot be combined with other options\n")
+                return 2
+            end
+            io.stdout:write(M.help_text(verb))
+            return 0
+        end
+    end
+
+    if verb == "switch" then
+        local ns, perr = parse_switch_args(args)
+        if not ns then
+            io.stderr:write("tam switch: error: " .. perr .. "\n")
+            return 2
+        end
+        if ns.rollback then
+            if ns.stage or ns.version or ns.corpus_version then
+                io.stderr:write("tam switch: --rollback cannot be combined with a stage or version\n")
+                return 2
+            end
+            if not M.stdin_isatty() then
+                io.stderr:write("tam switch: rollback requires an interactive terminal\n")
+                return 1
+            end
+            if not M.confirm("Switch to the previous managed generation or packaged fallback? This uses local state and no network.") then
+                print("Cancelled; installation unchanged")
+                return 0
+            end
+            local ok, res = pcall(M.rollback)
+            if ok then return res end
+            if M.is_check_error(res) then
+                io.stderr:write("tam switch: " .. res.message .. "\n")
+                return 1
+            end
+            error(res, 0)
+        end
+        if not ns.stage or not VALID_STAGES[ns.stage] then
+            io.stderr:write("tam switch: expected development, test, run, or release\n")
+            return 2
+        end
+        if (ns.corpus_version ~= nil and ns.version == nil) or
+           (ns.stage ~= "release" and (ns.version ~= nil or ns.corpus_version ~= nil)) then
+            io.stderr:write("tam switch: version flags are valid only for Release, and --corpus-version requires --version\n")
+            return 2
+        end
+        if not M.stdin_isatty() then
+            io.stderr:write("tam switch: source changes require an interactive terminal\n")
+            return 1
+        end
+        local ok, res = pcall(function()
+            local chosen = M.selection(ns.stage, nil, ns.version, ns.corpus_version)
+            return M.activate(chosen)
+        end)
+        if ok then return res end
+        if M.is_check_error(res) then
+            io.stderr:write("tam switch: " .. res.message .. "\n")
+            return 1
+        end
+        error(res, 0)
+    end
+
+    local ns, perr = parse_upgrade_args(args)
+    if not ns then
+        io.stderr:write("tam upgrade: error: " .. perr .. "\n")
+        return 2
+    end
+    if ns.apply and ns.json then
+        io.stderr:write("tam upgrade: --json cannot be combined with --apply\n")
+        return 2
+    end
+    if ns.apply and not M.stdin_isatty() then
+        io.stderr:write("tam upgrade: source changes require an interactive terminal\n")
+        return 1
+    end
+
+    local requested = {}
+    for i = 1, #M.STAGES do
+        local stage, branch = M.STAGES[i][1], M.STAGES[i][2]
+        if ns.channel == nil or ns.channel == stage or (stage == "development" and ns.channel == "develop") then
+            requested[#requested + 1] = { stage, branch }
+        end
+    end
+    if ns.channel == nil or ns.channel == "release" then
+        requested[#requested + 1] = { "release", nil }
+    end
+
+    if ns.apply then
+        local stage = ns.channel
+        if stage == nil or stage == "develop" then stage = "development" end
+        if stage == nil then
+            local record = M.current_record()
+            if record then
+                stage = record.stage
+                if stage == "release" and record.pinned_release then
+                    print(string.format(
+                        "tam upgrade --apply: Release is pinned to tam %s / corpus %s; use tam switch release to select a different pair",
+                        tostring(record.command_version), tostring(record.corpus_version)
+                    ))
                     return 0
-        if stage is None:
-            print("tam upgrade --apply: no stage is recorded; provide --channel", file=sys.stderr); return 1
-        try:
-            chosen = selection(stage, None, None, None)
-            running_command = os.environ.get("TAM_UPGRADE_RUNNING_COMMAND")
-            running_corpus = os.environ.get("TAM_UPGRADE_RUNNING_CORPUS")
-            if comparison(running_command, chosen["command"]) == "running_ahead" or comparison(running_corpus, chosen["corpus"]) == "running_ahead":
-                print("tam upgrade --apply: target would downgrade a component; use tam switch for an explicit confirmed selection", file=sys.stderr); return 1
-            if comparison(running_command, chosen["command"]) == "same_version" and \
-               comparison(running_corpus, chosen["corpus"]) == "same_version" and \
-               os.environ.get("TAM_UPGRADE_RUNNING_REVISION") not in (None, "unknown", chosen["revision"]):
-                print("tam upgrade --apply: versions match but the source revision differs; use tam switch for an explicit confirmed source selection", file=sys.stderr); return 1
-            return activate(chosen)
-        except CheckError as exc:
-            print(f"tam upgrade --apply: {exc}", file=sys.stderr); return 1
-    result, code = check_stages(requested)
-    if ns.json:
-        print(json.dumps(result, sort_keys=True, separators=(",", ":")))
-    else:
-        running = result["running"]
-        print(f"Running: tam {running['command'] or 'unknown'} / corpus {running['corpus'] or 'unknown'} (source {running['revision']})")
-        selected = os.environ.get("TAM_UPGRADE_STAGE", "unknown")
-        print(f"Selected stage: {selected}")
-        for item in result["stages"]:
-            if item["status"] == "available":
-                print(f"{item['stage'].title()}: command {item['command']} ({item['command_comparison']}) / corpus {item['corpus']} ({item['corpus_comparison']})")
-                print(f"  source {item['revision'][:12]} — {item['revision_comparison']}; update available: {item['update_available']}")
-            elif item["status"] == "absent":
-                print(f"{item['stage'].title()}: unavailable")
-            else:
-                print(f"{item['stage'].title()}: check failed ({item.get('error', 'unknown')})", file=sys.stderr)
+                end
+            end
+        end
+        if stage == nil then
+            io.stderr:write("tam upgrade --apply: no stage is recorded; provide --channel\n")
+            return 1
+        end
+        local ok, res = pcall(function()
+            local chosen = M.selection(stage, nil, nil, nil)
+            local running_command = os.getenv("TAM_UPGRADE_RUNNING_COMMAND")
+            local running_corpus = os.getenv("TAM_UPGRADE_RUNNING_CORPUS")
+            if M.comparison(running_command, chosen.command) == "running_ahead" or
+               M.comparison(running_corpus, chosen.corpus) == "running_ahead" then
+                io.stderr:write("tam upgrade --apply: target would downgrade a component; use tam switch for an explicit confirmed selection\n")
+                return 1
+            end
+            local running_rev = os.getenv("TAM_UPGRADE_RUNNING_REVISION")
+            if M.comparison(running_command, chosen.command) == "same_version" and
+               M.comparison(running_corpus, chosen.corpus) == "same_version" and
+               running_rev ~= nil and running_rev ~= "unknown" and running_rev ~= chosen.revision then
+                io.stderr:write("tam upgrade --apply: versions match but the source revision differs; use tam switch for an explicit confirmed source selection\n")
+                return 1
+            end
+            return M.activate(chosen)
+        end)
+        if ok then return res end
+        if M.is_check_error(res) then
+            io.stderr:write("tam upgrade --apply: " .. res.message .. "\n")
+            return 1
+        end
+        error(res, 0)
+    end
+
+    local result, code = M.check_stages(requested)
+    if ns.json then
+        print(M.encode_json(result, true))
+    else
+        local running = result.running
+        local r_cmd = (running.command ~= M.null and running.command) or "unknown"
+        local r_corp = (running.corpus ~= M.null and running.corpus) or "unknown"
+        print(string.format("Running: tam %s / corpus %s (source %s)", r_cmd, r_corp, running.revision))
+        local selected = os.getenv("TAM_UPGRADE_STAGE") or "unknown"
+        print("Selected stage: " .. selected)
+        for i = 1, #result.stages do
+            local item = result.stages[i]
+            if item.status == "available" then
+                local upd = item.update_available
+                local upd_str = (upd == true) and "True" or (upd == false) and "False" or "None"
+                print(string.format("%s: command %s (%s) / corpus %s (%s)",
+                    title_case(item.stage), item.command, item.command_comparison, item.corpus, item.corpus_comparison))
+                print(string.format("  source %s — %s; update available: %s",
+                    item.revision:sub(1, 12), item.revision_comparison, upd_str))
+            elseif item.status == "absent" then
+                print(string.format("%s: unavailable", title_case(item.stage)))
+            else
+                io.stderr:write(string.format("%s: check failed (%s)\n",
+                    title_case(item.stage), tostring(item.error or "unknown")))
+            end
+        end
         print("\nSwitch explicitly with: tam switch development|test|run|release")
+    end
     return code
+end
 
+if not os.getenv("TAM_UPGRADE_LIB") and debug.getinfo(3) == nil then
+    if not arg or #arg < 1 or (arg[1] ~= "upgrade" and arg[1] ~= "switch") then
+        io.stderr:write("tam-upgrade: expected upgrade or switch\n")
+        os.exit(2)
+    end
+    os.exit(M.main(arg))
+end
 
-if __name__ == "__main__":
-    if len(sys.argv) < 2 or sys.argv[1] not in ("upgrade", "switch"):
-        print("tam-upgrade: expected upgrade or switch", file=sys.stderr); raise SystemExit(2)
-    raise SystemExit(main(sys.argv))
+return M

@@ -3,4 +3,4 @@
 # decision record, links, and lane paths) before pushing commits.
 set -eu
 root=$(git rev-parse --show-toplevel)
-exec python3 "$root/tools/check-repo.py" --root "$root"
+exec luajit "$root/tools/check-repo.lua" --root "$root"
