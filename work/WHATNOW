@@ -1,6 +1,6 @@
 WHATNOW
 
-Updated: 2026-12-03, with W18
+Updated: 2026-12-03, with W19
 
 STATE
 
@@ -8,6 +8,9 @@ STATE
   text. W18 removed the old HTML parser and the opt-in switches.
   Tam-bud still renders fold frames, sandbox controls, compact tables
   and the link footer from shared text and annotations.
+
+  W19 aligns the Volume 1 source pin with its LuaJIT tools and checks
+  named entities against the pinned libtam table.
 
   W16 rewrote all tam-bud Makefile scripts, corpus tools, unit/integration
   tests (including tests/run.lua and tests/guide.lua), src/build_bud.lua,

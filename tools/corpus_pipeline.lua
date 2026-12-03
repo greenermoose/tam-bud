@@ -343,7 +343,14 @@ end
 function M.process(root, mode, state, snap, reader)
     local builder = M.load_module("build-index")
     local coverage_tool = M.load_module("report-component-coverage")
-    local tool_key = M.fingerprint({ M.SCHEMA, "luajit", snap.dependencies })
+    local linter, entity_source
+    if mode == "check" then
+        linter = M.load_module("lint-corpus")
+        entity_source = linter.entity_source(root)
+    end
+    local tool_key = M.fingerprint({
+        M.SCHEMA, "luajit", snap.dependencies, entity_source and M.digest(entity_source),
+    })
     if state.tools ~= tool_key then state = {} end
     local build_key = M.fingerprint({
         snap.hashes, snap.signatures, snap.history_key,
@@ -517,8 +524,7 @@ function M.process(root, mode, state, snap, reader)
     end
 
     if mode == "check" then
-        local linter = M.load_module("lint-corpus")
-        local rules = linter.load_rules(root)
+        local rules = linter.load_rules(root, entity_source)
         local findings = {}
         local available = {}
         for rel in pairs(snap.signatures) do available[rel] = true end

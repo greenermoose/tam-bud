@@ -230,7 +230,9 @@ S.test("pipeline check and fix glossary", function()
             return name == "__pycache__"
         end)
         posix.makedirs(posix.join(root, "src"))
-        for _, name in ipairs({ "render.c", "html_entities.inc", "tam.c", "install.c" }) do
+        posix.write_file(posix.join(root, "src/html_entities.inc"),
+            [[static const html_entity_t html_entities[] = {{"amp", 38, 0}};]])
+        for _, name in ipairs({ "render.c", "tam.c", "install.c" }) do
             posix.copy_file(posix.join(REPO, "src", name), posix.join(root, "src", name))
         end
         posix.write_file(posix.join(knowledge, "index.html"), page("Guide"))

@@ -100,7 +100,11 @@ local function with_fixture(fn)
                 return name == "__pycache__"
             end)
             posix.makedirs(posix.join(root, "src"))
-            for _, name in ipairs({ "render.c", "html_entities.inc", "tam.c", "install.c" }) do
+            posix.write_file(posix.join(root, "src/html_entities.inc"),
+                [[static const html_entity_t html_entities[] = {
+    {"amp", 38, 0}, {"gt", 62, 0}, {"lt", 60, 0}
+};]])
+            for _, name in ipairs({ "render.c", "tam.c", "install.c" }) do
                 posix.copy_file(posix.join(REPO, "src", name), posix.join(root, "src", name))
             end
             local knowledge = posix.join(root, "knowledge")
@@ -452,9 +456,9 @@ end)
 S.test("make corpus does not require compiler or pkg-config", function()
     with_fixture(function(ctx)
         posix.copy_file(posix.join(REPO, "Makefile"), posix.join(ctx.root, "Makefile"))
-        posix.copy_file(posix.join(REPO, "tools/assemble-corpus.py"), posix.join(ctx.root, "tools/assemble-corpus.py"))
+        posix.copy_file(posix.join(REPO, "tools/assemble-corpus.lua"), posix.join(ctx.root, "tools/assemble-corpus.lua"))
         local res = proc.run(
-            { "make", "-s", "corpus", "CC=/missing-compiler", "PKG_CONFIG=/missing-pkg-config" },
+            { "make", "-s", "corpus", "CC=/missing-compiler", "PKG_CONFIG=/missing-pkg-config", "TAM_ALOT_SRC=" },
             { cwd = ctx.root, capture = true, timeout = 15, env = { MAKEFLAGS = "", MFLAGS = "" }, inherit_env = true }
         )
         T.eq(res.code, 0, (res.stdout or "") .. (res.stderr or ""))

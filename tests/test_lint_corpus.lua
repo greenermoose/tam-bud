@@ -60,7 +60,7 @@ local function run_lint(page, opts)
         local src_dir = posix.join(root, "src")
         posix.makedirs(src_dir)
         if sources then
-            assert(posix.write_file(posix.join(src_dir, "render.c"), RENDER_C))
+            assert(posix.write_file(posix.join(src_dir, "render.c"), opts.render or RENDER_C))
         end
         assert(posix.write_file(posix.join(src_dir, "tam.c"), TAM_C))
         assert(posix.write_file(posix.join(src_dir, "install.c"), INSTALL_C))
@@ -99,6 +99,17 @@ end
 local function finding(rule, message, line, page)
     return string.format("%s:%d: %s: %s", page or "knowledge/t.html", line or 1, rule, message)
 end
+
+S.test("libtam entity table handles two-code-point names and rejects unknown names", function()
+    local result = run_lint("<p>&NotEqualTilde; &unknownLocalEntity;</p>", {
+        render = [[static const html_entity_t html_entities[] = {
+    {"NotEqualTilde", 0x2242, 0x338},
+};]],
+    })
+    T.eq(result.returncode, 1)
+    T.eq(result.stdout,
+        finding("ENTITY", "entity &unknownLocalEntity; is not decoded by the renderer") .. "\n")
+end)
 
 S.test("heading prefix with inline markup", function()
     check("<h2><em>Beginner</em>: Commands</h2>",

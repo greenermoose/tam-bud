@@ -4,7 +4,7 @@
 -- Usage: lint-corpus.lua [--root DIR] [PAGE ...]
 --
 -- Reads DIR/knowledge/**/*.html and the command sources that define what the
--- renderer and the command accept (src/render.c, src/html_entities.inc,
+-- renderer and the command accept (the pinned libtam entity table,
 -- src/tam.c, src/install.c).
 -- Prints one finding per line, "knowledge/<page>:<line>: <RULE>: <message>",
 -- sorted by page, line and rule. Exit 0 when clean, 1 with findings, 2 when a
@@ -35,6 +35,8 @@ local posix = require("posix")
 local re = require("re")
 local html = require("html")
 local cli = require("cli")
+local json = require("json")
+local proc = require("proc")
 
 local M = {}
 
@@ -93,7 +95,7 @@ local PRIVILEGED_RE = re.compile([[(?<![\w./-])(?:sudo|pkexec|limine(?:-[\w-]+)?
 local PACMAN_LINE_RE = re.compile([[\bpacman\s+([^\n]*)]])
 local PACMAN_PKG_RE = re.compile([[(?:^|\s)-(?:[a-zA-Z]*[SRU]|-(?:sync|remove|upgrade)\b)]])
 
-local ENTITIES_TABLE_RE = re.compile([[entities\[\]\s*=\s*\{(.*?)\};]], re.S)
+local ENTITIES_TABLE_RE = re.compile([[\b(?:html_)?entities\[\]\s*=\s*\{(.*?)\};]], re.S)
 local ENTITY_ENTRY_RE = re.compile([[\{"([A-Za-z0-9]+)"]])
 local SUBCMD_RE = re.compile([[strcmp\(arg, "([^"]+)"\)]])
 local INSTALL_VERB_RE = re.compile([[strcmp\(sub, "([^"]+)"\)]])
@@ -212,19 +214,33 @@ function M.read_tsv(root, rel)
     return rows
 end
 
-function M.load_rules(root)
-    -- render.c includes the entity table from html_entities.inc (commit 3496cea).
-    -- Older fixtures keep entities[] in render.c itself, so append the include
-    -- only when it exists.
-    local render = M.read_source(root, "src/render.c")
-    local entities_inc = posix.join(root, "src/html_entities.inc")
-    if posix.is_file(entities_inc) then
-        local inc_data = posix.read_file(entities_inc)
-        if inc_data then
-            render = render .. "\n" .. inc_data
+function M.entity_source(root)
+    -- The assembled corpus links src/ to the original checkout.
+    local src = posix.realpath(posix.join(root, "src"))
+    local checkout = src and posix.dirname(src)
+    local manifest = checkout and posix.read_file(posix.join(checkout, "source-build.json"))
+    if manifest then
+        local revision = json.decode(manifest).libtam_revision
+        if type(revision) ~= "string" or #revision ~= 40 or not revision:match("^[0-9a-f]+$") then
+            source_error("source-build.json: invalid libtam_revision")
         end
+        local libtam = posix.join(posix.dirname(checkout), "libtam")
+        local result = proc.run({
+            "git", "-C", libtam, "show", revision .. ":src/render/html_entities.inc",
+        }, { capture = true })
+        if result.code ~= 0 then
+            source_error("cannot read the HTML entity table: fetch pinned libtam " .. revision .. " into " .. libtam)
+        end
+        return result.stdout
     end
-    local m = ENTITIES_TABLE_RE:search(render)
+
+    -- Fixtures and older source trees may still carry their own table.
+    local render = M.read_source(root, "src/render.c")
+    return render .. "\n" .. (posix.read_file(posix.join(root, "src/html_entities.inc")) or "")
+end
+
+function M.load_rules(root, entity_source)
+    local m = ENTITIES_TABLE_RE:search(entity_source or M.entity_source(root))
     local entities = {}
     local ent_count = 0
     if m then
@@ -235,7 +251,7 @@ function M.load_rules(root)
         end
     end
     if ent_count == 0 then
-        source_error("src/render.c: no entities[] entries found")
+        source_error("HTML entity table has no entries")
     end
 
     local tam = M.read_source(root, "src/tam.c")

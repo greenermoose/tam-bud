@@ -20,3 +20,6 @@ describes:
 - Transcripts are kept privately by the author.
 
 The source installation of the systemd session and capture portal development record is [here](work/W14-systemd-portal-install).
+
+Codex 0.173.0 with gpt-6.2-sol assisted with the
+[pinned corpus inputs](work/W19-pinned-corpus-inputs).

@@ -1,0 +1,30 @@
+W19 PINNED CORPUS INPUTS
+
+Date: 2026-12-03
+AI harness: codex 0.173.0
+AI model: gpt-6.2-sol
+Transcript: Retained privately by the author.
+
+GUIDANCE
+
+  Fred: "Package up and test Tamlinux 0.7.15."
+  Fred: "Implement the plan."
+
+DONE
+
+  - Align the Volume 1 pin with the LuaJIT index tool.
+  - Read entity names from the committed libtam input and use its
+    digest in corpus lint caching.
+  - Restore synthetic rule tables for the corpus tests and check that
+    unknown named entities still fail lint.
+  - Check all 2,016 pages in the assembled corpus and run the 42 Grow
+    tests.
+
+FAILED
+
+  - The combined corpus check initially failed after the renderer
+    cutover because the linter still read tam-bud's old entity table.
+
+HANDOFF
+
+  Carry this pin alignment forward into the next source delivery.
