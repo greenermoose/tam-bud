@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Bounded SDDM maintenance steps. Execute only in an approved login transaction.
 
-stop waits for the old user's Wayland sessions AND Hyprland processes to end.
+stop waits for the old user's Wayland sessions AND tam-pane processes to end.
 start requires a new active SDDM Wayland session AND a compositor; failure stops
 SDDM and returns to the retained recovery VT. Neither command applies login files.
 """
@@ -40,10 +40,10 @@ class Host:
         return sessions
 
     def compositor(self):
-        result = subprocess.run(["/usr/bin/pgrep", "-u", str(self.uid), "-x", "Hyprland"],
+        result = subprocess.run(["/usr/bin/pgrep", "-u", str(self.uid), "-x", "tam-pane"],
                                 capture_output=True, text=True, timeout=2)
         if result.returncode not in (0, 1):
-            raise RuntimeError("cannot inspect Hyprland processes")
+            raise RuntimeError("cannot inspect tam-pane processes")
         return result.returncode == 0
 
     def stopped(self):
