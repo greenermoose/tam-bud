@@ -260,6 +260,7 @@ local function with_make_fixture(fn)
     }, function(root)
         posix.makedirs(posix.join(root, "tools"))
         posix.copytree(posix.join(REPO, "tools/lib"), posix.join(root, "tools/lib"))
+        posix.copytree(posix.join(REPO, "tests/vendor/tam_test"), posix.join(root, "tests/vendor/tam_test"))
         for _, name in ipairs({
             "build-index.lua", "search_tokens.lua", "corpus_pipeline.lua",
             "glossary_index.lua", "report-component-coverage.lua",
@@ -901,6 +902,7 @@ S.test("corpus-and-test regenerates before checks", function()
                 "    def test_generated_index_exists(self):\n" ..
                 "        self.assertTrue(Path('knowledge/index.json').is_file())\n")
             posix.write_file(posix.join(root, "tests", base .. ".lua"),
+                "package.path = 'tools/lib/?.lua;' .. package.path\n" ..
                 "local T = require('test')\nlocal posix = require('posix')\n" ..
                 "local S = T.suite('" .. base .. "')\n" ..
                 "S.test('generated index exists', function() T.ok(posix.is_file('knowledge/index.json')) end)\n" ..

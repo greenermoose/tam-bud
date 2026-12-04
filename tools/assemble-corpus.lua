@@ -21,12 +21,42 @@ local TOPIC_RE = re.compile([[<meta name="topic" content="([^"]+)"]])
 
 local function trim(s) return (s or ""):match("^%s*(.-)%s*$") end
 
-function M.project_page(text, paths, path_ids)
+-- Volume 1 pages that Volume 0 links to, declared in knowledge/volume1-pages.tsv.
+-- A standalone Volume 0 build cannot serve those pages, so declared links are
+-- stripped; an undeclared target is a genuine broken link, not a cross-volume one.
+local function load_volume1_manifest()
+    local manifest = {}
+    local text = posix.read_file(posix.join(ROOT, "knowledge", "volume1-pages.tsv"))
+    if not text then return manifest end
+    for line in text:gmatch("[^\n]+") do
+        if line:sub(1, 1) ~= "#" then
+            local path, class = line:match("^([^\t]+)\t[^\t]*\t([^\t]*)")
+            path, class = trim(path), trim(class)
+            if path ~= "" and path ~= "volume1_path" then
+                manifest[path] = class
+            end
+        end
+    end
+    return manifest
+end
+
+function M.project_page(text, paths, path_ids, volume1, source_rel)
     local step1 = LINK_RE:sub(function(m)
         local address = m:group(3)
         local target = address:gsub("%?.*$", ""):gsub("#.*$", "")
         if target:sub(-5) == ".html" and not target:find(":", 1, true) and not paths[target] then
-            return m:group(1)
+            local class = volume1 and volume1[target]
+            if class == "neutral-keep" then
+                return m:group(1)
+            elseif class == "remove-link" then
+                error("volume1-pages.tsv: " .. (source_rel or "page") .. " must not link "
+                    .. target .. " (classified remove-link)", 0)
+            elseif class then
+                error("volume1-pages.tsv: " .. (source_rel or "page") .. " has unsupported classification '"
+                    .. class .. "' for " .. target, 0)
+            end
+            error("volume1-pages.tsv: undeclared cross-volume link " .. target
+                .. " in " .. (source_rel or "page"), 0)
         end
         return m:group(0)
     end, text)
@@ -84,13 +114,14 @@ function M.materialize(tree, sources)
         end
     end
 
+    local volume1 = #sources == 1 and load_volume1_manifest() or nil
     for i = 1, #rel_list do
         local rel = rel_list[i]
         local src = files[rel]
         local dst = posix.join(knowledge, rel)
         assert(posix.makedirs(posix.dirname(dst)))
         if #sources == 1 and rel:sub(-5) == ".html" then
-            assert(posix.write_file(dst, M.project_page(posix.read_file(src) or "", files, path_ids)))
+            assert(posix.write_file(dst, M.project_page(posix.read_file(src) or "", files, path_ids, volume1, rel)))
             -- copy mtime/perm
             local st = posix.stat(src)
             if st then posix.chmod(dst, st.perm) end

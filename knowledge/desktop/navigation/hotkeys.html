@@ -92,22 +92,26 @@
 <h2>Binding sources and helpers</h2>
 
 <h3>Reference</h3>
-<table>
-<tr><th>File</th><th>Role</th></tr>
-<tr><td><code>applications.lua</code></td><td><a href="glossary/t/terminal.html">Terminal</a>, browser, file manager, editor launchers</td></tr>
-<tr><td><code>tiling.lua</code></td><td>Close, float, focus, workspaces, layout toggles</td></tr>
-<tr><td><code>utilities.lua</code></td><td>Menus, Meta + K, bar toggle, theme/background</td></tr>
-<tr><td><code>clipboard.lua</code></td><td>Universal clipboard chords into focused surfaces</td></tr>
-<tr><td><code>media.lua</code></td><td>Volume, brightness, media keys via <code>tam-audio-*</code> / <code>tam-brightness-*</code></td></tr>
-<tr><td><code>voxtype.lua</code></td><td>Dictation toggles when <code>voxtype</code> is present</td></tr>
-</table>
+<p>Tamlinux's session defaults live in one versioned Lua file,
+<code>src/desktop/session/tam-pane.lua</code> in the <code>tam-stem</code>
+repository. It groups the bindings by role:</p>
+<ul>
+<li>Core window, layout, monitor, and tag chords.</li>
+<li>Adjacent punctuation keys for resizing and monitor scaling.</li>
+<li>Universal clipboard chords into focused surfaces.</li>
+<li>Application launchers for <a href="glossary/t/terminal.html">terminal</a>, browser, file manager, editor, tmux, and herdr.</li>
+<li>Menus, capture, bar toggle, idle and night-light toggles, screen lock, journal, and calculator.</li>
+</ul>
 
 <h3>How it works</h3>
-<p>Product defaults ship in the <code>tamlinux</code> repository under
-<code>desktop/session/hypr/tamlinux/bindings/</code>. The session loads those Lua files;
-<code>tam-menu-keybindings</code> reads the effective map for the <a href="glossary/u/ui.html">UI</a>. Text-expansion
-macros and custom chord injection are managed through <code>tam-macro</code>. Do not treat
-<code>~/.config/hypr/</code> alone as the product source of truth.</p>
+<p>Product defaults ship in <code>src/desktop/session/tam-pane.lua</code> in
+the <code>tam-stem</code> repository. <code>tam-pane</code> loads that file as
+the session's default keymap and includes personal overrides from
+<code>~/.config/tam-pane/init.lua</code>. <code>tam-menu-keybindings</code>
+reads the effective map for the <a href="glossary/u/ui.html">UI</a>.
+Text-expansion macros and custom chord injection are managed through
+<code>tam-macro</code>. Do not treat a remembered live config alone as the
+product source of truth.</p>
 
 <h3>Advanced usage</h3>
 <p>Related menus: <code>tam-menu-tmux-keybindings</code> (Meta + Shift + K) and
@@ -116,14 +120,14 @@ Meta + Ctrl + C via <code>tam-menu toggle capture</code>.</p>
 
 <h3>Edge cases</h3>
 <ul>
-<li>Layer-shell panels need clipboard chords that target the focused surface; see comments in <code>clipboard.lua</code>.</li>
+<li>Layer-shell panels need clipboard chords that target the focused surface; see the clipboard comments in <code>tam-pane.lua</code>.</li>
 <li>Hardware media keys are marked <code>locked</code> so they work on the lock screen where appropriate.</li>
 </ul>
 
 <section class="quiz">
 <h3>Check yourself</h3>
 <details class="q open"><summary>Where should a documentation claim about a default chord cite its source?</summary>
-<p>The packaged file under <code>desktop/session/hypr/tamlinux/bindings/</code> in the product repository (for example <code>tiling.lua</code>), not a remembered live config alone.</p></details>
+<p>The packaged file <code>src/desktop/session/tam-pane.lua</code> in the <code>tam-stem</code> repository, not a remembered live config alone.</p></details>
 </section>
 </section>
 

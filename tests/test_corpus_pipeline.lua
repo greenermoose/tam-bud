@@ -513,6 +513,19 @@ S.test("missing and failing readers are actionable", function()
     end)
 end)
 
+S.test("cross-volume links must be declared in the manifest", function()
+    local assemble = dofile(posix.join(REPO, "tools/assemble-corpus.lua"))
+    local page = '<p><a href="glossary/w/wayland.html">Wayland</a></p>'
+    local declared = { ["glossary/w/wayland.html"] = "neutral-keep" }
+    T.eq(assemble.project_page(page, {}, {}, declared, "desktop/index.html"), "<p><a>Wayland</a></p>")
+    T.raises(function()
+        assemble.project_page(page, {}, {}, { ["glossary/w/wayland.html"] = "remove-link" }, "desktop/index.html")
+    end, "remove-link")
+    T.raises(function()
+        assemble.project_page(page, {}, {}, {}, "desktop/index.html")
+    end, "undeclared cross-volume link")
+end)
+
 if arg and arg[0] and arg[0]:match("test_corpus_pipeline%.lua$") then
     os.exit(S.run() and 0 or 1)
 end

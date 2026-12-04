@@ -10,11 +10,11 @@ rootstock.
   documentation changes. `test` and `main` move only on Fred's word.
 
 **Current Command Version:** `0.78.3`.
-**Current Corpus Version:** `0.147.3`.
+**Current Corpus Version:** `0.147.4`.
 
 | Branch | Command / corpus |
 | --- | --- |
-| `dev` | 0.78.3 / 0.147.3 |
+| `dev` | 0.78.3 / 0.147.4 |
 
 ## Phase summary
 
@@ -61,6 +61,7 @@ rootstock.
 | **0.147.2 corpus** | Native dock layout lesson replaces the legacy plugin exercise | Develop |
 | **0.147.1 corpus** | Volume 0 and the full Guide build from separate sources | In progress |
 | **0.147.3 corpus** | Finish glossary audit fixes: title expansions and first-mention checks | Done (2026-12-02) | Finish glossary audit fixes: title expansions and first-mention checks |
+| **0.147.4 corpus** | Name tam-pane as Tamlinux's Wayland compositor and declare cross-volume links | Done (2026-12-03) | Name tam-pane as Tamlinux's Wayland compositor and declare cross-volume links |
 
 ## How a milestone is done
 
