@@ -83,8 +83,11 @@ TAM_BUILD_ID = $(or $(shell git -C "$(CURDIR)" log -n 1 --format=%h -- $(TAM_SOU
 TAM_SOURCE_REVISION = $(or $(shell git -C "$(CURDIR)" log -n 1 --format=%H -- $(TAM_SOURCES) 2>/dev/null),$(shell git -C "$(CURDIR)" rev-parse HEAD 2>/dev/null))
 TAM_SOURCE_DIRTY = $(if $(strip $(shell git -C "$(CURDIR)" status --porcelain -- $(TAM_SOURCES) 2>/dev/null)),1,0)
 
-CPPFLAGS += -DTAM_CULTIVAR_ROOT=\"$(CULTIVAR_ROOT)\" -DTAM_DOCDIR=\"$(DOCDIR)\"
-CPPFLAGS += -DTAM_DATADIR=\"$(DATADIR)\"
+# `override` matters: the flags above are override assignments, so a plain
+# `+=` here is silently ignored by make and the binary falls back to the
+# packaged corpus instead of the prefix it was installed under.
+override CPPFLAGS += -DTAM_CULTIVAR_ROOT=\"$(CULTIVAR_ROOT)\" -DTAM_DOCDIR=\"$(DOCDIR)\"
+override CPPFLAGS += -DTAM_DATADIR=\"$(DATADIR)\"
 IDENTITY_FLAGS = -DTAM_BUILD=\"$(TAM_BUILD_ID)\" -DTAM_SOURCE_REVISION=\"$(TAM_SOURCE_REVISION)\" -DTAM_SOURCE_DIRTY=$(TAM_SOURCE_DIRTY)
 COMPILE_CONFIG = $(CC) $(CPPFLAGS) $(CFLAGS) $(TERMINFO_CFLAGS) $(CPUID_CFLAGS) $(LIBTAM_CFLAGS)
 LINK_CONFIG = $(CC) $(LDFLAGS) $(COMMAND_LIBTAM_LIBS) $(CPUID_LIBS) $(LDLIBS) $(TERMINFO_LIBS)

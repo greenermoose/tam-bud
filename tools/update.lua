@@ -355,6 +355,45 @@ function M.bump_alot_version(alot_root, old_ver, new_ver)
     return { "VERSION", "ROADMAP.md" }
 end
 
+-- One corpus version names both volumes: the assembled corpus reports
+-- tam-bud/knowledge/version, while tam-alot/VERSION continues the same
+-- series. A Volume 1 page edit must therefore bump both, or the command
+-- cannot tell that the corpus changed.
+function M.corpus_target(bud_head, bud_work, alot_head, alot_work, minor)
+    local function newer(a, b)
+        local x = { dev.parse_semver(a, "corpus") }
+        local y = { dev.parse_semver(b, "corpus") }
+        for i = 1, 3 do
+            if x[i] ~= y[i] then
+                return x[i] > y[i]
+            end
+        end
+        return false
+    end
+    local base = bud_head
+    if alot_head ~= nil and newer(alot_head, base) then
+        base = alot_head
+    end
+    local raised = {}
+    if bud_work ~= nil and bud_work ~= bud_head then
+        raised[#raised + 1] = bud_work
+    end
+    if alot_head ~= nil and alot_work ~= nil and alot_work ~= alot_head then
+        raised[#raised + 1] = alot_work
+    end
+    if #raised > 0 then
+        local target = raised[1]
+        for i = 2, #raised do
+            if newer(raised[i], target) then
+                target = raised[i]
+            end
+        end
+        return target
+    end
+    local patch, minor_v = dev.next_versions(base, "corpus")
+    return minor and minor_v or patch
+end
+
 function M.default_summary(bud_changes, alot_changes, forced)
     if forced and forced ~= "" then
         return forced
@@ -602,24 +641,45 @@ function M.main(argv, root, alot)
         local bump_kind = parsed.minor and "minor" or "patch"
         local summary = M.default_summary(bud, alot_changes, parsed.summary)
         local bud_corpus_ver, bud_cmd_ver, alot_ver
-        if #bud.corpus > 0 then
+        local corpus_changed = #bud.corpus > 0
+            or (alot_root ~= nil and #alot_changes.corpus > 0)
+        if corpus_changed then
             local wt = dev.read_corpus_version(bud_root, false)
             local head = dev.read_corpus_version(bud_root, true)
-            if wt ~= head then
-                bud_corpus_ver = wt
-                print("Corpus: already bumped to " .. wt)
-            else
-                local patch, minor = dev.next_versions(head, "corpus")
-                bud_corpus_ver = parsed.minor and minor or patch
+            local alot_head, alot_wt
+            if alot_root ~= nil then
+                alot_head = M.read_alot_version(alot_root, true)
+                alot_wt = M.read_alot_version(alot_root, false)
+            end
+            bud_corpus_ver = M.corpus_target(head, wt, alot_head, alot_wt, parsed.minor)
+            if wt ~= bud_corpus_ver then
                 dev.step_claim(bud_root, { "knowledge/version", "ROADMAP.md" }, claim_state, false)
-                dev.apply_corpus_version_edits(bud_root, head, bud_corpus_ver, summary, today)
+                dev.apply_corpus_version_edits(bud_root, wt, bud_corpus_ver, summary, today)
                 for _, rel in ipairs({ "knowledge/version", "ROADMAP.md" }) do
                     if not is_list_member(bud.paths, rel) then
                         bud.paths[#bud.paths + 1] = rel
                     end
                 end
                 bud.corpus[#bud.corpus + 1] = "knowledge/version"
-                print(string.format("Corpus: %s -> %s (%s)", head, bud_corpus_ver, bump_kind))
+                print(string.format("Corpus: %s -> %s (%s)", wt, bud_corpus_ver, bump_kind))
+            else
+                print("Corpus: already bumped to " .. wt)
+            end
+            if alot_root ~= nil and #alot_changes.corpus > 0 then
+                alot_ver = bud_corpus_ver
+                if alot_wt ~= alot_ver then
+                    dev.step_claim(alot_root, { "VERSION", "ROADMAP.md" }, claim_state, false)
+                    local alot_bumped = M.bump_alot_version(alot_root, alot_wt, alot_ver)
+                    for i = 1, #alot_bumped do
+                        local rel = alot_bumped[i]
+                        if not is_list_member(alot_changes.paths, rel) then
+                            alot_changes.paths[#alot_changes.paths + 1] = rel
+                        end
+                    end
+                    print(string.format("Volume 1: %s -> %s (%s)", alot_wt, alot_ver, bump_kind))
+                else
+                    print("Volume 1: already bumped to " .. alot_wt)
+                end
             end
         end
         if #bud.command > 0 then

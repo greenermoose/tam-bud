@@ -100,6 +100,18 @@ S.test("test_identity_changes_touch_only_identity_consumers", function()
     end)
 end)
 
+-- The Makefile sets CPPFLAGS with `override`, so the corpus and doc paths
+-- must use `override` too; a plain `+=` is silently dropped and the command
+-- then reads a packaged corpus instead of the prefix it was installed under.
+S.test("test_compiled_paths_reach_the_compiler", function()
+    with_fixture(function(_, build)
+        local out = build()
+        T.contains(out, "-DTAM_DATADIR=")
+        T.contains(out, "-DTAM_DOCDIR=")
+        T.contains(out, "-DTAM_CULTIVAR_ROOT=")
+    end)
+end)
+
 S.test("test_static_archive_changes_relink", function()
     with_fixture(function(root, build)
         local archive = root .. "/libtam.a"
