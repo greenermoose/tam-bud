@@ -68,24 +68,21 @@ end
 
 S.test("absent legacy desktop does not block runtime", function()
     fixture(function(f)
-        providers(f, "gum")
+        providers(f, "jq")
         local missing = f.runtime()
-        T.contains(missing, "missing Arch package dependency: gum")
-        T.contains(missing, "missing native executable /usr/bin/gum (Arch package: gum)")
-        f.package("gum", "1-1")
-        file(f.root .. "/usr/bin/gum", "", "755")
+        T.contains(missing, "missing Arch package dependency: jq")
+        T.contains(missing, "missing native executable /usr/bin/jq (Arch package: jq)")
+        f.package("jq", "1-1")
+        file(f.root .. "/usr/bin/jq", "", "755")
         T.eq(f.runtime(), {})
     end)
 end)
 
-S.test("native clipboard replaces the package dependency", function()
+S.test("native clipboard does not require wl-clipboard", function()
     fixture(function(f)
-        T.contains(f.runtime(), "missing Arch package dependency: wl-clipboard")
-        local twig = f.runtime(true)
-        T.not_contains(twig, "missing Arch package dependency: wl-clipboard")
-        T.not_contains(table.concat(twig, "\n"), "/usr/bin/wl-copy ")
-        T.contains(probe("missing", { root = f.root }), "wl-clipboard")
-        T.not_contains(probe("missing", { root = f.root, twig = true }), "wl-clipboard")
+        T.not_contains(f.runtime(), "missing Arch package dependency: wl-clipboard")
+        T.not_contains(table.concat(f.runtime(), "\n"), "/usr/bin/wl-copy ")
+        T.not_contains(probe("missing", { root = f.root }), "wl-clipboard")
     end)
 end)
 
@@ -112,7 +109,7 @@ end)
 S.test("runtime tools require a native executable and its package", function()
     fixture(function(f)
         local localbin = f.root .. "/home/user/.local/bin"
-        for _, tool in ipairs({ "gum", "ffmpeg" }) do
+        for _, tool in ipairs({ "jq", "grim" }) do
             T.contains(probe("providers").declared, tool)
             file(localbin .. "/" .. tool, "", "755")
             local path = "usr/bin/" .. tool
@@ -152,16 +149,16 @@ end)
 
 S.test("a local override cannot satisfy a native command", function()
     fixture(function(f)
-        f.package("gum", "2.0.2-1", { "usr/bin/gum" })
+        f.package("jq", "1.7-1", { "usr/bin/jq" })
         local localbin, system = f.root .. "/home/user/.local/bin", f.root .. "/usr/bin"
-        file(localbin .. "/gum", "", "755")
+        file(localbin .. "/jq", "", "755")
         cmd({ "mkdir", system })
-        cmd({ "ln", "-s", localbin .. "/gum", system .. "/gum" })
-        T.contains(f.runtime(false, { PATH = localbin }), "missing native executable /usr/bin/gum (Arch package: gum)")
-        file(system .. "/gum-real", "", "755")
-        assert(os.remove(system .. "/gum"))
-        cmd({ "ln", "-s", "gum-real", system .. "/gum" })
-        T.not_contains(table.concat(f.runtime(), "\n"), "/usr/bin/gum ")
+        cmd({ "ln", "-s", localbin .. "/jq", system .. "/jq" })
+        T.contains(f.runtime(false, { PATH = localbin }), "missing native executable /usr/bin/jq (Arch package: jq)")
+        file(system .. "/jq-real", "", "755")
+        assert(os.remove(system .. "/jq"))
+        cmd({ "ln", "-s", "jq-real", system .. "/jq" })
+        T.not_contains(table.concat(f.runtime(), "\n"), "/usr/bin/jq ")
     end)
 end)
 
@@ -282,10 +279,14 @@ S.test("package list covers build and native runtime providers", function()
     for _, list in ipairs({ info.build, info.headers, info.commands, info.files }) do
         for _, spec in pairs(list) do T.ok(declared[package_name(spec)], "undeclared package " .. spec) end
     end
-    for _, name in ipairs({ "hyprland", "hyprland-plugin-hyprbars", "hypridle", "quickshell", "python-fonttools", "foot" }) do
+    for _, name in ipairs({
+        "hyprland", "hyprland-plugin-hyprbars", "hypridle", "quickshell",
+        "python-fonttools", "foot", "efl", "wl-clipboard", "ffmpeg",
+        "xdg-terminal-exec", "gum",
+    }) do
         T.eq(declared[name], nil)
     end
-    for _, name in ipairs({ "adwaita-cursors", "xdg-terminal-exec", "chromium" }) do
+    for _, name in ipairs({ "adwaita-cursors", "chromium" }) do
         T.ok(declared[name], "missing declared package " .. name)
     end
     T.ok(info.commands.chromium)

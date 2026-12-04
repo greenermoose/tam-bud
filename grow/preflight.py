@@ -27,8 +27,6 @@ BUILD_HEADERS = (
     ("wayland-protocols", None, "wayland-protocols"),
     ("wlroots-0.20", "wlr/version.h", "wlroots0.20"),
     ("xkbcommon", "xkbcommon/xkbcommon.h", "libxkbcommon"),
-    ("elementary", "Elementary.h", "efl"),
-    ("ecore-wl2", "Ecore_Wl2.h", "efl"),
     ("json-c", "json-c/json.h", "json-c"),
     ("gio-unix-2.0", "gio/gdesktopappinfo.h", "glib2"),
     (None, "magic.h", "file"),
@@ -37,14 +35,11 @@ BUILD_HEADERS = (
 # Source equivalents of the native prerequisites in the workstation recipe.
 RUNTIME_COMMANDS = {
     "sh": "bash", "bash": "bash", "env": "coreutils", "python3": "python>=3.12",
-    "gum": "gum",
     "dbus-update-activation-environment": "dbus", "jq": "jq",
     "nft": "nftables", "mandb": "man-db", "systemctl": "systemd",
     "systemd-run": "systemd", "busctl": "systemd",
     "grim": "grim", "slurp": "slurp",
-    "xdg-terminal-exec": "xdg-terminal-exec",
-    "chromium": "chromium", "ffmpeg": "ffmpeg",
-    "wl-copy": "wl-clipboard", "wl-paste": "wl-clipboard",
+    "chromium": "chromium",
 }
 RUNTIME_FILES = {
     "usr/share/icons/Adwaita/cursors/left_ptr": "adwaita-cursors",
@@ -57,8 +52,6 @@ RUNTIME_FILES = {
     "usr/lib/libwayland-server.so.0": "wayland",
     "usr/lib/libwlroots-0.20.so": "wlroots0.20",
     "usr/lib/libxkbcommon.so.0": "libxkbcommon",
-    "usr/lib/libelementary.so.1": "efl",
-    "usr/lib/libecore_wl2.so.1": "efl",
     "usr/lib/libjson-c.so.5": "json-c", "usr/lib/libgio-2.0.so.0": "glib2",
     "usr/lib/xdg-desktop-portal": "xdg-desktop-portal",
     "usr/lib/xdg-desktop-portal-gtk": "xdg-desktop-portal-gtk",
@@ -78,9 +71,10 @@ def declared_packages(path=ARCH_PACKAGES):
 
 
 def missing_pacman_packages(root, path=ARCH_PACKAGES, *, twig=False):
+    _ = twig
     if not path.is_file():
         return []
-    specs = [spec for spec in declared_packages(path) if not (twig and spec == "wl-clipboard")]
+    specs = declared_packages(path)
     missing = pacman_query(root, "-T", "--", *specs, missing=specs)
     return [spec.split(">=", 1)[0].split("=", 1)[0] for spec in missing]
 
@@ -137,12 +131,12 @@ def native_file(root, path, mode):
 
 
 def runtime_problems(root, *, twig=False):
+    _ = twig
     release = root / "usr/lib/os-release"
     if (platform.machine() != "x86_64" or not native_file(root, "usr/lib/os-release", os.R_OK)
             or not any(line in ('ID=arch', 'ID="arch"') for line in release.read_text().splitlines())):
         return ["runtime preflight requires x86_64 Arch Linux with systemd"]
-    commands = {name: package for name, package in RUNTIME_COMMANDS.items()
-                if not (twig and package == "wl-clipboard")}
+    commands = dict(RUNTIME_COMMANDS)
     requirements = sorted(set(commands.values()) | set(RUNTIME_FILES.values()))
     missing = pacman_query(root, "-T", "--", *requirements, missing=requirements)
     problems = [f"missing Arch package dependency: {package}" for package in missing]

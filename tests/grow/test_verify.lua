@@ -25,14 +25,14 @@ local function installation(fn)
         local payload = probe("payload", root).path
         local stage_root = stage .. "/payload/" .. payload
         file(stage_root .. "/bin/tam", "#!/bin/sh\n", "755")
+        file(stage_root .. "/bin/tam-last", "#!/bin/sh\n", "755")
+        file(stage_root .. "/bin/tam-launch-terminal", "#!/bin/sh\n", "755")
         file(stage_root .. "/VERSION", "0.6.36\n")
         file(stage_root .. "/share/tamlinux/version-notes.txt", "Tamlinux 0.6.36 version notes\n\n- fix\n")
         probe("activate", root, stage)
         file(root .. "/usr/share/icons/default/index.theme", "[Icon Theme]\nInherits=Adwaita\n")
         file(root .. "/usr/share/icons/Adwaita/cursors/left_ptr", "cursor")
-        for _, name in ipairs({ "xdg-terminal-exec", "chromium" }) do
-            file(root .. "/usr/bin/" .. name, "#!/bin/sh\n", "755")
-        end
+        file(root .. "/usr/bin/chromium", "#!/bin/sh\n", "755")
         fn(root, root .. "/" .. payload, dir)
     end)
 end
@@ -57,8 +57,8 @@ end)
 broken("incorrect version notes header", "version notes header", function(_, payload)
     P.write(payload .. "/share/tamlinux/version-notes.txt", "Tamlinux 0.6.36\n\n- missing words\n")
 end)
-broken("missing terminal resolver", "xdg-terminal-exec", function(root)
-    assert(os.remove(root .. "/usr/bin/xdg-terminal-exec"))
+broken("missing terminal binary", "tam-last", function(_, payload)
+    assert(os.remove(payload .. "/bin/tam-last"))
 end)
 broken("missing browser", "chromium", function(root)
     assert(os.remove(root .. "/usr/bin/chromium"))

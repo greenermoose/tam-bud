@@ -27,8 +27,6 @@ cairo
 pango
 argon2
 pam
-# tam-keys (keybinding explorer): EFL / Elementary UI
-efl
 # tam-dock (native dock): weather data and application launch
 json-c
 glib2
@@ -37,12 +35,10 @@ glib2
 bash
 coreutils
 glibc
-gum
 systemd
 nftables
 jq
 man-db
-wl-clipboard
 pipewire
 wireplumber
 xdg-desktop-portal
@@ -52,11 +48,7 @@ libpng
 grim
 slurp
 
-# Desktop defaults (pointer, fonts, terminal, browser)
+# Desktop defaults (pointer, fonts, browser)
 adwaita-cursors
 ttf-jetbrains-mono-nerd
-xdg-terminal-exec
 chromium
-
-# Text console screenshot capture
-ffmpeg

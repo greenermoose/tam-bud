@@ -61,22 +61,12 @@ def notes_problems(root):
 
 
 def terminal_problems(root):
-    path = root / "usr/bin/xdg-terminal-exec"
-    if not (path.is_file() and os.access(path, os.X_OK)):
-        return ["terminal command not executable: /usr/bin/xdg-terminal-exec"]
-    if root != Path("/"):
-        return []
-    result = subprocess.run(
-        ["/usr/bin/xdg-terminal-exec", "--print-cmd"],
-        capture_output=True, text=True, timeout=10,
-    )
-    cmd = (result.stdout.strip().splitlines() or [""])[0].strip()
-    if result.returncode != 0 or not cmd:
-        detail = result.stderr.strip() or f"exit {result.returncode}"
-        return [f"xdg-terminal-exec could not resolve a terminal ({detail})"]
-    if not (Path(cmd).is_absolute() and os.access(cmd, os.X_OK)) and not shutil.which(cmd, path="/usr/bin:/bin"):
-        return [f"xdg-terminal-exec resolved {cmd!r}, which is not executable"]
-    return []
+    problems = []
+    for name in ("tam-last", "tam-launch-terminal"):
+        path = root / PAYLOAD_CURRENT / "bin" / name
+        if not (path.is_file() and os.access(path, os.X_OK)):
+            problems.append(f"terminal command not executable: /{path.relative_to(root)}")
+    return problems
 
 
 def browser_problems(root):
