@@ -14,7 +14,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from build import (
     BUILD_ENV, build, cultivar_repo_path, locked_components, resolve_cultivar_ref, revisions,
 )
-from preflight import build_problems, missing_pacman_packages, runtime_problems
+from preflight import (
+    build_problems, cultivar_dependencies, cultivar_rootstock_problems,
+    missing_pacman_packages, runtime_problems,
+)
 from transaction import Installation, read_json, verified_stage
 
 
@@ -29,16 +32,28 @@ def selected_stage(work, repos, cultivar_repo=None, cultivar_ref="HEAD", cultiva
     return stage, digest, receipt
 
 
-def requested_pins(repos, cultivar_repo, cultivar_ref, cultivar):
+def requested_cultivar(repos, cultivar_repo, cultivar_ref, cultivar):
     checkout = cultivar_repo_path(repos, cultivar_repo)
     if not (checkout / ".git").exists():
-        return {}
+        return None, None
     product = resolve_cultivar_ref(checkout, cultivar_ref=cultivar_ref, cultivar=cultivar)
+    return checkout, product
+
+
+def requested_pins(repos, cultivar_repo, cultivar_ref, cultivar):
+    checkout, product = requested_cultivar(repos, cultivar_repo, cultivar_ref, cultivar)
+    if checkout is None:
+        return {}
     return locked_components(checkout, product)
 
 
 def do_preflight(work, repos, root, cultivar_repo=None, cultivar_ref="HEAD", cultivar=None):
     problems = build_problems(BUILD_ENV)
+    checkout, product = requested_cultivar(repos, cultivar_repo, cultivar_ref, cultivar)
+    packages = None
+    if checkout is not None:
+        problems.extend(cultivar_rootstock_problems(checkout, product))
+        packages = cultivar_dependencies(checkout, product)
     selection = work / "build"
     if selection.exists() or selection.is_symlink():
         _, _, receipt = selected_stage(work, repos, cultivar_repo, cultivar_ref, cultivar=cultivar)
@@ -50,13 +65,13 @@ def do_preflight(work, repos, root, cultivar_repo=None, cultivar_ref="HEAD", cul
         except ValueError as error:
             problems.extend(str(error).splitlines())
     else:
-        pins = requested_pins(repos, cultivar_repo, cultivar_ref, cultivar)
+        pins = locked_components(checkout, product) if checkout is not None else {}
     twig = "tam-twig" in pins
     problems.extend(runtime_problems(root, twig=twig))
     if problems:
         hint = ""
         try:
-            missing = missing_pacman_packages(root, twig=twig)
+            missing = missing_pacman_packages(root, twig=twig, packages=packages)
         except ValueError:
             missing = []
         if missing:
@@ -69,8 +84,8 @@ def do_preflight(work, repos, root, cultivar_repo=None, cultivar_ref="HEAD", cul
         print("Run tam grow build to stage the files, then repeat preflight to check destination ownership.")
 
 
-def do_deps(root, apply_install=False, *, twig=False):
-    missing = missing_pacman_packages(root, twig=twig)
+def do_deps(root, apply_install=False, *, twig=False, packages=None):
+    missing = missing_pacman_packages(root, twig=twig, packages=packages)
     if not missing:
         print("All declared rootstock ecosystem packages are installed.")
         return
@@ -253,8 +268,18 @@ def main(argv=None):
         do_preflight(args.work.resolve(), args.repos.resolve(), root,
                      args.cultivar_repo, args.cultivar_ref, cultivar=args.cultivar)
     elif action == "deps":
-        pins = requested_pins(args.repos.resolve(), args.cultivar_repo, args.cultivar_ref, args.cultivar)
-        do_deps(root, apply_install=args.apply_deps, twig="tam-twig" in pins)
+        checkout, product = requested_cultivar(
+            args.repos.resolve(), args.cultivar_repo, args.cultivar_ref, args.cultivar,
+        )
+        packages = None
+        pins = {}
+        if checkout is not None:
+            rs_problems = cultivar_rootstock_problems(checkout, product)
+            if rs_problems:
+                raise ValueError("; ".join(rs_problems))
+            packages = cultivar_dependencies(checkout, product)
+            pins = locked_components(checkout, product)
+        do_deps(root, apply_install=args.apply_deps, twig="tam-twig" in pins, packages=packages)
     elif action == "status":
         do_status(root)
     elif action == "rollback":
@@ -302,11 +327,18 @@ def main(argv=None):
                 cmd.append("--json")
             subprocess.run(cmd, check=True)
             return
+        chop_cultivar_repo = None
+        if args.cultivar_repo is not None:
+            chop_cultivar_repo = args.cultivar_repo.resolve()
+        elif (args.repos.resolve() / "tamlinux" / ".git").exists():
+            chop_cultivar_repo = args.repos.resolve() / "tamlinux"
         if args.apply_deps:
             result = apply_chop(
                 root,
                 baseline=args.baseline,
                 snapshot_db=args.snapshot_db,
+                cultivar_repo=chop_cultivar_repo,
+                cultivar_ref=args.cultivar_ref,
                 extra_keep=args.keep,
                 remove_self=args.remove_self,
                 archive_user_config=args.archive_user_config,
@@ -327,6 +359,8 @@ def main(argv=None):
                 root,
                 baseline=args.baseline,
                 snapshot_db=args.snapshot_db,
+                cultivar_repo=chop_cultivar_repo,
+                cultivar_ref=args.cultivar_ref,
                 extra_keep=args.keep,
                 remove_self=args.remove_self,
                 archive_user_config=args.archive_user_config,

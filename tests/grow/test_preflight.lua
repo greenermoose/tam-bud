@@ -310,4 +310,85 @@ S.test("version notes require the requested section and wrap at 72 columns", fun
     for line in notes:gmatch("[^\n]+") do T.ok(#line <= 72, line) end
 end)
 
+S.test("cultivar rootstocks.json and dependencies.json override fallback and validate rootstock", function()
+    T.with_tempdir(function(tmp)
+        local repo = tmp .. "/tamlinux"
+        local function git(...)
+            cmd({ "git", "-C", repo, ... })
+        end
+        cmd({ "git", "init", "-q", repo })
+        git("config", "user.email", "test@example.com")
+        git("config", "user.name", "Test")
+        file(repo .. "/CULTIVAR", "Northern Torch\n")
+        git("add", "CULTIVAR")
+        git("commit", "-q", "-m", "old cultivar without json")
+
+        -- Older cultivar commit without JSON falls back cleanly.
+        local old_deps = probe("cultivar_deps", { repo = repo })
+        T.eq(old_deps.packages, json.null)
+        local old_rs = probe("cultivar_rootstock", { repo = repo })
+        T.eq(#old_rs.problems, 0)
+        local old_seeds = probe("cultivar_seeds", { repo = repo })
+        T.eq(old_seeds.seeds, json.null)
+
+        -- Add rootstocks.json and dependencies.json and commit.
+        file(repo .. "/rootstocks.json", [[
+{
+  "schema": 1,
+  "rootstocks": {
+    "arch-systemd": {
+      "status": "supported",
+      "core_seeds": { "base": ["base", "systemd"] }
+    },
+    "void-runit": {
+      "status": "planned"
+    }
+  },
+  "cultivars": {
+    "Northern Torch": {
+      "rootstocks": ["arch-systemd"]
+    }
+  }
+}
+]])
+        file(repo .. "/dependencies.json", [[
+{
+  "schema": 1,
+  "cultivars": {
+    "Northern Torch": {
+      "rootstocks": {
+        "arch-systemd": {
+          "groups": {
+            "build_tools": ["gcc", "make"],
+            "runtime": ["bash", "gcc"]
+          }
+        }
+      }
+    }
+  }
+}
+]])
+        git("add", "rootstocks.json", "dependencies.json")
+        git("commit", "-q", "-m", "add rootstocks and dependencies json")
+
+        local deps = probe("cultivar_deps", { repo = repo })
+        T.eq(#deps.packages, 3)
+        T.eq(deps.packages[1], "gcc")
+        T.eq(deps.packages[2], "make")
+        T.eq(deps.packages[3], "bash")
+
+        local ok_rs = probe("cultivar_rootstock", { repo = repo, rootstock = "arch-systemd" })
+        T.eq(#ok_rs.problems, 0)
+
+        local bad_rs = probe("cultivar_rootstock", { repo = repo, rootstock = "void-runit" })
+        T.ok(#bad_rs.problems >= 1)
+        T.contains(bad_rs.problems[1], "planned")
+
+        local seeds = probe("cultivar_seeds", { repo = repo, rootstock = "arch-systemd" })
+        T.eq(#seeds.seeds, 2)
+        T.eq(seeds.seeds[1], "base")
+        T.eq(seeds.seeds[2], "systemd")
+    end)
+end)
+
 return S

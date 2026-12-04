@@ -192,12 +192,36 @@ def discover_user_config_targets(home):
     return [rel for rel in USER_ARCHIVE_RELPATHS if (home / rel).exists() or (home / rel).is_symlink()]
 
 
+def cultivar_rootstock_seeds(cultivar_repo, ref="HEAD", rootstock="arch-systemd"):
+    """Read rootstock core seeds from pinned tamlinux/rootstocks.json, or None to fall back."""
+    if not cultivar_repo or not (Path(cultivar_repo) / ".git").exists():
+        return None
+    result = subprocess.run(
+        ["/usr/bin/git", "-C", str(cultivar_repo), "show", f"{ref}:rootstocks.json"],
+        env={"PATH": "/usr/bin:/bin", "LC_ALL": "C.UTF-8", "GIT_NO_LAZY_FETCH": "1"},
+        capture_output=True, text=True, check=False,
+    )
+    if result.returncode != 0:
+        return None
+    data = json.loads(result.stdout)
+    rs = data.get("rootstocks", {}).get(rootstock)
+    if not rs or "core_seeds" not in rs:
+        return None
+    seeds = []
+    for group in rs["core_seeds"].values():
+        seeds.extend(group)
+    return seeds
+
+
 def plan_chop(
     root,
     *,
     baseline=None,
     snapshot_db=None,
     rootstock_file=ARCH_ROOTSTOCK,
+    cultivar_repo=None,
+    cultivar_ref="HEAD",
+    rootstock="arch-systemd",
     extra_keep=(),
     remove_self=False,
     archive_user_config=False,
@@ -225,9 +249,14 @@ def plan_chop(
         keep = {pkg for pkg in requested if pkg in installed}
         source = f"snapshot-db:{snap_path}"
     else:
-        seeds = set(read_package_list(rootstock_file)) | extra
+        json_seeds = cultivar_rootstock_seeds(cultivar_repo, cultivar_ref, rootstock)
+        if json_seeds is not None:
+            seeds = set(json_seeds) | extra
+            source = f"rootstocks.json:{rootstock}"
+        else:
+            seeds = set(read_package_list(rootstock_file)) | extra
+            source = f"arch-rootstock:{rootstock_file}"
         keep = transitive_keep_set(installed, seeds)
-        source = f"arch-rootstock:{rootstock_file}"
 
     check_safety_floor(installed, keep)
     remove = sorted(set(installed) - keep)
@@ -346,6 +375,9 @@ def apply_chop(
     baseline=None,
     snapshot_db=None,
     rootstock_file=ARCH_ROOTSTOCK,
+    cultivar_repo=None,
+    cultivar_ref="HEAD",
+    rootstock="arch-systemd",
     extra_keep=(),
     remove_self=False,
     archive_user_config=False,
@@ -359,6 +391,9 @@ def apply_chop(
         baseline=baseline,
         snapshot_db=snapshot_db,
         rootstock_file=rootstock_file,
+        cultivar_repo=cultivar_repo,
+        cultivar_ref=cultivar_ref,
+        rootstock=rootstock,
         extra_keep=extra_keep,
         remove_self=remove_self,
         archive_user_config=archive_user_config,

@@ -1,4 +1,5 @@
 """Inspect native prerequisites and package ownership without changing the target."""
+import json
 import os
 from pathlib import Path
 import platform
@@ -61,6 +62,74 @@ RUNTIME_FILES = {
 ARCH_PACKAGES = Path(__file__).resolve().with_name("arch-packages")
 
 
+def _git_show_text(repo, ref, relpath):
+    if not repo or not (Path(repo) / ".git").exists():
+        return None
+    result = subprocess.run(
+        ["/usr/bin/git", "-C", str(repo), "show", f"{ref}:{relpath}"],
+        env={"PATH": "/usr/bin:/bin", "LC_ALL": "C.UTF-8", "GIT_NO_LAZY_FETCH": "1"},
+        capture_output=True, text=True, check=False,
+    )
+    return result.stdout if result.returncode == 0 else None
+
+
+def _git_show_json(repo, ref, relpath):
+    raw = _git_show_text(repo, ref, relpath)
+    if raw is None:
+        return None
+    return json.loads(raw)
+
+
+def cultivar_rootstock_problems(cultivar_repo, ref="HEAD", rootstock="arch-systemd"):
+    """Validate that the pinned cultivar supports `rootstock` per rootstocks.json."""
+    data = _git_show_json(cultivar_repo, ref, "rootstocks.json")
+    if data is None:
+        return []
+    problems = []
+    rootstocks = data.get("rootstocks", {})
+    rs = rootstocks.get(rootstock)
+    if not rs:
+        problems.append(f"rootstock '{rootstock}' is not declared in rootstocks.json")
+    elif rs.get("status") != "supported":
+        problems.append(
+            f"rootstock '{rootstock}' has status '{rs.get('status', 'unknown')}' in rootstocks.json"
+        )
+    cultivar = (_git_show_text(cultivar_repo, ref, "CULTIVAR") or "").strip()
+    if cultivar:
+        entry = data.get("cultivars", {}).get(cultivar)
+        if not entry:
+            problems.append(f"cultivar '{cultivar}' is not declared in rootstocks.json")
+        elif rootstock not in entry.get("rootstocks", []):
+            problems.append(
+                f"cultivar '{cultivar}' cannot grow on rootstock '{rootstock}' per rootstocks.json"
+            )
+    return problems
+
+
+def cultivar_dependencies(cultivar_repo, ref="HEAD", rootstock="arch-systemd"):
+    """Return declared packages from dependencies.json at `ref`, or None to fall back."""
+    data = _git_show_json(cultivar_repo, ref, "dependencies.json")
+    if data is None:
+        return None
+    cultivar = (_git_show_text(cultivar_repo, ref, "CULTIVAR") or "").strip()
+    entry = data.get("cultivars", {}).get(cultivar)
+    if not entry:
+        raise ValueError(f"cultivar '{cultivar}' is not declared in dependencies.json")
+    rs = entry.get("rootstocks", {}).get(rootstock)
+    if not rs:
+        raise ValueError(
+            f"dependencies.json has no '{rootstock}' package list for cultivar '{cultivar}'"
+        )
+    packages = []
+    seen = set()
+    for group in rs.get("groups", {}).values():
+        for pkg in group:
+            if pkg not in seen:
+                seen.add(pkg)
+                packages.append(pkg)
+    return packages
+
+
 def declared_packages(path=ARCH_PACKAGES):
     packages = []
     for raw in path.read_text().splitlines():
@@ -70,11 +139,16 @@ def declared_packages(path=ARCH_PACKAGES):
     return packages
 
 
-def missing_pacman_packages(root, path=ARCH_PACKAGES, *, twig=False):
+def missing_pacman_packages(root, path=ARCH_PACKAGES, *, twig=False, packages=None):
     _ = twig
-    if not path.is_file():
+    if packages is not None:
+        specs = list(packages)
+    elif path.is_file():
+        specs = declared_packages(path)
+    else:
         return []
-    specs = declared_packages(path)
+    if not specs:
+        return []
     missing = pacman_query(root, "-T", "--", *specs, missing=specs)
     return [spec.split(">=", 1)[0].split("=", 1)[0] for spec in missing]
 

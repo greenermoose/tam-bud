@@ -1,9 +1,13 @@
 WHATNOW
 
-Updated: 2026-12-04, with W27
+Updated: 2026-12-04, with W29
 
 STATE
 
+  W29 wires grow/preflight.py, grow/chop.py, and grow/main.py to read
+  public rootstocks.json and dependencies.json from the pinned tamlinux
+  repo (falling back to grow/arch-packages and grow/arch-rootstock for
+  older cultivars or standalone chop).
   W28 Reject device path truncation in wipe inventory and media checks.
   W27 fixes `grow/main.py` live-root invocations of `transaction.py`
   (`--plan` for live install, `--live-recovery` for live rollback and

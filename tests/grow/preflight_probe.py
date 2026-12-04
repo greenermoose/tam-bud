@@ -5,6 +5,7 @@ from pathlib import Path
 import sys
 
 import build
+import chop
 import preflight
 from transaction import PAYLOAD_CURRENT, clipboard_problems, inventory, write_json
 
@@ -32,6 +33,18 @@ def observe(action, data):
         return preflight.build_problems({"PATH": "/nonexistent"})
     if action == "notes":
         return {"text": build.render_version_notes(data["changelog"], data["version"])}
+    if action == "cultivar_deps":
+        return {"packages": preflight.cultivar_dependencies(
+            data["repo"], data.get("ref", "HEAD"), data.get("rootstock", "arch-systemd"),
+        )}
+    if action == "cultivar_rootstock":
+        return {"problems": preflight.cultivar_rootstock_problems(
+            data["repo"], data.get("ref", "HEAD"), data.get("rootstock", "arch-systemd"),
+        )}
+    if action == "cultivar_seeds":
+        return {"seeds": chop.cultivar_rootstock_seeds(
+            data["repo"], data.get("ref", "HEAD"), data.get("rootstock", "arch-systemd"),
+        )}
     raise ValueError(f"unknown preflight operation: {action}")
 
 

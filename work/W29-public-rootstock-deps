@@ -1,0 +1,36 @@
+W29 PUBLIC ROOTSTOCK AND DEPENDENCY METADATA
+
+Date: 2026-12-04
+AI harness: agy 1.5.24
+AI model: gemini-4-neon-medium
+Transcript: Retained privately by the author.
+
+GUIDANCE
+
+  Fred: "yes" (wiring tam-bud/grow to read rootstocks.json and
+  dependencies.json from the pinned tamlinux repo as the single source
+  of truth, with fallback to grow/arch-packages and grow/arch-rootstock
+  for older cultivars).
+
+DONE
+
+  - Added cultivar_rootstock_problems and cultivar_dependencies in
+    grow/preflight.py to read rootstocks.json and dependencies.json from
+    the pinned tamlinux commit, falling back to grow/arch-packages when
+    absent.
+  - Added cultivar_rootstock_seeds in grow/chop.py so tam chop reads
+    core_seeds from rootstocks.json when a tamlinux clone is available,
+    falling back to grow/arch-rootstock otherwise.
+  - Wired grow/main.py (preflight, deps, chop) to validate rootstock
+    support and consume the pinned JSON metadata.
+  - Added unit tests in tests/grow/preflight_probe.py and
+    tests/grow/test_preflight.lua; verified all 15 preflight tests, 7
+    chop tests, and make check-repo pass.
+
+FAILED
+
+  Nothing.
+
+HANDOFF
+
+  Ready for inclusion in the next Tamlinux cultivar candidate.
