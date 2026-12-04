@@ -1,8 +1,12 @@
 WHATNOW
 
-Updated: 2026-12-03, with W20
+Updated: 2026-12-03, with W25
 
 STATE
+
+  W25 names tam-pane as Tamlinux's Wayland compositor in Volume 0 and
+  records every Volume 1 page Volume 0 references in
+  knowledge/volume1-pages.tsv. Corpus is 0.147.4.
 
   W23 selects the native terminal on clean installs. Grow no longer
   requires Foot. The command version is 0.78.3.

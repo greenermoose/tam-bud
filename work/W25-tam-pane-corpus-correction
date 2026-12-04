@@ -1,0 +1,31 @@
+W25 TAM-PANE CORPUS CORRECTION
+
+Date: 2026-12-03
+AI harness: opencode 2.4.3
+AI model: big-pickle
+Transcript: Retained privately by the author.
+
+GUIDANCE
+
+  Fred asked to finish Kilo's interrupted corpus correction: Volume 0
+  must state tam-pane is Tamlinux's Wayland compositor, and the
+  cross-volume link problem with Volume 1 must be resolved.
+
+DONE
+
+  - Corrected the compositor story in about, session, navigation,
+    meta-key, and hotkeys pages; removed the Hyprland binding paths.
+  - Removed Volume 0 links to the Volume 1 compositor, Hyprland, and
+    compositor glossary pages that name Hyprland as current.
+  - Added knowledge/volume1-pages.tsv: all 936 Volume 1 pages Volume 0
+    references, 3 classified remove-link and 936 neutral-keep.
+  - assemble-corpus.lua validates standalone Volume 0 links against the
+    manifest: declared neutral links are stripped, remove-link and
+    undeclared links fail the build.
+  - Corpus 0.147.4. make corpus, make corpus-and-test, make check-repo,
+    and the combined build with tam-alot passed.
+
+HANDOFF
+
+  Volume 1 still names Hyprland as current on its own pages. Those
+  pages need a separate Volume 1 correction.
