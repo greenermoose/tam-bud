@@ -10,11 +10,11 @@ rootstock.
   documentation changes. `test` and `main` move only on Fred's word.
 
 **Current Command Version:** `0.79.3`.
-**Current Corpus Version:** `0.148.13`.
+**Current Corpus Version:** `0.149.0`.
 
 | Branch | Command / corpus |
 | --- | --- |
-| `dev` | 0.79.3 / 0.148.13 |
+| `dev` | 0.79.3 / 0.149.0 |
 
 ## Phase summary
 
@@ -72,6 +72,7 @@ rootstock.
 | **0.148.11 corpus** | Update Guide and tooling | Done (2026-12-04) | Update Guide and tooling |
 | **0.148.13 corpus** | Complete six Learner sections | Develop | Guide build coverage |
 | **0.148.12 corpus** | Update Guide and tooling | Done (2026-12-04) | Update Guide and tooling |
+| **0.149.0 corpus** | Complete | Done (2026-12-04) | Complete |
 
 ## How a milestone is done
 
