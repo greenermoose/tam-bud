@@ -453,6 +453,9 @@ record remains explicit in that plan and the index; it is not silently closed.
 
 ## Decision record
 
+- **2026-12-03:** Command 0.79.1 (patch). Declare `luajit` in
+  `grow/arch-packages` and `grow/preflight.py` so bare-rootstock Grow
+  builds have `luajit` for corpus assembly.
 - **2026-12-03:** Command 0.79.0 (minor). Add `tam chop` (`grow/chop.py`
   and `grow/arch-rootstock`) to plan and execute Arch rootstock stump
   cuts safely (dry run by default, safety floor, optional `--self` and

@@ -7,7 +7,8 @@ import shutil
 import subprocess
 
 BUILD_COMMANDS = {
-    "ar": "binutils", "cc": "gcc", "file": "file", "git": "git", "make": "make",
+    "ar": "binutils", "cc": "gcc", "file": "file", "git": "git",
+    "luajit": "luajit", "make": "make",
     "pkg-config": "pkgconf", "python3": "python", "tic": "ncurses",
     "wayland-scanner": "wayland",
 }

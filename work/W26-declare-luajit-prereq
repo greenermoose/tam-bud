@@ -1,0 +1,25 @@
+W26 DECLARE LUAJIT PREREQ
+
+Date: 2026-12-03
+AI harness: agy 1.5.23
+AI model: gemini-4-neon-medium
+Transcript: Retained privately by the author.
+
+GUIDANCE
+
+  Fred: "Yes to all three" (declaring luajit in grow/arch-packages and
+  grow/preflight.py for bare-rootstock 0.7.16 builds).
+
+DONE
+
+  - Added `luajit` to `grow/arch-packages` and `BUILD_COMMANDS` in
+    `grow/preflight.py` (command version 0.79.1).
+  - Verified `test_preflight.lua` and `make check-repo` pass.
+
+FAILED
+
+  Nothing.
+
+HANDOFF
+
+  Ready for Tamlinux 0.7.16 packaging and the slowhp bare-Arch Test.

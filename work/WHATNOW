@@ -1,8 +1,11 @@
 WHATNOW
 
-Updated: 2026-12-03, with W24
+Updated: 2026-12-03, with W26
 
 STATE
+
+  W26 declares `luajit` in `grow/arch-packages` and `grow/preflight.py`
+  for bare-rootstock builds (command version 0.79.1).
 
   W24 adds `tam chop` for dry-run and applied Arch rootstock stump cuts
   (command version 0.79.0).

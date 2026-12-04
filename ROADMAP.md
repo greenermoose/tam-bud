@@ -4,17 +4,17 @@
 standalone `/usr/bin/tam` and `/usr/share/doc/tamlinux/` on a bare
 rootstock.
 
-- **Current version:** `0.79.0` (branch `dev`)
+- **Current version:** `0.79.1` (branch `dev`)
 - **Progress:** 1 phase in progress (PH01: bootstrap and Guide split)
 - **Versioning:** `VERSION` tracks the program, not repository layout or
   documentation changes. `test` and `main` move only on Fred's word.
 
-**Current Command Version:** `0.79.0`.
+**Current Command Version:** `0.79.1`.
 **Current Corpus Version:** `0.147.4`.
 
 | Branch | Command / corpus |
 | --- | --- |
-| `dev` | 0.79.0 / 0.147.4 |
+| `dev` | 0.79.1 / 0.147.4 |
 
 ## Phase summary
 
@@ -45,6 +45,7 @@ rootstock.
 | **0.74.0 command** | Command and bootstrap move to tam-bud | In progress |
 | **0.74.1 command** | Report Release as unavailable before tam-bud has a Run branch | Done |
 | **0.75.0 command** | Migrate scion grow engine, layout builder, and rootstock tools into tam-bud behind `tam grow` / `tam install` | Done |
+| **0.79.1 command** | Declare `luajit` as a Grow build prerequisite | Develop |
 | **0.79.0 command** | Add `tam chop` stump-cut command for bare Arch rootstock resets | Develop |
 | **0.78.3 command** | Verify the native terminal without Foot | Develop |
 | **0.78.2 command** | Install only active Grow modules and advertise the Arch rootstock | Develop |
