@@ -453,6 +453,9 @@ record remains explicit in that plan and the index; it is not silently closed.
 
 ## Decision record
 
+- **2026-12-04:** Command 0.79.3 (patch). Reject device paths that do not
+  fit the disk inventory and protected-media checks.
+
 - **2026-12-04:** Command 0.79.2 (patch). Fix `grow/main.py` live-root
   invocations of `grow/transaction.py`: stage a private root-owned plan
   and pass `--plan` for live installs, pass `--live-recovery` for live

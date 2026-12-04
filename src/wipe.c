@@ -254,6 +254,15 @@ static void path_dirname(const char *p, char *out, size_t cap)
     out[len] = '\0';
 }
 
+/* Device identity paths must survive the copy in full. */
+static bool copy_device_path(char *dst, size_t cap, const char *src)
+{
+    size_t len = strnlen(src, cap);
+    if (len == cap) return false;
+    memcpy(dst, src, len + 1);
+    return true;
+}
+
 static bool path_is_relative_to(const char *path, const char *base)
 {
     size_t blen = strlen(base);
@@ -590,7 +599,10 @@ static int live_boot(const wipe_mount_t *table, size_t count,
         }
     }
 
-    snprintf(boot_disk, boot_cap, "%s", disk);
+    if (!copy_device_path(boot_disk, boot_cap, disk)) {
+        set_err(err, err_cap, "Boot device path is too long");
+        return -1;
+    }
     return 0;
 }
 
@@ -705,7 +717,7 @@ int wipe_inventory_from_sys(const char *sys_root,
     }
 
     char nvme_disks[64][PATH_MAX];
-    char nvme_disk_ctrl[64][PATH_MAX];
+    const char *nvme_disk_ctrl[64];
     bool nvme_covered[64];
     size_t nvme_disk_count = 0;
 
@@ -726,17 +738,17 @@ int wipe_inventory_from_sys(const char *sys_root,
                 wipe_target_t *t = &out[(*out_count)++];
                 memset(t, 0, sizeof(*t));
                 t->protocol = WIPE_PROTO_EXTERNAL;
-                snprintf(t->disks[0], sizeof(t->disks[0]), "%s", r);
+                if (!copy_device_path(t->disks[0], sizeof(t->disks[0]), r)) goto long_open_path;
                 t->disk_count = 1;
                 snprintf(t->reason, sizeof(t->reason), "USB/removable media protected");
             }
         } else if (is_nvme_ns_name(path_basename(r))) {
             if (nvme_disk_count < 64) {
                 snprintf(nvme_disks[nvme_disk_count], PATH_MAX, "%s", r);
-                nvme_disk_ctrl[nvme_disk_count][0] = '\0';
+                nvme_disk_ctrl[nvme_disk_count] = NULL;
                 for (size_t c = 0; c < ctrl_count; c++) {
                     if (path_is_relative_to(r, controllers[c])) {
-                        snprintf(nvme_disk_ctrl[nvme_disk_count], PATH_MAX, "%s", controllers[c]);
+                        nvme_disk_ctrl[nvme_disk_count] = controllers[c];
                         break;
                     }
                 }
@@ -755,7 +767,7 @@ int wipe_inventory_from_sys(const char *sys_root,
                 wipe_target_t *t = &out[(*out_count)++];
                 memset(t, 0, sizeof(*t));
                 t->protocol = is_ata ? WIPE_PROTO_ATA : WIPE_PROTO_UNKNOWN;
-                snprintf(t->disks[0], sizeof(t->disks[0]), "%s", r);
+                if (!copy_device_path(t->disks[0], sizeof(t->disks[0]), r)) goto long_open_path;
                 t->disk_count = 1;
                 if (!is_ata)
                     snprintf(t->reason, sizeof(t->reason), "Unsupported storage transport");
@@ -774,7 +786,7 @@ int wipe_inventory_from_sys(const char *sys_root,
             if (snprintf(gp, sizeof(gp), "%s/%s", dir_path, e->d_name) >= (int)sizeof(gp)) continue;
             if (!realpath(gp, gr)) continue;
 
-            char gctrls[8][PATH_MAX];
+            const char *gctrls[8];
             size_t gctrl_count = 0;
             DIR *gd = opendir(gr);
             if (gd) {
@@ -786,7 +798,7 @@ int wipe_inventory_from_sys(const char *sys_root,
                         realpath(cp, cr)) {
                         for (size_t c = 0; c < ctrl_count; c++) {
                             if (strcmp(cr, controllers[c]) == 0) {
-                                snprintf(gctrls[gctrl_count++], PATH_MAX, "%s", cr);
+                                gctrls[gctrl_count++] = controllers[c];
                                 break;
                             }
                         }
@@ -802,7 +814,7 @@ int wipe_inventory_from_sys(const char *sys_root,
 
             for (size_t i = 0; i < nvme_disk_count && t->disk_count < 16; i++) {
                 bool match = path_is_relative_to(nvme_disks[i], gr);
-                if (!match && nvme_disk_ctrl[i][0]) {
+                if (!match && nvme_disk_ctrl[i]) {
                     for (size_t c = 0; c < gctrl_count; c++) {
                         if (strcmp(nvme_disk_ctrl[i], gctrls[c]) == 0) {
                             match = true;
@@ -811,7 +823,9 @@ int wipe_inventory_from_sys(const char *sys_root,
                     }
                 }
                 if (match) {
-                    snprintf(t->disks[t->disk_count++], sizeof(t->disks[0]), "%s", nvme_disks[i]);
+                    if (!copy_device_path(t->disks[t->disk_count], sizeof(t->disks[0]),
+                                          nvme_disks[i])) goto long_open_path;
+                    t->disk_count++;
                     nvme_covered[i] = true;
                 }
             }
@@ -820,11 +834,13 @@ int wipe_inventory_from_sys(const char *sys_root,
             if (gctrl_count == 1 && t->disk_count > 0 &&
                 read_attr(gctrls[0], "transport", transport, sizeof(transport)) == 0 &&
                 strcmp(transport, "pcie") == 0) {
-                snprintf(t->controller, sizeof(t->controller), "%s", gctrls[0]);
+                if (!copy_device_path(t->controller, sizeof(t->controller), gctrls[0]))
+                    goto long_open_path;
                 t->has_controller = true;
             } else {
                 if (t->disk_count == 0) {
-                    snprintf(t->disks[0], sizeof(t->disks[0]), "%s", gr);
+                    if (!copy_device_path(t->disks[0], sizeof(t->disks[0]), gr))
+                        goto long_open_path;
                     t->disk_count = 1;
                 }
                 snprintf(t->reason, sizeof(t->reason), "Unresolved NVMe subsystem");
@@ -838,7 +854,8 @@ int wipe_inventory_from_sys(const char *sys_root,
         wipe_target_t *t = &out[(*out_count)++];
         memset(t, 0, sizeof(*t));
         t->protocol = WIPE_PROTO_NVME;
-        snprintf(t->disks[0], sizeof(t->disks[0]), "%s", nvme_disks[i]);
+        if (!copy_device_path(t->disks[0], sizeof(t->disks[0]), nvme_disks[i]))
+            goto long_path;
         t->disk_count = 1;
         snprintf(t->reason, sizeof(t->reason), "NVMe subsystem not resolved");
     }
@@ -846,6 +863,13 @@ int wipe_inventory_from_sys(const char *sys_root,
     if (*out_count > 1)
         qsort(out, *out_count, sizeof(out[0]), cmp_target);
     return 0;
+
+long_open_path:
+    closedir(d);
+long_path:
+    *out_count = 0;
+    errno = ENAMETOOLONG;
+    return -1;
 }
 
 static bool dir_has_entries(const char *path)
@@ -2467,7 +2491,11 @@ static int open_output_dir(const char *path, const wipe_mount_t *table, size_t t
         set_err(err, err_cap, "Report mount changed");
         return -1;
     }
-    snprintf(report_disk, report_cap, "%s", disk);
+    if (!copy_device_path(report_disk, report_cap, disk)) {
+        close(fd);
+        set_err(err, err_cap, "Report device path is too long");
+        return -1;
+    }
     return fd;
 }
 
@@ -2487,7 +2515,7 @@ static size_t scan_targets(const wipe_mount_t *table, size_t table_count,
     wipe_target_t targets[WIPE_MAX_TARGETS];
     size_t tcount = 0;
     if (wipe_inventory_from_sys("/sys", targets, WIPE_MAX_TARGETS, &tcount) != 0)
-        return 0;
+        return SIZE_MAX;
 
     size_t rcount = 0;
     for (size_t i = 0; i < tcount && rcount < max_rows; i++) {
@@ -2618,6 +2646,10 @@ int tam_cmd_wipe(int argc, char **argv)
             snprintf(prot[0], sizeof(prot[0]), "%s", boot_disk);
             size_t rcount = scan_targets(table, table_count, (const char (*)[512])prot, 1,
                                          profiles, profile_count, rows, WIPE_MAX_TARGETS);
+            if (rcount == SIZE_MAX) {
+                set_err(err, sizeof(err), "Cannot inventory block devices: %s", strerror(errno));
+                goto fail;
+            }
             display_rows(rows, rcount);
         } else {
             wipe_target_t targets[WIPE_MAX_TARGETS];
@@ -2635,6 +2667,9 @@ int tam_cmd_wipe(int argc, char **argv)
                     sanitize_printable(line, clean, sizeof(clean));
                     puts(clean);
                 }
+            } else {
+                set_err(err, sizeof(err), "Cannot inventory block devices: %s", strerror(errno));
+                goto fail;
             }
             char msg[320], clean[320];
             snprintf(msg, sizeof(msg), "Live wipe readiness unavailable: %s", err);
@@ -2690,6 +2725,11 @@ int tam_cmd_wipe(int argc, char **argv)
     snprintf(prot_boot[0], sizeof(prot_boot[0]), "%s", boot_disk);
     size_t rcount = scan_targets(table, table_count, (const char (*)[512])prot_boot, 1,
                                  profiles, profile_count, rows, WIPE_MAX_TARGETS);
+    if (rcount == SIZE_MAX) {
+        set_err(err, sizeof(err), "Cannot inventory block devices: %s", strerror(errno));
+        close(lock_fd);
+        goto fail;
+    }
     display_rows(rows, rcount);
 
     bool any_eligible = false;
@@ -2748,6 +2788,12 @@ int tam_cmd_wipe(int argc, char **argv)
         (void)load_mounts(table, WIPE_MAX_MOUNTS, &table_count);
         rcount = scan_targets(table, table_count, (const char (*)[512])prot_both, 2,
                               profiles, profile_count, rows, WIPE_MAX_TARGETS);
+        if (rcount == SIZE_MAX) {
+            set_err(err, sizeof(err), "Cannot inventory block devices: %s", strerror(errno));
+            close(export_fd);
+            close(lock_fd);
+            goto fail;
+        }
         display_rows(rows, rcount);
 
         char opt[32];

@@ -7,6 +7,7 @@
 #include "../src/wipe.h"
 
 #include <assert.h>
+#include <errno.h>
 #include <fcntl.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -160,6 +161,49 @@ static void test_native_ata_sysfs_inventory(void)
     assert(targets[0].disk_count == 1);
     assert(targets[0].reason[0] == '\0');
 
+    snprintf(cmd, sizeof(cmd), "rm -rf '%s'", root);
+    assert(system(cmd) == 0);
+}
+
+static void test_inventory_path_length(void)
+{
+    char root[] = "/tmp/tam-wipe-long-XXXXXX";
+    assert(mkdtemp(root) != NULL);
+
+    char path[520];
+    int len = snprintf(path, sizeof(path), "%s/class", root);
+    assert(len > 0);
+    assert(mkdir(path, 0700) == 0);
+    strcat(path, "/block");
+    assert(mkdir(path, 0700) == 0);
+    char link[64];
+    assert(snprintf(link, sizeof(link), "%s/sda", path) < (int)sizeof(link));
+
+    len = snprintf(path, sizeof(path), "%s/", root);
+    memset(path + len, 'a', 240);
+    len += 240;
+    path[len] = '\0';
+    assert(mkdir(path, 0700) == 0);
+    path[len++] = '/';
+    memset(path + len, 'b', 511 - len);
+    path[511] = '\0';
+    assert(mkdir(path, 0700) == 0);
+    assert(symlink(path, link) == 0);
+
+    wipe_target_t target;
+    size_t count = 0;
+    assert(wipe_inventory_from_sys(root, &target, 1, &count) == 0);
+    assert(count == 1 && strcmp(target.disks[0], path) == 0);
+
+    path[511] = 'b';
+    path[512] = '\0';
+    assert(mkdir(path, 0700) == 0);
+    assert(unlink(link) == 0);
+    assert(symlink(path, link) == 0);
+    assert(wipe_inventory_from_sys(root, &target, 1, &count) == -1);
+    assert(errno == ENAMETOOLONG && count == 0);
+
+    char cmd[96];
     snprintf(cmd, sizeof(cmd), "rm -rf '%s'", root);
     assert(system(cmd) == 0);
 }
@@ -318,6 +362,7 @@ int main(void)
     test_ata_start_args_overwrite_and_block();
     test_missing_profile_blocks_drive();
     test_native_ata_sysfs_inventory();
+    test_inventory_path_length();
     test_protected_and_mounted_block_target();
     test_publish_atomic_and_validate_certificate();
     test_interrupted_attempt_cannot_generate_certificate();

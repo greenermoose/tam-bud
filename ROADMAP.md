@@ -4,17 +4,17 @@
 standalone `/usr/bin/tam` and `/usr/share/doc/tamlinux/` on a bare
 rootstock.
 
-- **Current version:** `0.79.2` (branch `dev`)
+- **Current version:** `0.79.3` (branch `dev`)
 - **Progress:** 1 phase in progress (PH01: bootstrap and Guide split)
 - **Versioning:** `VERSION` tracks the program, not repository layout or
   documentation changes. `test` and `main` move only on Fred's word.
 
-**Current Command Version:** `0.79.2`.
-**Current Corpus Version:** `0.148.12`.
+**Current Command Version:** `0.79.3`.
+**Current Corpus Version:** `0.148.13`.
 
 | Branch | Command / corpus |
 | --- | --- |
-| `dev` | 0.79.2 / 0.148.12 |
+| `dev` | 0.79.3 / 0.148.13 |
 
 ## Phase summary
 
@@ -45,6 +45,7 @@ rootstock.
 | **0.74.0 command** | Command and bootstrap move to tam-bud | In progress |
 | **0.74.1 command** | Report Release as unavailable before tam-bud has a Run branch | Done |
 | **0.75.0 command** | Migrate scion grow engine, layout builder, and rootstock tools into tam-bud behind `tam grow` / `tam install` | Done |
+| **0.79.3 command** | Check disk path lengths before using device identities | Develop |
 | **0.79.2 command** | Use `--plan`, `--live-recovery`, and `-B` for live-root Grow transactions | Develop |
 | **0.79.1 command** | Declare `luajit` as a Grow build prerequisite | Develop |
 | **0.79.0 command** | Add `tam chop` stump-cut command for bare Arch rootstock resets | Develop |
@@ -69,6 +70,7 @@ rootstock.
 | **0.148.9 corpus** | Update Guide and tooling | Done (2026-12-04) | Update Guide and tooling |
 | **0.148.10 corpus** | Update Guide and tooling | Done (2026-12-04) | Update Guide and tooling |
 | **0.148.11 corpus** | Update Guide and tooling | Done (2026-12-04) | Update Guide and tooling |
+| **0.148.13 corpus** | Complete six Learner sections | Develop | Guide build coverage |
 | **0.148.12 corpus** | Update Guide and tooling | Done (2026-12-04) | Update Guide and tooling |
 
 ## How a milestone is done

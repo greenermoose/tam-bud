@@ -4,6 +4,7 @@ Updated: 2026-12-04, with W27
 
 STATE
 
+  W28 Reject device path truncation in wipe inventory and media checks.
   W27 fixes `grow/main.py` live-root invocations of `transaction.py`
   (`--plan` for live install, `--live-recovery` for live rollback and
   uninstall, and `-B` on all Python subprocesses to prevent `__pycache__`
