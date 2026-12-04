@@ -336,7 +336,7 @@ install-full: command
 	install -m 755 bin/tam-upgrade $(DESTDIR)$(BINDIR)/tam-upgrade
 	rm -rf "$(DESTDIR)$(PREFIX)/lib/tamlinux/grow"
 	install -d "$(DESTDIR)$(PREFIX)/lib/tamlinux/grow"
-	install -m 644 grow/*.py grow/arch-packages "$(DESTDIR)$(PREFIX)/lib/tamlinux/grow/"
+	install -m 644 grow/*.py grow/arch-packages grow/arch-rootstock "$(DESTDIR)$(PREFIX)/lib/tamlinux/grow/"
 	rm -rf "$(DESTDIR)$(DATADIR)" "$(DESTDIR)$(DOCDIR)/tldr"
 	install -d "$(DESTDIR)$(DATADIR)" "$(DESTDIR)$(DOCDIR)"
 	cp -R "$(BUILD)/install-guide/." "$(DESTDIR)$(DATADIR)/"

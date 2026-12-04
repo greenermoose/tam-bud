@@ -453,6 +453,10 @@ record remains explicit in that plan and the index; it is not silently closed.
 
 ## Decision record
 
+- **2026-12-03:** Command 0.79.0 (minor). Add `tam chop` (`grow/chop.py`
+  and `grow/arch-rootstock`) to plan and execute Arch rootstock stump
+  cuts safely (dry run by default, safety floor, optional `--self` and
+  `--archive-user-config`).
 - **2026-12-03:** Command 0.78.3 (patch). Grow registers tam-last as a
   terminal provider and treats Foot as optional.
 - **2026-12-03:** Command 0.78.2 (patch). Keep retired provider tools out of

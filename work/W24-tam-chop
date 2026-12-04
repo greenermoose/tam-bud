@@ -1,0 +1,35 @@
+W24 TAM CHOP
+
+Date: 2026-12-03
+AI harness: agy 1.5.23
+AI model: gemini-4-neon-medium
+Transcript: Retained privately by the author.
+
+GUIDANCE
+
+  Fred: "Yes, design and build tam chop before the 0.7.16 test. We'll
+  use to stump cut slowhp."
+
+DONE
+
+  - Added `tam chop` (`src/tam.c`, `src/upgrade.c`, `grow/main.py`,
+    `grow/chop.py`, `grow/arch-rootstock`) and bumped command version
+    to 0.79.0.
+  - Supports `--baseline FILE`, `--snapshot-db DIR`, and default
+    `grow/arch-rootstock` transitive dependency closure via the local
+    Pacman DB, with `--keep PKG`, `--self`, `--archive-user-config`,
+    `--no-snapshot`, `--json`, and `--apply` (dry run by default).
+  - Enforces protected core package and kernel safety floor, requires
+    text-console execution and a Snapper snapshot on live `/`, and
+    preserves standalone `/usr/bin/tam` and `/usr/lib/tamlinux/grow`
+    unless `--self` is passed.
+  - Added 7 isolated LuaJIT tests (`tests/grow/test_chop.lua`); all 49
+    Grow tests, `make check-repo`, and `make build` passed.
+
+FAILED
+
+  Nothing.
+
+HANDOFF
+
+  Ready for Tamlinux 0.7.16 packaging and the slowhp stump-cut Test.

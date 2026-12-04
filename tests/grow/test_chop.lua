@@ -1,0 +1,201 @@
+local T = require("tam_test")
+local P = require("tam_test.process")
+package.path = "tools/lib/?.lua;" .. package.path
+local json = require("json")
+local S = T.suite("Grow chop")
+
+local function run(argv, opts)
+    local r = P.run(argv, opts)
+    T.eq(r.code, 0, r.stderr)
+    return r.stdout
+end
+
+local function probe(action, data)
+    return json.decode(run(
+        { "python3", "-B", "tests/grow/chop_probe.py", action },
+        { env = { PYTHONPATH = "grow" }, stdin = json.encode(data) }
+    ))
+end
+
+local function file(path, data, mode)
+    run({ "mkdir", "-p", path:match("^(.*)/[^/]+$") })
+    P.write(path, data)
+    run({ "chmod", mode or "644", path })
+end
+
+local function exists(path)
+    return P.run({ "test", "-e", path }).code == 0
+end
+
+local function add_pkg(dbpath, name, version, depends, provides)
+    local lines = { "%NAME%", name, "", "%VERSION%", version or "1.0-1", "" }
+    if depends and #depends > 0 then
+        table.insert(lines, "%DEPENDS%")
+        for _, d in ipairs(depends) do table.insert(lines, d) end
+        table.insert(lines, "")
+    end
+    if provides and #provides > 0 then
+        table.insert(lines, "%PROVIDES%")
+        for _, p in ipairs(provides) do table.insert(lines, p) end
+        table.insert(lines, "")
+    end
+    local pkgdir = dbpath .. "/local/" .. name .. "-" .. (version or "1.0-1")
+    file(pkgdir .. "/desc", table.concat(lines, "\n") .. "\n")
+    file(pkgdir .. "/files", "%FILES%\n")
+end
+
+local function fixture_root(dir)
+    local root = dir .. "/root"
+    local db = root .. "/var/lib/pacman"
+    file(db .. "/local/ALPM_DB_VERSION", "9\n")
+    -- Core rootstock packages + virtual provide chain
+    add_pkg(db, "base", "3-2", { "bash", "coreutils", "filesystem", "glibc", "pacman", "systemd", "sh" })
+    add_pkg(db, "bash", "5.2-1", { "glibc" }, { "sh" })
+    add_pkg(db, "coreutils", "9.5-1", { "glibc" })
+    add_pkg(db, "filesystem", "2024.04-1", {})
+    add_pkg(db, "glibc", "2.40-1", { "tzdata" })
+    add_pkg(db, "tzdata", "2024b-1", {})
+    add_pkg(db, "pacman", "7.0-1", { "glibc", "libarchive" })
+    add_pkg(db, "libarchive", "3.7-1", { "glibc" })
+    add_pkg(db, "systemd", "256-1", { "glibc", "dbus-units" })
+    add_pkg(db, "dbus-broker-units", "36-1", { "glibc" }, { "dbus-units" })
+    add_pkg(db, "openssh", "9.9-1", { "glibc" })
+    add_pkg(db, "linux", "6.12-1", { "coreutils" })
+    -- Desktop / extra packages to be pruned
+    add_pkg(db, "chromium", "157.0-1", { "glibc" })
+    add_pkg(db, "foot", "1.19-1", { "glibc" })
+    add_pkg(db, "wlroots0.20", "0.20.0-1", { "glibc" })
+    add_pkg(db, "tmux", "3.5-1", { "glibc" })
+    -- tam-bud binary and docs
+    file(root .. "/usr/bin/tam", "#!/bin/sh\n", "755")
+    file(root .. "/usr/share/doc/tamlinux/README", "docs\n")
+    return root, db
+end
+
+S.test("default arch-rootstock transitive closure and dry run", function()
+    T.with_tempdir(function(dir)
+        local root = fixture_root(dir)
+        local plan = probe("plan", { root = root })
+        T.eq(plan.error, nil)
+        T.eq(plan.installed_count, 16)
+        T.eq(plan.keep_count, 12)
+        T.eq(plan.remove_count, 4)
+        T.eq(plan.remove_packages, { "chromium", "foot", "tmux", "wlroots0.20" })
+        -- Dry run must not touch installed packages or /usr/bin/tam
+        T.ok(exists(root .. "/var/lib/pacman/local/chromium-157.0-1/desc"))
+        T.ok(exists(root .. "/usr/bin/tam"))
+    end)
+end)
+
+S.test("baseline file and --keep preserve extra packages", function()
+    T.with_tempdir(function(dir)
+        local root = fixture_root(dir)
+        local baseline = dir .. "/baseline.txt"
+        P.write(baseline, table.concat({
+            "# minimal baseline",
+            "base", "bash", "coreutils", "filesystem", "glibc", "tzdata",
+            "pacman", "libarchive", "systemd", "dbus-broker-units",
+            "openssh", "linux",
+        }, "\n") .. "\n")
+        local plan = probe("plan", { root = root, baseline = baseline, keep = { "tmux" } })
+        T.eq(plan.error, nil)
+        T.eq(plan.remove_packages, { "chromium", "foot", "wlroots0.20" })
+    end)
+end)
+
+S.test("snapshot-db mode reads package names from snapshot pacman db", function()
+    T.with_tempdir(function(dir)
+        local root = fixture_root(dir)
+        local snap_db = dir .. "/snap/var/lib/pacman"
+        for _, pkg in ipairs({
+            "base", "bash", "coreutils", "filesystem", "glibc", "tzdata",
+            "pacman", "libarchive", "systemd", "dbus-broker-units", "openssh", "linux",
+        }) do
+            add_pkg(snap_db, pkg, "1.0-1", {})
+        end
+        local plan = probe("plan", { root = root, snapshot_db = snap_db })
+        T.eq(plan.error, nil)
+        T.eq(plan.remove_packages, { "chromium", "foot", "tmux", "wlroots0.20" })
+    end)
+end)
+
+S.test("safety floor refuses removing protected core packages or last kernel", function()
+    T.with_tempdir(function(dir)
+        local root = fixture_root(dir)
+        local bad = dir .. "/bad-baseline.txt"
+        P.write(bad, "base\nbash\ncoreutils\nfilesystem\nglibc\npacman\nsystemd\n")
+        local plan = probe("plan", { root = root, baseline = bad })
+        T.contains(plan.error, "protected rootstock packages")
+        T.contains(plan.error, "openssh")
+        T.contains(plan.error, "linux")
+    end)
+end)
+
+S.test("apply removes scion and extra packages while keeping tam and user config by default", function()
+    T.with_tempdir(function(dir)
+        local root = fixture_root(dir)
+        local stage = dir .. "/stage"
+        local home = dir .. "/home"
+        file(stage .. "/payload/usr/lib/tamlinux/current/VERSION", "0.7.15\n")
+        file(stage .. "/payload/usr/lib/tamlinux/current/bin/tam", "#!/bin/sh\n", "755")
+        file(stage .. "/payload/usr/lib/tamlinux/current/bin/tam-dock", "#!/bin/sh\n", "755")
+        local act = probe("activate", { root = root, stage = stage, version = "0.7.15" })
+        T.eq(act.error, nil)
+        file(home .. "/.config/tamlinux/theme", "dark\n")
+        file(home .. "/Documents/keep.txt", "precious\n")
+
+        local result = probe("apply", { root = root, user_home = home })
+        T.eq(result.error, nil)
+        T.eq(result.applied, true)
+        T.eq(result.scion_version, "0.7.15")
+        T.eq(result.archive_dir, json.null)
+        -- Scion uninstalled and extra packages pruned
+        T.ok(not exists(root .. "/var/lib/tamlinux/active.json"))
+        T.ok(not exists(root .. "/usr/lib/tamlinux/current/bin/tam-dock"))
+        T.ok(not exists(root .. "/var/lib/pacman/local/chromium-157.0-1"))
+        T.ok(exists(root .. "/var/lib/pacman/local/openssh-9.9-1/desc"))
+        -- /usr/bin/tam and user config preserved by default
+        T.ok(exists(root .. "/usr/bin/tam"))
+        T.ok(exists(home .. "/.config/tamlinux/theme"))
+        T.ok(exists(home .. "/Documents/keep.txt"))
+    end)
+end)
+
+S.test("apply with --self and --archive-user-config removes tam and archives config", function()
+    T.with_tempdir(function(dir)
+        local root = fixture_root(dir)
+        local home = dir .. "/home"
+        file(home .. "/.config/tamlinux/theme", "dark\n")
+        file(home .. "/.config/xdg-terminals.list", "tamlinux-tam-last.desktop\n")
+        file(home .. "/.local/state/tamlinux/marker", "1\n")
+        file(home .. "/Documents/keep.txt", "precious\n")
+
+        local result = probe("apply", {
+            root = root,
+            remove_self = true,
+            archive_user_config = true,
+            user_home = home,
+        })
+        T.eq(result.error, nil)
+        T.ok(not exists(root .. "/usr/bin/tam"))
+        T.ok(not exists(root .. "/usr/share/doc/tamlinux"))
+        T.ok(not exists(home .. "/.config/tamlinux"))
+        T.ok(not exists(home .. "/.config/xdg-terminals.list"))
+        T.ok(result.archive_dir ~= nil)
+        T.ok(exists(result.archive_dir .. "/.config/tamlinux/theme"))
+        T.ok(exists(result.archive_dir .. "/.config/xdg-terminals.list"))
+        T.ok(exists(result.archive_dir .. "/.local/state/tamlinux/marker"))
+        T.ok(exists(home .. "/Documents/keep.txt"))
+    end)
+end)
+
+S.test("grow/main.py chop CLI dry-run json output", function()
+    T.with_tempdir(function(dir)
+        local root = fixture_root(dir)
+        local out = run({ "python3", "-I", "-B", "grow/main.py", "chop", "--root", root, "--json" })
+        local plan = json.decode(out)
+        T.eq(plan.remove_packages, { "chromium", "foot", "tmux", "wlroots0.20" })
+    end)
+end)
+
+return S

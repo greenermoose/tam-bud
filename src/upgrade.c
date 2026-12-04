@@ -164,6 +164,21 @@ int tam_cmd_grow(int argc, char **argv)
     return run_grow_helper(NULL, argc, argv);
 }
 
+int tam_cmd_chop(int argc, char **argv)
+{
+    if (argc == 1 && (strcmp(argv[0], "--help") == 0 || strcmp(argv[0], "-h") == 0)) {
+        puts("Usage: tam chop [OPTIONS]\n\n"
+             "Stump-cut a host back to a bare Arch rootstock (dry run by default):\n"
+             "  tam chop [--baseline FILE | --snapshot-db DIR] [--keep PKG] [--root DIR]\n"
+             "           [--self] [--archive-user-config] [--no-snapshot] [--json] [--apply]\n\n"
+             "Without --baseline or --snapshot-db, keeps installed packages in\n"
+             "grow/arch-rootstock and their transitive dependencies. Pass --apply\n"
+             "from a text console to execute the stump cut.");
+        return 0;
+    }
+    return run_grow_helper("chop", argc, argv);
+}
+
 int tam_cmd_rollback(int argc, char **argv)
 {
     if (argc == 1 && (strcmp(argv[0], "--help") == 0 || strcmp(argv[0], "-h") == 0)) {

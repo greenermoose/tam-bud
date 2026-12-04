@@ -1,0 +1,55 @@
+# Declared Arch Linux core rootstock seeds for `tam chop`.
+#
+# When `tam chop` runs without `--baseline` or `--snapshot-db`, it keeps any
+# package listed here that is currently installed on the host, plus its full
+# transitive dependency closure from the local Pacman database.
+#
+# Core OS, kernels, firmware, and boot
+base
+linux
+linux-lts
+linux-zen
+linux-firmware
+linux-firmware-amdgpu
+linux-firmware-atheros
+linux-firmware-broadcom
+linux-firmware-intel
+linux-firmware-mediatek
+linux-firmware-other
+linux-firmware-radeon
+linux-firmware-realtek
+linux-firmware-whence
+amd-ucode
+intel-ucode
+mkinitcpio
+dracut
+efibootmgr
+grub
+limine
+
+# Filesystems, encryption, and snapshots
+btrfs-progs
+cryptsetup
+dosfstools
+e2fsprogs
+snapper
+
+# Networking, SSH, and local discovery
+networkmanager
+iwd
+dhcpcd
+wpa_supplicant
+openssh
+avahi
+nss-mdns
+nftables
+
+# Privilege, recovery, and bootstrap
+sudo
+polkit
+git
+python
+curl
+nano
+vi
+vim

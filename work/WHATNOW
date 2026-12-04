@@ -1,15 +1,18 @@
 WHATNOW
 
-Updated: 2026-12-03, with W25
+Updated: 2026-12-03, with W24
 
 STATE
+
+  W24 adds `tam chop` for dry-run and applied Arch rootstock stump cuts
+  (command version 0.79.0).
 
   W25 names tam-pane as Tamlinux's Wayland compositor in Volume 0 and
   records every Volume 1 page Volume 0 references in
   knowledge/volume1-pages.tsv. Corpus is 0.147.4.
 
   W23 selects the native terminal on clean installs. Grow no longer
-  requires Foot. The command version is 0.78.3.
+  requires Foot.
 
   W22 records the test migration. The renderer goldens and 42 Grow cases use the shared LuaJIT runner.
 

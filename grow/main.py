@@ -158,7 +158,7 @@ def main(argv=None):
         "action",
         nargs="?",
         default="grow",
-        choices=["grow", "preflight", "check", "deps", "build", "delivery", "install", "apply", "rollback", "uninstall", "verify", "status"],
+        choices=["grow", "preflight", "check", "deps", "build", "delivery", "install", "apply", "rollback", "uninstall", "verify", "status", "chop"],
     )
     parser.add_argument("--work", type=Path, default=Path("/tmp/tam-bud-grow"))
     parser.add_argument("--repos", type=Path, default=Path(".."))
@@ -169,6 +169,14 @@ def main(argv=None):
     parser.add_argument("--root", type=Path)
     parser.add_argument("--digest")
     parser.add_argument("--apply", action="store_true", dest="apply_deps")
+    parser.add_argument("--baseline", type=Path)
+    parser.add_argument("--snapshot-db", type=Path)
+    parser.add_argument("--keep", action="append", default=[])
+    parser.add_argument("--self", action="store_true", dest="remove_self")
+    parser.add_argument("--archive-user-config", action="store_true")
+    parser.add_argument("--user-home", type=Path)
+    parser.add_argument("--no-snapshot", action="store_true")
+    parser.add_argument("--json", action="store_true", dest="json_output")
     args = parser.parse_args(argv)
 
     action = "preflight" if args.action == "check" else "install" if args.action == "apply" else args.action
@@ -210,6 +218,64 @@ def main(argv=None):
             "version": receipt["version"],
             "components": receipt["components"],
         }, sort_keys=True))
+    elif action == "chop":
+        from chop import apply_chop, format_plan, plan_chop
+        if args.apply_deps and root == Path("/") and os.geteuid() != 0:
+            script = Path(__file__).resolve()
+            cmd = ["/usr/bin/pkexec", "/usr/bin/python3", "-I", str(script), "chop", "--apply"]
+            if args.baseline is not None:
+                cmd.extend(["--baseline", str(args.baseline.resolve())])
+            if args.snapshot_db is not None:
+                cmd.extend(["--snapshot-db", str(args.snapshot_db.resolve())])
+            for pkg in args.keep:
+                cmd.extend(["--keep", pkg])
+            if args.remove_self:
+                cmd.append("--self")
+            if args.archive_user_config:
+                cmd.append("--archive-user-config")
+            if args.user_home is not None:
+                cmd.extend(["--user-home", str(args.user_home.resolve())])
+            if args.no_snapshot:
+                cmd.append("--no-snapshot")
+            if args.json_output:
+                cmd.append("--json")
+            subprocess.run(cmd, check=True)
+            return
+        if args.apply_deps:
+            result = apply_chop(
+                root,
+                baseline=args.baseline,
+                snapshot_db=args.snapshot_db,
+                extra_keep=args.keep,
+                remove_self=args.remove_self,
+                archive_user_config=args.archive_user_config,
+                user_home=args.user_home,
+                no_snapshot=args.no_snapshot,
+            )
+            if args.json_output:
+                print(json.dumps(result, sort_keys=True))
+            else:
+                print(format_plan(
+                    result,
+                    applied=True,
+                    snapshot_id=result["snapshot_id"],
+                    archive_dir=result["archive_dir"],
+                ))
+        else:
+            plan = plan_chop(
+                root,
+                baseline=args.baseline,
+                snapshot_db=args.snapshot_db,
+                extra_keep=args.keep,
+                remove_self=args.remove_self,
+                archive_user_config=args.archive_user_config,
+                user_home=args.user_home,
+                no_snapshot=args.no_snapshot,
+            )
+            if args.json_output:
+                print(json.dumps(plan, sort_keys=True))
+            else:
+                print(format_plan(plan))
     elif action == "install":
         if args.root is None:
             raise ValueError("pass --root <dir> for an isolated rehearsal, or use an approved SOURCE_PLAN for live installs")
@@ -225,4 +291,5 @@ if __name__ == "__main__":
     try:
         main()
     except (OSError, ValueError, KeyError, subprocess.CalledProcessError) as exc:
-        raise SystemExit(f"tam grow: {exc}")
+        cmd_name = "tam chop" if (len(sys.argv) > 1 and sys.argv[1] == "chop") else "tam grow"
+        raise SystemExit(f"{cmd_name}: {exc}")

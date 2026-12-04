@@ -243,6 +243,7 @@ static void print_tam_help(int tier)
             "  tam show [PAGE]               open guide or specific page\n"
             "  tam look                      display host and hardware information\n"
             "  tam grow [--cultivar C]       install a Tamlinux scion\n"
+            "  tam chop [--apply]            stump-cut back to a bare rootstock\n"
             "  tam wipe                      purge approved drives from live USB\n"
             "  tam upgrade | switch STAGE    check, install, or switch source stages\n\n"
             "Options: --help (-h) | --pipe | --terse | --verbose | --version (-v, -V)\n",
@@ -289,6 +290,8 @@ static void print_tam_help(int tier)
             "      purge approved internal drives from the live USB\n"
             "  tam grow [--cultivar NAME|VER] [SUBCOMMAND]\n"
             "      install a Tamlinux scion (current or specified cultivar)\n"
+            "  tam chop [--baseline FILE | --snapshot-db DIR] [--apply]\n"
+            "      stump-cut a host back to a bare rootstock (dry run by default)\n"
             "  tam upgrade [--check|--apply] [--channel STAGE] [--json]\n"
             "  tam switch STAGE [--version X.Y.Z --corpus-version A.B.C]\n"
             "      discover, build and switch pinned tam source generations\n\n"
@@ -344,6 +347,7 @@ static void print_tam_help(int tier)
         "  tam look                  display host and hardware information\n"
         "  tam check                 check system health\n"
         "  tam grow [--cultivar C]   install a Tamlinux scion\n"
+        "  tam chop [--apply]        stump-cut back to a bare rootstock\n"
         "  tam wipe                  purge a drive for a fresh rootstock\n"
         "  tam where PATH            show a file's cultivar or native package\n"
         "  tam upgrade / switch      check, build, or recover source stages\n\n"
@@ -1234,6 +1238,9 @@ int main(int argc, char **argv)
     }
     if (strcmp(arg, "grow") == 0) {
         return tam_cmd_grow(argc - 2, argv + 2);
+    }
+    if (strcmp(arg, "chop") == 0) {
+        return tam_cmd_chop(argc - 2, argv + 2);
     }
     if (strcmp(arg, "rollback") == 0) {
         return tam_cmd_rollback(argc - 2, argv + 2);
