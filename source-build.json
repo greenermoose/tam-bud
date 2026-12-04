@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "libtam_revision": "170fe126f00e0c3075865b6b31270e7484c62e5f",
-  "libtam_version": "0.24.1",
+  "libtam_version": "0.24.2",
   "dependencies": [
     "cc",
     "make",
