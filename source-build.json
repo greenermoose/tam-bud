@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "libtam_revision": "d41ed94b97f65d296f493d8a0d6441f1d8b4036f",
+  "libtam_revision": "170fe126f00e0c3075865b6b31270e7484c62e5f",
   "libtam_version": "0.24.1",
   "dependencies": [
     "cc",
@@ -11,5 +11,5 @@
     "ncursesw",
     "dbus-1"
   ],
-  "tam_alot_revision": "941e9ae83a8b5a49fc5c6b21002d4066846dfb9e"
+  "tam_alot_revision": "7148ae155529aac6d814103cc099729b5a7f3495"
 }
