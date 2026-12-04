@@ -10,11 +10,11 @@ rootstock.
   documentation changes. `test` and `main` move only on Fred's word.
 
 **Current Command Version:** `0.79.3`.
-**Current Corpus Version:** `0.151.0`.
+**Current Corpus Version:** `0.152.0`.
 
 | Branch | Command / corpus |
 | --- | --- |
-| `dev` | 0.79.3 / 0.151.0 |
+| `dev` | 0.79.3 / 0.152.0 |
 
 ## Phase summary
 
@@ -75,6 +75,7 @@ rootstock.
 | **0.149.0 corpus** | Complete | Done (2026-12-04) | Complete |
 | **0.150.0 corpus** | Fix | Done (2026-12-04) | Fix |
 | **0.151.0 corpus** | Migrate | Done (2026-12-04) | Migrate |
+| **0.152.0 corpus** | P02 M1 glossary title expansions and allowlist | Done (2026-12-04) |
 
 ## How a milestone is done
 
