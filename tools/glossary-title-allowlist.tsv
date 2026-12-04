@@ -13,14 +13,18 @@ DEFLATE	compression algorithm name
 GNOME	desktop environment name
 HAMMER2	filesystem name
 I420	video pixel format name
+IEC 61000-4-2	ESD immunity standard designator
+IEEE 754	floating-point arithmetic standard designator
 LLVM	compiler framework name
 LZ4	compression algorithm name
 LZ77	compression algorithm name
 MINIX	operating system name
+MX Linux	desktop distribution name
 NV12	video pixel format name
 PKGBUILD	package build file name
 QNX	operating system name
 QUIC	transport protocol name
 QWERTY	keyboard layout name
+SUSE / openSUSE	operating system family name
 TTX	font tooling name
 YUYV	video pixel format name
