@@ -54,7 +54,6 @@ slurp
 # Desktop defaults (pointer, fonts, terminal, browser)
 adwaita-cursors
 ttf-jetbrains-mono-nerd
-foot
 xdg-terminal-exec
 chromium
 

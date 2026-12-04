@@ -61,13 +61,11 @@ def notes_problems(root):
 
 
 def terminal_problems(root):
-    problems = []
-    for name in ("xdg-terminal-exec", "foot"):
-        path = root / "usr/bin" / name
-        if not (path.is_file() and os.access(path, os.X_OK)):
-            problems.append(f"terminal command not executable: /{path.relative_to(root)}")
-    if problems or root != Path("/"):
-        return problems
+    path = root / "usr/bin/xdg-terminal-exec"
+    if not (path.is_file() and os.access(path, os.X_OK)):
+        return ["terminal command not executable: /usr/bin/xdg-terminal-exec"]
+    if root != Path("/"):
+        return []
     result = subprocess.run(
         ["/usr/bin/xdg-terminal-exec", "--print-cmd"],
         capture_output=True, text=True, timeout=10,

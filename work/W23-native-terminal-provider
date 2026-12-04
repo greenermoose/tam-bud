@@ -1,0 +1,20 @@
+W23 NATIVE TERMINAL PROVIDER
+
+Date: 2026-12-03
+AI harness: Codex CLI 0.173.0
+AI model: gpt-6.2-sol
+Transcript: Retained privately by the author.
+
+GUIDANCE
+
+  Fred: "Implement the plan."
+
+DONE
+
+  - Stage the tam-last desktop entry and verify terminal resolution
+    through xdg-terminal-exec. Make Foot optional.
+  - All 42 Grow tests and make check-repo passed.
+
+HANDOFF
+
+  Verify the packaged desktop on bare Arch.

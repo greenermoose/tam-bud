@@ -453,6 +453,8 @@ record remains explicit in that plan and the index; it is not silently closed.
 
 ## Decision record
 
+- **2026-12-03:** Command 0.78.3 (patch). Grow registers tam-last as a
+  terminal provider and treats Foot as optional.
 - **2026-12-03:** Command 0.78.2 (patch). Keep retired provider tools out of
   the installed Grow payload and advertise the Arch rootstock in inspection.
 

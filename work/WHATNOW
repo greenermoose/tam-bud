@@ -4,6 +4,9 @@ Updated: 2026-12-03, with W20
 
 STATE
 
+  W23 selects the native terminal on clean installs. Grow no longer
+  requires Foot. The command version is 0.78.3.
+
   W22 records the test migration. The renderer goldens and 42 Grow cases use the shared LuaJIT runner.
 
   W21 records native Grow payload.

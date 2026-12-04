@@ -241,6 +241,10 @@ def install(stage: Path, current: str = CURRENT) -> None:
         b"/usr/lib/tamlinux/current", current.encode(),
     )
     put(usr / "share/wayland-sessions/tam-pane.desktop", pane_desktop, 0o644)
+    terminal_desktop = session / "tam-last.desktop"
+    if terminal_desktop.is_file():
+        put(usr / "share/applications/tamlinux/tam-last.desktop",
+            terminal_desktop.read_bytes(), 0o644)
 
     copy_vendor_defaults(stage, native, wants_by_target)
     if (units / "tam-pane-session.target").is_file():

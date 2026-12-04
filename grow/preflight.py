@@ -41,7 +41,7 @@ RUNTIME_COMMANDS = {
     "nft": "nftables", "mandb": "man-db", "systemctl": "systemd",
     "systemd-run": "systemd", "busctl": "systemd",
     "grim": "grim", "slurp": "slurp",
-    "foot": "foot", "xdg-terminal-exec": "xdg-terminal-exec",
+    "xdg-terminal-exec": "xdg-terminal-exec",
     "chromium": "chromium", "ffmpeg": "ffmpeg",
     "wl-copy": "wl-clipboard", "wl-paste": "wl-clipboard",
 }

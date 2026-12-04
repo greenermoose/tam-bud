@@ -282,10 +282,10 @@ S.test("package list covers build and native runtime providers", function()
     for _, list in ipairs({ info.build, info.headers, info.commands, info.files }) do
         for _, spec in pairs(list) do T.ok(declared[package_name(spec)], "undeclared package " .. spec) end
     end
-    for _, name in ipairs({ "hyprland", "hyprland-plugin-hyprbars", "hypridle", "quickshell", "python-fonttools" }) do
+    for _, name in ipairs({ "hyprland", "hyprland-plugin-hyprbars", "hypridle", "quickshell", "python-fonttools", "foot" }) do
         T.eq(declared[name], nil)
     end
-    for _, name in ipairs({ "adwaita-cursors", "foot", "xdg-terminal-exec", "chromium" }) do
+    for _, name in ipairs({ "adwaita-cursors", "xdg-terminal-exec", "chromium" }) do
         T.ok(declared[name], "missing declared package " .. name)
     end
     T.ok(info.commands.chromium)
