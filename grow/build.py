@@ -409,12 +409,15 @@ def build(repos, work, cultivar_repo=None, cultivar_ref="HEAD", cultivar=None):
         )),
         ("tam-dump", install_command),
         ("tam-file", install_command),
-        ("tam-ring", install_command),
+        ("tam-ring", lambda src, dest, env: run_make(
+            src, env, "install", f"PREFIX={private}", f"DESTDIR={dest}", link,
+            f"ATOM_PREFIX={atom_tree / PAYLOAD_CURRENT}",
+        )),
         ("tam-math", install_tam_math),
     )
 
     for comp, runner in sibling_specs:
-        dependencies = (libtam_key, atom_key) if comp in (twig, "tam-keys", "tam-math") else (libtam_key,)
+        dependencies = (libtam_key, atom_key) if comp in (twig, "tam-keys", "tam-ring", "tam-math") else (libtam_key,)
         if comp == "tam-bud":
             dependencies += (pins["tam-alot"],)
         comp_key = cache_key(CACHE_SCHEMA, comp, pins[comp], *dependencies, arch, PAYLOAD_CURRENT)
