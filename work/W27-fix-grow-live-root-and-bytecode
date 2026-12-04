@@ -1,0 +1,35 @@
+W27 FIX GROW LIVE ROOT AND BYTECODE
+
+Date: 2026-12-04
+AI harness: agy 1.5.24
+AI model: gemini-4-neon-medium
+Transcript: Retained privately by the author.
+
+GUIDANCE
+
+  Fred: "Find and fix the root cause of the bug that caused sudo su
+  t0716.sh to fail with the message, \"Tamlinux source install: this
+  development installer requires an isolated test root\""
+  Fred: "That claim is bogus. Take it over and fix tam-bud."
+
+DONE
+
+  - Updated `grow/main.py` so live-root installs (`root == /`) stage a
+    private root-owned directory with `plan.json` and a `go-w` copy of
+    the stage and invoke `transaction.py install --plan`, elevating via
+    `pkexec` when unprivileged.
+  - Updated `do_rollback()` and `do_uninstall()` in `grow/main.py` to
+    pass `--live-recovery` when `root == /`.
+  - Added `-B` to every Python subprocess invocation in `grow/main.py`
+    (including `chop --apply`) so root runs never write `__pycache__`
+    into `/usr/lib/tamlinux/versions/<digest>/`.
+  - Added unit coverage in `tests/grow/test_transaction.lua` and bumped
+    command version to 0.79.2.
+
+FAILED
+
+  Nothing.
+
+HANDOFF
+
+  Ready for inclusion in the next Tamlinux cultivar candidate.

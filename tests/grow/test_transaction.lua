@@ -193,4 +193,67 @@ S.test("shell registration and uninstall", function()
     end)
 end)
 
+S.test("grow main live-root commands pass -B, --live-recovery, and --plan", function()
+    T.with_tempdir(function(dir)
+        local stage = dir .. "/stage"
+        run({ "mkdir", "-p", stage .. "/payload/usr/bin" })
+        P.write(stage .. "/payload/usr/bin/hello", "hi\n")
+        run({ "chmod", "777", stage .. "/payload/usr/bin/hello" })
+        local fake_installer = dir .. "/fake_transaction.py"
+        P.write(fake_installer, [[
+import json, os, stat, sys
+from pathlib import Path
+action = sys.argv[1]
+if action == "preview":
+    print(json.dumps({"manifest": "a" * 64, "version": "0.7.16", "root": "/"}))
+elif action == "install":
+    assert sys.argv[2] == "--plan", sys.argv
+    plan_path = Path(sys.argv[3])
+    assert stat.S_IMODE(plan_path.stat().st_mode) == 0o600
+    assert stat.S_IMODE(plan_path.parent.stat().st_mode) == 0o700
+    plan = json.loads(plan_path.read_text())
+    assert plan["host"] == os.uname().nodename
+    assert plan["target"]["manifest"] == "a" * 64
+    staged_file = plan_path.with_name("a" * 64) / "payload/usr/bin/hello"
+    assert staged_file.is_file()
+    assert (staged_file.stat().st_mode & 0o022) == 0
+else:
+    raise SystemExit(f"unexpected action: {action}")
+]])
+        local parent = dir .. "/op-parent"
+        run({ "mkdir", parent })
+        local r = P.run({
+            "python3", "-I", "-B", "-c",
+            [[
+import sys
+from pathlib import Path
+sys.path.insert(0, "grow")
+import main as grow_main
+
+inst = Path(sys.argv[1])
+stage = Path(sys.argv[2])
+parent = Path(sys.argv[3])
+digest = "a" * 64
+
+rb_live = grow_main.rollback_command(inst, Path("/"), digest, euid=1000)
+assert rb_live[0] == "/usr/bin/pkexec" and "-B" in rb_live and "--live-recovery" in rb_live, rb_live
+rb_root = grow_main.rollback_command(inst, Path("/"), digest, euid=0)
+assert rb_root[0] == "/usr/bin/python3" and "-B" in rb_root and "--live-recovery" in rb_root, rb_root
+rb_iso = grow_main.rollback_command(inst, Path("/tmp/iso"), digest, euid=1000)
+assert rb_iso[0] == "/usr/bin/python3" and "-B" in rb_iso and "--live-recovery" not in rb_iso, rb_iso
+
+un_live = grow_main.uninstall_command(inst, Path("/"), euid=1000)
+assert un_live[0] == "/usr/bin/pkexec" and "-B" in un_live and "--live-recovery" in un_live, un_live
+un_iso = grow_main.uninstall_command(inst, Path("/tmp/iso"), euid=1000)
+assert un_iso[0] == "/usr/bin/python3" and "-B" in un_iso and "--live-recovery" not in un_iso, un_iso
+
+grow_main.install_live_stage(inst, stage, digest, parent_dir=parent)
+assert list(parent.iterdir()) == [], "temp dir not cleaned up"
+]],
+            fake_installer, stage, parent,
+        })
+        T.eq(r.code, 0, r.stderr)
+    end)
+end)
+
 return S

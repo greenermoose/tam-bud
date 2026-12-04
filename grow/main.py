@@ -4,8 +4,11 @@ import argparse
 import json
 import os
 from pathlib import Path
+import shutil
+import stat
 import subprocess
 import sys
+import tempfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from build import (
@@ -104,6 +107,73 @@ def do_status(root):
         print(f"Retained trees: {', '.join(d[:12] for d in retained) or 'none'}")
 
 
+def rollback_command(installer, root, target, euid=None):
+    euid = os.geteuid() if euid is None else euid
+    cmd = ["/usr/bin/python3", "-I", "-B", str(installer), "rollback", "--digest", target, "--root", str(root)]
+    if root == Path("/"):
+        cmd.append("--live-recovery")
+        if euid != 0:
+            cmd = ["/usr/bin/pkexec", *cmd]
+    return cmd
+
+
+def uninstall_command(installer, root, euid=None):
+    euid = os.geteuid() if euid is None else euid
+    cmd = ["/usr/bin/python3", "-I", "-B", str(installer), "uninstall", "--root", str(root)]
+    if root == Path("/"):
+        cmd.append("--live-recovery")
+        if euid != 0:
+            cmd = ["/usr/bin/pkexec", *cmd]
+    return cmd
+
+
+def install_live_stage(installer, stage, digest, parent_dir=Path("/root")):
+    preview_raw = subprocess.check_output(
+        ["/usr/bin/python3", "-I", "-B", str(installer), "preview",
+         "--stage", str(stage), "--digest", digest, "--root", "/"],
+        text=True,
+    )
+    preview = json.loads(preview_raw)
+    op = Path(tempfile.mkdtemp(prefix="tam-grow-", dir=str(parent_dir)))
+    try:
+        os.chmod(op, 0o700)
+        staged_copy = op / digest
+        shutil.copytree(stage, staged_copy, symlinks=False)
+        os.chmod(staged_copy, 0o755)
+        for entry in staged_copy.rglob("*"):
+            st = entry.lstat()
+            os.chmod(entry, stat.S_IMODE(st.st_mode) & ~0o022)
+        plan_path = op / "plan.json"
+        plan = {"host": os.uname().nodename, "target": preview}
+        plan_path.write_text(json.dumps(plan, sort_keys=True) + "\n")
+        os.chmod(plan_path, 0o600)
+        subprocess.run(
+            ["/usr/bin/python3", "-I", "-B", str(installer), "install", "--plan", str(plan_path)],
+            check=True,
+        )
+    finally:
+        shutil.rmtree(op, ignore_errors=True)
+
+
+def apply_stage(installer, stage, digest, root):
+    if root != Path("/"):
+        subprocess.run(
+            ["/usr/bin/python3", "-I", "-B", str(installer), "install",
+             "--stage", str(stage), "--digest", digest, "--root", str(root)],
+            check=True,
+        )
+        return
+    if os.geteuid() != 0:
+        script = Path(__file__).resolve()
+        subprocess.run(
+            ["/usr/bin/pkexec", "/usr/bin/python3", "-I", "-B", str(script),
+             "install", "--stage", str(stage), "--digest", digest, "--root", "/"],
+            check=True,
+        )
+        return
+    install_live_stage(installer, stage, digest)
+
+
 def do_rollback(root, digest=None):
     system = Installation(root)
     active = system.current()
@@ -117,18 +187,12 @@ def do_rollback(root, digest=None):
         print(f"Already at digest {current}.")
         return
     installer = Path(__file__).resolve().with_name("transaction.py")
-    cmd = ["/usr/bin/python3", "-I", str(installer), "rollback", "--digest", target, "--root", str(root)]
-    if root == Path("/") and os.geteuid() != 0:
-        cmd = ["/usr/bin/pkexec", *cmd]
-    subprocess.run(cmd, check=True)
+    subprocess.run(rollback_command(installer, root, target), check=True)
 
 
 def do_uninstall(root):
     installer = Path(__file__).resolve().with_name("transaction.py")
-    cmd = ["/usr/bin/python3", "-I", str(installer), "uninstall", "--root", str(root)]
-    if root == Path("/") and os.geteuid() != 0:
-        cmd = ["/usr/bin/pkexec", *cmd]
-    subprocess.run(cmd, check=True)
+    subprocess.run(uninstall_command(installer, root), check=True)
 
 
 def do_grow(work, repos, root, cultivar_repo=None, cultivar_ref="HEAD", cultivar=None):
@@ -138,11 +202,7 @@ def do_grow(work, repos, root, cultivar_repo=None, cultivar_ref="HEAD", cultivar
     do_preflight(work, repos, root, cultivar_repo, cultivar_ref, cultivar=cultivar)
     stage, digest, _ = selected_stage(work, repos, cultivar_repo, cultivar_ref, cultivar=cultivar)
     installer = Path(__file__).resolve().with_name("transaction.py")
-    command = ["/usr/bin/python3", "-I", str(installer), "install", "--stage", str(stage),
-               "--digest", digest, "--root", str(root)]
-    if root == Path("/") and os.geteuid() != 0:
-        command = ["/usr/bin/pkexec", *command]
-    subprocess.run(command, check=True)
+    apply_stage(installer, stage, digest, root)
     if root != Path("/") or os.geteuid() != 0:
         from verify import verify_root
         problems = verify_root(root)
@@ -167,6 +227,7 @@ def main(argv=None):
     parser.add_argument("--cultivar", metavar="NAME_OR_VERSION",
                         help="install a specific cultivar by name or version number instead of the current cultivar")
     parser.add_argument("--root", type=Path)
+    parser.add_argument("--stage", type=Path)
     parser.add_argument("--digest")
     parser.add_argument("--apply", action="store_true", dest="apply_deps")
     parser.add_argument("--baseline", type=Path)
@@ -222,7 +283,7 @@ def main(argv=None):
         from chop import apply_chop, format_plan, plan_chop
         if args.apply_deps and root == Path("/") and os.geteuid() != 0:
             script = Path(__file__).resolve()
-            cmd = ["/usr/bin/pkexec", "/usr/bin/python3", "-I", str(script), "chop", "--apply"]
+            cmd = ["/usr/bin/pkexec", "/usr/bin/python3", "-I", "-B", str(script), "chop", "--apply"]
             if args.baseline is not None:
                 cmd.extend(["--baseline", str(args.baseline.resolve())])
             if args.snapshot_db is not None:
@@ -279,12 +340,15 @@ def main(argv=None):
     elif action == "install":
         if args.root is None:
             raise ValueError("pass --root <dir> for an isolated rehearsal, or use an approved SOURCE_PLAN for live installs")
-        stage, digest, _ = selected_stage(args.work.resolve(), args.repos.resolve(),
-                                          args.cultivar_repo, args.cultivar_ref, cultivar=args.cultivar)
+        if args.stage is not None or args.digest is not None:
+            if args.stage is None or not args.digest:
+                raise ValueError("pass both --stage and --digest together")
+            stage, digest = args.stage.resolve(strict=True), args.digest
+        else:
+            stage, digest, _ = selected_stage(args.work.resolve(), args.repos.resolve(),
+                                              args.cultivar_repo, args.cultivar_ref, cultivar=args.cultivar)
         installer = Path(__file__).resolve().with_name("transaction.py")
-        command = ["/usr/bin/python3", "-I", str(installer), "install", "--stage", str(stage),
-                   "--digest", digest, "--root", str(args.root)]
-        subprocess.run(command, check=True)
+        apply_stage(installer, stage, digest, root)
 
 
 if __name__ == "__main__":

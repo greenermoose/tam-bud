@@ -1,8 +1,13 @@
 WHATNOW
 
-Updated: 2026-12-03, with W26
+Updated: 2026-12-04, with W27
 
 STATE
+
+  W27 fixes `grow/main.py` live-root invocations of `transaction.py`
+  (`--plan` for live install, `--live-recovery` for live rollback and
+  uninstall, and `-B` on all Python subprocesses to prevent `__pycache__`
+  writes into retained cultivar trees; command version 0.79.2).
 
   W26 declares `luajit` in `grow/arch-packages` and `grow/preflight.py`
   for bare-rootstock builds (command version 0.79.1).
