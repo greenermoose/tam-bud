@@ -10,7 +10,7 @@ import subprocess
 import tempfile
 import textwrap
 
-from layout import install as arrange_layout
+from layout import adopt_component_units, install as arrange_layout
 from preflight import build_problems
 from source_snapshot import snapshot
 from transaction import PAYLOAD_CURRENT, _clone_or_copy, inventory, write_json
@@ -444,6 +444,7 @@ def build(repos, work, cultivar_repo=None, cultivar_ref="HEAD", cultivar=None):
         stage.mkdir()
         for tree in component_trees:
             clone_tree(tree, stage)
+        adopt_component_units(stage, current=private)
         staged_man = stage / PAYLOAD_CURRENT / "share/man"
         if staged_man.is_dir():
             clone_tree(staged_man, stage / "usr/share/man")

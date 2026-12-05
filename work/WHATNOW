@@ -1,8 +1,13 @@
 WHATNOW
 
-Updated: 2026-12-04, with W29
+Updated: 2026-12-04, with W30
 
 STATE
+
+  W30 places user units from components other than tam-stem (now
+  tam-ring-polkit.service) in /usr/lib/systemd/user with their
+  WantedBy drop-ins, and grow verify checks unit placement and
+  programs (command version 0.79.4).
 
   W29 wires grow/preflight.py, grow/chop.py, and grow/main.py to read
   public rootstocks.json and dependencies.json from the pinned tamlinux
@@ -56,3 +61,6 @@ NEXT
 
   1. Verify clean Arch installation and the retained 0.7.13 rollback.
   2. Verify the native session and capture with a physical Test.
+  3. In the next candidate that pins 0.79.4 and tam-ring 0.3.3, check
+     tam-ring-polkit.service is active under tam-pane-session.target
+     and tam grow verify passes (W30).

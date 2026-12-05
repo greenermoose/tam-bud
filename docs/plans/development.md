@@ -453,6 +453,16 @@ record remains explicit in that plan and the index; it is not silently closed.
 
 ## Decision record
 
+- **2026-12-04:** Command 0.79.4 (patch). Grow left user units that
+  components other than `tam-stem` install (`tam-ring-polkit.service`)
+  under `/usr/lib/tamlinux/current/share/systemd/user`, where systemd
+  never looks, so the product never started its PolicyKit agent.
+  `grow/build.py` now moves them to `/usr/lib/systemd/user` after merging
+  the component trees and adds each `WantedBy` target's
+  `50-tamlinux-services.conf` `Wants=` drop-in, as `tam-stem` units get.
+  `grow verify` reports units left under the cultivar prefix and units
+  whose program is missing.
+
 - **2026-12-04:** Command 0.79.3 (patch). Reject device paths that do not
   fit the disk inventory and protected-media checks.
 

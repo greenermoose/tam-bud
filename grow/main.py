@@ -293,7 +293,7 @@ def main(argv=None):
         problems = verify_root(root)
         if problems:
             raise ValueError("post-install verification failed:\n  " + "\n  ".join(problems))
-        print("Tamlinux scion verification passed (permissions, cursor, version notes, terminal, browser, prerequisites).")
+        print("Tamlinux scion verification passed (permissions, cursor, version notes, terminal, browser, user units, prerequisites).")
     elif action == "delivery":
         _, _, receipt = selected_stage(args.work.resolve(), args.repos.resolve(),
                                        args.cultivar_repo, args.cultivar_ref, cultivar=args.cultivar)

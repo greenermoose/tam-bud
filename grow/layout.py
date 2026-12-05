@@ -159,6 +159,57 @@ def wanted_targets(unit: Path) -> list[str]:
     return targets
 
 
+SERVICES_DROPIN = "50-tamlinux-services.conf"
+
+
+def adopt_component_units(stage: Path, current: str = CURRENT) -> list[str]:
+    """Move user units other components staged under the cultivar prefix.
+
+    Components build with PREFIX=<current>, so `make install` puts their
+    user units in <current>/share/systemd/user, where systemd never looks.
+    tam-stem's units are placed by install(); this places the rest after the
+    component trees are merged, and adds each unit to the Wants drop-in of
+    every target its [Install] WantedBy names, as install() does.
+    """
+    private = stage / current.lstrip("/")
+    source = private / "share/systemd/user"
+    if not source.exists() and not source.is_symlink():
+        return []
+    if not source.is_dir() or source.is_symlink():
+        raise ValueError(f"Expected a real staged directory at {source}")
+    units = stage / "usr/lib/systemd/user"
+    wants_by_target: dict[str, set[str]] = {}
+    adopted: list[str] = []
+    for unit in sorted(source.iterdir()):
+        if unit.is_symlink() or not unit.is_file():
+            raise ValueError(f"Expected a regular user unit file: {unit.name}")
+        destination = units / unit.name
+        if destination.exists() or destination.is_symlink():
+            raise ValueError(f"Two components stage user unit {unit.name}")
+        for unit_target in wanted_targets(unit):
+            wants_by_target.setdefault(unit_target, set()).add(unit.name)
+        units.mkdir(parents=True, exist_ok=True)
+        unit.rename(destination)
+        adopted.append(unit.name)
+    source.rmdir()
+    try:
+        source.parent.rmdir()
+    except OSError:
+        pass
+    for unit_target, unit_names in sorted(wants_by_target.items()):
+        dropin = units / f"{unit_target}.d/{SERVICES_DROPIN}"
+        if dropin.exists() or dropin.is_symlink():
+            if dropin.is_symlink() or not dropin.is_file():
+                raise ValueError(f"Expected a regular drop-in: {dropin.name}")
+            lines = dropin.read_text().splitlines()
+            if len(lines) != 2 or lines[0] != "[Unit]" or not lines[1].startswith("Wants="):
+                raise ValueError(f"Unexpected Tamlinux services drop-in for {unit_target}")
+            unit_names = unit_names | set(lines[1][len("Wants="):].split())
+            dropin.unlink()
+        put(dropin, ("[Unit]\nWants=" + " ".join(sorted(unit_names)) + "\n").encode())
+    return adopted
+
+
 def copy_vendor_defaults(stage: Path, native_dir: Path, wants_by_target: dict[str, set[str]]) -> None:
     base = native_dir / "defaults"
     root = base / "root"
@@ -251,10 +302,10 @@ def install(stage: Path, current: str = CURRENT) -> None:
         put(units / "tam-bt-agent.service.d/50-tamlinux-session.conf",
             b"[Unit]\nPartOf=graphical-session.target\n")
     for unit_target, unit_names in sorted(wants_by_target.items()):
-        dropin = units / f"{unit_target}.d/50-tamlinux-services.conf"
+        dropin = units / f"{unit_target}.d/{SERVICES_DROPIN}"
         put(dropin, ("[Unit]\nWants=" + " ".join(sorted(unit_names)) + "\n").encode())
     for unit_target, unit_names in sorted(sys_wants_by_target.items()):
-        dropin = sys_units / f"{unit_target}.d/50-tamlinux-services.conf"
+        dropin = sys_units / f"{unit_target}.d/{SERVICES_DROPIN}"
         put(dropin, ("[Unit]\nWants=" + " ".join(sorted(unit_names)) + "\n").encode())
 
     put(stage / "etc/profile.d/tamlinux.sh", PROFILE_SCRIPT.encode(), 0o644)

@@ -159,6 +159,43 @@ def session_problems(system):
     return problems
 
 
+UNIT_EXEC_KEYS = ("ExecStart", "ExecStartPre", "ExecStartPost", "ExecReload", "ExecStop", "ExecStopPost")
+
+
+def unit_problems(root, receipt, check_foreign=True):
+    """Check the user units this cultivar staged can be found and started.
+
+    A unit left under the cultivar prefix is invisible to systemd. A unit's
+    program must exist: always inside /usr/lib/tamlinux, and elsewhere
+    (rootstock programs) when check_foreign is set, as on a live system.
+    """
+    problems = []
+    stranded = f"{PAYLOAD_CURRENT}/share/systemd/"
+    for name in sorted(receipt.get("files", {})):
+        if name.startswith(stranded):
+            problems.append(f"systemd unit staged outside systemd's search path: /{name}")
+            continue
+        if not name.startswith("usr/lib/systemd/user/") or "/" in name[len("usr/lib/systemd/user/"):]:
+            continue
+        unit = root / name
+        if not name.endswith(".service") or not unit.is_file():
+            continue
+        for raw in unit.read_text().splitlines():
+            key, sep, value = raw.strip().partition("=")
+            if not sep or key.strip() not in UNIT_EXEC_KEYS:
+                continue
+            words = value.strip().lstrip("-@:+!|").split()
+            if not words or not words[0].startswith("/"):
+                continue
+            program = words[0]
+            if not program.startswith("/usr/lib/tamlinux/") and not check_foreign:
+                continue
+            path = root / program.lstrip("/")
+            if not path.is_file() or not os.access(path, os.X_OK):
+                problems.append(f"user unit {Path(name).name} runs a missing program: {program}")
+    return problems
+
+
 def verify_root(root, check_runtime=True):
     system = Installation(root)
     problems = []
@@ -171,6 +208,7 @@ def verify_root(root, check_runtime=True):
     active = system.current().get("current")
     receipt = (read_json(system.manifest_path(active)) or {}) if active else {}
     problems.extend(clipboard_problems(receipt))
+    problems.extend(unit_problems(root, receipt, check_foreign=check_runtime))
     if check_runtime:
         problems.extend(runtime_problems(root, twig="tam-twig" in receipt.get("components", {})))
     problems.extend(session_problems(system))
@@ -188,7 +226,7 @@ def main(argv=None):
     problems = verify_root(root, check_runtime=not args.skip_runtime)
     if problems:
         raise ValueError("post-install verification failed:\n  " + "\n  ".join(problems))
-    print("Tamlinux source verification passed (permissions, cursor, version notes, terminal, browser, prerequisites).")
+    print("Tamlinux source verification passed (permissions, cursor, version notes, terminal, browser, user units, prerequisites).")
 
 
 if __name__ == "__main__":

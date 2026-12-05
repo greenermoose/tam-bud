@@ -1,0 +1,52 @@
+W30 COMPONENT USER UNITS
+
+Date: 2026-12-04
+AI harness: Claude Code 2.1.334
+AI model: claude-opus-5-5
+Transcript: Retained privately by the author.
+
+GUIDANCE
+
+  Fred: "I removed some files from ~/.local/bin/ and now my graphical
+  shell isn't working. Figure out what went wrong."
+  Fred: "Use the installed builds."
+  Fred: "Make the fix to the product. Make sure to bump versions of
+  eveyrthing that needs to be fixed."
+
+DONE
+
+  - Found: tam-ring installs tam-ring-polkit.service under
+    PREFIX/share/systemd/user. Grow builds every component with
+    PREFIX=/usr/lib/tamlinux/current, but only tam-stem's tree goes
+    through layout.install, which moves units to /usr/lib/systemd/user
+    and writes the WantedBy drop-ins. So the 0.7.18 and 0.7.19 stages
+    left the polkit unit where systemd never looks, and the product
+    never started its PolicyKit agent.
+  - grow/layout.py: adopt_component_units moves units the other
+    components staged there into usr/lib/systemd/user after the trees
+    merge, refuses a second copy of one unit name, and adds each unit
+    to its WantedBy targets' 50-tamlinux-services.conf Wants= drop-in,
+    keeping units already listed there. grow/build.py calls it.
+  - grow/verify.py: unit_problems reports units left under the cultivar
+    prefix and units whose Exec program is missing (cultivar programs
+    always; rootstock programs on a live verify). Against the live
+    0.7.19 install it reports exactly the stranded polkit unit.
+  - tests/grow/test_units.lua and units_probe.py: nine cases. A
+    rehearsal on a copy of the 0.7.19 stage's units moved the polkit
+    unit and wrote tam-pane-session.target.d with
+    Wants=tam-ring-polkit.service.
+  - Command 0.79.4: src/version.h, tests/run.lua, ROADMAP.md and the
+    decision record. make test-grow, make test-command and
+    make check-repo pass.
+  - tam-ring 0.3.3 renders the unit's ExecStart from BINDIR; the stage
+    unit therefore starts /usr/lib/tamlinux/current/bin/tam-ring-polkit.
+
+FAILED
+
+  Nothing.
+
+HANDOFF
+
+  Needs a cultivar candidate that pins this tam-bud and tam-ring 0.3.3
+  (Fred's Include/Package/Test word). After it is installed, the user
+  override unit in the home directory and its dev-local drop-in can go.
