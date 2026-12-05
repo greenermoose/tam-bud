@@ -207,6 +207,55 @@ local function utf8_len(s)
     return n
 end
 
+-- ============================================================================
+-- Validation Configuration
+-- ============================================================================
+-- Controls whether specific validations are errors, warnings, or disabled.
+-- Page-level opt-out: <meta name="validation-skip-KEY" content="true">
+-- Keys: failure-branch, next-paths, opening-fields, stuck-note, checkpoints,
+--       glossary-links, checkpoint-quiz, skill-ids, strict-structure
+local VALIDATION_CONFIG = {
+    -- Critical structure errors (always enforced)
+    strict_structure = "error",
+
+    -- Warnings with page-level opt-out
+    failure_branch = "warn",        -- failure branch needs manuals page
+    next_paths = "warn",            -- Next paths needs internal link
+    opening_fields = "warn",        -- path opening needs Outcome/Prerequisites/Time
+    stuck_note = "warn",            -- If you're stuck note missing
+    checkpoints = "warn",           -- checkpoint needs expected sandbox state
+    glossary_links = "warn",        -- dfn requires glossary link
+    checkpoint_quiz = "warn",       -- stage needs checkpoint quiz
+    skill_ids = "warn",             -- unknown skill ID
+
+    -- Opt-out metadata prefix
+    optout_prefix = "validation-skip-",
+}
+
+-- Check if page has opt-out for a validation key
+local function page_optout(root, rel, key)
+    local text = posix.read_file(posix.join(root, "knowledge", rel))
+    if not text then return false end
+    local pattern = '<meta name="' .. VALIDATION_CONFIG.optout_prefix .. key .. '" content="true">'
+    return text:find(pattern, 1, true) ~= nil
+end
+
+-- Report function: adds to errors or warnings based on config and page opt-out
+local function report(errors, warnings, root, rel, key, message)
+    local config = VALIDATION_CONFIG[key]
+    if config == "error" then
+        errors[#errors + 1] = rel .. ": " .. message
+        return
+    end
+    if config == "warn" then
+        if not page_optout(root, rel, key) then
+            warnings[#warnings + 1] = rel .. ": " .. message
+        end
+        return
+    end
+    -- "off" or unknown: skip
+end
+
 function M.extract_attr(tag, attr)
     local pat = re.compile([[(?<![\w-])]] .. re.escape(attr) .. [=[(?:\s*=\s*["']([^"']*)["'])]=], re.I)
     local m = pat:search(tag)
@@ -560,7 +609,7 @@ local function fmt_list_py(list)
     return "[" .. table.concat(out, ", ") .. "]"
 end
 
-function M.check_hierarchy(knowledge_dir, entries, version, errors, pages)
+function M.check_hierarchy(knowledge_dir, entries, version, errors, warnings, pages)
     if not pages then
         pages = {}
         local files = posix.walk_files(knowledge_dir)
@@ -830,7 +879,7 @@ function M.load_documents(knowledge, entries)
     return out
 end
 
-function M.learning_metadata(knowledge, entries, errors, parsed)
+function M.learning_metadata(knowledge, entries, errors, warnings, parsed)
     local reg_path = posix.join(knowledge, "skills/skills.json")
     if not posix.is_file(reg_path) then
         reg_path = posix.join(knowledge, "learn/skills/skills.json")
@@ -917,7 +966,7 @@ function M.learning_metadata(knowledge, entries, errors, parsed)
         for j = 1, #entry.skills do
             local sk = entry.skills[j]
             if not known[sk] then
-                errors[#errors + 1] = p .. ": unknown skill ID " .. py_repr(sk)
+                report(errors, warnings, root, p, "skill_ids", "unknown skill ID " .. py_repr(sk))
             end
             if seen_sk[sk] then dup_sk = true end
             seen_sk[sk] = true
@@ -937,7 +986,7 @@ function M.learning_metadata(knowledge, entries, errors, parsed)
                     end
                 end
                 if #g_links == 0 then
-                    errors[#errors + 1] = p .. ": dfn requires a glossary link"
+                    report(errors, warnings, root, p, "glossary_links", "dfn requires a glossary link")
                 end
                 for k = 1, #g_links do
                     local lnk = g_links[k]
@@ -1137,7 +1186,7 @@ function M.derive_search_terms(entry, doc, include_boost)
     return terms
 end
 
-function M.prepare_search(entries, documents, errors)
+function M.prepare_search(entries, documents, errors, warnings)
     M.normalize_search_meta(entries, errors)
     for i = 1, #entries do
         local entry = entries[i]
@@ -1179,7 +1228,7 @@ function M.prepare_search(entries, documents, errors)
     end
 end
 
-function M.validate_path_presentation(entries, errors, version)
+function M.validate_path_presentation(entries, errors, warnings, version)
     if not ver_ge(version or "0.0.0", 0, 139) then return end
     local seen = {}
     for i = 1, #entries do
@@ -1208,7 +1257,7 @@ function M.validate_path_presentation(entries, errors, version)
     end
 end
 
-function M.validate_global_entries(entries, errors)
+function M.validate_global_entries(entries, errors, warnings)
     local seen_topics = {}
     local by_topic = {}
     for i = 1, #entries do
@@ -1285,7 +1334,7 @@ function M.validate_global_entries(entries, errors)
     end
 end
 
-function M.validate_path_pages(knowledge, entries, errors, version, texts)
+function M.validate_path_pages(knowledge, entries, errors, warnings, version, texts)
     if not ver_ge(version or "0.0.0", 0, 82) then return end
     for i = 1, #entries do
         local entry = entries[i]
@@ -1361,16 +1410,16 @@ function M.validate_path_pages(knowledge, entries, errors, version, texts)
                         end
                     end
                     if #quizzes == 0 then
-                        errors[#errors + 1] = string.format("%s: stage %d needs a checkpoint quiz", rel, num)
+                        report(errors, warnings, root, rel, "checkpoint_quiz", string.format("%s: stage %d needs a checkpoint quiz", rel, num))
                     end
                     for _, block in ipairs(quizzes) do
                         local sm = SUMMARY_TAG_RE:search(block)
                         if not sm or strip_tags(sm:group(1)) == "" then
-                            errors[#errors + 1] = string.format("%s: stage %d quiz needs a question summary", rel, num)
+                            report(errors, warnings, root, rel, "checkpoint_quiz", string.format("%s: stage %d quiz needs a question summary", rel, num))
                         end
                         local ans = SUMMARY_TAG_RE:sub("", block, 1)
                         if strip_tags(ans) == "" then
-                            errors[#errors + 1] = string.format("%s: stage %d quiz needs an answer", rel, num)
+                            report(errors, warnings, root, rel, "checkpoint_quiz", string.format("%s: stage %d quiz needs an answer", rel, num))
                         end
                     end
                 end
@@ -1421,7 +1470,7 @@ function M.validate_path_pages(knowledge, entries, errors, version, texts)
                         end
                     end
                     if not has_int then
-                        errors[#errors + 1] = rel .. ": Next paths needs at least one internal link"
+                        report(errors, warnings, root, rel, "next_paths", "Next paths needs at least one internal link")
                     end
                 end
 
@@ -1429,7 +1478,7 @@ function M.validate_path_pages(knowledge, entries, errors, version, texts)
                 for _, label in ipairs({ "Outcome", "Prerequisites", "Time" }) do
                     local fm = path_field_re(label):search(opening)
                     if not fm or strip_tags(fm:group(1)) == "" then
-                        errors[#errors + 1] = rel .. ": path opening needs a " .. label:lower() .. " line"
+                        report(errors, warnings, root, rel, "opening_fields", "path opening needs a " .. label:lower() .. " line")
                     end
                 end
                 local pm = path_field_re("Prerequisites"):search(opening)
@@ -1453,14 +1502,14 @@ function M.validate_path_pages(knowledge, entries, errors, version, texts)
                 end
                 local am = ASIDE_RE:search(opening)
                 if not am or not has_val(class_tokens(am:group(1)), "note") or not STUCK_RE:search(am:group(2)) then
-                    errors[#errors + 1] = rel .. ": path opening needs an If you're stuck note"
+                    report(errors, warnings, root, rel, "stuck_note", "path opening needs an If you're stuck note")
                 else
                     for _, pair in ipairs({
                         { "tam man", "manuals" }, { "tam help", "built-in help" },
                         { "tam search", "search" }, { "help/manuals.html", "manuals page" },
                     }) do
                         if not am:group(2):find(pair[1], 1, true) then
-                            errors[#errors + 1] = rel .. ": failure branch needs " .. pair[2]
+                            report(errors, warnings, root, rel, "failure_branch", "failure branch needs " .. pair[2])
                         end
                     end
                 end
@@ -1471,8 +1520,8 @@ function M.validate_path_pages(knowledge, entries, errors, version, texts)
                         local ans = SUMMARY_TAG_RE:sub("", dm:group(2), 1)
                         local sm = PATH_STATE_RE:search(ans)
                         if not sm or strip_tags(sm:group(1)) == "" then
-                            errors[#errors + 1] = string.format("%s: checkpoint %d needs an expected sandbox state",
-                                rel, cp_num)
+                            report(errors, warnings, root, rel, "checkpoints", string.format("%s: checkpoint %d needs an expected sandbox state",
+                                rel, cp_num))
                         end
                     end
                 end
@@ -1579,6 +1628,7 @@ function M.reference_main(root)
         return 1
     end
     local errors = {}
+    local warnings = {}
     local entries = json.array()
     local git_cache = M.load_all_git_page_revisions(root)
     local files = posix.walk_files(knowledge_dir)
@@ -1587,7 +1637,7 @@ function M.reference_main(root)
             entries[#entries + 1] = M.parse_page(root, files[i].path, files[i].rel, errors, git_cache)
         end
     end
-    M.validate_global_entries(entries, errors)
+    M.validate_global_entries(entries, errors, warnings)
 
     local vpath = posix.join(knowledge_dir, "version")
     local version = "0.0.0"
@@ -1600,16 +1650,19 @@ function M.reference_main(root)
         end
     end
 
-    M.check_hierarchy(knowledge_dir, entries, version, errors)
+    M.check_hierarchy(knowledge_dir, entries, version, errors, warnings)
     local documents = M.load_documents(knowledge_dir, entries)
-    local coverage = M.learning_metadata(knowledge_dir, entries, errors, documents)
-    M.prepare_search(entries, documents, errors)
-    M.validate_path_pages(knowledge_dir, entries, errors, version)
-    M.validate_path_presentation(entries, errors, version)
+    local coverage = M.learning_metadata(knowledge_dir, entries, errors, warnings, documents)
+    M.prepare_search(entries, documents, errors, warnings)
+    M.validate_path_pages(knowledge_dir, entries, errors, warnings, version)
+    M.validate_path_presentation(entries, errors, warnings, version)
 
     if #errors > 0 then
         for i = 1, #errors do io.stderr:write("Error: " .. errors[i] .. "\n") end
         return 1
+    end
+    if #warnings > 0 then
+        for i = 1, #warnings do io.stdout:write("Warning: " .. warnings[i] .. "\n") end
     end
 
     local outputs = M.index_outputs(entries, coverage)

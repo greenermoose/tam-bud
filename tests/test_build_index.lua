@@ -430,17 +430,25 @@ S.test("unknown and wrong-level skills do not replace good outputs", function()
         T.eq(build(root).returncode, 0)
         local before = outputs_snap(root)
         local cases = {
-            { "kind", "article", "unknown kind" },
-            { "skills", "missing.novice", "unknown skill ID" },
-            { "skills", "shell.novice, shell.novice", "duplicate skill IDs" },
+            { "kind", "article", "unknown kind", "error" },
+            { "skills", "missing.novice", "unknown skill ID", "warn" },
+            { "skills", "shell.novice, shell.novice", "duplicate skill IDs", "error" },
         }
         for i = 1, #cases do
-            local name, value, message = cases[i][1], cases[i][2], cases[i][3]
+            local name, value, message, severity = cases[i][1], cases[i][2], cases[i][3], cases[i][4]
+            local label = name .. "=" .. value
             posix.write_file(posix.join(root, "knowledge/index.html"),
                 rep_lit(page("Guide"), "</head>", '<meta name="' .. name .. '" content="' .. value .. '"></head>'))
             local result = build(root)
-            T.eq(result.returncode, 1, result.stderr)
-            T.contains(result.stderr, message)
+            if severity == "error" then
+                T.eq(result.returncode, 1, label .. ": " .. result.stdout)
+                T.contains(result.stderr, message)
+            else
+                T.eq(result.returncode, 0, label .. ": " .. result.stdout)
+                -- Warnings go to stdout
+                T.contains(result.stdout, message)
+            end
+            T.not_contains(result.stdout .. result.stderr, "Traceback", label)
             T.eq(before, outputs_snap(root))
         end
     end)
@@ -1232,9 +1240,11 @@ S.test("path contract rejects each broken shape", function()
         local label, mutate, message = cases[i][1], cases[i][2], cases[i][3]
         with_fixture("0.82.0", path_documents(mutate(PATH_BODY)), function(root)
             local result = build(root)
-            T.eq(result.returncode, 1, label .. ": " .. result.stdout)
-            T.contains(result.stderr, message, label)
-            T.not_contains(result.stderr, "Traceback", label)
+            -- Relaxed validations now produce warnings (exit code 0) instead of errors
+            T.eq(result.returncode, 0, label .. ": " .. result.stdout)
+            local output = result.stdout .. result.stderr
+            T.contains(output, message, label)
+            T.not_contains(output, "Traceback", label)
         end)
     end
 end)
@@ -1290,9 +1300,11 @@ S.test("path rejects each broken opening field", function()
         local label, mutate, message = cases[i][1], cases[i][2], cases[i][3]
         with_fixture("0.82.0", path_documents(nil, mutate(PATH_OPENING)), function(root)
             local result = build(root)
-            T.eq(result.returncode, 1, label .. ": " .. result.stdout)
-            T.contains(result.stderr, message, label)
-            T.not_contains(result.stderr, "Traceback", label)
+            -- Relaxed validations now produce warnings (exit code 0) instead of errors
+            T.eq(result.returncode, 0, label .. ": " .. result.stdout)
+            local output = result.stdout .. result.stderr
+            T.contains(output, message, label)
+            T.not_contains(output, "Traceback", label)
         end)
     end
 end)
@@ -1303,9 +1315,11 @@ S.test("path rejects a checkpoint without expected state", function()
         "no simulated files or output are expected.</p>", "")
     with_fixture("0.82.0", path_documents(body), function(root)
         local result = build(root)
-        T.eq(result.returncode, 1, result.stdout)
-        T.contains(result.stderr, "checkpoint 1 needs an expected sandbox state")
-        T.not_contains(result.stderr, "Traceback")
+        -- Relaxed validations now produce warnings (exit code 0) instead of errors
+        T.eq(result.returncode, 0, result.stdout)
+        local output = result.stdout .. result.stderr
+        T.contains(output, "checkpoint 1 needs an expected sandbox state")
+        T.not_contains(output, "Traceback")
     end)
 end)
 
@@ -1318,6 +1332,7 @@ S.test("path steps must be contiguous from one", function()
     end
     with_fixture("0.82.0", documents, function(root)
         local result = build(root)
+        -- Structural error: should still be an error
         T.eq(result.returncode, 1, result.stdout)
         T.contains(result.stderr, "steps [2, 4] are not contiguous from 1")
     end)
