@@ -4,17 +4,17 @@
 standalone `/usr/bin/tam` and `/usr/share/doc/tamlinux/` on a bare
 rootstock.
 
-- **Current version:** `0.79.5` (branch `dev`)
+- **Current version:** `0.79.6` (branch `dev`)
 - **Progress:** 1 phase in progress (PH01: bootstrap and Guide split)
 - **Versioning:** `VERSION` tracks the program, not repository layout or
   documentation changes. `test` and `main` move only on Fred's word.
 
-**Current Command Version:** `0.79.5`.
+**Current Command Version:** `0.79.6`.
 **Current Corpus Version:** `0.152.0`.
 
 | Branch | Command / corpus |
 | --- | --- |
-| `dev` | 0.79.5 / 0.152.0 |
+| `dev` | 0.79.6 / 0.152.0 |
 
 ## Phase summary
 
@@ -45,6 +45,7 @@ rootstock.
 | **0.74.0 command** | Command and bootstrap move to tam-bud | In progress |
 | **0.74.1 command** | Report Release as unavailable before tam-bud has a Run branch | Done |
 | **0.75.0 command** | Migrate scion grow engine, layout builder, and rootstock tools into tam-bud behind `tam grow` / `tam install` | Done |
+| **0.79.6 command** | Port Grow to LuaJIT and fix staging of the native desktop battery | Develop |
 | **0.79.5 command** | Respect `ConditionPathExists=` in `grow verify` `unit_problems()` for optional rootstock user units | Develop |
 | **0.79.4 command** | Place component user units (such as `tam-ring-polkit.service`) in `/usr/lib/systemd/user` with their `WantedBy` drop-ins; `grow verify` checks unit placement and programs | Develop |
 | **0.79.3 command** | Check disk path lengths before using device identities | Develop |

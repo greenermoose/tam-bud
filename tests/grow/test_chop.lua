@@ -1,7 +1,9 @@
 local T = require("tam_test")
 local P = require("tam_test.process")
-package.path = "tools/lib/?.lua;" .. package.path
+package.path = "grow/lua/?.lua;tools/lib/?.lua;" .. package.path
 local json = require("json")
+local chop = require("tam_grow.chop")
+local fs = require("posix")
 local S = T.suite("Grow chop")
 
 local function run(argv, opts)
@@ -11,10 +13,27 @@ local function run(argv, opts)
 end
 
 local function probe(action, data)
-    return json.decode(run(
+    local options = {}
+    for name, value in pairs(data) do options[name] = value end
+    options.rootstock_file = fs.abspath("grow/arch-rootstock")
+    if action == "apply" then
+        return chop.apply(data.root, options)
+    end
+    local expected = json.decode(run(
         { "python3", "-B", "tests/grow/chop_probe.py", action },
         { env = { PYTHONPATH = "grow" }, stdin = json.encode(data) }
     ))
+    if action == "plan" then
+        local ok, result = pcall(chop.plan, data.root, options)
+        if expected.error then
+            T.eq(ok, false)
+            T.contains(result, expected.error)
+        else
+            T.eq(ok, true)
+            T.eq(result, expected)
+        end
+    end
+    return expected
 end
 
 local function file(path, data, mode)
@@ -189,10 +208,10 @@ S.test("apply with --self and --archive-user-config removes tam and archives con
     end)
 end)
 
-S.test("grow/main.py chop CLI dry-run json output", function()
+S.test("Grow Lua CLI projects a dry-run chop", function()
     T.with_tempdir(function(dir)
         local root = fixture_root(dir)
-        local out = run({ "python3", "-I", "-B", "grow/main.py", "chop", "--root", root, "--json" })
+        local out = run({ "luajit", "-E", "grow/main.lua", "chop", "--root", root, "--json" })
         local plan = json.decode(out)
         T.eq(plan.remove_packages, { "chromium", "foot", "tmux", "wlroots0.20" })
     end)

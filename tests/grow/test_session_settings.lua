@@ -1,7 +1,8 @@
 local T = require("tam_test")
 local P = require("tam_test.process")
-package.path = "tools/lib/?.lua;" .. package.path
+package.path = "grow/lua/?.lua;tools/lib/?.lua;" .. package.path
 local json = require("json")
+local session = require("tam_grow.session")
 local S = T.suite("Grow session settings")
 
 local function run(argv, opts)
@@ -47,8 +48,11 @@ local function install(base, root, stage)
     local checkout, bud = base .. "/tamlinux", base .. "/tam-bud"
     run({ "mkdir", "-p", checkout, bud .. "/grow" })
     run({ "cp", "Makefile", bud .. "/Makefile" })
-    for _, script in ipairs({ "main", "build", "layout", "transaction", "preflight", "session_settings", "source_snapshot" }) do
-        run({ "cp", "grow/" .. script .. ".py", bud .. "/grow" })
+    run({ "cp", "grow/main.lua", bud .. "/grow" })
+    run({ "cp", "-R", "grow/lua", bud .. "/grow/lua" })
+    run({ "mkdir", "-p", bud .. "/grow/lua/lib" })
+    for _, name in ipairs({ "cli", "json", "posix", "proc", "sha256" }) do
+        run({ "cp", "tools/lib/" .. name .. ".lua", bud .. "/grow/lua/lib" })
     end
     local function commit(dir)
         local function git(...)
@@ -108,6 +112,25 @@ local function ready(defaults, active, pending, env, opts)
     return probe("ready", opts)
 end
 
+local function lua_ready(defaults, active, pending, env, opts)
+    opts = opts or {}
+    local reloads = 0
+    local dependencies = {
+        reload_units = function()
+            reloads = reloads + 1
+            if opts.interrupt then error("reload interrupted", 0) end
+        end,
+        apply_defaults = function(path)
+            run({ "/usr/bin/python3", "-I", path }, { env = env, clear_env = true })
+        end,
+    }
+    local ok, reason = pcall(function()
+        local settings = session.new(env, dependencies)
+        for _ = 1, opts["repeat"] or 1 do session.ready(settings, defaults, active, pending) end
+    end)
+    return { error = not ok and reason or nil, reloads = reloads }
+end
+
 S.test("clean staged Make install and retry reload", function()
     T.with_tempdir(function(base)
         local home, root = base .. "/home", base .. "/root"
@@ -122,8 +145,8 @@ S.test("clean staged Make install and retry reload", function()
         local system = install(base .. "/clones", root, stage)
         local env = { HOME = home, XDG_CONFIG_HOME = config }
         local defaults = system.runtime .. "/defaults/home"
-        local function call(opts) return ready(defaults, system.active, system.pending, env, opts) end
-        T.eq(call({ interrupt = true }).type, "CalledProcessError")
+        local function call(opts) return lua_ready(defaults, system.active, system.pending, env, opts) end
+        T.contains(call({ interrupt = true }).error, "reload interrupted")
         T.eq(call({ ["repeat"] = 2 }).reloads, 1)
         run({ "test", "-L", flags })
         local shell_text = P.read(shell)
@@ -147,11 +170,11 @@ S.test("native portal retires stock preference and rollback restores it", functi
         file(native .. "/bin/xdg-desktop-portal-tamlinux", "")
         local active, pending = base .. "/active.json", base .. "/pending.json"
         local preference = home .. "/.config/" .. constants.portals
-        local function switch(version, selected, count)
+        local function switch(version, selected, count, prepare)
             write_json(active, { current = version:rep(64) })
-            T.eq(ready(selected, active, pending, { HOME = home }, { ["repeat"] = count }).error, nil)
+            T.eq((prepare or lua_ready)(selected, active, pending, { HOME = home }, { ["repeat"] = count }).error, nil)
         end
-        switch("a", legacy)
+        switch("a", legacy, nil, ready)
         T.eq(P.read(preference), constants.stock)
         switch("b", defaults, 2)
         T.eq(exists(preference), false)
@@ -173,7 +196,7 @@ S.test("pane requires native settings and preserves legacy user files", function
         local system = install(base .. "/clones", root, stage)
         local env = { HOME = home, XDG_CONFIG_HOME = config }
         local function call()
-            return ready(system.runtime .. "/defaults/home", system.active, system.pending, env, { session = "pane" })
+            return lua_ready(system.runtime .. "/defaults/home", system.active, system.pending, env)
         end
         T.eq(call().error, nil)
         local pane = config .. "/tamlinux/session/tam-pane.lua"

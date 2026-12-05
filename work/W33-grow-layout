@@ -1,0 +1,36 @@
+W33 GROW PACKAGING FIX AND LUAJIT PORT
+
+Date: 2026-12-05
+AI harness: codex 0.174.0
+AI model: gpt-6.2-sol
+Continues: W32
+
+GUIDANCE
+
+  Fred: "Fix grow and rewrite it in lua"
+
+DONE
+
+  - Fixed the installed desktop battery path. Grow staged all
+    19 components from cultivar source afa3d18 in scratch.
+  - Ported source snapshots, build, layout, preflight, verification,
+    transactions, session settings and chop to LuaJIT. Switched the
+    C dispatcher and Make targets to the Lua entry point.
+  - Compared the Python and Lua layout with the pinned stem input.
+    All 902 staged file fingerprints and modes matched.
+  - Ran the isolated transaction checks for upgrade, rollback,
+    interruption, destination checks, lock contention and uninstall.
+  - Passed the command and corpus suite with Guide pin b04575c.
+
+FAILED
+
+  - The first Lua layout comparison found an extra blank line in
+    four launchers. Corrected it and repeated the comparison.
+  - The unpinned Guide checkout was being edited and introduced
+    duplicate corpus metadata. The pinned Guide suite passed.
+
+HANDOFF
+
+  Keep Python handling for historical installer fixtures and older
+  pinned stem defaults. New Grow activations use the Lua engine.
+  Candidate preparation, physical checks and stage moves are separate.

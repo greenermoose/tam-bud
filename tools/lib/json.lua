@@ -183,6 +183,7 @@ function M.decode(str, opts)
     opts = opts or {}
     local max_depth = opts.max_depth or 128
     local strict_keys = opts.strict_keys
+    local object_order = opts.object_order
     local len = #str
     local pos = 1
 
@@ -275,6 +276,8 @@ function M.decode(str, opts)
         pos = pos + 1 -- '{'
         skip_ws()
         local obj = {}
+        local keys = object_order and {}
+        if keys then object_order[obj] = keys end
         if str:byte(pos) == 125 then pos = pos + 1; return obj end
         while true do
             if str:byte(pos) ~= 34 then error("json.decode: expected string key at " .. pos) end
@@ -282,6 +285,7 @@ function M.decode(str, opts)
             if strict_keys and obj[k] ~= nil then
                 error("json.decode: duplicate key " .. k)
             end
+            if keys and obj[k] == nil then keys[#keys + 1] = k end
             skip_ws()
             if str:byte(pos) ~= 58 then error("json.decode: expected ':' at " .. pos) end
             pos = pos + 1

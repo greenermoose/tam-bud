@@ -309,6 +309,8 @@ def build(repos, work, cultivar_repo=None, cultivar_ref="HEAD", cultivar=None):
     stem_key = cache_key(
         CACHE_SCHEMA, "tam-stem", pins["tam-stem"], pins["tamlinux"],
         libtam_key, atom_key, arch, PAYLOAD_CURRENT,
+        hashlib.sha256(Path(__file__).with_name("layout.py").read_bytes()).hexdigest(),
+        hashlib.sha256(Path(__file__).with_name("session_settings.py").read_bytes()).hexdigest(),
     )
 
     def build_stem(tmp_dir, _target):

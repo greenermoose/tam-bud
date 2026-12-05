@@ -97,6 +97,14 @@ def render_commands(directory: Path, current: str = CURRENT) -> None:
             'self_dir.parent / "share/tamlinux/desktop/test-battery"',
             f'Path("{share}/desktop/test-battery")',
         )
+        if command.name == "tam-desktop-test":
+            content = content.replace(
+                '    directory and directory .. "/../../../tests/test-battery" or "",\n',
+                "",
+            ).replace(
+                'directory and directory .. "/../share/tamlinux/desktop/test-battery" or ""',
+                f'"{share}/desktop/test-battery"',
+            )
         if command.name in (
             "tam-desktop", "tam-shell", "tam-pane-session", "tam-session-init",
         ):

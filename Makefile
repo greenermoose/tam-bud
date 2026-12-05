@@ -279,29 +279,29 @@ REPOS ?= ..
 GROW_WORK ?= $(BUILD)/grow
 
 grow-preflight:
-	/usr/bin/python3 -I -B grow/main.py preflight --repos "$(REPOS)" --work "$(GROW_WORK)" $(if $(SOURCE_ROOT),--root "$(SOURCE_ROOT)")
+	$(LUAJIT) -E "$(abspath grow/main.lua)" preflight --repos "$(REPOS)" --work "$(GROW_WORK)" $(if $(SOURCE_ROOT),--root "$(SOURCE_ROOT)")
 
 grow-deps:
-	/usr/bin/python3 -I -B grow/main.py deps $(if $(APPLY),--apply) $(if $(SOURCE_ROOT),--root "$(SOURCE_ROOT)")
+	$(LUAJIT) -E "$(abspath grow/main.lua)" deps $(if $(APPLY),--apply) $(if $(SOURCE_ROOT),--root "$(SOURCE_ROOT)")
 
 grow-build:
-	/usr/bin/python3 -I -B grow/main.py build --repos "$(REPOS)" --work "$(GROW_WORK)"
+	$(LUAJIT) -E "$(abspath grow/main.lua)" build --repos "$(REPOS)" --work "$(GROW_WORK)"
 
 grow-delivery:
-	@/usr/bin/python3 -I -B grow/main.py delivery --repos "$(REPOS)" --work "$(GROW_WORK)" $(if $(DELIVERY_OUT),> "$(DELIVERY_OUT)")
+	@$(LUAJIT) -E "$(abspath grow/main.lua)" delivery --repos "$(REPOS)" --work "$(GROW_WORK)" $(if $(DELIVERY_OUT),> "$(DELIVERY_OUT)")
 
 grow-install:
 ifneq ($(strip $(SOURCE_PLAN)),)
-	/usr/bin/python3 -I -B grow/transaction.py install --plan "$(SOURCE_PLAN)"
+	$(LUAJIT) -E "$(abspath grow/main.lua)" transaction install --plan "$(SOURCE_PLAN)"
 else
-	/usr/bin/python3 -I -B grow/main.py install --repos "$(REPOS)" --work "$(GROW_WORK)" $(if $(SOURCE_ROOT),--root "$(SOURCE_ROOT)")
+	$(LUAJIT) -E "$(abspath grow/main.lua)" install --repos "$(REPOS)" --work "$(GROW_WORK)" $(if $(SOURCE_ROOT),--root "$(SOURCE_ROOT)")
 endif
 
 grow-rollback:
-	/usr/bin/python3 -I -B grow/main.py rollback $(if $(DIGEST),--digest "$(DIGEST)") $(if $(SOURCE_ROOT),--root "$(SOURCE_ROOT)")
+	$(LUAJIT) -E "$(abspath grow/main.lua)" rollback $(if $(DIGEST),--digest "$(DIGEST)") $(if $(SOURCE_ROOT),--root "$(SOURCE_ROOT)")
 
 grow-verify:
-	/usr/bin/python3 -I -B grow/main.py verify $(if $(SOURCE_ROOT),--root "$(SOURCE_ROOT)")
+	$(LUAJIT) -E "$(abspath grow/main.lua)" verify $(if $(SOURCE_ROOT),--root "$(SOURCE_ROOT)")
 
 test-grow:
 	$(LUAJIT) tests/vendor/tam_test/run.lua tests/grow/test_*.lua
@@ -339,7 +339,10 @@ install-full: command
 	install -m 755 bin/tam-upgrade $(DESTDIR)$(BINDIR)/tam-upgrade
 	rm -rf "$(DESTDIR)$(PREFIX)/lib/tamlinux/grow"
 	install -d "$(DESTDIR)$(PREFIX)/lib/tamlinux/grow"
-	install -m 644 grow/*.py grow/arch-packages grow/arch-rootstock "$(DESTDIR)$(PREFIX)/lib/tamlinux/grow/"
+	install -m 644 grow/main.lua grow/session_settings.py grow/arch-packages grow/arch-rootstock "$(DESTDIR)$(PREFIX)/lib/tamlinux/grow/"
+	install -d "$(DESTDIR)$(PREFIX)/lib/tamlinux/grow/lua/tam_grow" "$(DESTDIR)$(PREFIX)/lib/tamlinux/grow/lua/lib"
+	install -m 644 grow/lua/tam_grow/*.lua "$(DESTDIR)$(PREFIX)/lib/tamlinux/grow/lua/tam_grow/"
+	install -m 644 tools/lib/cli.lua tools/lib/json.lua tools/lib/posix.lua tools/lib/proc.lua tools/lib/sha256.lua "$(DESTDIR)$(PREFIX)/lib/tamlinux/grow/lua/lib/"
 	rm -rf "$(DESTDIR)$(DATADIR)" "$(DESTDIR)$(DOCDIR)/tldr"
 	install -d "$(DESTDIR)$(DATADIR)" "$(DESTDIR)$(DOCDIR)"
 	cp -R "$(BUILD)/install-guide/." "$(DESTDIR)$(DATADIR)/"

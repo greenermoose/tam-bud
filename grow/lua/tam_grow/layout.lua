@@ -1,0 +1,470 @@
+-- Arrange a staged cultivar into the unified source-install layout.
+local bit = require("bit")
+local fs = require("posix")
+local ffi = require("ffi")
+local json = require("json")
+local proc = require("proc")
+local sha256 = require("sha256")
+
+local M = {}
+M.current = "/usr/lib/tamlinux/current"
+local bin_link = "/usr/bin/tamlinux"
+local browser_policy_exec = "/usr/lib/tamlinux/browser-policy-exec"
+local services_dropin = "50-tamlinux-services.conf"
+local private_file_mode = tonumber("600", 8)
+local data_file_mode = tonumber("644", 8)
+local executable_mode = tonumber("755", 8)
+local execute_bits = tonumber("111", 8)
+
+local profile_script = [=[
+# Tamlinux cultivar commands and shared data (preserves ~/.local/bin precedence).
+# Including /usr/lib/tamlinux/current/bin in PATH lets man-db discover
+# /usr/lib/tamlinux/current/share/man automatically after /etc/profile unsets MANPATH.
+if [ -d /usr/bin/tamlinux ]; then
+  case ":${PATH:-}:" in
+    *:/usr/bin/tamlinux:*) ;;
+    *) PATH="${PATH:+$PATH:}/usr/bin/tamlinux" ;;
+  esac
+  export PATH
+fi
+if [ -d /usr/lib/tamlinux/current/bin ]; then
+  case ":${PATH:-}:" in
+    *:/usr/lib/tamlinux/current/bin:*) ;;
+    *) PATH="${PATH:+$PATH:}/usr/lib/tamlinux/current/bin" ;;
+  esac
+  export PATH
+fi
+if [ -d /usr/lib/tamlinux/current/share ]; then
+  case ":${XDG_DATA_DIRS:-/usr/local/share:/usr/share}:" in
+    *:/usr/lib/tamlinux/current/share:*) ;;
+    *) XDG_DATA_DIRS="${XDG_DATA_DIRS:-/usr/local/share:/usr/share}:/usr/lib/tamlinux/current/share" ;;
+  esac
+  export XDG_DATA_DIRS
+fi
+]=]
+
+local environment_d_conf = [=[
+# Expose Tamlinux cultivar commands and shared data to systemd user sessions.
+PATH=${PATH}:/usr/bin/tamlinux:/usr/lib/tamlinux/current/bin
+XDG_DATA_DIRS=${XDG_DATA_DIRS:-/usr/local/share:/usr/share}:/usr/lib/tamlinux/current/share
+]=]
+
+local data_paths = {
+    [=[$(dirname "$(readlink -f "$0")")/../share/tamlinux]=],
+    [=[$(dirname "$(readlink -f -- "$0")")/../share/tamlinux]=],
+    [=[$(dirname "$(dirname "$(readlink -f "$0")")")/share/tamlinux]=],
+    [=[$bin_dir/../share/tamlinux]=],
+    [=[$base/../share/tamlinux]=],
+    [=[$prefix/share/tamlinux]=],
+    [=[$root/share/tamlinux]=],
+}
+
+local function replace(text, from, to)
+    return (text:gsub(from:gsub("(%W)", "%%%1"), function() return to end))
+end
+
+local function is_under(path, root)
+    return path == root or path:sub(1, #root + 1) == root .. "/"
+end
+
+local function sorted_keys(map)
+    local keys = {}
+    for key in pairs(map) do keys[#keys + 1] = key end
+    table.sort(keys)
+    return keys
+end
+
+local function read(path)
+    return assert(fs.read_file(path))
+end
+
+local function write(path, data)
+    local stream = assert(io.open(path, "wb"))
+    local ok, err = stream:write(data)
+    local closed, close_error = stream:close()
+    assert(ok, err)
+    assert(closed, close_error)
+end
+
+local function put(path, data, mode)
+    assert(fs.makedirs(fs.dirname(path)))
+    local fd = ffi.C.open(path, bit.bor(fs.O_WRONLY, fs.O_CREAT, fs.O_EXCL, fs.O_NOFOLLOW),
+        ffi.cast("mode_t", private_file_mode))
+    assert(fd >= 0, path .. ": " .. fs.strerror())
+    local offset = 0
+    local bytes = ffi.cast("const char *", data)
+    local ok, err = true, nil
+    while offset < #data do
+        local count = tonumber(ffi.C.write(fd, bytes + offset, #data - offset))
+        if count > 0 then
+            offset = offset + count
+        elseif count == 0 or ffi.errno() ~= fs.EINTR then
+            ok, err = false, fs.strerror()
+            break
+        end
+    end
+    if ok and ffi.C.fchmod(fd, mode or data_file_mode) ~= 0 then
+        ok, err = false, fs.strerror()
+    end
+    local closed = ffi.C.close(fd)
+    assert(ok, path .. ": " .. tostring(err))
+    assert(closed == 0, path .. ": " .. fs.strerror())
+end
+
+local function move_tree(source, destination)
+    assert(fs.is_dir(source) and not fs.is_link(source) and not fs.lexists(destination),
+        "Expected a real staged directory and a new destination for " .. fs.basename(source))
+    assert(fs.makedirs(fs.dirname(destination)))
+    assert(fs.rename(source, destination))
+end
+
+local function copy_tree(source, destination)
+    assert(not fs.lexists(destination), "Staged directory already exists: " .. destination)
+    assert(fs.makedirs(fs.dirname(destination)))
+    local result = proc.run({ "/usr/bin/cp", "-RL", "--preserve=mode,timestamps", "--", source, destination },
+        { capture = true })
+    assert(result.code == 0, result.stderr)
+end
+
+function M.staging_root(prefix, destdir)
+    local required = "layout requires PREFIX=" .. M.current .. " and an absolute staging DESTDIR"
+    assert(prefix == M.current and destdir:sub(1, 1) == "/", required)
+    local result = proc.run({ "/usr/bin/realpath", "-m", "--", destdir }, { capture = true })
+    assert(result.code == 0, result.stderr)
+    local stage = result.stdout:gsub("\n$", "")
+    assert(stage ~= "/", required)
+    assert(not is_under(stage, "/usr") and not is_under(stage, "/etc"),
+        "DESTDIR must be a staging directory outside the system installation")
+    return stage
+end
+
+local session_commands = {
+    ["tam-desktop"] = true, ["tam-shell"] = true,
+    ["tam-pane-session"] = true, ["tam-session-init"] = true,
+}
+
+local function render_session(content, current, lua_session)
+    local config = [=[config="${XDG_CONFIG_HOME:-$HOME/.config}/tamlinux/session/tam-pane.lua"]=]
+    assert(content:find(config, 1, true), "Expected the installed session launch sequence")
+    local initialize = lua_session
+        and ('/usr/bin/luajit -E "%s/lib/tamlinux/grow/main.lua" session-ready --session pane || exit $?'):format(current)
+        or '/usr/bin/python3 -I -B "$session_dir/session_settings.py" --session pane || exit $?'
+    local wait = '/usr/bin/python3 -I "$session_dir/wait-stopped.py" || exit $?'
+    local helper = 'export TAMLINUX_BIN="${TAMLINUX_BIN:-$commands}"'
+    local _, config_count = content:gsub(config:gsub("(%W)", "%%%1"), "")
+    assert(config_count == 1, "Expected the installed session launch sequence")
+    local _, helper_count = content:gsub(helper:gsub("(%W)", "%%%1"), "")
+    if content:find('session-owner.py" run ', 1, true) and helper_count == 1 then
+        content = replace(content, config, initialize .. "\n" .. config)
+        content = replace(content, helper, 'export TAMLINUX_BIN="' .. bin_link .. '"')
+    else
+        local _, wait_count = content:gsub(wait:gsub("(%W)", "%%%1"), "")
+        assert(wait_count == 1, "Expected a known session owner")
+        content = replace(content, wait .. "\n", "")
+        content = replace(content, config, wait .. "\n" .. config)
+        for _, name in ipairs({ "tam-theme-init", "tam-session-init", "tam-macro" }) do
+            content = replace(content, '"${TAMLINUX_BIN:-$commands}/' .. name .. '"',
+                '"' .. bin_link .. '/' .. name .. '"')
+        end
+    end
+    return replace(content, 'commands="$bin_dir"\n'
+        .. '[ -x "$commands/tam-theme-init" ] || commands="$HOME/.local/bin"\n', "")
+end
+
+function M.render_commands(directory, current, lua_session)
+    current = current or M.current
+    local share = current .. "/share/tamlinux"
+    for _, name in ipairs(assert(fs.listdir(directory))) do
+        local command = directory .. "/" .. name
+        local info = fs.lstat(command)
+        assert(info and info.is_file and bit.band(info.perm, execute_bits) ~= 0,
+            "Expected a real executable in cultivar bin: " .. name)
+        local data = read(command)
+        if data:sub(1, 2) == "#!" then
+            local content = data
+            for _, path in ipairs(data_paths) do content = replace(content, path, share) end
+            content = replace(content, 'self_dir.parent / "share/tamlinux/desktop/test-battery"',
+                'Path("' .. share .. '/desktop/test-battery")')
+            if name == "tam-desktop-test" then
+                content = replace(content,
+                    '    directory and directory .. "/../../../tests/test-battery" or "",\n', "")
+                content = replace(content,
+                    'directory and directory .. "/../share/tamlinux/desktop/test-battery" or ""',
+                    '"' .. share .. '/desktop/test-battery"')
+            end
+            if session_commands[name] then
+                local first, rest = content:match("^([^\n]*)\n?(.*)$")
+                content = first .. '\nif [ -e /var/lib/tamlinux/pending.json ]; then\n'
+                    .. '  echo "Tamlinux installation is incomplete. Recover from the console." >&2\n'
+                    .. '  exit 1\nfi\n' .. rest
+            end
+            if name == "tam-pane-session" then content = render_session(content, current, lua_session) end
+            assert(not content:find("../share/tamlinux", 1, true),
+                "Unmapped relative product data path in " .. name)
+            if content ~= data then write(command, content) end
+        end
+    end
+end
+
+local function trim(text)
+    return (text:match("^%s*(.-)%s*$"))
+end
+
+local function wanted_targets(unit)
+    local targets = {}
+    local in_install = false
+    for raw in read(unit):gmatch("[^\n]+") do
+        local line = trim(raw)
+        if line:match("^%[.*%]$") then
+            in_install = line == "[Install]"
+        elseif in_install then
+            local value = line:match("^WantedBy%s*=(.*)$")
+            if value then
+                if trim(value) == "" then targets = {} end
+                for target in value:gmatch("%S+") do targets[#targets + 1] = target end
+            end
+        end
+    end
+    return targets
+end
+
+local function add_wants(wants_by_target, target, unit)
+    assert(not target:find("/", 1, true) and target ~= "." and target ~= "..",
+        "Unsafe WantedBy target: " .. target)
+    local wants = wants_by_target[target] or {}
+    wants[unit] = true
+    wants_by_target[target] = wants
+end
+
+local function collect_wants(wants_by_target, unit)
+    for _, target in ipairs(wanted_targets(unit)) do
+        add_wants(wants_by_target, target, fs.basename(unit))
+    end
+end
+
+local function write_dropins(directory, wants_by_target, merge)
+    for _, target in ipairs(sorted_keys(wants_by_target)) do
+        local path = directory .. "/" .. target .. ".d/" .. services_dropin
+        local wants = wants_by_target[target]
+        if merge and fs.lexists(path) then
+            assert(fs.is_file(path) and not fs.is_link(path), "Expected a regular drop-in: " .. services_dropin)
+            local listed = read(path):match("^%[Unit%]\r?\nWants=([^\r\n]*)\r?\n?$")
+            assert(listed, "Unexpected Tamlinux services drop-in for " .. target)
+            for name in listed:gmatch("%S+") do wants[name] = true end
+            assert(fs.unlink(path))
+        end
+        put(path, "[Unit]\nWants=" .. table.concat(sorted_keys(wants), " ") .. "\n")
+    end
+end
+
+function M.adopt_component_units(stage, current)
+    local private = stage .. (current or M.current)
+    local source = private .. "/share/systemd/user"
+    local adopted = {}
+    if not fs.lexists(source) then return adopted end
+    assert(fs.is_dir(source) and not fs.is_link(source), "Expected a real staged directory at " .. source)
+    local units = stage .. "/usr/lib/systemd/user"
+    local wants_by_target = {}
+    for _, name in ipairs(assert(fs.listdir(source))) do
+        local unit, destination = source .. "/" .. name, units .. "/" .. name
+        assert(fs.is_file(unit) and not fs.is_link(unit), "Expected a regular user unit file: " .. name)
+        assert(not fs.lexists(destination), "Two components stage user unit " .. name)
+        collect_wants(wants_by_target, unit)
+        assert(fs.makedirs(units))
+        assert(fs.rename(unit, destination))
+        adopted[#adopted + 1] = name
+    end
+    assert(ffi.C.rmdir(source) == 0, fs.strerror())
+    ffi.C.rmdir(fs.dirname(source))
+    write_dropins(units, wants_by_target, true)
+    return adopted
+end
+
+local json_format = { sort_keys = true, ensure_ascii = true }
+
+local function copy_vendor_defaults(stage, native, wants_by_target)
+    local base = native .. "/defaults"
+    local root = base .. "/root"
+    local entries = json.decode(read(base .. "/origins.json")).files
+    for _, name in ipairs(sorted_keys(entries)) do
+        local record = entries[name]
+        assert((name:sub(1, 8) == "usr/lib/" or name:sub(1, 10) == "usr/share/")
+            and not ("/" .. name .. "/"):find("/../", 1, true), "Unsafe vendor default path " .. name)
+        local original = root .. "/" .. name
+        local unit_target = fs.basename(fs.dirname(name)):match("^(.*)%.wants$")
+        if record.link then
+            local target = assert(fs.realpath(original))
+            assert(fs.readlink(original) == record.link and is_under(target, root) and fs.is_file(target),
+                "Vendor link differs from its origin record: " .. name)
+            if name:sub(1, 21) == "usr/lib/systemd/user/" and unit_target then
+                add_wants(wants_by_target, unit_target, fs.basename(name))
+            else
+                assert(name == "usr/share/fontconfig/conf.default/50-tamlinux.conf",
+                    "Vendor link needs a placement rule: " .. name)
+                put(stage .. "/" .. name, read(target))
+            end
+        else
+            local info = fs.lstat(original)
+            assert(info and info.is_file, "Vendor default must be a regular file: " .. name)
+            local data = read(original)
+            assert(sha256.hex(data) == record.sha256 and ("%04o"):format(info.perm) == record.mode,
+                "Vendor default differs from its origin record: " .. name)
+            put(stage .. "/" .. name, data, info.perm)
+        end
+    end
+end
+
+local function install_session_defaults(private, staged_share, share, units)
+    local bash = private .. "/defaults/home/.config/bash/tamlinux"
+    copy_tree(staged_share .. "/user-defaults/bash", bash)
+    write(bash .. "/env", "# Tamlinux commands use /etc/profile.d/tamlinux.sh.\n")
+    local config = private .. "/defaults/home/.config"
+    put(config .. "/tamlinux/session/tam-pane.lua",
+        ('local code, err = tp.read_file("%s/session/tam-pane.lua")\n'
+        .. 'assert(code, err)\n'
+        .. 'assert(load(code, "@%s/session/tam-pane.lua", "t"))()\n'):format(share, share))
+    if not fs.is_file(units .. "/tam-pane-session.target") then
+        put(config .. "/uwsm/env.d/10-tamlinux.sh",
+            ('. %s/session/uwsm-env\nexport TAMLINUX_VERSION_NOTES=%s/version-notes.txt\n'
+            .. 'export TAMLINUX_STAY_AWAKE_FILE="${XDG_STATE_HOME:-$HOME/.local/state}/tamlinux/stay-awake"\n')
+                :format(share, share))
+    end
+    put(config .. "/autostart/org.fcitx.Fcitx5.desktop",
+        "[Desktop Entry]\nType=Application\nName=Fcitx 5\nHidden=true\n")
+end
+
+local function install_browser_defaults(config, staged_share, share)
+    copy_tree(staged_share .. "/browser/extensions", config .. "/tamlinux/chromium/extensions")
+    local browsers = {
+        "chromium", "google-chrome", "google-chrome-beta", "google-chrome-unstable",
+        "BraveSoftware/Brave-Browser", "BraveSoftware/Brave-Browser-Beta",
+        "BraveSoftware/Brave-Browser-Nightly", "microsoft-edge", "microsoft-edge-dev",
+    }
+    local hosts = {
+        { "copy_url", "tam-chromium-copy-url-host", "bgpiichlckmfanooecilcjemknkcpngb" },
+        { "ytdlp", "tam-chromium-ytdlp-host", "dedjgknigfeelejglamclffonmophnfl" },
+    }
+    for _, browser in ipairs(browsers) do
+        for _, host in ipairs(hosts) do
+            local name, command, origin_id = unpack(host)
+            local document = {
+                name = "org.tamlinux." .. name,
+                description = "Tamlinux Chromium native messaging endpoint",
+                path = bin_link .. "/" .. command,
+                type = "stdio",
+                allowed_origins = { "chrome-extension://" .. origin_id .. "/" },
+            }
+            put(("%s/%s/NativeMessagingHosts/org.tamlinux.%s.json"):format(config, browser, name),
+                json.encode(document, json_format) .. "\n")
+        end
+    end
+    local extensions = share .. "/browser/extensions"
+    put(config .. "/chromium-flags.conf",
+        ("--ozone-platform=wayland\n--password-store=gnome-libsecret\n"
+        .. "--enable-features=TouchpadOverscrollHistoryNavigation\n"
+        .. "--load-extension=%s/copy-url,%s/yt-dlp,%s/whatsapp-slim\n"):format(extensions, extensions, extensions))
+end
+
+local function install_native(stage, current, private, native, commands)
+    local usr = stage .. "/usr"
+    local integration = native .. "/integration"
+    local browser = replace(read(native .. "/theme-browser-policy"), "/usr/lib/tamlinux/browser_policy.py",
+        current .. "/lib/browser_policy.py")
+    put(stage .. browser_policy_exec, browser, executable_mode)
+    put(commands .. "/tam-theme-set-browser-policy",
+        '#!/bin/sh\nexec ' .. browser_policy_exec .. ' "$@"\n', executable_mode)
+    put(private .. "/lib/browser_policy.py", read(native .. "/browser_policy.py"))
+    put(usr .. "/lib/tmpfiles.d/tamlinux.conf", read(integration .. "/tamlinux.conf"))
+    local policy = replace(read(integration .. "/org.tamlinux.native.policy"),
+        "/usr/bin/tam-theme-set-browser-policy", browser_policy_exec)
+    policy = replace(policy, "/usr/lib/tamlinux/asdcontrol", "/usr/bin/asdcontrol")
+    put(usr .. "/share/polkit-1/actions/org.tamlinux.native.policy", policy)
+    for _, name in ipairs(assert(fs.listdir(integration))) do
+        if name:sub(-5) == ".hook" then
+            put(usr .. "/share/libalpm/hooks/" .. name, read(integration .. "/" .. name))
+        end
+    end
+    assert(fs.rmtree(native))
+end
+
+function M.install(stage, grow_dir, current, lua_session)
+    current = current or M.current
+    local share = current .. "/share/tamlinux"
+    local private = stage .. current
+    assert(fs.is_dir(private) and not fs.is_link(private), "Expected a staged cultivar directory at " .. private)
+    local staged_share = stage .. share
+    local native = staged_share .. "/native"
+    local usr = stage .. "/usr"
+    local units = usr .. "/lib/systemd/user"
+    local sys_units = usr .. "/lib/systemd/system"
+    local wants_by_target, system_wants = {}, {}
+    local systemd = private .. "/share/systemd"
+    move_tree(systemd .. "/user", units)
+    if fs.is_dir(systemd .. "/system") then
+        move_tree(systemd .. "/system", sys_units)
+        for _, name in ipairs(assert(fs.listdir(sys_units))) do
+            local path = sys_units .. "/" .. name
+            if fs.is_file(path) then collect_wants(system_wants, path) end
+        end
+    end
+    assert(ffi.C.rmdir(systemd) == 0, fs.strerror())
+    for _, name in ipairs(assert(fs.listdir(units))) do
+        collect_wants(wants_by_target, units .. "/" .. name)
+    end
+
+    local font_dir = private .. "/share/fonts/truetype"
+    local font = font_dir .. "/TamlinuxIcons.ttf"
+    if fs.is_file(font) then
+        put(usr .. "/share/fonts/tamlinux/TamlinuxIcons.ttf", read(font))
+        assert(fs.unlink(font))
+        if ffi.C.rmdir(font_dir) == 0 then ffi.C.rmdir(fs.dirname(font_dir)) end
+    end
+
+    local commands = private .. "/bin"
+    for _, name in ipairs({ "tam-nut", "hi", "start", "tam-start", "tam-hardware", "tam-wipe", "tam-grow" }) do
+        local path = commands .. "/" .. name
+        if fs.exists(path) then assert(fs.unlink(path)) end
+    end
+    M.render_commands(commands, current, lua_session)
+
+    local session = staged_share .. "/session"
+    if not lua_session then put(session .. "/session_settings.py", read(grow_dir .. "/session_settings.py")) end
+    put(usr .. "/share/wayland-sessions/tam-pane.desktop",
+        replace(read(session .. "/tam-pane.desktop"), M.current, current))
+    if fs.is_file(session .. "/tam-last.desktop") then
+        put(usr .. "/share/applications/tamlinux/tam-last.desktop", read(session .. "/tam-last.desktop"))
+    end
+
+    copy_vendor_defaults(stage, native, wants_by_target)
+    if fs.is_file(units .. "/tam-pane-session.target") then
+        put(units .. "/tam-bt-agent.service.d/50-tamlinux-session.conf",
+            "[Unit]\nPartOf=graphical-session.target\n")
+    end
+    write_dropins(units, wants_by_target)
+    write_dropins(sys_units, system_wants)
+    put(stage .. "/etc/profile.d/tamlinux.sh", profile_script)
+    put(usr .. "/lib/environment.d/10-tamlinux-path.conf", environment_d_conf)
+    install_native(stage, current, private, native, commands)
+    put(usr .. "/lib/issue.d/70-tamlinux.issue", read(staged_share .. "/console/welcome.issue"))
+
+    local providers = staged_share .. "/provider-tools.json"
+    local values = json.decode(read(providers))
+    values.asdcontrol = "/usr/bin/asdcontrol"
+    write(providers, json.encode(values, json_format) .. "\n")
+    install_session_defaults(private, staged_share, share, units)
+
+    local config = private .. "/defaults/home/.config"
+    local portal = private .. "/share/xdg-desktop-portal"
+    if fs.is_dir(portal) then
+        move_tree(portal, usr .. "/share/xdg-desktop-portal")
+    else
+        put(config .. "/xdg-desktop-portal/tam-pane-portals.conf",
+            "[preferred]\ndefault=gtk\norg.freedesktop.impl.portal.ScreenCast=wlr\n"
+            .. "org.freedesktop.impl.portal.Screenshot=wlr\norg.freedesktop.impl.portal.FileChooser=gtk\n"
+            .. "org.freedesktop.impl.portal.Inhibit=none\n")
+    end
+    put(config .. "/tamlinux/menu/default.jsonc", read(staged_share .. "/menu/default.jsonc"))
+    install_browser_defaults(config, staged_share, share)
+end
+
+return M

@@ -87,10 +87,10 @@ static int locate_grow_main(char *script, size_t size, int argc, char **argv)
         char *slash = strrchr(self, '/');
         if (slash != NULL) {
             slash[1] = '\0';
-            int w = snprintf(script, size, "%s../lib/tamlinux/grow/main.py", self);
+            int w = snprintf(script, size, "%s../lib/tamlinux/grow/main.lua", self);
             if (w > 0 && (size_t)w < size && access(script, R_OK) == 0)
                 return 0;
-            w = snprintf(script, size, "%s../grow/main.py", self);
+            w = snprintf(script, size, "%s../grow/main.lua", self);
             if (w > 0 && (size_t)w < size && access(script, R_OK) == 0)
                 return 0;
         }
@@ -103,12 +103,12 @@ static int locate_grow_main(char *script, size_t size, int argc, char **argv)
             repos = argv[i] + 8;
         }
         if (repos && repos[0]) {
-            int w = snprintf(script, size, "%s/tam-bud/grow/main.py", repos);
+            int w = snprintf(script, size, "%s/tam-bud/grow/main.lua", repos);
             if (w > 0 && (size_t)w < size && access(script, R_OK) == 0)
                 return 0;
         }
     }
-    if (snprintf(script, size, "/usr/lib/tamlinux/current/lib/tamlinux/grow/main.py") < (int)size &&
+    if (snprintf(script, size, "/usr/lib/tamlinux/current/lib/tamlinux/grow/main.lua") < (int)size &&
         access(script, R_OK) == 0) {
         return 0;
     }
@@ -119,7 +119,7 @@ static int run_grow_helper(const char *action, int argc, char **argv)
 {
     char script[PATH_MAX + 1];
     if (locate_grow_main(script, sizeof(script), argc, argv) != 0) {
-        fprintf(stderr, "tam: grow engine (grow/main.py) is unavailable; run from tam-bud or pass --repos DIR\n");
+        fprintf(stderr, "tam: grow engine (grow/main.lua) is unavailable; run from tam-bud or pass --repos DIR\n");
         return 1;
     }
     size_t extra = action != NULL ? 1 : 0;
@@ -129,14 +129,13 @@ static int run_grow_helper(const char *action, int argc, char **argv)
         return 1;
     }
     size_t idx = 0;
-    args[idx++] = "/usr/bin/python3";
-    args[idx++] = "-I";
-    args[idx++] = "-B";
+    args[idx++] = "/usr/bin/luajit";
+    args[idx++] = "-E";
     args[idx++] = script;
     if (action != NULL) args[idx++] = (char *)action;
     for (int i = 0; i < argc; i++) args[idx++] = argv[i];
     args[idx] = NULL;
-    execv("/usr/bin/python3", args);
+    execv("/usr/bin/luajit", args);
     fprintf(stderr, "tam: cannot run grow engine: %s\n", strerror(errno));
     free(args);
     return 1;

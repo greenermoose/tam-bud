@@ -1,0 +1,426 @@
+-- Build a cultivar from committed local Git revisions.
+local ffi = require("ffi")
+local fs = require("posix")
+local json = require("json")
+local proc = require("proc")
+local sha256 = require("sha256")
+local files = require("tam_grow.files")
+local layout = require("tam_grow.layout")
+local manifest = require("tam_grow.manifest")
+local preflight = require("tam_grow.preflight")
+local source = require("tam_grow.source_snapshot")
+
+local M = {}
+local C = ffi.C
+local components = {
+    "libtam", "tam-bud", "tam-alot", "tam-stem", "tam-edit", "tam-grid",
+    "tam-last", "tam-clam", "tam-pane", "tam-view", "tam-knox", "tam-hide",
+    "tam-keys", "tam-atom", "tam-clif", "tam-twig", "tam-dump", "tam-file", "tam-ring", "tam-math",
+}
+local allowed_components = { ["tam-dock"] = true }
+for _, name in ipairs(components) do allowed_components[name] = true end
+
+M.environment = {
+    PATH = "/usr/bin:/bin", LC_ALL = "C.UTF-8",
+    PKG_CONFIG_LIBDIR = "/usr/lib/pkgconfig:/usr/share/pkgconfig", GIT_NO_LAZY_FETCH = "1",
+}
+local cache_schema = "v3"
+local directory_mode = tonumber("755", 8)
+local data_mode = tonumber("644", 8)
+
+local function trim(text)
+    return (text:match("^%s*(.-)%s*$"))
+end
+
+local function invoke_git(repo, ...)
+    local argv = { "/usr/bin/git", "-C", repo }
+    for _, value in ipairs({ ... }) do
+        assert(not value:find("%z"), "Invalid Git argument")
+        argv[#argv + 1] = value
+    end
+    return proc.run(argv, { env = M.environment, capture = true })
+end
+
+local function git(repo, ...)
+    local result = invoke_git(repo, ...)
+    assert(result.code == 0, result.stderr)
+    return result.stdout
+end
+
+local function git_text(repo, ref, path)
+    local result = invoke_git(repo, "show", "--end-of-options", ref .. ":" .. path)
+    if result.code == 0 then return trim(result.stdout) end
+end
+
+local function commit_ref(repo, ref, required)
+    local result = invoke_git(repo, "rev-parse", "--verify", "--quiet", "--end-of-options", ref .. "^{commit}")
+    if result.code == 0 then return trim(result.stdout) end
+    if required then error("Invalid cultivar revision: " .. ref, 0) end
+end
+
+function M.cultivar_repo_path(repos, explicit)
+    if not explicit then return fs.join(fs.realpath(repos) or fs.abspath(repos), "tamlinux") end
+    return fs.realpath(explicit) or fs.abspath(explicit)
+end
+
+function M.resolve_cultivar_ref(repo, cultivar, ref)
+    ref = ref or "HEAD"
+    if not cultivar or cultivar == "" then return commit_ref(repo, ref, true) end
+    local wanted = trim(cultivar)
+    assert(wanted ~= "", "cultivar name or version must not be empty")
+    for _, candidate in ipairs({ "refs/tags/" .. wanted, "refs/tags/v" .. wanted, wanted }) do
+        local commit = commit_ref(repo, candidate)
+        if commit then return commit end
+    end
+
+    local available = {}
+    local function matches(candidate)
+        local version = git_text(repo, candidate, "VERSION") or ""
+        local name = git_text(repo, candidate, "CULTIVAR") or ""
+        if version ~= "" or name ~= "" then available[trim(name .. " " .. version)] = true end
+        return version == wanted or version:sub(1, #wanted + 1) == wanted .. "."
+            or name:lower() == wanted:lower()
+    end
+
+    local head = commit_ref(repo, ref, true)
+    if matches(head) then return head end
+    for tag in git(repo, "tag", "--sort=-v:refname"):gmatch("[^\n]+") do
+        tag = trim(tag)
+        if tag ~= "" and not tag:find("/", 1, true) and matches(tag) then
+            return commit_ref(repo, "refs/tags/" .. tag, true)
+        end
+    end
+    local keys = {}
+    for name in pairs(available) do keys[#keys + 1] = name end
+    table.sort(keys)
+    error(("unknown cultivar '%s' in %s (available: %s)")
+        :format(wanted, repo, #keys > 0 and table.concat(keys, ", ", 1, math.min(#keys, 8)) or "none"), 0)
+end
+
+local function component_checkout(repos, name)
+    return fs.join(repos, name == "tam-dock" and "tam-twig" or name)
+end
+
+function M.locked_components(repo, product)
+    local pins = {}
+    for raw in git(repo, "show", "--end-of-options", product .. ":components.lock"):gmatch("[^\n]+") do
+        local line = trim(raw)
+        if line ~= "" and line:sub(1, 1) ~= "#" then
+            local name, revision = line:match("^(%S+)%s+(%S+)$")
+            assert(allowed_components[name] and not pins[name]
+                and #revision == 40 and revision:match("^[a-f0-9]+$"), "invalid component pin: " .. line)
+            pins[name] = revision
+        end
+    end
+    assert(not (pins["tam-twig"] and pins["tam-dock"]),
+        "components.lock must pin exactly one of tam-twig and tam-dock")
+    return pins
+end
+
+function M.revisions(repos, explicit, ref, cultivar)
+    local repo = M.cultivar_repo_path(repos, explicit)
+    assert(fs.exists(fs.join(repo, ".git")), "tamlinux: local cultivar repository required in " .. repo)
+    local product = M.resolve_cultivar_ref(repo, cultivar, ref)
+    local pins = M.locked_components(repo, product)
+    for _, component in ipairs(components) do
+        local name = component == "tam-twig" and pins["tam-dock"] and "tam-dock" or component
+        local checkout = component_checkout(repos, name)
+        assert(pins[name] and fs.exists(fs.join(checkout, ".git")),
+            name .. ": local clone and locked commit required in " .. repos)
+        local probe = invoke_git(checkout, "cat-file", "-e", pins[name] .. "^{commit}")
+        assert(probe.code == 0, ("%s: fetch locked commit %s into the local clone"):format(name, pins[name]))
+    end
+    local bud = json.decode(git(fs.join(repos, "tam-bud"), "show", pins["tam-bud"] .. ":source-build.json"))
+    assert(bud.tam_alot_revision == pins["tam-alot"], "tam-alot lock must match tam-bud/source-build.json")
+    pins.tamlinux = product
+    return pins
+end
+
+local function source_columns(value)
+    local n = 0
+    for _ in value:gmatch("[^\128-\191]") do n = n + 1 end
+    return n
+end
+
+local function wrap_line(line, width)
+    local out, rendered = {}, ""
+    local indent = line:sub(1, 2) == "- " and "  " or ""
+    for word in line:gmatch("%S+") do
+        local separator = trim(rendered) == "" and "" or " "
+        if separator ~= "" and source_columns(rendered .. separator .. word) > width then
+            out[#out + 1] = rendered
+            rendered = indent .. word
+        else
+            rendered = rendered .. separator .. word
+        end
+    end
+    out[#out + 1] = rendered
+    return table.concat(out, "\n")
+end
+
+function M.render_version_notes(changelog, version)
+    local heading = "\n## "
+    local start = changelog:find(heading, 1, true)
+    while start do
+        local text = start + #heading
+        local newline = changelog:find("\n", text, true)
+        local following = changelog:find(heading, text, true)
+        local title = changelog:sub(text, newline and newline - 1 or #changelog):match("^([^ ]*)")
+        if title:gsub("^%[", ""):gsub("%]$", "") == version then
+            local body = trim(newline and changelog:sub(newline + 1, following and following - 1 or #changelog) or "")
+            assert(body ~= "", ("CHANGELOG.md section '## [%s]' is empty"):format(version))
+            local out = { "Tamlinux " .. version .. " version notes", "" }
+            for raw in (body .. "\n"):gmatch("(.-)\n") do out[#out + 1] = wrap_line(raw, 72) end
+            return table.concat(out, "\n") .. "\n"
+        end
+        start = following
+    end
+    error(("CHANGELOG.md has no '## [%s]' section"):format(version), 0)
+end
+
+function M.cache_key(...)
+    return sha256.hex(table.concat({ ... }, "\0")):sub(1, 16)
+end
+
+local function prune_cache(directory)
+    local entries = {}
+    for _, name in ipairs(assert(fs.listdir(directory))) do
+        local path = fs.join(directory, name)
+        local info = fs.lstat(path)
+        if name:sub(1, 1) ~= "." and info and info.is_dir then
+            entries[#entries + 1] = { path = path, info = info }
+        end
+    end
+    table.sort(entries, function(a, b)
+        if a.info.mtime_sec == b.info.mtime_sec then return a.info.mtime_nsec > b.info.mtime_nsec end
+        return a.info.mtime_sec > b.info.mtime_sec
+    end)
+    for i = 3, #entries do fs.rmtree(entries[i].path) end
+end
+
+local function with_tempdir(directory, prefix, fn)
+    local temporary = assert(fs.mkdtemp(prefix, directory))
+    local ok, result = pcall(fn, temporary)
+    fs.rmtree(temporary)
+    if not ok then error(result, 0) end
+    return result
+end
+
+function M.ensure_cached(root, component, key, builder)
+    local directory = fs.join(root, component)
+    assert(fs.makedirs(directory))
+    local target = fs.join(directory, key)
+    local hit = fs.is_dir(target) and not fs.is_link(target)
+    if not hit then
+        with_tempdir(directory, ".tmp-", function(temporary)
+            local output = builder(temporary, target)
+            local moved, message = fs.rename(output, target)
+            assert(moved or (fs.is_dir(target) and not fs.is_link(target)), message)
+        end)
+    end
+    assert(C.utimensat(fs.AT_FDCWD, target, nil, 0) == 0, fs.strerror())
+    prune_cache(directory)
+    return target, hit
+end
+
+function M.clone_tree(source_dir, destination)
+    assert(fs.makedirs(destination))
+    for _, name in ipairs(assert(fs.listdir(source_dir))) do
+        local origin, target = fs.join(source_dir, name), fs.join(destination, name)
+        local info = assert(fs.lstat(origin))
+        local old = fs.lstat(target)
+        if info.is_dir then
+            assert(not old or old.is_dir, "component staging collision at " .. target)
+            M.clone_tree(origin, target)
+            assert(fs.chmod(target, directory_mode))
+        else
+            assert(not old, "component staging collision at " .. target)
+            assert(info.is_file, "unexpected non-regular file in cache: " .. origin)
+            files.copy(origin, target, info.perm, { sync = false, direct = true })
+        end
+    end
+end
+
+local function write(path, bytes, mode)
+    assert(fs.atomic_write(path, bytes, mode or data_mode))
+end
+
+local function move_desktop(destination, name)
+    local filename = name .. ".desktop"
+    local entry = fs.join(destination, manifest.payload_current, "share/applications", filename)
+    if fs.is_file(entry) then
+        local installed = fs.join(destination, "usr/share/applications/tamlinux", filename)
+        local raw = assert(fs.read_file(entry))
+        local content = raw:gsub("Exec=" .. name:gsub("%-", "%%-"), "Exec=/usr/bin/tamlinux/" .. name)
+        write(installed, content)
+        assert(fs.unlink(entry))
+    end
+end
+
+function M.build(repos, work, grow_dir, explicit, ref, selected)
+    assert(C.geteuid() ~= 0, "run build as your regular user")
+    local problems = preflight.build_problems(M.environment)
+    assert(#problems == 0, "missing build prerequisites:\n  " .. table.concat(problems, "\n  "))
+    repos = assert(fs.realpath(repos))
+    local repo = M.cultivar_repo_path(repos, explicit)
+    local pins = M.revisions(repos, repo, ref, selected)
+    local version = assert(git_text(repo, pins.tamlinux, "VERSION"))
+    local cultivar = assert(git_text(repo, pins.tamlinux, "CULTIVAR"))
+    local changelog = git(repo, "show", pins.tamlinux .. ":CHANGELOG.md")
+    local notes = M.render_version_notes(changelog, version)
+    local arch = trim(proc.run({ "/usr/bin/uname", "-m" }, { capture = true, check = true }).stdout)
+    assert(fs.makedirs(work))
+    work = assert(fs.realpath(work))
+    local cache = fs.join(work, "cache")
+    local jobs = "-j" .. fs.cpu_count()
+    local hits, built, trees = {}, {}, {}
+
+    local function record(name, key, builder)
+        local tree, hit = M.ensure_cached(cache, name, key, builder)
+        local list = hit and hits or built
+        list[#list + 1] = name
+        return tree
+    end
+
+    local function run_make(src, build_root, library, ...)
+        local env = {}
+        for key, value in pairs(M.environment) do env[key] = value end
+        env.HOME = fs.join(build_root, "home")
+        env.GIT_CEILING_DIRECTORIES = build_root
+        assert(fs.makedirs(env.HOME))
+        if library then env.PKG_CONFIG_PATH = fs.join(library, "lib/pkgconfig") end
+        local argv = { "/usr/bin/make", "-C", src, jobs }
+        for _, item in ipairs({ ... }) do argv[#argv + 1] = item end
+        proc.run(argv, { env = env, check = true })
+    end
+
+    local function from_source(name, temporary)
+        local src = fs.join(temporary, "src")
+        source.snapshot(component_checkout(repos, name), pins[name], src, M.environment)
+        return src
+    end
+
+    local libtam_key = M.cache_key(cache_schema, "libtam", pins.libtam, arch)
+    local library = record("libtam", libtam_key, function(temporary, target)
+        local src, root = from_source("libtam", temporary), fs.join(temporary, "dest")
+        run_make(src, temporary, nil, "install", "install-dbus", "install-display", "install-session",
+            "PREFIX=" .. target, "DESTDIR=" .. root)
+        return fs.join(root, target:sub(2))
+    end)
+    local link = "LIBTAM_PREFIX=" .. library
+    local payload = manifest.payload_current
+    local prefix = "PREFIX=/" .. payload
+
+    local atom_key = M.cache_key(cache_schema, "tam-atom", pins["tam-atom"], libtam_key, arch, payload)
+    local atom = record("tam-atom", atom_key, function(temporary)
+        local src = from_source("tam-atom", temporary)
+        local dest = fs.join(temporary, "dest")
+        run_make(src, temporary, library, "install", prefix, "DESTDIR=" .. dest, link)
+        return dest
+    end)
+    trees[#trees + 1] = atom
+    local atom_prefix = "ATOM_PREFIX=" .. fs.join(atom, payload)
+
+    local layout_hash = assert(sha256.file(fs.join(grow_dir, "lua/tam_grow/layout.lua")))
+    local bud_repo = fs.join(repos, "tam-bud")
+    local lua_session = invoke_git(bud_repo, "cat-file", "-e", pins["tam-bud"] .. ":grow/main.lua").code == 0
+    local settings_hash = lua_session and "lua-session"
+        or assert(sha256.file(fs.join(grow_dir, "session_settings.py")))
+    local stem_key = M.cache_key(cache_schema, "tam-stem", pins["tam-stem"], pins.tamlinux,
+        libtam_key, atom_key, arch, payload, layout_hash, settings_hash)
+    trees[#trees + 1] = record("tam-stem", stem_key, function(temporary)
+        local src, dest = from_source("tam-stem", temporary), fs.join(temporary, "dest")
+        run_make(src, temporary, library, "install", prefix, "DESTDIR=" .. dest, link,
+            "CULTIVAR_VERSION=" .. version, "CULTIVAR_NAME=" .. cultivar, "TAM_SOURCE_INSTALL=1", atom_prefix)
+        layout.install(dest, grow_dir, nil, lua_session)
+        write(fs.join(dest, payload, "VERSION"), version .. "\n")
+        write(fs.join(dest, payload, "share/tamlinux/version-notes.txt"), notes)
+        return dest
+    end)
+
+    local twig = pins["tam-twig"] and "tam-twig" or "tam-dock"
+    local specs = {
+        { name = "tam-bud", guide = true },
+        { name = "tam-edit", opts = { "PKG_CONFIG_PATH=" .. fs.join(library, "lib/pkgconfig") }, desktop = true },
+        { name = "tam-last", opts = { "TERMINFODIR=/usr/share/terminfo", link }, terminal = true },
+        { name = "tam-clam", opts = { link } },
+        { name = "tam-pane", opts = { link, "XWAYLAND=0" } },
+        { name = "tam-grid", opts = { link, "TD_BUILD_ID=" .. pins["tam-grid"]:sub(1, 12) } },
+        { name = "tam-view", opts = { link } },
+        { name = "tam-knox", opts = { link } },
+        { name = "tam-hide" },
+        { name = "tam-keys", atom = true },
+        { name = "tam-clif" },
+        { name = twig, atom = true },
+        { name = "tam-dump" },
+        { name = "tam-file" },
+        { name = "tam-ring", atom = true },
+        { name = "tam-math", atom = true, desktop = true },
+    }
+    for _, spec in ipairs(specs) do
+        local name = spec.name
+        local dependencies = { cache_schema, name, pins[name], libtam_key }
+        if spec.atom then dependencies[#dependencies + 1] = atom_key end
+        if spec.guide then dependencies[#dependencies + 1] = pins["tam-alot"] end
+        dependencies[#dependencies + 1] = arch
+        dependencies[#dependencies + 1] = payload
+        local key = M.cache_key(unpack(dependencies))
+        trees[#trees + 1] = record(name, key, function(temporary)
+            local src, dest = from_source(name, temporary), fs.join(temporary, "dest")
+            if spec.guide then
+                local guide = fs.join(temporary, "tam-alot")
+                source.snapshot(fs.join(repos, "tam-alot"), pins["tam-alot"], guide, M.environment)
+                run_make(src, temporary, library, "install-full", prefix, "DESTDIR=" .. dest, link,
+                    "TAM_ALOT_SRC=" .. guide, "CULTIVAR_ROOT=/" .. payload,
+                    "DATADIR=/" .. payload .. "/share/doc/knowledge", "DOCDIR=/" .. payload .. "/share/doc")
+            else
+                local opts = spec.atom and { link, atom_prefix } or spec.opts or {}
+                run_make(src, temporary, library, "install", prefix, "DESTDIR=" .. dest, unpack(opts))
+            end
+            if spec.desktop then move_desktop(dest, name) end
+            if spec.terminal then
+                local client = fs.join(dest, payload, "bin/tam-last-client")
+                assert(fs.unlink(client))
+                write(client, '#!/bin/sh\nexec "$(dirname "$0")/tam-last" --client "$@"\n', directory_mode)
+            end
+            return dest
+        end)
+    end
+
+    local function list(items)
+        return #items == 0 and "none" or table.concat(items, ", ")
+    end
+    print(("Build cache: hit [%s]; built [%s]"):format(list(hits), list(built)))
+    return with_tempdir(work, "build-", function(temporary)
+        local stage = fs.join(temporary, "payload")
+        assert(fs.mkdir(stage))
+        for _, tree in ipairs(trees) do M.clone_tree(tree, stage) end
+        layout.adopt_component_units(stage)
+        local man = fs.join(stage, payload, "share/man")
+        if fs.is_dir(man) then
+            M.clone_tree(man, fs.join(stage, "usr/share/man"))
+            M.clone_tree(man, fs.join(stage, payload, "share/doc/man"))
+        end
+        local receipt = { version = version, components = pins, files = manifest.inventory(stage) }
+        local bytes = manifest.encode(receipt)
+        local digest = sha256.hex(bytes)
+        local ready, stages = fs.join(temporary, "ready"), fs.join(work, "stages")
+        assert(fs.mkdir(ready))
+        assert(fs.makedirs(stages))
+        write(fs.join(ready, "manifest.json"), bytes)
+        assert(fs.rename(stage, fs.join(ready, "payload")))
+        local destination = fs.join(stages, digest)
+        local moved, message = fs.rename(ready, destination)
+        if not moved then
+            assert(fs.is_dir(destination) and not fs.is_link(destination), message)
+            manifest.verified_stage(destination, digest)
+        end
+        local link_path = fs.join(temporary, "selected")
+        assert(fs.symlink("stages/" .. digest, link_path))
+        assert(fs.rename(link_path, fs.join(work, "build")))
+        print(("Staged Tamlinux %s (%s) in %s"):format(version, cultivar, destination))
+        return destination
+    end)
+end
+
+return M

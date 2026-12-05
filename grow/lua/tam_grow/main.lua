@@ -1,0 +1,291 @@
+-- The Grow command and its internal source transaction entry point.
+local ffi = require("ffi")
+local cli = require("cli")
+local fs = require("posix")
+local proc = require("proc")
+local build = require("tam_grow.build")
+local chop = require("tam_grow.chop")
+local files = require("tam_grow.files")
+local manifest = require("tam_grow.manifest")
+local preflight = require("tam_grow.preflight")
+local session = require("tam_grow.session")
+local transaction = require("tam_grow.transaction")
+local verify = require("tam_grow.verify")
+
+local M = {}
+local C = ffi.C
+
+local options = {
+    flags = { apply = true, self = true, ["archive-user-config"] = true, ["no-snapshot"] = true, json = true,
+        ["live-recovery"] = true, help = true },
+    options = { work = true, repos = true, ["cultivar-repo"] = true, ["cultivar-ref"] = true, cultivar = true,
+        root = true, stage = true, digest = true, baseline = true, ["snapshot-db"] = true, ["user-home"] = true,
+        plan = true, session = true },
+    multi = { keep = true },
+    shorts = { h = "help" },
+}
+
+local function report(problems, heading)
+    assert(#problems == 0, heading .. ":\n  " .. table.concat(problems, "\n  "))
+end
+
+local function selected_stage(settings)
+    local work = assert(fs.realpath(settings.work))
+    local stage = assert(fs.realpath(fs.join(work, "build")))
+    assert(fs.dirname(stage) == fs.join(work, "stages"), "selected stage is outside the build directory")
+    local digest = fs.basename(stage)
+    local receipt = manifest.verified_stage(stage, digest)
+    local expected = build.revisions(settings.repos, settings.cultivar_repo, settings.cultivar_ref, settings.cultivar)
+    assert(manifest.encode(receipt.components) == manifest.encode(expected),
+        "run build before installing the selected revisions")
+    return stage, digest, receipt
+end
+
+local function package_requirements(settings)
+    local checkout = build.cultivar_repo_path(settings.repos, settings.cultivar_repo)
+    if not fs.exists(fs.join(checkout, ".git")) then return {}, nil end
+    local product = build.resolve_cultivar_ref(checkout, settings.cultivar, settings.cultivar_ref)
+    return preflight.cultivar_rootstock_problems(checkout, product), preflight.cultivar_dependencies(checkout, product)
+end
+
+local function do_preflight(settings)
+    local problems = preflight.build_problems(build.environment)
+    local required, packages = package_requirements(settings)
+    for _, reason in ipairs(required) do problems[#problems + 1] = reason end
+    local built = fs.lexists(fs.join(settings.work, "build"))
+    if built then
+        local _, _, receipt = selected_stage(settings)
+        local system = transaction.new(settings.root)
+        local ok, reason = pcall(system.check_ownership, system, receipt.files)
+        if not ok then problems[#problems + 1] = tostring(reason) end
+    end
+    for _, reason in ipairs(preflight.runtime_problems(settings.root)) do problems[#problems + 1] = reason end
+    if #problems ~= 0 then
+        local ok, missing = pcall(preflight.missing_pacman_packages, settings.root, settings.arch_packages, packages)
+        local message = "preflight found problems:\n  " .. table.concat(problems, "\n  ")
+        if ok and #missing > 0 then
+            message = message .. "\nInstall missing Arch packages with:\n  pacman -S --needed " .. table.concat(missing, " ")
+        end
+        error(message, 0)
+    end
+    print("Native build and runtime prerequisites passed.")
+    if built then print("Destination ownership checks passed for the selected stage.")
+    else print("Run tam grow build to stage the files, then repeat preflight to check destination ownership.") end
+end
+
+local function run(argv)
+    local result = proc.run(argv)
+    assert(result.code == 0, ("command failed (exit %d): %s"):format(result.code, table.concat(argv, " ")))
+end
+
+local function do_deps(settings)
+    local required, packages = package_requirements(settings)
+    assert(#required == 0, table.concat(required, "; "))
+    local missing = preflight.missing_pacman_packages(settings.root, settings.arch_packages, packages)
+    if #missing == 0 then
+        print("All declared rootstock ecosystem packages are installed.")
+    elseif settings.apply then
+        assert(settings.root == "/", "--apply only installs packages on the live root /")
+        local argv = { "/usr/bin/pacman", "-S", "--needed", "--" }
+        for _, option in ipairs(missing) do argv[#argv + 1] = option end
+        if C.geteuid() ~= 0 then table.insert(argv, 1, "/usr/bin/pkexec") end
+        run(argv)
+    else
+        print("Missing rootstock ecosystem packages:\n  " .. table.concat(missing, " "))
+        print("Install with:\n  pkexec /usr/bin/pacman -S --needed " .. table.concat(missing, " "))
+    end
+end
+
+local function do_status(root)
+    local system = transaction.new(root)
+    local active = system:current()
+    if not active.current then
+        print("No active Tamlinux scion installed.")
+        return
+    end
+    print("Active scion:   Tamlinux " .. (system:manifest(active.current).version or "unknown"))
+    print("Active digest:  " .. active.current)
+    print("Rollback to:    " .. (active.previous or "none"))
+    if fs.is_dir(system.versions) then
+        local retained = {}
+        for _, name in ipairs(assert(fs.listdir(system.versions))) do
+            if fs.is_dir(fs.join(system.versions, name)) then retained[#retained + 1] = name:sub(1, 12) end
+        end
+        print("Retained trees: " .. (#retained > 0 and table.concat(retained, ", ") or "none"))
+    end
+end
+
+function M.privileged_command(script, args)
+    local argv = { "/usr/bin/pkexec", "/usr/bin/luajit", "-E", script }
+    for _, item in ipairs(args) do argv[#argv + 1] = item end
+    return argv
+end
+
+function M.install_live_stage(stage, digest, parent)
+    local preview = transaction.run("preview", { root = "/", stage = stage, digest = digest })
+    files.tempdir(parent or "/root", "tam-grow-", function(operation)
+        local copy = fs.join(operation, digest)
+        build.clone_tree(stage, copy)
+        local plan = fs.join(operation, "plan.json")
+        files.write(plan, files.private, manifest.encode({ host = transaction.host(), target = preview }))
+        transaction.install_plan(plan)
+    end)
+end
+
+local function apply_stage(settings, stage, digest)
+    if settings.root ~= "/" then
+        transaction.run("install", { root = settings.root, stage = stage, digest = digest })
+    elseif C.geteuid() ~= 0 then
+        run(M.privileged_command(settings.script, { "install", "--stage", stage, "--digest", digest, "--root", "/" }))
+    else
+        M.install_live_stage(stage, digest)
+    end
+end
+
+local function do_recovery(settings, action)
+    local target = settings.digest
+    if action == "rollback" then
+        local active = transaction.new(settings.root):current()
+        assert(active.current, "no active Tamlinux scion to roll back")
+        target = assert(target or active.previous, "no previous cultivar digest recorded for rollback")
+        if target == active.current then
+            print("Already at digest " .. target .. ".")
+            return
+        end
+    end
+    local live = settings.root == "/"
+    if live and C.geteuid() ~= 0 then
+        local args = { "transaction", action, "--root", "/", "--live-recovery" }
+        if target then
+            args[#args + 1] = "--digest"
+            args[#args + 1] = target
+        end
+        run(M.privileged_command(settings.script, args))
+    else
+        transaction.run(action, { root = settings.root, digest = target, live_recovery = live })
+    end
+end
+
+local function do_chop(settings)
+    if settings.apply and settings.root == "/" and C.geteuid() ~= 0 then
+        local args = { "chop", "--apply", "--root", "/", "--repos", settings.repos,
+            "--cultivar-ref", settings.cultivar_ref }
+        for _, option in ipairs({
+            { "--baseline", settings.baseline }, { "--snapshot-db", settings.snapshot_db },
+            { "--cultivar-repo", settings.cultivar_repo }, { "--user-home", settings.user_home },
+        }) do
+            if option[2] then
+                args[#args + 1] = option[1]
+                args[#args + 1] = fs.abspath(option[2])
+            end
+        end
+        for _, package in ipairs(settings.keep) do
+            args[#args + 1] = "--keep"
+            args[#args + 1] = package
+        end
+        for _, flag in ipairs({
+            { "--self", settings.remove_self }, { "--archive-user-config", settings.archive_user_config },
+            { "--no-snapshot", settings.no_snapshot }, { "--json", settings.json_output },
+        }) do
+            if flag[2] then args[#args + 1] = flag[1] end
+        end
+        run(M.privileged_command(settings.script, args))
+        return
+    end
+    local checkout = build.cultivar_repo_path(settings.repos, settings.cultivar_repo)
+    if fs.exists(fs.join(checkout, ".git")) then settings.cultivar_repo = checkout end
+    local plan = (settings.apply and chop.apply or chop.plan)(settings.root, settings)
+    io.write(settings.json_output and manifest.encode(plan) or chop.format_plan(plan) .. "\n")
+end
+
+local function help(transaction_mode)
+    if transaction_mode then
+        print("usage: transaction {install,preview,status,resume,rollback,uninstall} --root DIR [--stage DIR --digest HASH]")
+        print("       transaction install --plan FILE")
+    else
+        print("usage: tam grow [grow|check|deps|build|delivery|apply|rollback|uninstall|verify|status] [OPTIONS]")
+        print("  --cultivar NAME|VERSION   --repos DIR   --work DIR   --root DIR")
+    end
+end
+
+function M.run(argv, grow_dir, script)
+    C.umask(tonumber("022", 8))
+    local parsed = cli.parse(argv, options)
+    local position = parsed.positional
+    local transaction_mode = position[1] == "transaction"
+    if parsed.help then help(transaction_mode); return end
+    if transaction_mode then
+        assert(#position == 2, "expected a source transaction action")
+        local result = transaction.run(position[2], {
+            plan = parsed.plan, root = parsed.root, stage = parsed.stage,
+            digest = parsed.digest, live_recovery = parsed["live-recovery"],
+        })
+        if result then io.write(manifest.encode(result)) end
+        return
+    end
+    assert(#position <= 1, "expected one Grow action")
+    local action = position[1] or "grow"
+    if action == "session-ready" then
+        assert(C.geteuid() ~= 0, "Tamlinux session settings must run as your regular user")
+        assert(not parsed.session or parsed.session == "pane", "unknown session: " .. (parsed.session or ""))
+        local runtime = fs.dirname(fs.dirname(fs.dirname(grow_dir)))
+        session.ready(session.new(fs.environ()), fs.join(runtime, "defaults/home"),
+            "/var/lib/tamlinux/active.json", "/var/lib/tamlinux/pending.json")
+        return
+    end
+    if action == "check" then action = "preflight" elseif action == "apply" then action = "install" end
+    local settings = {
+        root = assert(fs.realpath(parsed.root or "/")),
+        repos = fs.abspath(parsed.repos or ".."), work = fs.abspath(parsed.work or "/tmp/tam-bud-grow"),
+        cultivar_repo = parsed["cultivar-repo"] and fs.abspath(parsed["cultivar-repo"]),
+        cultivar_ref = parsed["cultivar-ref"] or "HEAD", cultivar = parsed.cultivar,
+        script = script, digest = parsed.digest, apply = parsed.apply, json_output = parsed.json,
+        baseline = parsed.baseline, snapshot_db = parsed["snapshot-db"], keep = parsed.keep,
+        remove_self = parsed.self, archive_user_config = parsed["archive-user-config"],
+        user_home = parsed["user-home"], no_snapshot = parsed["no-snapshot"],
+        arch_packages = fs.join(grow_dir, "arch-packages"), rootstock_file = fs.join(grow_dir, "arch-rootstock"),
+    }
+    if action == "grow" or action == "build" then
+        if action == "grow" then do_preflight(settings) end
+        build.build(settings.repos, settings.work, grow_dir, settings.cultivar_repo, settings.cultivar_ref, settings.cultivar)
+        if action == "grow" then
+            do_preflight(settings)
+            local stage, digest = selected_stage(settings)
+            apply_stage(settings, stage, digest)
+            if settings.root ~= "/" or C.geteuid() ~= 0 then
+                report(verify.verify_root(settings.root), "post-install verification failed")
+                print("Tamlinux scion verification passed.")
+            end
+        end
+    elseif action == "preflight" then do_preflight(settings)
+    elseif action == "deps" then do_deps(settings)
+    elseif action == "status" then do_status(settings.root)
+    elseif action == "rollback" or action == "uninstall" then do_recovery(settings, action)
+    elseif action == "verify" then
+        assert(settings.root ~= "/" or C.geteuid() ~= 0, "run verify as your regular user, not root")
+        report(verify.verify_root(settings.root), "post-install verification failed")
+        print("Tamlinux scion verification passed (permissions, cursor, version notes, terminal, browser, user units, prerequisites).")
+    elseif action == "delivery" then
+        local _, _, receipt = selected_stage(settings)
+        io.write(manifest.encode({
+            format = 1, backend = "source-install", rootstock = "arch-systemd",
+            version = receipt.version, components = receipt.components,
+        }))
+    elseif action == "chop" then do_chop(settings)
+    elseif action == "install" then
+        assert(parsed.root,
+            "pass --root <dir> for an isolated rehearsal, or use an approved SOURCE_PLAN for live installs")
+        local stage, digest
+        if parsed.stage or parsed.digest then
+            assert(parsed.stage and parsed.digest, "pass both --stage and --digest together")
+            stage, digest = assert(fs.realpath(parsed.stage)), parsed.digest
+        else
+            stage, digest = selected_stage(settings)
+        end
+        apply_stage(settings, stage, digest)
+    else
+        error("unknown Grow action: " .. action, 0)
+    end
+end
+
+return M

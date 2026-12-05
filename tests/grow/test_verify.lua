@@ -1,16 +1,19 @@
 local T = require("tam_test")
 local P = require("tam_test.process")
-package.path = "tools/lib/?.lua;" .. package.path
+package.path = "grow/lua/?.lua;tools/lib/?.lua;" .. package.path
 local json = require("json")
+local verify = require("tam_grow.verify")
 local S = T.suite("Grow verify")
 local function run(argv, opts)
     local r = P.run(argv, opts)
     T.eq(r.code, 0, r.stderr)
     return r.stdout
 end
-local function probe(...)
-    return json.decode(run({ "python3", "-B", "tests/grow/verify_probe.py", ... },
+local function probe(action, root, ...)
+    local expected = json.decode(run({ "python3", "-B", "tests/grow/verify_probe.py", action, root, ... },
         { env = { PYTHONPATH = "grow" } }))
+    if action == "verify" then T.eq(verify.verify_root(root, false), expected) end
+    return expected
 end
 local function file(path, data, mode)
     run({ "mkdir", "-p", path:match("^(.*)/[^/]+$") })

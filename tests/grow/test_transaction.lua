@@ -1,7 +1,13 @@
 local T = require("tam_test")
 local P = require("tam_test.process")
-package.path = "tools/lib/?.lua;" .. package.path
+package.path = "grow/lua/?.lua;tools/lib/?.lua;" .. package.path
+local ffi = require("ffi")
+local fs = require("posix")
 local json = require("json")
+local sha256 = require("sha256")
+local files = require("tam_grow.files")
+local manifest = require("tam_grow.manifest")
+local transaction = require("tam_grow.transaction")
 local S = T.suite("Grow transaction")
 
 local function run(argv)
@@ -10,7 +16,50 @@ local function run(argv)
     return r.stdout
 end
 
-local function fixture(fn)
+local function lua_probe(root, spec)
+    local op = spec.op
+    if op == "constants" then
+        return { payload = manifest.payload_current, links = transaction.cultivar_links,
+            shell = "/usr/bin/tamlinux/tam-clam" }
+    end
+    local system = transaction.new(root)
+    if op == "paths" then
+        return { pending = system.pending, runtime = system.runtime, active = system.active,
+            versions = system.versions }
+    end
+    local previous_umask = ffi.C.umask(spec.umask or tonumber("022", 8))
+    local original_copy = files.copy
+    if spec.copy_failure then files.copy = function() error(spec.copy_failure, 0) end end
+    local ok, result = pcall(function()
+        return system:locked(function()
+            if op == "retain" then
+                local path = spec.stage .. "/manifest.json"
+                local contents = { version = spec.version, files = manifest.inventory(spec.stage .. "/payload") }
+                files.write_json(path, contents)
+                local digest = assert(sha256.file(path))
+                system:retain(spec.stage, digest)
+                return { digest = digest }
+            elseif op == "start" then
+                system:start(spec.old, spec.new)
+            elseif op == "complete" then
+                system:complete(spec.reverse)
+            elseif op == "current" then
+                return system:current()
+            elseif op == "uninstall" then
+                system:uninstall()
+            elseif op == "lock" then
+                return system:locked(function() return { entered = true } end)
+            end
+            return {}
+        end)
+    end)
+    ffi.C.umask(previous_umask)
+    files.copy = original_copy
+    if ok then return result end
+    return { error = tostring(result) }
+end
+
+local function fixture_for(fn, use_lua)
     T.with_tempdir(function(dir)
         local root = dir .. "/root"
         run({ "mkdir", root })
@@ -18,6 +67,7 @@ local function fixture(fn)
         function f.probe(op, spec)
             spec = spec or {}
             spec.op = op
+            if use_lua then return lua_probe(root, spec) end
             local r = P.run({ "python3", "-B", "tests/grow/transaction_probe.py", root },
                 { stdin = json.encode(spec), env = { PYTHONPATH = "grow" } })
             T.eq(r.code, 0, r.stderr)
@@ -56,6 +106,11 @@ local function fixture(fn)
         end
         fn(f)
     end)
+end
+
+local function fixture(fn)
+    fixture_for(fn, false)
+    fixture_for(fn, true)
 end
 
 local function exists(path)
@@ -108,7 +163,6 @@ S.test("destination redirects are refused", function()
         run({ "ln", "-s", f.root .. "/usr/local/etc", f.root .. "/etc" })
         local first = f.retain("first", { ["etc/profile.d/tamlinux.sh"] = "first" })
         local result = f.probe("start", { new = first })
-        T.eq(result.type, "ValueError")
         T.contains(result.error, "unsafe system directory")
         T.eq(exists(f.paths.pending), false)
     end)
@@ -119,7 +173,6 @@ S.test("modified integration files are refused", function()
         local first, second = f.install_pair()
         P.write(f.root .. "/etc/profile.d/tamlinux.sh", "admin edit")
         local result = f.probe("start", { old = first, new = second })
-        T.eq(result.type, "ValueError")
         T.contains(result.error, "unmanaged or modified destination")
     end)
 end)
@@ -128,12 +181,11 @@ S.test("resume and rollback after interruption", function()
     fixture(function(f)
         local first, second = f.install_pair()
         local interrupted = f.probe("start", { old = first, new = second, copy_failure = "interrupted" })
-        T.eq(interrupted.type, "OSError")
         T.contains(interrupted.error, "interrupted")
         T.ok(exists(f.paths.pending))
         T.eq(f.probe("complete").error, nil)
         T.eq(f.probe("current").current, second)
-        T.eq(f.probe("start", { old = second, new = first, copy_failure = "interrupted" }).type, "OSError")
+        T.contains(f.probe("start", { old = second, new = first, copy_failure = "interrupted" }).error, "interrupted")
         T.eq(f.probe("complete", { reverse = true }).error, nil)
         T.eq(f.probe("current").current, second)
     end)
@@ -160,7 +212,7 @@ S.test("uninstall restores a bare rootstock", function()
 end)
 
 S.test("second lock holder is refused", function()
-    fixture(function(f) T.eq(f.probe("lock").type, "BlockingIOError") end)
+    fixture(function(f) T.contains(f.probe("lock").error, "Resource temporarily unavailable") end)
 end)
 
 S.test("restrictive umask keeps installation directories readable", function()
@@ -193,66 +245,42 @@ S.test("shell registration and uninstall", function()
     end)
 end)
 
-S.test("grow main live-root commands pass -B, --live-recovery, and --plan", function()
+S.test("Lua Grow binds live activation and recovers through the isolated loader", function()
     T.with_tempdir(function(dir)
+        local main = require("tam_grow.main")
+        local script = dir .. "/grow/main.lua"
+        T.eq(main.privileged_command(script, { "transaction", "rollback", "--root", "/", "--live-recovery" }),
+            { "/usr/bin/pkexec", "/usr/bin/luajit", "-E", script, "transaction", "rollback", "--root", "/", "--live-recovery" })
+
         local stage = dir .. "/stage"
         run({ "mkdir", "-p", stage .. "/payload/usr/bin" })
         P.write(stage .. "/payload/usr/bin/hello", "hi\n")
-        run({ "chmod", "777", stage .. "/payload/usr/bin/hello" })
-        local fake_installer = dir .. "/fake_transaction.py"
-        P.write(fake_installer, [[
-import json, os, stat, sys
-from pathlib import Path
-action = sys.argv[1]
-if action == "preview":
-    print(json.dumps({"manifest": "a" * 64, "version": "0.7.16", "root": "/"}))
-elif action == "install":
-    assert sys.argv[2] == "--plan", sys.argv
-    plan_path = Path(sys.argv[3])
-    assert stat.S_IMODE(plan_path.stat().st_mode) == 0o600
-    assert stat.S_IMODE(plan_path.parent.stat().st_mode) == 0o700
-    plan = json.loads(plan_path.read_text())
-    assert plan["host"] == os.uname().nodename
-    assert plan["target"]["manifest"] == "a" * 64
-    staged_file = plan_path.with_name("a" * 64) / "payload/usr/bin/hello"
-    assert staged_file.is_file()
-    assert (staged_file.stat().st_mode & 0o022) == 0
-else:
-    raise SystemExit(f"unexpected action: {action}")
-]])
+        local digest = ("a"):rep(64)
         local parent = dir .. "/op-parent"
         run({ "mkdir", parent })
-        local r = P.run({
-            "python3", "-I", "-B", "-c",
-            [[
-import sys
-from pathlib import Path
-sys.path.insert(0, "grow")
-import main as grow_main
-
-inst = Path(sys.argv[1])
-stage = Path(sys.argv[2])
-parent = Path(sys.argv[3])
-digest = "a" * 64
-
-rb_live = grow_main.rollback_command(inst, Path("/"), digest, euid=1000)
-assert rb_live[0] == "/usr/bin/pkexec" and "-B" in rb_live and "--live-recovery" in rb_live, rb_live
-rb_root = grow_main.rollback_command(inst, Path("/"), digest, euid=0)
-assert rb_root[0] == "/usr/bin/python3" and "-B" in rb_root and "--live-recovery" in rb_root, rb_root
-rb_iso = grow_main.rollback_command(inst, Path("/tmp/iso"), digest, euid=1000)
-assert rb_iso[0] == "/usr/bin/python3" and "-B" in rb_iso and "--live-recovery" not in rb_iso, rb_iso
-
-un_live = grow_main.uninstall_command(inst, Path("/"), euid=1000)
-assert un_live[0] == "/usr/bin/pkexec" and "-B" in un_live and "--live-recovery" in un_live, un_live
-un_iso = grow_main.uninstall_command(inst, Path("/tmp/iso"), euid=1000)
-assert un_iso[0] == "/usr/bin/python3" and "-B" in un_iso and "--live-recovery" not in un_iso, un_iso
-
-grow_main.install_live_stage(inst, stage, digest, parent_dir=parent)
-assert list(parent.iterdir()) == [], "temp dir not cleaned up"
-]],
-            fake_installer, stage, parent,
-        })
-        T.eq(r.code, 0, r.stderr)
+        local run_transaction, install_plan = transaction.run, transaction.install_plan
+        local previewed, installed = false, false
+        transaction.run = function(action, options)
+            T.eq(action, "preview")
+            T.eq(options, { stage = stage, digest = digest, root = "/" })
+            previewed = true
+            return { manifest = digest, version = "0.7.21", root = "/" }
+        end
+        transaction.install_plan = function(path)
+            T.eq(fs.lstat(path).perm, tonumber("600", 8))
+            local operation = fs.dirname(path)
+            T.eq(fs.lstat(operation).perm, tonumber("700", 8))
+            local plan = json.decode(P.read(path))
+            T.eq(plan.host, transaction.host())
+            T.eq(plan.target.manifest, digest)
+            T.eq(P.read(operation .. "/" .. digest .. "/payload/usr/bin/hello"), "hi\n")
+            installed = true
+        end
+        local ok, detail = pcall(main.install_live_stage, stage, digest, parent)
+        transaction.run, transaction.install_plan = run_transaction, install_plan
+        T.ok(ok, tostring(detail))
+        T.eq(previewed and installed, true)
+        T.eq(run({ "find", parent, "-mindepth", "1", "-print" }), "")
     end)
 end)
 

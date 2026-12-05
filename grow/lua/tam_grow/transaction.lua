@@ -1,0 +1,580 @@
+-- Install and recover immutable cultivar generations.
+local bit = require("bit")
+local ffi = require("ffi")
+local fs = require("posix")
+local json = require("json")
+local proc = require("proc")
+local sha256 = require("sha256")
+local files = require("tam_grow.files")
+local manifest = require("tam_grow.manifest")
+local preflight = require("tam_grow.preflight")
+
+local M = {}
+local C = ffi.C
+local payload = manifest.payload_current
+local state_path = "var/lib/tamlinux"
+local public_write = tonumber("022", 8)
+local links = {
+    { "usr/bin/tam", "/" .. payload .. "/bin/tam" },
+    { "usr/bin/tamlinux", "/" .. payload .. "/bin" },
+    { "usr/share/doc/tamlinux", "/" .. payload .. "/share/doc" },
+}
+M.cultivar_links = links
+local packaged_shell = "/usr/bin/tamlinux/tam-clam"
+local deferred = { sync = false }
+local new_file = { sync = false, direct = true }
+
+local function sorted_keys(map, other)
+    local keys = {}
+    for key in pairs(map) do keys[#keys + 1] = key end
+    for key in pairs(other or {}) do
+        if map[key] == nil then keys[#keys + 1] = key end
+    end
+    table.sort(keys)
+    return keys
+end
+
+local function identity(value)
+    assert(type(value) == "string" and #value == 64 and value:match("^[a-f0-9]+$"),
+        "invalid cultivar manifest digest")
+    return value
+end
+
+local function optional_id(value)
+    if value == nil or value == json.null then return nil end
+    return identity(value)
+end
+
+local function same_entry(a, b)
+    return (a == nil and b == nil) or (a ~= nil and b ~= nil and a[1] == b[1] and a[2] == b[2])
+end
+
+local function starts_with(text, prefix)
+    return text:sub(1, #prefix) == prefix
+end
+
+function M.secure_directory(root, relative, create, sync)
+    local current = root
+    assert(not starts_with(relative, "/") and not relative:find("%z")
+        and not ("/" .. relative .. "/"):find("/../", 1, true), "invalid system path: " .. relative)
+    local uid = root == "/" and not create and 0 or tonumber(C.geteuid())
+    for part in relative:gmatch("[^/]+") do
+        if part ~= "." then
+            current = fs.join(current, part)
+            local info, err = fs.lstat(current)
+            if not info and err == 2 then
+                if not create then return end
+                assert(fs.mkdir(current, files.directory))
+                assert(fs.chmod(current, files.directory))
+                if sync ~= false then files.sync_dir(fs.dirname(current)) end
+                info = assert(fs.lstat(current))
+            end
+            assert(info and info.is_dir and info.uid == uid and bit.band(info.perm, public_write) == 0,
+                "unsafe system directory: " .. current)
+        end
+    end
+end
+
+local function mkdir_public(path)
+    if fs.is_dir(path) and not fs.is_link(path) then return end
+    assert(not fs.lexists(path), "unsafe system directory: " .. path)
+    mkdir_public(fs.dirname(path))
+    assert(fs.mkdir(path, files.directory))
+    assert(fs.chmod(path, files.directory))
+end
+
+local function sync_shells(root, present)
+    local path = fs.join(root, "etc/shells")
+    local info = fs.lstat(path)
+    if not info or not info.is_file then return end
+    local bytes = assert(fs.read_file(path))
+    local original = bytes:sub(-1) == "\n" and bytes:sub(1, -2) or bytes
+    local lines, found = {}, false
+    if #bytes > 0 then
+        for line in (original .. "\n"):gmatch("(.-)\r?\n") do
+            if line ~= packaged_shell then lines[#lines + 1] = line else found = true end
+        end
+    end
+    if present == found then return end
+    if present then lines[#lines + 1] = packaged_shell end
+    files.write(path, info.perm, #lines > 0 and table.concat(lines, "\n") .. "\n" or "")
+end
+
+local function split_files(all)
+    local prefix = payload .. "/"
+    local cultivar, integration = {}, {}
+    for path, entry in pairs(all) do
+        assert(manifest.allowed(path), "invalid destination: " .. path)
+        if starts_with(path, prefix) then cultivar[path:sub(#prefix + 1)] = entry
+        else integration[path] = entry end
+    end
+    return cultivar, integration
+end
+
+local Installation = {}
+Installation.__index = Installation
+
+function M.new(root)
+    local state = fs.join(root, state_path)
+    return setmetatable({
+        root = root, state = state, active = fs.join(state, "active.json"), pending = fs.join(state, "pending.json"),
+        manifests = fs.join(state, "manifests"), integration = fs.join(state, "integration"),
+        runtime = fs.join(root, payload), versions = fs.join(root, "usr/lib/tamlinux/versions"),
+    }, Installation)
+end
+
+function Installation:manifest_path(digest)
+    return fs.join(self.manifests, identity(digest) .. ".json")
+end
+
+function Installation:manifest(digest)
+    return (digest and files.read_json(self:manifest_path(digest))) or { files = {} }
+end
+
+local function runtime_file_inventory(directory)
+    local result = {}
+    local function visit(relative)
+        for _, name in ipairs(assert(fs.listdir(fs.join(directory, relative)))) do
+            local item = fs.join(relative, name)
+            local path = fs.join(directory, item)
+            if assert(fs.lstat(path)).is_dir then visit(item)
+            else result[item] = assert(manifest.fingerprint(path)) end
+        end
+    end
+    visit("")
+    return result
+end
+
+function Installation:verify_version(digest, directory)
+    M.secure_directory(self.root, fs.relpath(directory, self.root))
+    local expected = split_files(self:manifest(digest).files)
+    assert(fs.is_dir(directory) and manifest.same_files(runtime_file_inventory(directory), expected),
+        "cultivar tree differs from its recorded files: " .. directory)
+end
+
+function Installation:verify_retained(digest)
+    local path = self:manifest_path(digest)
+    local observed = manifest.fingerprint(path)
+    assert(observed and observed[2] == digest, "retained manifest missing or modified: " .. path)
+    local receipt = self:manifest(digest)
+    local cultivar, integration = split_files(receipt.files)
+    if next(cultivar) then self:verify_version(digest, fs.join(self.versions, digest)) end
+    for relative, expected in pairs(integration) do
+        local target = fs.join(self.integration, digest, relative)
+        assert(same_entry(manifest.fingerprint(target), expected), "retained integration file differs: " .. target)
+    end
+    return receipt
+end
+
+function Installation:runtime_id(digest)
+    if not digest then return nil end
+    local cultivar = split_files(self:manifest(digest).files)
+    if next(cultivar) then return digest end
+end
+
+function Installation:check_runtime(old, new, resuming)
+    local parent = fs.dirname(self.runtime)
+    M.secure_directory(self.root, fs.relpath(parent, self.root))
+    local target = fs.is_link(self.runtime) and assert(fs.readlink(self.runtime)) or nil
+    assert(target or not fs.exists(self.runtime), "unmanaged runtime directory: " .. self.runtime)
+    local old_target, new_target = old and "versions/" .. old, new and "versions/" .. new
+    assert(target == old_target or (resuming and target == new_target), "unexpected runtime link: " .. self.runtime)
+    if target then self:verify_version(fs.basename(target), fs.join(parent, target)) end
+end
+
+function Installation:ensure_links(present)
+    for _, link in ipairs(links) do
+        local relative, target = unpack(link)
+        local path = fs.join(self.root, relative)
+        if present then
+            M.secure_directory(self.root, fs.dirname(relative), true)
+            if relative == "usr/share/doc/tamlinux" and fs.is_dir(path) and not fs.is_link(path) then
+                assert(fs.rmtree(path))
+                files.sync_dir(fs.dirname(path))
+            end
+            files.atomic_symlink(path, target)
+        elseif fs.is_link(path) and fs.readlink(path) == target then
+            assert(fs.unlink(path))
+            files.sync_dir(fs.dirname(path))
+        end
+    end
+end
+
+function Installation:select_runtime(digest)
+    if digest then
+        local generation = fs.join(self.versions, identity(digest))
+        assert(fs.is_dir(generation), "cultivar generation is missing: " .. generation)
+        files.atomic_symlink(self.runtime, "versions/" .. digest)
+        self:ensure_links(true)
+    else
+        self:ensure_links(false)
+        if fs.is_link(self.runtime) then
+            assert(fs.unlink(self.runtime))
+            files.sync_dir(fs.dirname(self.runtime))
+        end
+    end
+end
+
+function Installation:locked(fn)
+    M.secure_directory(self.root, state_path, true)
+    local path = fs.join(self.state, "lock")
+    local fd = C.open(path, bit.bor(fs.O_CREAT, fs.O_RDWR, fs.O_NOFOLLOW), ffi.cast("mode_t", files.private))
+    assert(fd >= 0, path .. ": " .. fs.strerror())
+    local ok, result = pcall(function()
+        assert(C.flock(fd, bit.bor(fs.LOCK_EX, fs.LOCK_NB)) == 0, path .. ": " .. fs.strerror())
+        return fn()
+    end)
+    C.close(fd)
+    if not ok then error(result, 0) end
+    return result
+end
+
+local function import_tree(source, target, entries, prefix, verify)
+    local parent = fs.dirname(target)
+    files.tempdir(parent, prefix, function(temporary)
+        local tree = fs.join(temporary, "tree")
+        mkdir_public(tree)
+        for _, relative in ipairs(sorted_keys(entries)) do
+            local dest = fs.join(tree, relative)
+            mkdir_public(fs.dirname(dest))
+            files.copy(fs.join(source, relative), dest, entries[relative][1], new_file)
+        end
+        if verify then
+            assert(manifest.same_files(runtime_file_inventory(tree), entries), "cultivar files changed during import")
+        end
+        files.sync_filesystem(tree)
+        assert(fs.rename(tree, target))
+        files.sync_dir(parent)
+    end)
+end
+
+function Installation:retain(stage, digest)
+    local source = fs.join(stage, "payload")
+    local receipt = manifest.verified_stage(stage, digest)
+    M.secure_directory(self.root, fs.relpath(self.manifests, self.root), true)
+    M.secure_directory(self.root, fs.relpath(self.integration, self.root), true)
+    local cultivar, integration = split_files(receipt.files)
+    local mpath, generation, idir = self:manifest_path(digest), fs.join(self.versions, digest),
+        fs.join(self.integration, digest)
+    if fs.is_file(mpath) and (not next(cultivar) or fs.is_dir(generation))
+        and (not next(integration) or fs.is_dir(idir)) then
+        print("Retaining stage (reusing verified generation)...")
+        assert(manifest.encode(self:verify_retained(digest)) == manifest.encode(receipt),
+            "retained stage differs from the manifest")
+        return
+    end
+    print(("Importing cultivar (%d cultivar, %d integration files)...")
+        :format(#sorted_keys(cultivar), #sorted_keys(integration)))
+    if next(cultivar) and not fs.is_dir(generation) then
+        M.secure_directory(self.root, fs.relpath(self.versions, self.root), true)
+        import_tree(fs.join(source, payload), generation, cultivar, ".incoming-", true)
+    end
+    if next(integration) and not fs.is_dir(idir) then
+        import_tree(source, idir, integration, ".int-", false)
+    end
+    files.copy(fs.join(stage, "manifest.json"), mpath, files.data)
+    assert(sha256.file(mpath) == digest, "stage manifest changed during import")
+end
+
+function Installation:check(before, after, resuming)
+    for _, relative in ipairs(sorted_keys(before, after)) do
+        assert(manifest.allowed(relative), "invalid destination: " .. relative)
+        M.secure_directory(self.root, fs.dirname(relative))
+        local target = fs.join(self.root, relative)
+        local found = manifest.fingerprint(target)
+        assert(same_entry(found, before[relative]) or (resuming and same_entry(found, after[relative])),
+            "unmanaged or modified destination: " .. target)
+    end
+end
+
+function Installation:check_ownership(all)
+    if not fs.lexists(fs.join(self.root, "var/lib/pacman")) then return end
+    local _, integration = split_files(all)
+    local placed = sorted_keys(integration)
+    for _, link in ipairs(links) do placed[#placed + 1] = link[1] end
+    local problems = preflight.ownership_problems(self.root, placed)
+    assert(#problems == 0, table.concat(problems, "\n"))
+end
+
+local function union(a, b)
+    local result = {}
+    for k, v in pairs(a) do result[k] = v end
+    for k, v in pairs(b) do result[k] = v end
+    return result
+end
+
+function Installation:check_switch(old, after)
+    local before = self:manifest(old).files
+    self:check_ownership(union(before, after))
+    self:check_runtime(self:runtime_id(old))
+    local _, before_placed = split_files(before)
+    local _, after_placed = split_files(after)
+    self:check(before_placed, after_placed)
+end
+
+function Installation:current()
+    local record = files.read_json(self.active) or {}
+    return { current = optional_id(record.current), previous = optional_id(record.previous) }
+end
+
+local function state_record(current)
+    return { current = current.current or json.null, previous = current.previous or json.null }
+end
+
+function Installation:preview(stage, digest, root_info)
+    M.secure_directory(self.root, state_path)
+    assert(not fs.lexists(self.pending), "resume or roll back the pending installation")
+    assert(stage, "preview requires a source stage")
+    local receipt = manifest.verified_stage(stage, digest)
+    local problems = preflight.runtime_problems(self.root)
+    assert(#problems == 0, "runtime preflight found problems:\n  " .. table.concat(problems, "\n  "))
+    local current = self:current()
+    local old = current.current
+    if old then self:verify_retained(old) end
+    self:check_switch(old, receipt.files)
+    local observed = self:current()
+    assert(not fs.lexists(self.pending) and observed.current == old and observed.previous == current.previous,
+        "the target changed during preparation; try again")
+    return {
+        version = receipt.version, components = receipt.components, manifest = digest, root = self.root,
+        rootIdentity = { root_info.dev, root_info.ino },
+        rollback = old and { kind = "source", manifest = old } or { kind = "clean" },
+    }
+end
+
+function Installation:switch_files(old, new)
+    local before_all, after_all = self:manifest(old).files, self:manifest(new).files
+    if new then self:verify_retained(new) end
+    self:check_ownership(union(before_all, after_all))
+    self:check_runtime(self:runtime_id(old), self:runtime_id(new), true)
+    local _, before = split_files(before_all)
+    local _, after = split_files(after_all)
+    self:check(before, after, true)
+    local updated = 0
+    for _, relative in ipairs(sorted_keys(before, after)) do
+        local target, entry = fs.join(self.root, relative), after[relative]
+        if not same_entry(manifest.fingerprint(target), entry) then
+            if entry then
+                M.secure_directory(self.root, fs.dirname(relative), true, false)
+                files.copy(fs.join(self.integration, identity(new), relative), target, entry[1], deferred)
+            else
+                assert(fs.unlink(target))
+            end
+            updated = updated + 1
+        end
+    end
+    if updated > 0 then
+        print(("Updated %d integration files."):format(updated))
+        local usr = fs.join(self.root, "usr")
+        files.sync_filesystem(fs.is_dir(usr) and usr or self.root)
+    end
+    self:select_runtime(self:runtime_id(new))
+    sync_shells(self.root, new ~= nil)
+end
+
+function Installation:prune(current)
+    local function retained(name) return name == current.current or name == current.previous end
+    for _, directory in ipairs({ self.versions, self.integration }) do
+        if fs.is_dir(directory) then
+            for _, name in ipairs(assert(fs.listdir(directory))) do
+                local path = fs.join(directory, name)
+                if name:sub(1, 1) ~= "." and not retained(name) and fs.is_dir(path) then
+                    assert(not fs.is_link(path), "unsafe retained directory: " .. path)
+                    assert(fs.rmtree(path))
+                end
+            end
+        end
+    end
+    if fs.is_dir(self.manifests) then
+        for _, name in ipairs(assert(fs.listdir(self.manifests))) do
+            local digest = name:match("^(.*)%.json$")
+            if digest and not retained(digest) then assert(fs.unlink(fs.join(self.manifests, name))) end
+        end
+    end
+end
+
+function Installation:complete(reverse)
+    local pending = assert(files.read_json(self.pending), "no pending source installation")
+    local old, new = optional_id(pending.from), optional_id(pending.to)
+    if reverse then old, new = new, old end
+    self:switch_files(old, new)
+    local current = { current = new, previous = old }
+    files.write_json(self.active, state_record(current))
+    assert(fs.unlink(self.pending))
+    files.sync_dir(self.state)
+    self:prune(current)
+end
+
+function Installation:start(old, new)
+    self:check_switch(old, self:manifest(new).files)
+    if old == new then return end
+    files.write_json(self.pending, { from = old or json.null, to = new or json.null })
+    self:complete()
+end
+
+function Installation:uninstall()
+    local current = self:current()
+    if current.current then self:start(current.current) end
+    self:prune({})
+    if fs.lexists(self.active) then assert(fs.unlink(self.active)) end
+    files.sync_dir(self.state)
+end
+
+local function command(argv)
+    return proc.run(argv, { env = { PATH = "/usr/bin:/bin", LC_ALL = "C" }, capture = true, check = true }).stdout
+end
+
+function M.check_console()
+    for entry in command({ "/usr/bin/loginctl", "--no-pager", "list-sessions", "--no-legend" }):gmatch("[^\n]+") do
+        local session = entry:match("^%s*(%S+)")
+        if session then
+            local kind = command({ "/usr/bin/loginctl", "--no-pager", "show-session", "-p", "Type", "--value",
+                "--", session }):match("^%s*(.-)%s*$")
+            assert(kind == "tty" or kind == "unspecified" or kind == "",
+                "end the graphical session before installing")
+        end
+    end
+end
+
+function M.host()
+    return (command({ "/usr/bin/uname", "-n" }):match("^%s*(.-)%s*$"))
+end
+
+local function root_info(root, active_uid)
+    local stat = fs.stat(root)
+    assert(stat and stat.is_dir and stat.uid == active_uid and bit.band(stat.perm, public_write) == 0,
+        "test root must be owned by you and privately writable")
+    return stat
+end
+
+local function approve_entries(directory, uid)
+    for _, name in ipairs(assert(fs.listdir(directory))) do
+        local path = fs.join(directory, name)
+        local info = fs.lstat(path)
+        assert(info and (info.is_file or info.is_dir) and info.uid == uid
+            and bit.band(info.perm, public_write) == 0, "unsafe staged entry: " .. path)
+        if info.is_dir then approve_entries(path, uid) end
+    end
+end
+
+function M.install_plan(path)
+    C.umask(tonumber("022", 8))
+    local uid = tonumber(C.geteuid())
+    assert(starts_with(path, "/") and not path:find("%z")
+        and not (path .. "/"):find("/../", 1, true), "use the absolute path to the approved install plan")
+    local parent = fs.dirname(path)
+    if uid == 0 then M.secure_directory("/", fs.relpath(parent, "/"))
+    else M.secure_directory(fs.dirname(parent), fs.basename(parent)) end
+    local info = fs.lstat(path)
+    assert(info and info.is_file and info.uid == uid and bit.band(info.perm, public_write) == 0,
+        "the install plan must be a privately writable regular file")
+    local plan = assert(files.read_json(path))
+    local target = plan.target
+    local root = target.root
+    assert(fs.is_dir(root) and fs.realpath(root) == root, "the approved target must be a canonical root directory")
+    local stat = assert(fs.stat(root))
+    local bound = target.rootIdentity
+    assert(plan.host == M.host() and bound[1] == stat.dev and bound[2] == stat.ino
+        and stat.uid == uid and bit.band(stat.perm, public_write) == 0,
+        "the approved target host or root identity changed")
+    assert(root ~= "/" or uid == 0, "the running root requires root approval")
+    local rollback = target.rollback
+    local kind = type(rollback) == "table" and rollback.kind
+    assert(kind == "clean" or kind == "source", "unsupported rollback mode in approved install plan")
+    local digest = identity(target.manifest)
+    local stage = fs.join(parent, digest)
+    M.secure_directory(parent, digest)
+    assert(fs.is_dir(stage), "the approved stage is missing")
+    approve_entries(stage, uid)
+    local receipt = manifest.verified_stage(stage, digest)
+    assert(receipt.version == target.version and manifest.encode(receipt.components) == manifest.encode(target.components),
+        "the staged version or Git revisions differ from approval")
+    local problems = preflight.runtime_problems(root)
+    assert(#problems == 0, "runtime preflight found problems:\n  " .. table.concat(problems, "\n  "))
+    if root == "/" then M.check_console() end
+    local system = M.new(root)
+    system:locked(function()
+        local current = system:current()
+        local pending = files.read_json(system.pending)
+        local old
+        if kind == "clean" then
+            assert(not current.previous and (not current.current or current.current == digest),
+                "the approved target already has a different source install")
+        else
+            old = identity(rollback.manifest)
+            assert(current.current == old or current.current == digest, "the approved target source install changed")
+        end
+        if pending then
+            assert(optional_id(pending.from) == old and optional_id(pending.to) == digest,
+                "a different source transaction is pending")
+            system:complete()
+            return
+        end
+        if current.current == digest then return end
+        system:check_switch(current.current, receipt.files)
+        system:retain(stage, digest)
+        system:start(current.current, digest)
+    end)
+end
+
+-- This path is used by the ordinary command and by the transaction fixtures.
+function M.run(action, options)
+    C.umask(tonumber("022", 8))
+    if options.plan then
+        assert(action == "install" and not (options.root or options.stage or options.digest),
+            "an install plan supplies the destination and stage")
+        M.install_plan(options.plan)
+        return
+    end
+    local path = assert(options.root, "an isolated root or an approved install plan is required")
+    local root = assert(fs.realpath(path))
+    local recovery_actions = { resume = true, rollback = true, uninstall = true }
+    local recovery = root == "/" and options.live_recovery and recovery_actions[action]
+    assert(fs.is_dir(root) and not fs.is_link(path)
+        and (root ~= "/" or action == "preview" or recovery),
+        "this development installer requires an isolated test root")
+    local uid = tonumber(C.geteuid())
+    if recovery then
+        assert(uid == 0, "live recovery requires root approval")
+        M.check_console()
+    end
+    local info = root_info(root, root == "/" and action == "preview" and 0 or uid)
+    local system = M.new(root)
+    if action == "preview" then return system:preview(options.stage, options.digest, info) end
+    if action == "status" then
+        local current = state_record(system:current())
+        current.pending = files.read_json(system.pending) or json.null
+        return current
+    end
+    system:locked(function()
+        local current = system:current()
+        local pending = fs.exists(system.pending)
+        if action == "install" then
+            assert(not pending, "resume or roll back the pending installation")
+            assert(options.stage and options.digest, "install requires a stage and its SHA-256 manifest digest")
+            system:retain(options.stage, identity(options.digest))
+            system:start(current.current, options.digest)
+        elseif action == "resume" then
+            system:complete()
+        elseif action == "uninstall" then
+            assert(not pending, "resume or roll back the pending installation before uninstalling")
+            system:uninstall()
+        elseif action == "rollback" then
+            if pending then
+                local interrupted = assert(files.read_json(system.pending))
+                assert(not options.digest or options.digest == optional_id(interrupted.from),
+                    "the pending installation has a different rollback target")
+                system:complete(true)
+            else
+                local active = assert(current.current, "no source installation to roll back")
+                local target = options.digest and identity(options.digest) or current.previous
+                if target and target ~= active then system:verify_retained(target) end
+                system:start(active, target)
+            end
+        else
+            error("unknown source transaction action: " .. action, 0)
+        end
+    end)
+end
+
+return M

@@ -159,12 +159,14 @@ M.O_NOCTTY   = 256
 M.O_TRUNC    = 512
 M.O_APPEND   = 1024
 M.O_NONBLOCK = 2048
+M.O_DIRECTORY = 65536
 M.O_NOFOLLOW = 131072
 M.O_CLOEXEC  = 524288
 
 M.F_GETFL = 3
 M.F_SETFL = 4
 M.LOCK_EX = 2
+M.LOCK_NB = 4
 M.LOCK_UN = 8
 
 M.POLLIN   = 0x0001
@@ -249,6 +251,9 @@ local function stat_impl(fn, p)
     return {
         mode = m,
         perm = bit.band(m, 0xfff),
+        uid = tonumber(st.st_uid),
+        dev = tonumber(st.st_dev),
+        ino = tonumber(st.st_ino),
         size = tonumber(st.st_size),
         mtime = tonumber(st.st_mtim.tv_sec) + tonumber(st.st_mtim.tv_nsec) * 1e-9,
         mtime_sec = tonumber(st.st_mtim.tv_sec),

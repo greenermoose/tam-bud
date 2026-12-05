@@ -1,75 +1,30 @@
 WHATNOW
 
-Updated: 2026-12-05, with W32
+Updated: 2026-12-05, with W33
 
 STATE
 
-  W32 aligns the source-build manifest with Guide 0.152.1 for
-  Tamlinux 0.7.21. The command remains at 0.79.5.
+  Grow 0.79.6 uses LuaJIT through the C command and Make targets.
+  The native desktop battery launcher now resolves its installed
+  data. The Lua engine preserves the manifest, transaction and
+  session settings formats used by older source installs.
 
-  W31 updates grow/verify.py unit_problems() to respect positive
-  ConditionPathExists= guards on optional rootstock user units (such
-  as tam-bt-agent.service and tam-fcitx5.service) when absent on
-  bare-Arch installs, while still checking cultivar programs and
-  non-executable files (command version 0.79.5).
-
-  W30 places user units from components other than tam-stem (now
-  tam-ring-polkit.service) in /usr/lib/systemd/user with their
-  WantedBy drop-ins, and grow verify checks unit placement and
-  programs (command version 0.79.4).
-
-  W29 wires grow/preflight.py, grow/chop.py, and grow/main.py to read
-  public rootstocks.json and dependencies.json from the pinned tamlinux
-  repo (falling back to grow/arch-packages and grow/arch-rootstock for
-  older cultivars or standalone chop).
-  W28 Reject device path truncation in wipe inventory and media checks.
-  W27 fixes `grow/main.py` live-root invocations of `transaction.py`
-  (`--plan` for live install, `--live-recovery` for live rollback and
-  uninstall, and `-B` on all Python subprocesses to prevent `__pycache__`
-  writes into retained cultivar trees; command version 0.79.2).
-
-  W26 declares `luajit` in `grow/arch-packages` and `grow/preflight.py`
-  for bare-rootstock builds (command version 0.79.1).
-
-  W24 adds `tam chop` for dry-run and applied Arch rootstock stump cuts
-  (command version 0.79.0).
-
-  W25 names tam-pane as Tamlinux's Wayland compositor in Volume 0 and
-  records every Volume 1 page Volume 0 references in
-  knowledge/volume1-pages.tsv. Corpus is 0.147.4.
-
-  W23 selects the native terminal on clean installs. Grow no longer
-  requires Foot.
-
-  W22 records the test migration. The renderer goldens and 42 Grow cases use the shared LuaJIT runner.
-
-  W21 records native Grow payload.
-
-  Command 0.78.1 shares one libtam source pin with the corpus checks.
-
-  The command uses retained libtam 0.24.1 for the pager and piped
-  text. W18 removed the old HTML parser and the opt-in switches.
-  Tam-bud still renders fold frames, sandbox controls, compact tables
-  and the link footer from shared text and annotations.
-
-  W19 aligns the Volume 1 source pin with its LuaJIT tools and checks
-  named entities against the pinned libtam table.
-
-  W16 rewrote all tam-bud Makefile scripts, corpus tools, unit/integration
-  tests (including tests/run.lua and tests/guide.lua), src/build_bud.lua,
-  and bin/tam-upgrade from Python/shell into pure LuaJIT 2.1 + FFI with
-  byte-for-byte corpus parity. W16 is committed in d61d0fd. The Grow
-  engine and its tests still use Python.
-
-  W15 shares reader URI handling and pinned source extraction.
-
-  Grow stages the Tamlinux portal and systemd session, replacing the
-  stock wlr selection while preserving user overrides. See W14.
+  W32 coordinates Guide 0.152.1 in source-build.json. W31 fixes Grow
+  verification of optional systemd units and W30 places component
+  user units in the systemd user unit directory.
 
 NEXT
 
-  1. Verify clean Arch installation and the retained 0.7.13 rollback.
-  2. Verify the native session and capture with a physical Test.
-  3. In the next candidate that pins 0.79.4 and tam-ring 0.3.3, check
-     tam-ring-polkit.service is active under tam-pane-session.target
-     and tam grow verify passes (W30).
+  1. Check Grow in the next separately approved candidate on Arch,
+     including the native session and a retained-stage rollback.
+  2. Port or retire the remaining operator-only tools under
+     grow/tools and remove Python with the remaining stem defaults.
+
+WAITING FOR FRED
+
+  The exact next Package and Test request.
+
+WATCH OUT
+
+  Work against the committed Guide pin for candidate checks. The
+  standalone build preserves the original source-install manifests.

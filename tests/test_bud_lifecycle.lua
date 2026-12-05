@@ -12,8 +12,7 @@ local T = require("test")
 local BUD_ROOT = assert(posix.realpath(script_dir .. "/.."))
 local REPOS = posix.dirname(BUD_ROOT)
 local PAYLOAD_CURRENT = "usr/lib/tamlinux/current"
-local TRANSACTION_PY = BUD_ROOT .. "/grow/transaction.py"
-local MAIN_PY = BUD_ROOT .. "/grow/main.py"
+local GROW_ENTRY = BUD_ROOT .. "/grow/main.lua"
 
 local S = T.suite("test_bud_lifecycle")
 
@@ -119,8 +118,8 @@ S.test("test_bare_rootstock_bud_grow_upgrade_rollback_uninstall", function()
 
             local stage1, d1 = make_stage("0.6.36", "from-0.6.36")
             proc.run({
-                "/usr/bin/python3", "-I", "-B", TRANSACTION_PY,
-                "install", "--stage", stage1, "--digest", d1, "--root", root,
+                "/usr/bin/luajit", "-E", GROW_ENTRY,
+                "transaction", "install", "--stage", stage1, "--digest", d1, "--root", root,
             }, { capture = true, check = true })
 
             -- Verify /usr/bin/tam, /usr/bin/tamlinux, /usr/share/doc/tamlinux became symlinks!
@@ -143,14 +142,14 @@ S.test("test_bare_rootstock_bud_grow_upgrade_rollback_uninstall", function()
             -- 4. Upgrade to v2, then time rollback to v1 (must be fast symlink swap).
             local stage2, d2 = make_stage("0.6.37", "from-0.6.37")
             proc.run({
-                "/usr/bin/python3", "-I", "-B", TRANSACTION_PY,
-                "install", "--stage", stage2, "--digest", d2, "--root", root,
+                "/usr/bin/luajit", "-E", GROW_ENTRY,
+                "transaction", "install", "--stage", stage2, "--digest", d2, "--root", root,
             }, { capture = true, check = true })
 
             local t0 = posix.monotonic()
             proc.run({
-                "/usr/bin/python3", "-I", "-B", MAIN_PY,
-                "rollback", "--root", root,
+                "/usr/bin/luajit", "-E", GROW_ENTRY,
+                "transaction", "rollback", "--root", root,
             }, { capture = true, check = true })
             local elapsed_ms = (posix.monotonic() - t0) * 1000.0
             T.ok(elapsed_ms < 500.0, string.format("rollback took %.1f ms", elapsed_ms))
@@ -158,8 +157,8 @@ S.test("test_bare_rootstock_bud_grow_upgrade_rollback_uninstall", function()
 
             -- 5. Uninstall scion cleanly, then reinstall bud and verify tam uninstall --self.
             proc.run({
-                "/usr/bin/python3", "-I", "-B", TRANSACTION_PY,
-                "uninstall", "--root", root,
+                "/usr/bin/luajit", "-E", GROW_ENTRY,
+                "transaction", "uninstall", "--root", root,
             }, { capture = true, check = true })
             T.is_false(posix.lexists(root .. "/usr/bin/tam"))
             T.is_false(posix.lexists(root .. "/usr/bin/tamlinux"))

@@ -453,6 +453,12 @@ record remains explicit in that plan and the index; it is not silently closed.
 
 ## Decision record
 
+- **2026-12-05:** Command 0.79.6 (patch). Port the Grow engine and its
+  C and Make entry points to LuaJIT. Keep the staged manifest format,
+  root-bound plans, pending transactions, and retained rollback trees
+  readable across the language change. Resolve the installed desktop
+  battery from the cultivar's data directory during layout.
+
 - **2026-12-05:** Command 0.79.5 (patch). `grow/verify.py` `unit_problems()`
   flagged optional rootstock user units (`tam-bt-agent.service`,
   `tam-fcitx5.service`) on bare-Arch installs where `/usr/bin/bt-agent` and

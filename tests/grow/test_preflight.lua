@@ -1,7 +1,8 @@
 local T = require("tam_test")
 local P = require("tam_test.process")
-package.path = "tools/lib/?.lua;" .. package.path
+package.path = "grow/lua/?.lua;tools/lib/?.lua;" .. package.path
 local json = require("json")
+local preflight = require("tam_grow.preflight")
 local S = T.suite("Grow preflight")
 local out = { PYTHONPATH = "grow" }
 
@@ -35,8 +36,24 @@ local function fixture(fn)
             file(entry .. "/desc", ("%%NAME%%\n%s\n\n%%VERSION%%\n%s\n\n"):format(name, version))
             file(entry .. "/files", "%FILES%\n" .. table.concat(paths or {}, "\n") .. "\n\n")
         end
-        function f.runtime(twig, env) return probe("runtime", { root = root, twig = twig }, env) end
-        function f.owned(...) return probe("owner", { root = root, paths = { ... } }) end
+        function f.runtime(twig, env)
+            local expected = probe("runtime", { root = root, twig = twig }, env)
+            T.eq(preflight.runtime_problems(root), expected)
+            return expected
+        end
+        function f.owned(...)
+            local paths = { ... }
+            local expected = probe("owner", { root = root, paths = paths })
+            local ok, result = pcall(preflight.ownership_problems, root, paths)
+            if expected.error then
+                T.eq(ok, false)
+                T.contains(result, expected.error)
+            else
+                T.eq(ok, true)
+                T.eq(result, expected)
+            end
+            return expected
+        end
         function f.install(action, ...)
             return P.run({ "/usr/bin/python3", "-I", "-B", "grow/transaction.py", action, "--root", root, ... })
         end
@@ -199,7 +216,12 @@ S.test("read-only preview validates retained rollback and Make installation", fu
         local operator, state = f.root .. "/operator", f.root .. "/var/lib/tamlinux"
         cmd({ "mkdir", "-p", operator .. "/grow" })
         cmd({ "cp", "Makefile", operator .. "/Makefile" })
-        cmd({ "cp", "grow/transaction.py", "grow/preflight.py", operator .. "/grow" })
+        cmd({ "cp", "grow/main.lua", operator .. "/grow" })
+        cmd({ "cp", "-R", "grow/lua", operator .. "/grow/lua" })
+        cmd({ "mkdir", "-p", operator .. "/grow/lua/lib" })
+        for _, name in ipairs({ "cli", "json", "posix", "proc", "sha256" }) do
+            cmd({ "cp", "tools/lib/" .. name .. ".lua", operator .. "/grow/lua/lib" })
+        end
         local plan_file = operator .. "/plan.json"
         local function stage(version, text)
             local path = f.root .. "/stage-" .. version
@@ -268,6 +290,7 @@ end)
 
 S.test("missing build tools list Arch packages", function()
     local problems = probe("build")
+    T.eq(preflight.build_problems({ PATH = "/does-not-exist" }), problems)
     T.contains(problems, "cc (Arch package: gcc)")
     T.contains(problems, "pkg-config (Arch package: pkgconf)")
 end)
@@ -327,6 +350,8 @@ S.test("cultivar rootstocks.json and dependencies.json override fallback and val
         local old_deps = probe("cultivar_deps", { repo = repo })
         T.eq(old_deps.packages, json.null)
         local old_rs = probe("cultivar_rootstock", { repo = repo })
+        T.eq(preflight.cultivar_dependencies(repo), nil)
+        T.eq(preflight.cultivar_rootstock_problems(repo), old_rs.problems)
         T.eq(#old_rs.problems, 0)
         local old_seeds = probe("cultivar_seeds", { repo = repo })
         T.eq(old_seeds.seeds, json.null)
@@ -372,15 +397,18 @@ S.test("cultivar rootstocks.json and dependencies.json override fallback and val
         git("commit", "-q", "-m", "add rootstocks and dependencies json")
 
         local deps = probe("cultivar_deps", { repo = repo })
+        T.eq(preflight.cultivar_dependencies(repo), deps.packages)
         T.eq(#deps.packages, 3)
         T.eq(deps.packages[1], "gcc")
         T.eq(deps.packages[2], "make")
         T.eq(deps.packages[3], "bash")
 
         local ok_rs = probe("cultivar_rootstock", { repo = repo, rootstock = "arch-systemd" })
+        T.eq(preflight.cultivar_rootstock_problems(repo), ok_rs.problems)
         T.eq(#ok_rs.problems, 0)
 
         local bad_rs = probe("cultivar_rootstock", { repo = repo, rootstock = "void-runit" })
+        T.eq(preflight.cultivar_rootstock_problems(repo, "HEAD", "void-runit"), bad_rs.problems)
         T.ok(#bad_rs.problems >= 1)
         T.contains(bad_rs.problems[1], "planned")
 

@@ -1,7 +1,9 @@
 local T = require("tam_test")
 local P = require("tam_test.process")
-package.path = "tools/lib/?.lua;" .. package.path
+package.path = "grow/lua/?.lua;tools/lib/?.lua;" .. package.path
 local json = require("json")
+local manifest = require("tam_grow.manifest")
+local verify = require("tam_grow.verify")
 local S = T.suite("Grow component user units")
 
 local function run(argv)
@@ -9,10 +11,16 @@ local function run(argv)
     T.eq(r.code, 0, r.stderr)
     return r.stdout
 end
-local function probe(...)
-    local r = P.run({ "python3", "-B", "tests/grow/units_probe.py", ... }, { env = { PYTHONPATH = "grow" } })
+local function probe(action, root, scope)
+    local args = { "python3", "-B", "tests/grow/units_probe.py", action, root }
+    args[6] = scope
+    local r = P.run(args, { env = { PYTHONPATH = "grow" } })
     T.eq(r.code, 0, r.stderr)
-    return json.decode(r.stdout)
+    local result = json.decode(r.stdout)
+    if action == "verify" then
+        T.eq(verify.unit_problems(root, { files = manifest.inventory(root) }, scope == "foreign"), result.problems)
+    end
+    return result
 end
 local function file(path, data, mode)
     run({ "mkdir", "-p", path:match("^(.*)/[^/]+$") })
