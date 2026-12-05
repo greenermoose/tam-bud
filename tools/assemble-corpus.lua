@@ -140,12 +140,21 @@ function M.materialize(tree, sources, has_bud, has_alot)
             local f = walked[j]
             local rel = f.rel
             if not pipeline.OUTPUTS[rel] and rel ~= "revisions.json" then
+                -- For combined build, skip alot's version file (bud's version takes precedence)
+                if rel == "version" and has_bud and has_alot then
+                    local src_bud = posix.join(bud_root or sources[1], "knowledge", "version")
+                    if posix.is_file(src_bud) and f.path ~= src_bud then
+                        -- Skip this version file, bud's version will be used
+                        goto continue_walk
+                    end
+                end
                 if files[rel] then
                     error("duplicate corpus path: " .. rel, 0)
                 end
                 files[rel] = f.path
                 rel_list[#rel_list + 1] = rel
             end
+            ::continue_walk::
         end
     end
     table.sort(rel_list)
