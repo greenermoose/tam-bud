@@ -1,0 +1,24 @@
+W32 GUIDE 0.152.1 SOURCE PIN
+
+Date: 2026-12-05
+AI harness: codex 0.174.0
+AI model: gpt-6.2-sol
+Continues: W31
+
+GUIDANCE
+
+  Fred: "Package up and test Tamlinux 0.7.21"
+
+DONE
+
+  - Aligned the source-build Guide pin with 0.152.1 at b04575c.
+  - Ran check-repo and the Grow unit suite.
+
+FAILED
+
+  - Grow initially refused the cultivar's Guide pin because the
+    source-build manifest still selected the previous Guide revision.
+
+HANDOFF
+
+  Include this manifest revision with command 0.79.5 in the cultivar.

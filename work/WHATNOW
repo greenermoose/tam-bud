@@ -1,8 +1,11 @@
 WHATNOW
 
-Updated: 2026-12-05, with W31
+Updated: 2026-12-05, with W32
 
 STATE
+
+  W32 aligns the source-build manifest with Guide 0.152.1 for
+  Tamlinux 0.7.21. The command remains at 0.79.5.
 
   W31 updates grow/verify.py unit_problems() to respect positive
   ConditionPathExists= guards on optional rootstock user units (such
