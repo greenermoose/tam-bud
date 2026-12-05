@@ -453,6 +453,15 @@ record remains explicit in that plan and the index; it is not silently closed.
 
 ## Decision record
 
+- **2026-12-05:** Command 0.79.5 (patch). `grow/verify.py` `unit_problems()`
+  flagged optional rootstock user units (`tam-bt-agent.service`,
+  `tam-fcitx5.service`) on bare-Arch installs where `/usr/bin/bt-agent` and
+  `/usr/bin/fcitx5` are absent, even though those units guard themselves
+  with `ConditionPathExists=`. `unit_problems()` now skips a missing
+  rootstock `Exec*` program when the unit declares a positive
+  `ConditionPathExists=` for that exact path, while still checking present
+  non-executable files, negated conditions, and all cultivar programs.
+
 - **2026-12-04:** Command 0.79.4 (patch). Grow left user units that
   components other than `tam-stem` install (`tam-ring-polkit.service`)
   under `/usr/lib/tamlinux/current/share/systemd/user`, where systemd

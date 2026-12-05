@@ -108,4 +108,35 @@ S.test("verify checks rootstock programs only on a live check", function()
     end)
 end)
 
+S.test("verify skips missing rootstock programs guarded by ConditionPathExists", function()
+    T.with_tempdir(function(root)
+        file(root .. "/" .. UNITS .. "tam-bt-agent.service",
+            "[Unit]\nConditionPathExists=/usr/bin/bt-agent\n\n[Service]\nExecStart=/usr/bin/bt-agent -c NoInputNoOutput\n")
+        T.eq(#probe("verify", root, "foreign").problems, 0)
+    end)
+end)
+
+S.test("verify still checks guarded rootstock programs when present but not executable", function()
+    T.with_tempdir(function(root)
+        file(root .. "/" .. UNITS .. "tam-bt-agent.service",
+            "[Unit]\nConditionPathExists=/" .. UNITS .. "bt-agent\n\n[Service]\nExecStart=/" .. UNITS .. "bt-agent\n")
+        file(root .. "/" .. UNITS .. "bt-agent", "#!/bin/sh\n", "644")
+        T.contains(probe("verify", root, "foreign").problems[1],
+            "tam-bt-agent.service runs a missing program: /" .. UNITS .. "bt-agent")
+    end)
+end)
+
+S.test("verify does not exempt negated ConditionPathExists or missing cultivar programs", function()
+    T.with_tempdir(function(root)
+        file(root .. "/" .. UNITS .. "tam-neg.service",
+            "[Unit]\nConditionPathExists=!/usr/bin/fcitx5\n\n[Service]\nExecStart=/usr/bin/fcitx5\n")
+        file(root .. "/" .. UNITS .. "tam-cultivar.service",
+            "[Unit]\nConditionPathExists=/" .. PAYLOAD .. "/bin/tam-ring-polkit\n\n[Service]\nExecStart=/" .. PAYLOAD .. "/bin/tam-ring-polkit\n")
+        local problems = probe("verify", root, "foreign").problems
+        T.eq(#problems, 2)
+        T.contains(problems[1], "tam-cultivar.service runs a missing program:")
+        T.contains(problems[2], "tam-neg.service runs a missing program: /usr/bin/fcitx5")
+    end)
+end)
+
 return S

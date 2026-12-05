@@ -26,8 +26,8 @@ base_env.XDG_RUNTIME_DIR = tmp .. "/runtime-default"
 base_env.TAM_LEVEL = nil
 
 -- The command version is asserted here (checked by tools/check-repo.lua):
--- ^tam command 0.79.4
-local EXPECTED_COMMAND_VERSION = "0.79.4"
+-- ^tam command 0.79.5
+local EXPECTED_COMMAND_VERSION = "0.79.5"
 
 local H = helpers.new({
     TAM = TAM,

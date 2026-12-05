@@ -168,6 +168,8 @@ def unit_problems(root, receipt, check_foreign=True):
     A unit left under the cultivar prefix is invisible to systemd. A unit's
     program must exist: always inside /usr/lib/tamlinux, and elsewhere
     (rootstock programs) when check_foreign is set, as on a live system.
+    A missing rootstock program guarded by ConditionPathExists= is skipped
+    because systemd skips the unit cleanly when that optional path is absent.
     """
     problems = []
     stranded = f"{PAYLOAD_CURRENT}/share/systemd/"
@@ -180,7 +182,15 @@ def unit_problems(root, receipt, check_foreign=True):
         unit = root / name
         if not name.endswith(".service") or not unit.is_file():
             continue
-        for raw in unit.read_text().splitlines():
+        lines = unit.read_text().splitlines()
+        guarded = set()
+        for raw in lines:
+            key, sep, value = raw.strip().partition("=")
+            if sep and key.strip() == "ConditionPathExists":
+                cond = value.strip()
+                if cond.startswith("/"):
+                    guarded.add(cond)
+        for raw in lines:
             key, sep, value = raw.strip().partition("=")
             if not sep or key.strip() not in UNIT_EXEC_KEYS:
                 continue
@@ -188,9 +198,12 @@ def unit_problems(root, receipt, check_foreign=True):
             if not words or not words[0].startswith("/"):
                 continue
             program = words[0]
-            if not program.startswith("/usr/lib/tamlinux/") and not check_foreign:
+            cultivar_program = program.startswith("/usr/lib/tamlinux/")
+            if not cultivar_program and not check_foreign:
                 continue
             path = root / program.lstrip("/")
+            if not cultivar_program and program in guarded and not path.exists():
+                continue
             if not path.is_file() or not os.access(path, os.X_OK):
                 problems.append(f"user unit {Path(name).name} runs a missing program: {program}")
     return problems

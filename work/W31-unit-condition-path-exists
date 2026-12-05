@@ -1,0 +1,35 @@
+W31 RESPECT CONDITIONPATHEXISTS IN GROW VERIFY
+
+Date: 2026-12-05
+AI harness: agy 1.5.25
+AI model: gemini-4-neon-medium
+Commits: pending (this commit)
+
+GUIDANCE
+
+  Fred: "Fix unit_problems() in tam-bud on dev to respect
+  ConditionPathExists=. Work with codex on 0.7.21. It is clearing
+  milestones right now."
+
+DONE
+
+  - Updated grow/verify.py unit_problems() so missing rootstock Exec*
+    programs guarded by a positive ConditionPathExists= path (such as
+    tam-bt-agent.service and tam-fcitx5.service on bare-Arch installs)
+    are skipped when absent, while still reporting non-executable
+    existing files, negated conditions, and missing cultivar programs.
+  - Added three unit tests in tests/grow/test_units.lua covering
+    guarded absent rootstock programs, guarded non-executable files,
+    negated conditions, and cultivar programs.
+  - Bumped command version from 0.79.4 to 0.79.5 in src/version.h,
+    tests/run.lua, ROADMAP.md, and docs/plans/development.md.
+  - Ran make command, Grow unit tests, and make check-repo.
+
+FAILED
+
+  - Nothing.
+
+HANDOFF
+
+  - Pin tam-bud 0.79.5 in the next Tamlinux 0.7.21 candidate and
+    re-verify tam grow verify on bare-Arch installs.

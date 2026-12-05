@@ -1,8 +1,14 @@
 WHATNOW
 
-Updated: 2026-12-04, with W30
+Updated: 2026-12-05, with W31
 
 STATE
+
+  W31 updates grow/verify.py unit_problems() to respect positive
+  ConditionPathExists= guards on optional rootstock user units (such
+  as tam-bt-agent.service and tam-fcitx5.service) when absent on
+  bare-Arch installs, while still checking cultivar programs and
+  non-executable files (command version 0.79.5).
 
   W30 places user units from components other than tam-stem (now
   tam-ring-polkit.service) in /usr/lib/systemd/user with their
