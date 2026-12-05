@@ -20,3 +20,4 @@ char *tam_corpus_version(const char *root);
 char *tam_corpus_build_id(const char *root);
 
 #endif /* TAM_VERSION_H */
+ 
