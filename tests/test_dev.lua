@@ -10,6 +10,7 @@ local json = require("json")
 local T = require("test")
 local dev_mod = require("dev")
 local dev_context = require("dev.context")
+local dev_exec = require("dev.exec")
 
 local C = posix.C
 local REPO = assert(posix.realpath(script_dir .. "/.."))
@@ -793,7 +794,7 @@ S.test("test_step_install_lane_targeting", function()
             other = {},
         }
 
-        T.with_patch(dev_mod, "run_make", fake_run_make, function()
+        T.with_patch(dev_exec, "run_make", fake_run_make, function()
             T.with_patch(dev_context, "read_answer", fake_read_answer, function()
                 T.with_patch(proc, "run", fake_proc_run, function()
                     capture_print(function()
@@ -857,7 +858,7 @@ S.test("test_step_build_and_test_passes_the_coverage_choice_to_make", function()
         end
 
         T.with_patch(dev_context, "read_answer", function() return "n" end, function()
-            T.with_patch(dev_mod, "run_make", fake_run_make, function()
+            T.with_patch(dev_exec, "run_make", fake_run_make, function()
                 capture_print(function()
                     dev_mod.step_build_and_test(root, changes)
                 end)
@@ -867,7 +868,7 @@ S.test("test_step_build_and_test_passes_the_coverage_choice_to_make", function()
 
         calls = {}
         T.with_patch(dev_context, "read_answer", function() return "y" end, function()
-            T.with_patch(dev_mod, "run_make", fake_run_make, function()
+            T.with_patch(dev_exec, "run_make", fake_run_make, function()
                 capture_print(function()
                     dev_mod.step_build_and_test(root, changes)
                 end)
@@ -893,7 +894,7 @@ S.test("test_step_build_and_test_corpus_only_lane_targeting", function()
         local seq1 = { "n", "n" }
         local idx1 = 0
         T.with_patch(dev_context, "read_answer", function() idx1 = idx1 + 1; return seq1[idx1] end, function()
-            T.with_patch(dev_mod, "run_make", fake_run_make, function()
+            T.with_patch(dev_exec, "run_make", fake_run_make, function()
                 capture_print(function()
                     dev_mod.step_build_and_test(root, changes)
                 end)
@@ -908,7 +909,7 @@ S.test("test_step_build_and_test_corpus_only_lane_targeting", function()
         local seq2 = { "n", "y" }
         local idx2 = 0
         T.with_patch(dev_context, "read_answer", function() idx2 = idx2 + 1; return seq2[idx2] end, function()
-            T.with_patch(dev_mod, "run_make", fake_run_make, function()
+            T.with_patch(dev_exec, "run_make", fake_run_make, function()
                 capture_print(function()
                     dev_mod.step_build_and_test(root, changes)
                 end)

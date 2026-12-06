@@ -17,8 +17,6 @@ local script_path = debug.getinfo(1, "S").source:match("^@(.*)$") or (arg and ar
 local script_dir = script_path:match("^(.*)/[^/]+$") or "."
 package.path = script_dir .. "/lib/?.lua;" .. script_dir .. "/?.lua;" .. package.path
 
-local ffi = require("ffi")
-local bit = require("bit")
 local posix = require("posix")
 local proc = require("proc")
 local re = require("re")
@@ -26,6 +24,7 @@ local json = require("json")
 local cli = require("cli")
 local util = require("dev.util")
 local context = require("dev.context")
+local exec = require("dev.exec")
 
 local C = posix.C
 
@@ -101,165 +100,9 @@ local which = util.which
 local is_list_member = util.is_list_member
 local path_is_under = util.path_is_under
 
-local function make_c_strarray(list)
-    local n = #list
-    local arr = ffi.new("char*[?]", n + 1)
-    local keep = {}
-    for i = 1, n do
-        local s = tostring(list[i])
-        local buf = ffi.new("char[?]", #s + 1)
-        ffi.copy(buf, s)
-        keep[i] = buf
-        arr[i - 1] = buf
-    end
-    arr[n] = nil
-    return arr, keep
-end
-
-local function make_envp(env_tbl)
-    local list = {}
-    for k, v in pairs(env_tbl) do
-        if v ~= nil then
-            list[#list + 1] = tostring(k) .. "=" .. tostring(v)
-        end
-    end
-    return make_c_strarray(list)
-end
-
-local function decode_wait_status(st)
-    local sig = bit.band(st, 0x7f)
-    if sig == 0 then
-        return bit.rshift(bit.band(st, 0xff00), 8)
-    end
-    return -sig
-end
-
-local function run_streaming(argv, env, cwd)
-    local p = ffi.new("int[2]")
-    assert(C.pipe(p) == 0, "pipe failed")
-    local pid = C.fork()
-    if pid < 0 then
-        C.close(p[0]); C.close(p[1])
-        error("fork failed: " .. posix.strerror())
-    elseif pid == 0 then
-        C.close(p[0])
-        C.dup2(p[1], 1)
-        C.dup2(p[1], 2)
-        C.close(p[1])
-        if cwd and C.chdir(cwd) ~= 0 then C._exit(127) end
-        local cargv = make_c_strarray(argv)
-        if env then
-            local cenvp = make_envp(env)
-            if argv[1]:find("/", 1, true) then
-                C.execve(argv[1], cargv, cenvp)
-            else
-                local path_str = env.PATH or "/usr/bin:/bin"
-                for dir in path_str:gmatch("[^:]+") do
-                    C.execve(dir .. "/" .. argv[1], cargv, cenvp)
-                end
-            end
-        else
-            if argv[1]:find("/", 1, true) then
-                C.execv(argv[1], cargv)
-            else
-                C.execvp(argv[1], cargv)
-            end
-        end
-        C._exit(127)
-    end
-    C.close(p[1])
-    local chunks = {}
-    local buf = ffi.new("char[8192]")
-    while true do
-        local n = tonumber(C.read(p[0], buf, 8192))
-        if n > 0 then
-            local s = ffi.string(buf, n)
-            io.stdout:write(s)
-            io.stdout:flush()
-            chunks[#chunks + 1] = s
-        elseif n == 0 then
-            break
-        elseif ffi.errno() ~= posix.EINTR then
-            break
-        end
-    end
-    C.close(p[0])
-    local st = ffi.new("int[1]")
-    while C.waitpid(pid, st, 0) < 0 and ffi.errno() == posix.EINTR do end
-    local code = decode_wait_status(st[0])
-    return {
-        code = code,
-        returncode = code,
-        stdout = table.concat(chunks),
-        stderr = nil,
-    }
-end
-
--- Core helpers --------------------------------------------------------------
-
-function M.clean_make_env(extra)
-    local env = posix.environ()
-    env.MAKEFLAGS = nil
-    env.MFLAGS = nil
-    env.MAKELEVEL = nil
-    env.SKIP_COVERAGE_CHECK = nil
-    env.SKIP_UNIT_TESTS = nil
-    if extra then
-        for k, v in pairs(extra) do
-            env[k] = v
-        end
-    end
-    return env
-end
-
-local NETWORK_GIT_CMDS = { push = true, fetch = true, ["ls-remote"] = true }
-
-function M.run_git(root, ...)
-    local raw_args = { ... }
-    local check = true
-    if #raw_args > 0 and type(raw_args[#raw_args]) == "table" then
-        local opts = table.remove(raw_args)
-        if opts.check ~= nil then check = opts.check end
-    end
-    local argv = { "git", "-C", tostring(root) }
-    for i = 1, #raw_args do argv[#argv + 1] = tostring(raw_args[i]) end
-    local start = posix.monotonic()
-    local res = proc.run(argv, { capture = true })
-    local seconds = posix.monotonic() - start
-    if NETWORK_GIT_CMDS[raw_args[1]] then
-        M.NETWORK_SECONDS = M.NETWORK_SECONDS + seconds
-    else
-        M.WORK_SECONDS = M.WORK_SECONDS + seconds
-    end
-    res.returncode = res.code
-    if check and res.code ~= 0 then
-        local detail = trim((res.stderr ~= "" and res.stderr) or res.stdout)
-        M.dev_error("git " .. table.concat(raw_args, " ") .. " failed: " .. detail)
-    end
-    return res
-end
-
-function M.run_make(root, ...)
-    local raw_args = { ... }
-    local stream = false
-    if #raw_args > 0 and type(raw_args[#raw_args]) == "table" then
-        local opts = table.remove(raw_args)
-        if opts.stream ~= nil then stream = opts.stream end
-    end
-    local cmd = { "make", "-C", tostring(root), "--no-print-directory" }
-    for i = 1, #raw_args do cmd[#cmd + 1] = tostring(raw_args[i]) end
-    local env = M.clean_make_env()
-    local start = posix.monotonic()
-    local res
-    if not stream then
-        res = proc.run(cmd, { capture = true, merge_stderr = true, env = env })
-        res.returncode = res.code
-    else
-        res = run_streaming(cmd, env)
-    end
-    M.WORK_SECONDS = M.WORK_SECONDS + (posix.monotonic() - start)
-    return res
-end
+M.clean_make_env = exec.clean_make_env
+M.run_git = exec.run_git
+M.run_make = exec.run_make
 
 function M.is_generated_path(rel_path)
     if M.GENERATED_EXACT[rel_path] then
@@ -1246,7 +1089,7 @@ function M.step_build_and_test(root, changes)
     local make_args = { target }
     for i = 1, #extra_args do make_args[#make_args + 1] = extra_args[i] end
     make_args[#make_args + 1] = { stream = true }
-    local res = M.run_make(root, unpack(make_args))
+    local res = exec.run_make(root, unpack(make_args))
     if res.code ~= 0 then
         print()
         print(table.concat(M.explain_test_failure(res.stdout, changes), "\n"))
@@ -1254,12 +1097,12 @@ function M.step_build_and_test(root, changes)
     end
     if is_corpus_only then
         if run_tool_tests then
-            local tools_res = M.run_make(root, "corpus-tool-tests", { stream = true })
+            local tools_res = exec.run_make(root, "corpus-tool-tests", { stream = true })
             if tools_res.code ~= 0 then
                 M.dev_error("corpus tooling tests failed")
             end
         end
-        local repo_res = M.run_make(root, "check-repo", { stream = true })
+        local repo_res = exec.run_make(root, "check-repo", { stream = true })
         if repo_res.code ~= 0 then
             M.dev_error("repository consistency check failed")
         end
@@ -1339,7 +1182,7 @@ end
 
 function M.step_index_followup(root, main_sha, claim_state, committed)
     print("== 7. Index follow-up ==")
-    local res = M.run_make(root, "corpus")
+    local res = exec.run_make(root, "corpus")
     if res.code ~= 0 then
         M.dev_error("make corpus failed:\n" .. trim(res.stdout))
     end
@@ -1380,7 +1223,7 @@ function M.step_index_followup(root, main_sha, claim_state, committed)
         print(string.format("Committed %s: %s", idx_sha, idx_subject))
     end
 
-    local res2 = M.run_make(root, "corpus-identity")
+    local res2 = exec.run_make(root, "corpus-identity")
     if res2.code ~= 0 then
         M.dev_error("second make corpus failed:\n" .. trim(res2.stdout))
     end
@@ -1394,7 +1237,7 @@ function M.step_install(root, changes)
     print("== 8. Install ==")
     local is_corpus_only = changes ~= nil and M.is_corpus_only_change(changes)
     if not is_corpus_only then
-        local cmd_res = M.run_make(root, "command", { stream = true })
+        local cmd_res = exec.run_make(root, "command", { stream = true })
         if cmd_res.code ~= 0 then
             M.dev_error("make command failed:\n" .. trim(cmd_res.stdout))
         end
@@ -1425,7 +1268,7 @@ function M.step_install(root, changes)
     end
     local target = is_corpus_only and "install-corpus" or "install-full"
     local alot_src = posix.join(posix.dirname(tostring(root)), "tam-alot")
-    local inst_res = M.run_make(root, target, "PREFIX=" .. expanded_prefix, "TAM_ALOT_SRC=" .. alot_src)
+    local inst_res = exec.run_make(root, target, "PREFIX=" .. expanded_prefix, "TAM_ALOT_SRC=" .. alot_src)
     if inst_res.code ~= 0 then
         M.dev_error(string.format("make %s PREFIX=%s failed:\n%s", target, expanded_prefix, trim(inst_res.stdout)))
     end
