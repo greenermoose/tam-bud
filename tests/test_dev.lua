@@ -11,6 +11,7 @@ local T = require("test")
 local dev_mod = require("dev")
 local dev_context = require("dev.context")
 local dev_exec = require("dev.exec")
+local dev_claim = require("dev.claim")
 
 local C = posix.C
 local REPO = assert(posix.realpath(script_dir .. "/.."))
@@ -564,7 +565,7 @@ S.test("test_already_bumped_rerun_adds_a_missing_history_row", function()
         }
         local out, result
         T.with_patch(dev_context, "read_answer", function() return "Refine using guide" end, function()
-            T.with_patch(dev_mod, "step_claim", function() end, function()
+            T.with_patch(dev_claim, "step_claim", function() end, function()
                 out, result = capture_print(function()
                     return dev_mod.step_versions(root, changes, {}, false, "2026-10-21")
                 end)
@@ -576,7 +577,7 @@ S.test("test_already_bumped_rerun_adds_a_missing_history_row", function()
         T.eq(count_plain(roadmap, "| **0.33.7 corpus** | Refine using guide | Done (2026-10-21) |"), 1)
 
         T.with_patch(dev_context, "read_answer", function() return "Unused" end, function()
-            T.with_patch(dev_mod, "step_claim", function() end, function()
+            T.with_patch(dev_claim, "step_claim", function() end, function()
                 capture_print(function()
                     dev_mod.step_versions(root, changes, {}, false, "2026-10-22")
                 end)

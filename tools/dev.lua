@@ -25,6 +25,7 @@ local util = require("dev.util")
 local context = require("dev.context")
 local exec = require("dev.exec")
 local repo = require("dev.repo")
+local claim = require("dev.claim")
 
 local C = posix.C
 
@@ -290,46 +291,8 @@ end
 -- 2. Claim
 -- ---------------------------------------------------------------------------
 
-function M.step_claim(root, paths, claim_state, print_heading)
-    if print_heading == nil then print_heading = true end
-    if print_heading then
-        print("== 2. Claim ==")
-    end
-    C.setenv("TAM_WORK_OWNER", claim_state.owner, 1)
-    C.setenv("TAM_WORK_SESSION", claim_state.session, 1)
-    if not paths or #paths == 0 then
-        return
-    end
-    local argv = { "tam-work", "begin", "--allow-dirty" }
-    for i = 1, #paths do
-        argv[#argv + 1] = "--scope"
-        argv[#argv + 1] = paths[i]
-    end
-    argv[#argv + 1] = "--note"
-    argv[#argv + 1] = "make dev"
-    local res = proc.run(argv, { cwd = tostring(root), capture = true })
-    if res.code ~= 0 then
-        local detail = trim((res.stderr ~= "" and res.stderr) or res.stdout)
-        M.dev_error("tam-work begin failed: " .. detail)
-    end
-    claim_state.active = true
-    if print_heading then
-        local trimmed = trim(res.stdout)
-        local lines = split_lines(trimmed)
-        print(lines[1] or "Claim active.")
-    end
-end
-
-function M.release_claim(root, claim_state, note)
-    note = note or "make dev finished"
-    if not claim_state.active then
-        return
-    end
-    claim_state.active = false
-    C.setenv("TAM_WORK_OWNER", claim_state.owner, 1)
-    C.setenv("TAM_WORK_SESSION", claim_state.session, 1)
-    proc.run({ "tam-work", "finish", "--note", note }, { cwd = tostring(root), capture = true })
-end
+M.step_claim = claim.step_claim
+M.release_claim = claim.release_claim
 
 -- ---------------------------------------------------------------------------
 -- 3. Collect changes
@@ -733,14 +696,14 @@ function M.step_versions(root, changes, claim_state, dry_run, today)
     local texts = {}
     if need_corpus_bump then
         local targets = { "knowledge/version", "ROADMAP.md" }
-        M.step_claim(root, targets, claim_state, false)
+        claim.step_claim(root, targets, claim_state, false)
         local touched = M.apply_corpus_version_edits(root, corpus_old, corpus_choice_ver, result.summary, today, texts)
         for i = 1, #touched do edited_files[#edited_files + 1] = touched[i] end
     end
 
     if need_cmd_bump then
         local targets = { "src/version.h", "tests/run.sh", "ROADMAP.md", "docs/plans/development.md" }
-        M.step_claim(root, targets, claim_state, false)
+        claim.step_claim(root, targets, claim_state, false)
         local touched = M.apply_command_version_edits(root, cmd_old, cmd_choice_ver, cmd_choice_kind, result.summary, today, texts)
         for i = 1, #touched do edited_files[#edited_files + 1] = touched[i] end
     end
@@ -754,7 +717,7 @@ function M.step_versions(root, changes, claim_state, dry_run, today)
         end
     end
     if #missing > 0 then
-        M.step_claim(root, { "ROADMAP.md" }, claim_state, false)
+        claim.step_claim(root, { "ROADMAP.md" }, claim_state, false)
         for i = 1, #missing do
             local ver, kind = missing[i][1], missing[i][2]
             M.insert_history_row(texts, roadmap, ver, kind, result.summary, today)
@@ -1004,7 +967,7 @@ function M.step_index_followup(root, main_sha, claim_state, committed)
     end
 
     if #changed_indexes > 0 then
-        M.step_claim(root, changed_indexes, claim_state, false)
+        claim.step_claim(root, changed_indexes, claim_state, false)
         if #untracked_indexes > 0 then
             local add_args = { "add", "--" }
             for i = 1, #untracked_indexes do add_args[#add_args + 1] = untracked_indexes[i] end
@@ -1175,7 +1138,7 @@ function M.main(root, dry_run)
         M.step_preflight(root, dry_run)
         local changes = M.scan_working_tree(root, claim_state.owner, claim_state.session)
         if not dry_run then
-            M.step_claim(root, changes.paths, claim_state)
+            claim.step_claim(root, changes.paths, claim_state)
         end
         changes = M.step_collect_changes(root, claim_state, dry_run, changes)
         if changes == nil then
