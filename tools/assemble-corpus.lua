@@ -21,6 +21,37 @@ local TOPIC_RE = re.compile([[<meta name="topic" content="([^"]+)"]])
 
 local function trim(s) return (s or ""):match("^%s*(.-)%s*$") end
 
+local function parse_semver_tuple(path)
+    local text = posix.read_file(path)
+    if not text then return nil end
+    local a, b, c = trim(text):match("^(%d+)%.(%d+)%.(%d+)$")
+    if not a then return nil end
+    return { tonumber(a), tonumber(b), tonumber(c) }
+end
+
+local function semver_gt(a, b)
+    if not a then return false end
+    if not b then return true end
+    for i = 1, 3 do
+        if a[i] ~= b[i] then return a[i] > b[i] end
+    end
+    return false
+end
+
+local function pick_version_source(bud_root, alot_root)
+    local bud_ver = bud_root and posix.join(bud_root, "knowledge", "version") or nil
+    local alot_ver = alot_root and posix.join(alot_root, "knowledge", "version") or nil
+    local has_bud_v = bud_ver and posix.is_file(bud_ver)
+    local has_alot_v = alot_ver and posix.is_file(alot_ver)
+    if has_bud_v and has_alot_v then
+        if semver_gt(parse_semver_tuple(alot_ver), parse_semver_tuple(bud_ver)) then
+            return alot_ver
+        end
+        return bud_ver
+    end
+    return has_bud_v and bud_ver or (has_alot_v and alot_ver or nil)
+end
+
 -- Detect which repo we're in based on ROOT directory name
 local function detect_repo()
     local base = posix.basename(ROOT)
@@ -123,6 +154,8 @@ function M.materialize(tree, sources, has_bud, has_alot)
         end
     end
 
+    local preferred_version = (has_bud and has_alot) and pick_version_source(bud_root or sources[1], alot_root) or nil
+
     for i = 1, #sources do
         local content = posix.join(sources[i], "knowledge")
         local seed = posix.join(content, "revisions.json")
@@ -135,13 +168,9 @@ function M.materialize(tree, sources, has_bud, has_alot)
             local f = walked[j]
             local rel = f.rel
             if not pipeline.OUTPUTS[rel] and rel ~= "revisions.json" then
-                -- For combined build, skip alot's version file (bud's version takes precedence)
-                if rel == "version" and has_bud and has_alot then
-                    local src_bud = posix.join(bud_root or sources[1], "knowledge", "version")
-                    if posix.is_file(src_bud) and f.path ~= src_bud then
-                        -- Skip this version file, bud's version will be used
-                        goto continue_walk
-                    end
+                -- For combined build, keep whichever volume has the higher corpus version
+                if rel == "version" and preferred_version and f.path ~= preferred_version then
+                    goto continue_walk
                 end
                 if files[rel] then
                     error("duplicate corpus path: " .. rel, 0)

@@ -30,7 +30,7 @@ endif
 BINDIR   ?= $(PREFIX)/bin
 CULTIVAR_ROOT ?=
 DOCDIR ?= $(PREFIX)/share/doc
-DATADIR  ?= $(PREFIX)/share/tamlinux/knowledge
+DATADIR  ?= $(PREFIX)/share/doc/tamlinux/knowledge
 MANDIR   ?= $(PREFIX)/share/man
 WIPEDIR ?= $(PREFIX)/share/tamlinux/wipe
 BASHCOMPDIR ?= $(PREFIX)/share/bash-completion/completions
@@ -78,7 +78,10 @@ REPOS ?= ..
 GROW_WORK ?= $(BUILD)/grow
 TAM_ALOT_SRC ?=
 TEST_ALOT_SRC = $(or $(TAM_ALOT_SRC),$(wildcard ../tam-alot))
+AUTO_ALOT_SRC = $(or $(TAM_ALOT_SRC),$(wildcard ../tam-alot))
 ASSEMBLE = $(LUAJIT) tools/assemble-corpus.lua $(if $(TAM_ALOT_SRC),--alot "$(TAM_ALOT_SRC)")
+ASSEMBLE_DEV = $(LUAJIT) tools/assemble-corpus.lua $(if $(AUTO_ALOT_SRC),--alot "$(AUTO_ALOT_SRC)")
+PREVIEW_READER = $(or $(TAM_READER),$(wildcard $(TAM)),$(shell command -v tam 2>/dev/null))
 TAM   := $(BUILD)/tam
 SRC   := src/tam.c src/identity.c src/documentation.c src/corpus.c src/views.c src/address.c src/html.c src/html_scan.c src/render.c src/sandbox.c src/display.c src/pager.c src/pager_draw.c src/pager_input.c src/pager_links.c src/pager_nav.c src/pager_search.c src/pager_screen.c src/external.c src/terminal.c src/install.c src/look_hw.c src/start_cmd.c src/start/frame.c src/start/input.c src/start/menu.c src/start/run.c src/start/screen.c src/start/util.c src/wipe.c src/man.c src/index.c src/depth.c src/fold.c src/ask.c src/info.c src/discovery.c src/tldr.c src/archwiki.c src/upgrade.c
 INDEX := knowledge/index.tsv knowledge/index.json knowledge/index.parents.tsv knowledge/index.kinds.tsv knowledge/index.skills.tsv knowledge/index.paths.tsv knowledge/index.search.tsv knowledge/index.anchors.tsv knowledge/coverage.json knowledge/component-coverage.json
@@ -124,7 +127,7 @@ SESSION = $(if $(wildcard $(CURDIR)/tools/timer.lua),$(LUAJIT) $(CURDIR)/tools/t
 
 .PHONY: help all command corpus corpus-check corpus-identity dev update preview bench-corpus \
 	check-repo check-clean-tree test test-command corpus-and-test check sanitize \
-	build check-deps install install-corpus install-full uninstall uninstall-full clean \
+	build check-deps install install-corpus install-corpus-dev uninstall-corpus install-full uninstall uninstall-full clean \
 	grow-preflight grow-deps grow-build grow-delivery grow-install grow-rollback grow-verify test-grow \
 	libtam-check FORCE _test _test-full _test-command _command-checks _corpus-and-test _check corpus-tool-tests
 
@@ -159,12 +162,14 @@ help:
 	  '    preview          Open a corpus page (PAGE=<path-or-topic>)' \
 	  '' \
 	  '  Install / uninstall:' \
-	  '    install          Install bud payload to $$(DESTDIR)/usr/{bin/tam,share/doc/tamlinux}' \
-	  '    uninstall        Remove bud payload from $$(DESTDIR)/usr' \
-	  '    install-full     Install full layout to $$(DESTDIR)$$(PREFIX) (requires TAM_ALOT_SRC=...)' \
-	  '    uninstall-full   Remove full layout from $$(DESTDIR)$$(PREFIX)' \
-	  '    install-corpus   Install assembled corpus to $$(DESTDIR)$$(DATADIR)' \
-	  '    clean            Remove $(BUILD)' \
+	  '    install            Install bud payload to $$(DESTDIR)/usr/{bin/tam,share/doc/tamlinux}' \
+	  '    uninstall          Remove bud payload from $$(DESTDIR)/usr' \
+	  '    install-full       Install full layout to $$(DESTDIR)$$(PREFIX) (requires TAM_ALOT_SRC=...)' \
+	  '    uninstall-full     Remove full layout from $$(DESTDIR)$$(PREFIX)' \
+	  '    install-corpus     Install assembled corpus from clean tree to $$(DESTDIR)$$(DATADIR)' \
+	  '    install-corpus-dev Install uncommitted combined corpus to $$(DESTDIR)$$(DATADIR) (no C build)' \
+	  '    uninstall-corpus   Remove installed corpus from $$(DESTDIR)$$(DATADIR)' \
+	  '    clean              Remove $(BUILD)' \
 	  '' \
 	  '  Grow targets:' \
 	  '    grow-preflight | grow-deps | grow-build | grow-delivery | grow-install | grow-rollback | grow-verify' \
@@ -179,9 +184,9 @@ dev: ; @$(LUAJIT) tools/dev.lua $(if $(DRY_RUN),--dry-run)
 # NO_PUSH=1 skips the dev push, DRY_RUN=1 previews without changing anything.
 update: ; @$(LUAJIT) tools/update.lua $(if $(MINOR),--minor) $(if $(SUMMARY),--summary "$(SUMMARY)") --prefix "$(PREFIX)" $(if $(NO_PUSH),--no-push) $(if $(DRY_RUN),--dry-run) $(if $(TAM_ALOT_SRC),--alot "$(TAM_ALOT_SRC)")
 
-preview: command corpus
+preview: $(if $(PREVIEW_READER),,command) corpus
 	@test -n "$(PAGE)" || { printf '%s\n' 'Usage: make preview PAGE=<path-or-topic>' >&2; exit 1; }
-	@TAM_KNOWLEDGE_DIR="$(abspath $(BUILD)/guide)" "$(TAM)" show "$(PAGE)"
+	@TAM_KNOWLEDGE_DIR="$(abspath $(BUILD)/guide)" "$(or $(PREVIEW_READER),$(TAM))" show "$(PAGE)"
 
 bench-corpus:
 	@$(LUAJIT) tools/bench-corpus.lua $(if $(TAM_READER),--reader "$(TAM_READER)")
@@ -343,8 +348,46 @@ check-clean-tree:
 	exit 1
 
 install-corpus:
+	@if [ -z "$(DESTDIR)" ]; then \
+		resolved=$$(realpath -m "$(PREFIX)"); \
+		if [ "$$resolved" = "/usr/local" ]; then \
+			echo "install-corpus: refusing to install to /usr/local (use PREFIX=\$$HOME/.local or /usr)" >&2; \
+			exit 1; \
+		fi; \
+	fi
 	@$(MAKE) --no-print-directory check-clean-tree
 	$(ASSEMBLE) --output "$(DESTDIR)$(DATADIR)"
+
+install-corpus-dev:
+	@if [ -z "$(DESTDIR)" ]; then \
+		resolved=$$(realpath -m "$(PREFIX)"); \
+		if [ "$$resolved" = "/usr/local" ]; then \
+			echo "install-corpus-dev: refusing to install to /usr/local (use PREFIX=\$$HOME/.local or /usr)" >&2; \
+			exit 1; \
+		fi; \
+	fi
+	@$(RUN_TIMED) "Dev corpus install" $(ASSEMBLE_DEV) --output "$(DESTDIR)$(DATADIR)"
+	@if [ -z "$(DESTDIR)" ]; then \
+		tam_bin=$$(command -v tam 2>/dev/null || true); \
+		if [ -n "$$tam_bin" ]; then \
+			TAM_KNOWLEDGE_DIR="$(DATADIR)" "$$tam_bin" --version; \
+			bid=$$(tr -d '[:space:]' < "$(DATADIR)/.build_id" 2>/dev/null || true); \
+			plain=$$("$$tam_bin" --version 2>/dev/null || true); \
+			if [ -n "$$bid" ] && ! printf '%s\n' "$$plain" | grep -qF "$$bid"; then \
+				printf 'Note: active %s reads a different corpus; to use this dev corpus run:\n  export TAM_KNOWLEDGE_DIR="%s"\n' "$$tam_bin" "$(DATADIR)"; \
+			fi; \
+		fi; \
+	fi
+
+uninstall-corpus:
+	@if [ -z "$(DESTDIR)" ]; then \
+		resolved=$$(realpath -m "$(PREFIX)"); \
+		if [ "$$resolved" = "/usr/local" ]; then \
+			echo "uninstall-corpus: refusing to remove under /usr/local" >&2; \
+			exit 1; \
+		fi; \
+	fi
+	rm -rf "$(DESTDIR)$(DATADIR)"
 
 # --- Grow engine and rootstock-agnostic bud payload -----------------------
 grow-preflight:

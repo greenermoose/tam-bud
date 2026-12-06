@@ -1,0 +1,56 @@
+W36-corpus-dev-loop
+
+Date: 2026-12-06
+Tool: agy 1.5.25
+Model: gemini-4-neon-medium
+
+PROMPT
+
+  /plan Audit the Makefile and scripts in both tam-bud and tam-alot.
+  Ensure that I can make a change in an HTML knowledge corpus file in
+  either repo, run make dev, and cleanly build and install an updated
+  version of the knowledge corpus without recompiling the tam command.
+  It should be very easy and straightforward to do that edit, make,
+  review loop so I can be improving the knowledge corpus and using a
+  development version between testing Tamlinux versions.
+
+  /plan 1 update corpus.c. We should should the local path to
+  ~/.local/share/doc/tamlinux/knowledge/ so it parallels
+  /usr/share/doc/tamlinux/knowledge/. Note that everywhere for where
+  the development version of the knowledge corpus should be installed.
+  2 yes, I would like a dedicated uncommitted install shortcut
+  (make install-corpus-dev)
+
+  [Approved] implementation_plan.md
+  commit and release the claims
+
+WORK
+
+  - Updated src/corpus.c (tam_find_knowledge_root) to prefer
+    $XDG_DATA_HOME/doc/tamlinux/knowledge and
+    $HOME/.local/share/doc/tamlinux/knowledge over compiled TAM_DATADIR
+    and /usr/share/doc/tamlinux/knowledge while retaining legacy
+    fallbacks; delegated src/ask.c to find_knowledge_root(); updated
+    default TAM_DATADIR macros; bumped command version 0.79.6 -> 0.79.7.
+  - Updated tools/assemble-corpus.lua so combined Volume 0 + Volume 1
+    builds keep the higher corpus semver between tam-bud and tam-alot.
+  - Updated Makefile DATADIR to $(PREFIX)/share/doc/tamlinux/knowledge,
+    added install-corpus-dev and uninstall-corpus targets, added
+    /usr/local guards, and made preview reuse an installed tam binary.
+  - Updated tools/dev/build.lua, publish.lua, versions.lua, and
+    tools/update.lua so corpus-only runs pass TAM_READER and sibling
+    TAM_ALOT_SRC, skip redundant index follow-up when no index files
+    are tracked, and install/verify without requiring <prefix>/bin/tam.
+  - Updated tests/guide.lua, tests/test_install_guard.lua, and
+    tests/test_dev.lua.
+
+VERIFICATION
+
+  - make check-repo: passed
+  - make test-command: passed (command 0.79.7)
+  - luajit tools/lib/test.lua -q tests/test_dev.lua tests/test_update.lua
+    tests/test_install_guard.lua: OK (56 tests)
+  - rm -f build/tam && make corpus-and-test TAM_READER=/usr/bin/tam:
+    passed with zero C compilation (2,030 pages checked)
+  - make install-corpus-dev / make uninstall-corpus + build/tam 0.79.7
+    lookup order: verified local override and clean fallback.

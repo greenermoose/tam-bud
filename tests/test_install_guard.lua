@@ -176,7 +176,7 @@ S.test("test_staged_essential_install_contains_its_own_index", function()
               "install-corpus", "PREFIX=/usr", "DESTDIR=" .. staged_dest },
             { capture = true, check = true }
         )
-        local guide = staged_dest .. "/usr/share/tamlinux/knowledge"
+        local guide = staged_dest .. "/usr/share/doc/tamlinux/knowledge"
         T.ok(posix.is_file(guide .. "/index.tsv"))
         T.ok(posix.is_file(guide .. "/paths/first-steps.html"))
         T.is_false(posix.exists(guide .. "/tldr"))

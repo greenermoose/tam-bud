@@ -453,6 +453,11 @@ record remains explicit in that plan and the index; it is not silently closed.
 
 ## Decision record
 
+- **2026-12-06:** Command 0.79.7 (patch). Prefer user-local
+  `~/.local/share/doc/tamlinux/knowledge` (and `$XDG_DATA_HOME/doc/tamlinux/knowledge`)
+  ahead of packaged `/usr/share/doc/tamlinux/knowledge` in `tam_find_knowledge_root()`,
+  and delegate `ask.c` corpus discovery to it.
+
 - **2026-12-05:** Command 0.79.6 (patch). Port the Grow engine and its
   C and Make entry points to LuaJIT. Keep the staged manifest format,
   root-bound plans, pending transactions, and retained rollback trees

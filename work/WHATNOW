@@ -1,8 +1,17 @@
 WHATNOW
 
-Updated: 2026-12-06, with W35
+Updated: 2026-12-06, with W36
 
 STATE
+
+  W36 (command 0.79.7) updated src/corpus.c and src/ask.c to prefer
+  ~/.local/share/doc/tamlinux/knowledge over /usr/share/doc/tamlinux/knowledge,
+  standardized DATADIR on $(PREFIX)/share/doc/tamlinux/knowledge, added
+  make install-corpus-dev and make uninstall-corpus, and fixed tools/dev/
+  and tools/update.lua so corpus-only make dev / make update runs use an
+  installed tam binary without compiling C or requiring <prefix>/bin/tam.
+  Combined assemble-corpus.lua builds now keep the higher corpus semver
+  between tam-bud and tam-alot.
 
   W35 audited and cleaned up the Makefile and scripts: fixed live bugs
   in Makefile, test_command_build.lua, bin/tam-upgrade, bench-corpus.lua,

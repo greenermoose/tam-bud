@@ -2,6 +2,7 @@
 -- May require: re, dev.util, dev.context, dev.exec.
 -- Also exports is_corpus_only_change for dev.publish.
 
+local posix = require("posix")
 local re = require("re")
 local util = require("dev.util")
 local context = require("dev.context")
@@ -11,6 +12,23 @@ local trim = util.trim
 local split_lines = util.split_lines
 
 local M = {}
+
+function M.find_installed_tam()
+    local env_reader = os.getenv("TAM_READER")
+    local candidates = {
+        env_reader and env_reader ~= "" and env_reader or nil,
+        posix.join(os.getenv("HOME") or "", ".local", "bin", "tam"),
+        util.which("tam"),
+        "/usr/bin/tam",
+    }
+    for i = 1, 4 do
+        local path = candidates[i]
+        if path and path ~= "" and posix.is_file(path) and posix.C.access(path, 1) == 0 then
+            return path
+        end
+    end
+    return nil
+end
 
 M.PAGE_CHECKS = {
     "tools/corpus_pipeline.lua check",
@@ -137,6 +155,17 @@ function M.step_build_and_test(root, changes)
     end
 
     local make_args = { target }
+    if is_corpus_only then
+        local reader = M.find_installed_tam()
+        if not reader then
+            context.dev_error("corpus-only check needs an installed tam binary (or set TAM_READER); build/install tam first.")
+        end
+        make_args[#make_args + 1] = "TAM_READER=" .. reader
+        local alot_src = posix.join(posix.dirname(tostring(root)), "tam-alot")
+        if posix.is_dir(posix.join(alot_src, "knowledge")) then
+            make_args[#make_args + 1] = "TAM_ALOT_SRC=" .. alot_src
+        end
+    end
     for i = 1, #extra_args do make_args[#make_args + 1] = extra_args[i] end
     make_args[#make_args + 1] = { stream = true }
     local res = exec.run_make(root, unpack(make_args))

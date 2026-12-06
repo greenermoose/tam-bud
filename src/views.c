@@ -34,7 +34,7 @@
 #include "version.h"
 
 #ifndef TAM_DATADIR
-#define TAM_DATADIR "/usr/local/share/tamlinux/knowledge"
+#define TAM_DATADIR "/usr/share/doc/tamlinux/knowledge"
 #endif
 
 /* Set by the Makefile from `git describe` when building from a checkout;

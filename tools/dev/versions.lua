@@ -51,7 +51,17 @@ function M.step_versions(root, changes, claim_state, dry_run, today)
         else
             need_corpus_bump = true
             corpus_old = head_corpus
-            corpus_patch, corpus_minor = version_files.next_versions(head_corpus, "corpus")
+            local bump_base = head_corpus
+            local alot_ver_file = posix.join(posix.dirname(tostring(root)), "tam-alot", "knowledge", "version")
+            if posix.is_file(alot_ver_file) then
+                local alot_ver = trim(posix.read_file(alot_ver_file) or "")
+                local ok_a, a1, a2, a3 = pcall(version_files.parse_semver, alot_ver, "tam-alot corpus")
+                local ok_b, b1, b2, b3 = pcall(version_files.parse_semver, head_corpus, "corpus")
+                if ok_a and ok_b and (a1 > b1 or (a1 == b1 and (a2 > b2 or (a2 == b2 and a3 > b3)))) then
+                    bump_base = alot_ver
+                end
+            end
+            corpus_patch, corpus_minor = version_files.next_versions(bump_base, "corpus")
             if dry_run then
                 print(string.format(
                     "Corpus version: %s -> %s (patch, default) or %s (minor)",

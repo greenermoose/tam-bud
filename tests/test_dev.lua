@@ -817,6 +817,48 @@ S.test("test_step_install_lane_targeting", function()
     end)
 end)
 
+S.test("test_step_install_corpus_only_without_prefix_bin", function()
+    T.with_tempdir(function(root)
+        local calls = {}
+        local proc_calls = {}
+        local function fake_run_make(_root, ...)
+            calls[#calls + 1] = { ... }
+            return { code = 0, returncode = 0, stdout = "", stderr = nil }
+        end
+        local answers = { root, "yes" }
+        local ans_idx = 0
+        local function fake_read_answer()
+            ans_idx = ans_idx + 1
+            return answers[ans_idx]
+        end
+        local function fake_proc_run(argv, opts)
+            proc_calls[#proc_calls + 1] = { argv = argv, opts = opts }
+            return { code = 0, stdout = "tam command 0.79.7\nknowledge corpus 0.152.1 (dev deadbeef0000)\n", stderr = "" }
+        end
+        local corpus_changes = {
+            paths = { "knowledge/welcome.html" },
+            corpus = { "knowledge/welcome.html" },
+            command = {},
+            other = {},
+        }
+        local dev_build = require("dev.build")
+        T.with_patch(dev_exec, "run_make", fake_run_make, function()
+            T.with_patch(dev_context, "read_answer", fake_read_answer, function()
+                T.with_patch(dev_build, "find_installed_tam", function() return "/usr/bin/tam" end, function()
+                    T.with_patch(proc, "run", fake_proc_run, function()
+                        capture_print(function()
+                            dev_mod.step_install(root, corpus_changes)
+                        end)
+                        T.eq(calls[1][1], "install-corpus")
+                        T.eq(proc_calls[1].argv[1], "/usr/bin/tam")
+                        T.eq(proc_calls[1].opts.env.TAM_KNOWLEDGE_DIR, root .. "/share/doc/tamlinux/knowledge")
+                    end)
+                end)
+            end)
+        end)
+    end)
+end)
+
 S.test("test_coverage_gap_check_prompt", function()
     T.with_patch(dev_context, "read_answer", function() return "" end, function()
         T.is_false(dev_mod.prompt_coverage_gap_check())
@@ -892,32 +934,37 @@ S.test("test_step_build_and_test_corpus_only_lane_targeting", function()
             return { code = 0, returncode = 0, stdout = "", stderr = nil }
         end
 
+        local dev_build = require("dev.build")
         local seq1 = { "n", "n" }
         local idx1 = 0
-        T.with_patch(dev_context, "read_answer", function() idx1 = idx1 + 1; return seq1[idx1] end, function()
-            T.with_patch(dev_exec, "run_make", fake_run_make, function()
-                capture_print(function()
-                    dev_mod.step_build_and_test(root, changes)
+        T.with_patch(dev_build, "find_installed_tam", function() return "/usr/bin/tam" end, function()
+            T.with_patch(dev_context, "read_answer", function() idx1 = idx1 + 1; return seq1[idx1] end, function()
+                T.with_patch(dev_exec, "run_make", fake_run_make, function()
+                    capture_print(function()
+                        dev_mod.step_build_and_test(root, changes)
+                    end)
                 end)
             end)
         end)
         T.eq(calls, {
-            { root, "corpus-check", "SKIP_COVERAGE_CHECK=1", "SKIP_UNIT_TESTS=1", { stream = true } },
+            { root, "corpus-check", "TAM_READER=/usr/bin/tam", "SKIP_COVERAGE_CHECK=1", "SKIP_UNIT_TESTS=1", { stream = true } },
             { root, "check-repo", { stream = true } },
         })
 
         calls = {}
         local seq2 = { "n", "y" }
         local idx2 = 0
-        T.with_patch(dev_context, "read_answer", function() idx2 = idx2 + 1; return seq2[idx2] end, function()
-            T.with_patch(dev_exec, "run_make", fake_run_make, function()
-                capture_print(function()
-                    dev_mod.step_build_and_test(root, changes)
+        T.with_patch(dev_build, "find_installed_tam", function() return "/usr/bin/tam" end, function()
+            T.with_patch(dev_context, "read_answer", function() idx2 = idx2 + 1; return seq2[idx2] end, function()
+                T.with_patch(dev_exec, "run_make", fake_run_make, function()
+                    capture_print(function()
+                        dev_mod.step_build_and_test(root, changes)
+                    end)
                 end)
             end)
         end)
         T.eq(calls, {
-            { root, "corpus-check", "SKIP_COVERAGE_CHECK=1", { stream = true } },
+            { root, "corpus-check", "TAM_READER=/usr/bin/tam", "SKIP_COVERAGE_CHECK=1", { stream = true } },
             { root, "corpus-tool-tests", { stream = true } },
             { root, "check-repo", { stream = true } },
         })

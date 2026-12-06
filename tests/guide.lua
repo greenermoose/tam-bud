@@ -29,6 +29,9 @@ local function guide(extra_args, opts)
     for i = 1, #extra_args do argv[#argv + 1] = extra_args[i] end
     local env = posix.environ()
     env.TAM_KNOWLEDGE_DIR = knowledge
+    if (not env.TAM_DOC_DIR or env.TAM_DOC_DIR == "") and posix.is_dir("/usr/share/doc/arch-wiki") then
+        env.TAM_DOC_DIR = "/usr/share/doc"
+    end
     opts = opts or {}
     return proc.run(argv, {
         env = opts.env or env,

@@ -24,6 +24,7 @@ local proc = require("proc")
 local json = require("json")
 local cli = require("cli")
 local dev = require("dev")
+local dev_build = require("dev.build")
 local util = require("dev.util")
 local version_files = require("dev.version_files")
 
@@ -334,6 +335,10 @@ function M.step_build_and_test(bud_root, alot_root, has_command, bud_changes)
     end
     if not has_command then
         extra[#extra + 1] = "SKIP_UNIT_TESTS=1"
+        local reader = dev_build.find_installed_tam()
+        if reader then
+            extra[#extra + 1] = "TAM_READER=" .. reader
+        end
     end
     local target = has_command and "test" or "corpus-check"
     local make_args = { target }
@@ -406,14 +411,7 @@ function M.step_install(bud_root, alot_root, raw_prefix, has_command, corpus_onl
             dev.dev_error("make command failed:\n" .. trim(cmd_res.stdout))
         end
     end
-    local target
-    if alot_root ~= nil then
-        target = "install-full"
-    elseif corpus_only then
-        target = "install-corpus"
-    else
-        target = "install-full"
-    end
+    local target = corpus_only and "install-corpus" or "install-full"
     local inst_args = { target, "PREFIX=" .. expanded }
     if alot_root ~= nil then
         inst_args[#inst_args + 1] = "TAM_ALOT_SRC=" .. tostring(alot_root)
@@ -421,6 +419,23 @@ function M.step_install(bud_root, alot_root, raw_prefix, has_command, corpus_onl
     local inst_res = dev.run_make(bud_root, unpack(inst_args))
     if inst_res.code ~= 0 then
         dev.dev_error(string.format("make %s PREFIX=%s failed:\n%s", target, expanded, trim(inst_res.stdout)))
+    end
+    if corpus_only then
+        local datadir = posix.join(expanded, "share", "doc", "tamlinux", "knowledge")
+        local prefix_bin = posix.join(expanded, "bin", "tam")
+        local tam_bin = (posix.is_file(prefix_bin) and posix.C.access(prefix_bin, 1) == 0)
+            and prefix_bin or dev_build.find_installed_tam()
+        if tam_bin then
+            local ver_res = proc.run(
+                { tam_bin, "--version" },
+                { capture = true, inherit_env = true, env = { TAM_KNOWLEDGE_DIR = datadir } }
+            )
+            if ver_res.code ~= 0 then
+                dev.dev_error(string.format("%s --version failed:\n%s", tam_bin, trim(ver_res.stderr)))
+            end
+            print((ver_res.stdout:gsub("%s+$", "")))
+        end
+        return expanded
     end
     local type_res = proc.run({ "bash", "-c", "type -a tam" }, { capture = true })
     local type_out = trim(type_res.stdout)

@@ -86,6 +86,14 @@ end
 
 function M.step_index_followup(root, main_sha, claim_state, committed)
     print("== 7. Index follow-up ==")
+    local ls_args = { "ls-files", "--" }
+    for i = 1, #repo.INDEX_PATHS do ls_args[#ls_args + 1] = repo.INDEX_PATHS[i] end
+    local tracked_res = exec.run_git(root, unpack(ls_args))
+    if trim(tracked_res.stdout) == "" then
+        print("No tracked index files; skipping index follow-up.")
+        return
+    end
+
     local res = exec.run_make(root, "corpus")
     if res.code ~= 0 then
         context.dev_error("make corpus failed:\n" .. trim(res.stdout))
@@ -163,14 +171,45 @@ function M.step_install(root, changes)
         end
     end
 
-    if is_corpus_only and not posix.is_file(posix.join(expanded_prefix, "bin", "tam")) then
-        context.dev_error("corpus-only install needs an existing command at the selected prefix; build/install the command separately")
-    end
     local target = is_corpus_only and "install-corpus" or "install-full"
     local alot_src = posix.join(posix.dirname(tostring(root)), "tam-alot")
-    local inst_res = exec.run_make(root, target, "PREFIX=" .. expanded_prefix, "TAM_ALOT_SRC=" .. alot_src)
+    local inst_args = { target, "PREFIX=" .. expanded_prefix }
+    if posix.is_dir(posix.join(alot_src, "knowledge")) then
+        inst_args[#inst_args + 1] = "TAM_ALOT_SRC=" .. alot_src
+    end
+    local inst_res = exec.run_make(root, unpack(inst_args))
     if inst_res.code ~= 0 then
         context.dev_error(string.format("make %s PREFIX=%s failed:\n%s", target, expanded_prefix, trim(inst_res.stdout)))
+    end
+
+    if is_corpus_only then
+        local datadir = posix.join(expanded_prefix, "share", "doc", "tamlinux", "knowledge")
+        local prefix_bin = posix.join(expanded_prefix, "bin", "tam")
+        local tam_bin = (posix.is_file(prefix_bin) and posix.C.access(prefix_bin, 1) == 0)
+            and prefix_bin or build.find_installed_tam()
+        if not tam_bin then
+            print("Corpus installed to " .. datadir .. " (no tam binary on PATH to verify).")
+            return raw_prefix
+        end
+        local ver_res = proc.run(
+            { tam_bin, "--version" },
+            { capture = true, inherit_env = true, env = { TAM_KNOWLEDGE_DIR = datadir } }
+        )
+        if ver_res.code ~= 0 then
+            context.dev_error(string.format("%s --version failed:\n%s", tam_bin, trim(ver_res.stderr)))
+        end
+        print((ver_res.stdout:gsub("%s+$", "")))
+        local bid = trim(posix.read_file(posix.join(datadir, ".build_id")) or "")
+        if bid ~= "" then
+            local plain_res = proc.run({ tam_bin, "--version" }, { capture = true })
+            if plain_res.code == 0 and not (plain_res.stdout or ""):find(bid, 1, true) then
+                print(string.format(
+                    "Note: active %s reads a different corpus; to use this dev corpus run:\n  export TAM_KNOWLEDGE_DIR=%q",
+                    tam_bin, datadir
+                ))
+            end
+        end
+        return raw_prefix
     end
 
     local type_res = proc.run({ "bash", "-c", "type -a tam" }, { capture = true })

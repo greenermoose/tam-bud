@@ -51,7 +51,7 @@ static int tldr_dir_ok(const char *dir)
 }
 
 #ifndef TAM_DATADIR
-#define TAM_DATADIR "/usr/local/share/tamlinux/knowledge"
+#define TAM_DATADIR "/usr/share/doc/tamlinux/knowledge"
 #endif
 
 char *tam_find_tldr_root(const char *knowledge_root)

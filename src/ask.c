@@ -1,6 +1,7 @@
 #include <tam.h>
 
 #include "ask.h"
+#include "corpus.h"
 #include "index.h"
 #include "version.h"
 #include "num.h"
@@ -26,7 +27,7 @@
 #define TAM_EXIT_FAILURE 1
 
 #ifndef TAM_DATADIR
-#define TAM_DATADIR "/usr/local/share/tamlinux/knowledge"
+#define TAM_DATADIR "/usr/share/doc/tamlinux/knowledge"
 #endif
 
 #define DEFAULT_SERVER "http://127.0.0.1:11434"
@@ -48,30 +49,7 @@ enum {
 /* Knowledge root resolution                                                 */
 /* ------------------------------------------------------------------------- */
 
-static int knowledge_ok(const char *dir)
-{
-    if (dir == NULL || dir[0] == '\0') return 0;
-    char *p = tam_path_join(dir, "/index.html");
-    int ok = p != NULL && tam_fs_file_exists(p);
-    free(p);
-    return ok;
-}
-
-static char *find_knowledge_root(void)
-{
-    const char *env = getenv("TAM_KNOWLEDGE_DIR");
-    if (env != NULL && knowledge_ok(env)) {
-        return strdup(env);
-    }
-    const char *compiled = getenv("TAM_DATADIR");
-    if (compiled == NULL || compiled[0] == '\0') {
-        compiled = TAM_DATADIR;
-    }
-    if (knowledge_ok(compiled)) {
-        return strdup(compiled);
-    }
-    return NULL;
-}
+/* Knowledge root discovery delegates to find_knowledge_root() in corpus.c. */
 
 /* ------------------------------------------------------------------------- */
 /* JSON String Helpers                                                       */
