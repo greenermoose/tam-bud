@@ -28,6 +28,7 @@ local repo = require("dev.repo")
 local claim = require("dev.claim")
 local edit = require("dev.edit")
 local collect = require("dev.collect")
+local version_files = require("dev.version_files")
 
 local C = posix.C
 
@@ -152,80 +153,13 @@ M.step_collect_changes = collect.step_collect_changes
 -- 4. Versions
 -- ---------------------------------------------------------------------------
 
-function M.parse_semver(ver_str, label)
-    local a, b, c = trim(ver_str):match("^(%d+)%.(%d+)%.(%d+)$")
-    if not a then
-        M.dev_error(string.format("invalid %s version %q (expected X.Y.Z)", label, tostring(ver_str)))
-    end
-    return tonumber(a), tonumber(b), tonumber(c)
-end
-
-function M.next_versions(ver_str, label)
-    local major, minor, patch = M.parse_semver(ver_str, label)
-    return string.format("%d.%d.%d", major, minor, patch + 1),
-           string.format("%d.%d.0", major, minor + 1)
-end
-
-function M.read_command_version_from_text(text, source_label)
-    source_label = source_label or "src/version.h"
-    local m = re.search('^#define\\s+TAM_COMMAND_VERSION\\s+"([^"]+)"', text, re.M)
-    if not m then
-        M.dev_error(source_label .. ": missing TAM_COMMAND_VERSION definition")
-    end
-    return trim(m:group(1))
-end
-
-function M.read_corpus_version(root, from_head)
-    if from_head then
-        local res = M.run_git(root, "show", "HEAD:knowledge/version")
-        return trim(res.stdout)
-    end
-    local path = posix.join(tostring(root), "knowledge", "version")
-    if not posix.is_file(path) then
-        M.dev_error("knowledge/version not found")
-    end
-    return trim(posix.read_file(path))
-end
-
-function M.read_command_version(root, from_head)
-    if from_head then
-        local res = M.run_git(root, "show", "HEAD:src/version.h")
-        return M.read_command_version_from_text(res.stdout, "HEAD:src/version.h")
-    end
-    local path = posix.join(tostring(root), "src", "version.h")
-    if not posix.is_file(path) then
-        M.dev_error("src/version.h not found")
-    end
-    return M.read_command_version_from_text(posix.read_file(path), "src/version.h")
-end
-
-function M.recover_existing_summary(root, ver_str, kind)
-    local roadmap = posix.join(tostring(root), "ROADMAP.md")
-    if not posix.is_file(roadmap) then
-        return nil
-    end
-    local text = posix.read_file(roadmap) or ""
-    local pattern = "^\\|\\s*\\*\\*" .. re.escape(ver_str) .. "\\s+" .. re.escape(kind) .. "\\*\\*\\s*\\|\\s*([^|]+?)\\s*\\|"
-    local m = re.search(pattern, text, re.M)
-    return m and trim(m:group(1)) or nil
-end
-
-function M.prompt_bump_choice(lane_label, current_ver, patch_ver, minor_ver)
-    while true do
-        local prompt = string.format(
-            "%s version (%s -> patch %s or minor %s) [p]atch (default) / [m]inor: ",
-            lane_label, current_ver, patch_ver, minor_ver
-        )
-        local ans = trim(context.read_answer(prompt)):lower()
-        if ans == "" or ans == "p" or ans == "patch" then
-            return "patch", patch_ver
-        end
-        if ans == "m" or ans == "minor" then
-            return "minor", minor_ver
-        end
-        print("Please answer 'p' (patch) or 'm' (minor).")
-    end
-end
+M.parse_semver = version_files.parse_semver
+M.next_versions = version_files.next_versions
+M.read_command_version_from_text = version_files.read_command_version_from_text
+M.read_corpus_version = version_files.read_corpus_version
+M.read_command_version = version_files.read_command_version
+M.recover_existing_summary = version_files.recover_existing_summary
+M.prompt_bump_choice = version_files.prompt_bump_choice
 
 function M.prompt_coverage_gap_check()
     while true do
@@ -253,85 +187,8 @@ function M.prompt_unit_tests()
     end
 end
 
-function M.apply_corpus_version_edits(root, old_ver, new_ver, summary, today, texts)
-    local owned = texts == nil
-    texts = owned and {} or texts
-    local cmd_ver = M.read_command_version(root, false)
-    local version_file = posix.join(tostring(root), "knowledge", "version")
-    M.replace_once(texts, version_file, old_ver, new_ver)
-
-    local roadmap = posix.join(tostring(root), "ROADMAP.md")
-    M.replace_once(
-        texts,
-        roadmap,
-        string.format("**Current Corpus Version:** `%s`.", old_ver),
-        string.format("**Current Corpus Version:** `%s`.", new_ver)
-    )
-    M.replace_once(
-        texts,
-        roadmap,
-        string.format("| `dev` | %s / %s |", cmd_ver, old_ver),
-        string.format("| `dev` | %s / %s |", cmd_ver, new_ver)
-    )
-    M.insert_history_row(texts, roadmap, new_ver, "corpus", summary, today)
-    if owned then
-        M.write_staged(texts)
-    end
-    return { "knowledge/version", "ROADMAP.md" }
-end
-
-function M.apply_command_version_edits(root, old_ver, new_ver, bump_kind, summary, today, texts)
-    local owned = texts == nil
-    texts = owned and {} or texts
-    local corpus_ver = trim(M.staged_text(texts, posix.join(tostring(root), "knowledge", "version")))
-    local version_h = posix.join(tostring(root), "src", "version.h")
-    M.replace_once(
-        texts,
-        version_h,
-        '^(#define\\s+TAM_COMMAND_VERSION\\s+")' .. re.escape(old_ver) .. '(")$',
-        "\\g<1>" .. new_ver .. "\\g<2>",
-        true
-    )
-
-    local run_sh = posix.join(tostring(root), "tests", "run.sh")
-    M.replace_once(
-        texts,
-        run_sh,
-        "^tam command " .. old_ver,
-        "^tam command " .. new_ver
-    )
-
-    local roadmap = posix.join(tostring(root), "ROADMAP.md")
-    M.replace_once(
-        texts,
-        roadmap,
-        string.format("**Current Command Version:** `%s`.", old_ver),
-        string.format("**Current Command Version:** `%s`.", new_ver)
-    )
-    M.replace_once(
-        texts,
-        roadmap,
-        string.format("| `dev` | %s / %s |", old_ver, corpus_ver),
-        string.format("| `dev` | %s / %s |", new_ver, corpus_ver)
-    )
-    M.insert_history_row(texts, roadmap, new_ver, "command", summary, today)
-
-    local dev_md = posix.join(tostring(root), "docs", "plans", "development.md")
-    local entry = string.format("- **%s:** Command %s (%s): %s\n", today, new_ver, bump_kind, summary)
-    M.replace_once(
-        texts,
-        dev_md,
-        "(^## Decision record\\n+(?:[^-\\n][^\\n]*\\n+)*)(- \\*\\*)",
-        function(m)
-            return (m:group(1) or "") .. entry .. (m:group(2) or "")
-        end,
-        true
-    )
-    if owned then
-        M.write_staged(texts)
-    end
-    return { "src/version.h", "tests/run.sh", "ROADMAP.md", "docs/plans/development.md" }
-end
+M.apply_corpus_version_edits = version_files.apply_corpus_version_edits
+M.apply_command_version_edits = version_files.apply_command_version_edits
 
 function M.step_versions(root, changes, claim_state, dry_run, today)
     print("== 4. Versions ==")
