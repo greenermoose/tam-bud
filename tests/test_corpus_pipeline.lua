@@ -366,7 +366,7 @@ S.test("corrupt cache and concurrent processes recover", function()
     with_fixture(function(ctx)
         ctx.ok()
         local cache = posix.join(ctx.root, "build/corpus/state.json")
-        for _, broken in ipairs({ "{", "[]", '{"payload":"{}","checksum":"wrong"}' }) do
+        for _, broken in ipairs({ "{", "[]", '{"payload":"{}","checksum":"wrong"}', "TAM_CACHE_V5 deadbeef\n{}" }) do
             posix.write_file(cache, broken)
             T.contains(ctx.ok(), "2 parsed")
         end
@@ -524,6 +524,52 @@ S.test("cross-volume links must be declared in the manifest", function()
     T.raises(function()
         assemble.project_page(page, {}, {}, {}, "desktop/index.html")
     end, "undeclared cross-volume link")
+end)
+
+S.test("only-page check lints and renders only named page while updating indexes", function()
+    with_fixture(function(ctx)
+        -- Introduce a lint issue in index.html, while keeping use/index.html clean.
+        local idx_path = posix.join(ctx.root, "knowledge/index.html")
+        posix.write_file(idx_path, (posix.read_file(idx_path) or ""):gsub("</body>", "<p><a href=\"missing.html\">bad</a></p></body>"))
+        -- Full check must fail on the broken link in index.html.
+        local rc_full, _, err_full = ctx.run_pipeline("check", true)
+        T.neq(rc_full, 0)
+        T.contains(err_full, "missing.html")
+
+        -- Dirty-only check targeting only use/index.html must succeed and render only 1 page.
+        local rc_only, out_only, err_only
+        with_env({ CORPUS_CACHE = "1" }, function()
+            rc_only, out_only, err_only = capture_io(function()
+                return pipeline.run(ctx.root, "check", ctx.reader, false, {
+                    only = { ["use/index.html"] = true },
+                })
+            end)
+        end)
+        T.eq(rc_only, 0, err_only)
+        T.contains(out_only, "1 rendered")
+        T.ok(posix.is_file(posix.join(ctx.root, "knowledge/index.tsv")), "indexes still written")
+    end)
+end)
+
+S.test("assemble-corpus reuses persistent cache across runs", function()
+    with_fixture(function(ctx)
+        posix.copy_file(posix.join(REPO, "tools/assemble-corpus.lua"), posix.join(ctx.root, "tools/assemble-corpus.lua"))
+        local cache_dir = posix.join(ctx.root, "build/custom-cache")
+        local out_dir = posix.join(ctx.root, "build/out")
+        local argv = {
+            "luajit", posix.join(ctx.root, "tools/assemble-corpus.lua"),
+            "--cache-dir", cache_dir,
+            "--output", out_dir,
+        }
+        local r1 = proc.run(argv, { cwd = ctx.root, capture = true, timeout = 30 })
+        T.eq(r1.code, 0, (r1.stdout or "") .. (r1.stderr or ""))
+        T.contains(r1.stdout or "", "2 parsed")
+        T.ok(posix.is_file(posix.join(cache_dir, "state.json")), "persistent state.json created")
+
+        local r2 = proc.run(argv, { cwd = ctx.root, capture = true, timeout = 30 })
+        T.eq(r2.code, 0, (r2.stdout or "") .. (r2.stderr or ""))
+        T.contains(r2.stdout or "", "0 parsed")
+    end)
 end)
 
 if arg and arg[0] and arg[0]:match("test_corpus_pipeline%.lua$") then

@@ -94,11 +94,23 @@ local function is_section_index(rel)
     return b == M.NUMERIC_SECTION or (#b == 1 and b:match("^[a-z]$") ~= nil)
 end
 
-function M.find_misplaced_glossary_pages(knowledge_dir)
+function M.find_misplaced_glossary_pages(knowledge_dir, only_set)
     local glossary_dir = posix.join(knowledge_dir, "glossary")
     if not posix.is_dir(glossary_dir) then return {} end
     local misplaced = {}
-    local files = posix.walk_files(knowledge_dir)
+    local files
+    if only_set then
+        files = {}
+        for rel in pairs(only_set) do
+            local full = posix.join(knowledge_dir, rel)
+            if posix.is_file(full) then
+                files[#files + 1] = { rel = rel, path = full }
+            end
+        end
+        table.sort(files, function(a, b) return a.rel < b.rel end)
+    else
+        files = posix.walk_files(knowledge_dir)
+    end
     for i = 1, #files do
         local f = files[i]
         local rel = f.rel
@@ -198,7 +210,7 @@ function M.check_glossary_placement(knowledge_dir, opts)
         return io.stdin:read("*l") or ""
     end
 
-    local misplaced = M.find_misplaced_glossary_pages(knowledge_dir)
+    local misplaced = M.find_misplaced_glossary_pages(knowledge_dir, opts.only)
     if #misplaced == 0 then return {} end
 
     for i = 1, #misplaced do

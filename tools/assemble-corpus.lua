@@ -237,10 +237,26 @@ function M.materialize(tree, sources, has_bud, has_alot)
     return knowledge
 end
 
+local function progress(msg)
+    io.stdout:write("  " .. msg .. "\n")
+    io.stdout:flush()
+end
+
+local function normalize_only_set(list)
+    if not list or #list == 0 then return nil end
+    local set = {}
+    for i = 1, #list do
+        local p = list[i]:gsub("^knowledge/", "")
+        if p ~= "" then set[p] = true end
+    end
+    return next(set) and set or nil
+end
+
 local function main()
     local opts = cli.parse(arg, {
-        flags = { check = true },
-        options = { alot = true, bud = true, output = true, reader = true },
+        flags = { check = true, ["check-all-links"] = true },
+        options = { alot = true, bud = true, output = true, reader = true, ["cache-dir"] = true },
+        multi = { only = true },
     })
     -- Determine primary source based on REPO
     local sources = {}
@@ -273,25 +289,23 @@ local function main()
             sources[2] = bud_abs
             has_bud = true
         end
+        local cache_mode = (has_bud and has_alot) and "combined" or (has_bud and "bud" or "alot")
+        local cache_dir = (opts["cache-dir"] and opts["cache-dir"] ~= "")
+            and (posix.realpath(opts["cache-dir"]) or posix.abspath(opts["cache-dir"]))
+            or posix.join(ROOT, "build", "corpus-cache", cache_mode)
+        local only_set = normalize_only_set(opts.only)
         local work = assert(posix.mkdtemp("tam-corpus-"))
         local wok, werr = pcall(function()
+            progress("materializing corpus...")
             local knowledge = M.materialize(work, sources, has_bud, has_alot)
-            local rc = pipeline.run(work, opts.check and "check" or "build", opts.reader)
+            local rc = pipeline.run(work, opts.check and "check" or "build", opts.reader, false, {
+                cache_dir = cache_dir,
+                only = only_set,
+                check_all_links = opts["check-all-links"] or false,
+            })
             if rc ~= 0 then error("__PIPELINE_FAILED__", 0) end
-            local entries = json.decode(posix.read_file(posix.join(knowledge, "index.json")))
-            local available = {}
-            for _, f in ipairs(posix.walk_files(knowledge)) do available[f.rel] = true end
-            local builder = pipeline.load_module("build-index")
-            for i = 1, #entries do
-                local entry = entries[i]
-                local rel = entry.path
-                local doc = builder.LearningHTML(posix.read_file(posix.join(knowledge, rel)) or "")
-                local broken = pipeline.broken_internal_links(doc.hrefs, available, entry.search.anchors)
-                if #broken > 0 then
-                    error(rel .. ": unresolved links: " .. table.concat(broken, ", "), 0)
-                end
-            end
             if opts.output then
+                progress("copying assembled corpus to " .. opts.output .. "...")
                 if posix.exists(opts.output) then posix.rmtree(opts.output) end
                 assert(posix.copytree(knowledge, opts.output, function(name)
                     return name == "revisions.json"

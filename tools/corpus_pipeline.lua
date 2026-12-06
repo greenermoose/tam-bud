@@ -15,7 +15,7 @@ local cli = require("cli")
 
 local M = {}
 
-M.SCHEMA = 4 -- bumped for LuaJIT cache layout
+M.SCHEMA = 5 -- single-pass cache envelope (TAM_CACHE_V5)
 M.TLDR_BUILDER = posix.join(script_dir, "build-tldr-index.lua")
 M.OUTPUTS = {
     ["index.tsv"] = true, ["index.json"] = true, ["index.parents.tsv"] = true,
@@ -52,22 +52,27 @@ function M.atomic_write(path, content)
     assert(posix.atomic_write(path, content))
 end
 
+local function progress(msg)
+    io.stdout:write("  " .. msg .. "\n")
+    io.stdout:flush()
+end
+
 local function read_cache(path)
     local text = posix.read_file(path)
     if not text then return {} end
-    local ok, env = pcall(json.decode, text)
-    if not ok or type(env) ~= "table" or type(env.payload) ~= "string" then return {} end
-    if M.digest(env.payload) ~= env.checksum then return {} end
-    local ok2, state = pcall(json.decode, env.payload)
-    if ok2 and type(state) == "table" and state.schema == M.SCHEMA and type(state.pages) == "table" then
+    local checksum, payload = text:match("^TAM_CACHE_V5 (%x+)\n(.*)$")
+    if not checksum or not payload then return {} end
+    if M.digest(payload) ~= checksum then return {} end
+    local ok, state = pcall(json.decode, payload)
+    if ok and type(state) == "table" and state.schema == M.SCHEMA and type(state.pages) == "table" then
         return state
     end
     return {}
 end
 
 local function save_cache(path, state)
-    local payload = json.encode(state, { sort_keys = true, compact = true })
-    M.atomic_write(path, json.encode({ checksum = M.digest(payload), payload = payload }, { sort_keys = true }))
+    local payload = json.encode(state, { sort_keys = false, compact = true })
+    M.atomic_write(path, "TAM_CACHE_V5 " .. M.digest(payload) .. "\n" .. payload)
 end
 
 local function git(root, ...)
@@ -326,7 +331,10 @@ local function copy_entry_fields(src)
     return out
 end
 
-function M.process(root, mode, state, snap, reader)
+function M.process(root, mode, state, snap, reader, opts)
+    opts = opts or {}
+    local only_set = opts.only
+    local check_all_links = opts.check_all_links or false
     local builder = M.load_module("build-index")
     local coverage_tool = M.load_module("report-component-coverage")
     local linter, entity_source
@@ -338,8 +346,12 @@ function M.process(root, mode, state, snap, reader)
         M.SCHEMA, "luajit", snap.dependencies, entity_source and M.digest(entity_source),
     })
     if state.tools ~= tool_key then state = {} end
+    local non_hashed_sigs = {}
+    for rel, sig in pairs(snap.signatures) do
+        if snap.hashes[rel] == nil then non_hashed_sigs[rel] = sig end
+    end
     local build_key = M.fingerprint({
-        snap.hashes, snap.signatures, snap.history_key,
+        snap.hashes, non_hashed_sigs, snap.history_key,
         tostring(snap.product or ""), snap.components, snap.tldr_present, tool_key,
     })
 
@@ -374,10 +386,24 @@ function M.process(root, mode, state, snap, reader)
 
     local pages, entries, errors = {}, json.array(), {}
     local changed = 0
+    local total_html = 0
     local rels = {}
     for rel in pairs(snap.texts) do rels[#rels + 1] = rel end
     table.sort(rels)
 
+    for i = 1, #rels do
+        local rel = rels[i]
+        if ends_with(rel, ".html") then
+            total_html = total_html + 1
+            local old = state.pages and state.pages[rel]
+            if not (old and old.hash == snap.hashes[rel]) then
+                changed = changed + 1
+            end
+        end
+    end
+    progress(string.format("parsing pages (%d changed / %d total)...", changed, total_html))
+
+    changed = 0
     for i = 1, #rels do
         local rel = rels[i]
         if ends_with(rel, ".html") then
@@ -398,6 +424,8 @@ function M.process(root, mode, state, snap, reader)
             pages[rel] = row
         end
     end
+
+    progress("building corpus indexes...")
 
     local version = trim(snap.texts.version or "")
     if not version:match("^%d+%.%d+%.%d+") then
@@ -483,8 +511,9 @@ function M.process(root, mode, state, snap, reader)
     local tldr_key = M.fingerprint({ tldr, snap.tldr_present })
     local tldr_output = ""
     if snap.tldr_present then
-        if state.tldr_key == tldr_key and state.tldr_output then
-            tldr_output = state.tldr_output
+        local cached_tldr = state.tldr_output or (state.outputs and state.outputs["tldr/index.tsv"])
+        if state.tldr_key == tldr_key and cached_tldr then
+            tldr_output = cached_tldr
         else
             local mod = M.load_module("build-tldr-index")
             local rows = {}
@@ -511,24 +540,47 @@ function M.process(root, mode, state, snap, reader)
         outputs["tldr/index.tsv"] = tldr_output
     end
 
-    if mode == "check" then
-        local rules = linter.load_rules(root, entity_source)
-        local findings = {}
-        local available = {}
-        for rel in pairs(snap.signatures) do available[rel] = true end
-        for rel in pairs(outputs) do available[rel] = true end
-        for rel in pairs(M.OUTPUTS) do
-            if posix.is_file(posix.join(root, "knowledge", rel)) then available[rel] = true end
-        end
+    local available = {}
+    for rel in pairs(snap.signatures) do available[rel] = true end
+    for rel in pairs(outputs) do available[rel] = true end
+    for rel in pairs(M.OUTPUTS) do
+        if posix.is_file(posix.join(root, "knowledge", rel)) then available[rel] = true end
+    end
+
+    if mode == "build" then
         for rel, row in pairs(pages) do
-            if not row.lint then
-                row.lint = linter.check_page("knowledge/" .. rel, snap.texts[rel], rules)
-            end
-            for i = 1, #row.lint do findings[#findings + 1] = row.lint[i] end
             local anchors = row.derived and row.derived.anchors or {}
             local broken = M.broken_internal_links(row.links, available, anchors)
-            for i = 1, #broken do
-                findings[#findings + 1] = { "knowledge/" .. rel, 0, "LINK", "broken internal link: " .. broken[i] }
+            if #broken > 0 then
+                error("CorpusError: " .. rel .. ": unresolved links: " .. table.concat(broken, ", "), 0)
+            end
+        end
+    elseif mode == "check" then
+        local rules = linter.load_rules(root, entity_source)
+        local findings = {}
+        local lint_count = 0
+        for rel, row in pairs(pages) do
+            if not only_set or only_set[rel] then
+                if not row.lint or only_set then
+                    lint_count = lint_count + 1
+                end
+            end
+        end
+        progress(string.format("linting %d page(s) & checking links...", lint_count))
+        for rel, row in pairs(pages) do
+            local should_lint = (not only_set) or only_set[rel]
+            if should_lint then
+                if not row.lint or only_set then
+                    row.lint = linter.check_page("knowledge/" .. rel, snap.texts[rel], rules)
+                end
+                for i = 1, #row.lint do findings[#findings + 1] = row.lint[i] end
+            end
+            if should_lint or check_all_links then
+                local anchors = row.derived and row.derived.anchors or {}
+                local broken = M.broken_internal_links(row.links, available, anchors)
+                for i = 1, #broken do
+                    findings[#findings + 1] = { "knowledge/" .. rel, 0, "LINK", "broken internal link: " .. broken[i] }
+                end
             end
         end
         if #findings > 0 then
@@ -561,7 +613,7 @@ function M.process(root, mode, state, snap, reader)
     local next_state = {
         schema = M.SCHEMA, tools = tool_key, head = snap.head,
         history = history, history_key = snap.history_key, pages = pages,
-        tldr_key = tldr_key, tldr_output = tldr_output,
+        tldr_key = tldr_key,
         behavior = state.behavior, build_key = build_key, outputs = outputs,
     }
 
@@ -581,11 +633,16 @@ function M.process(root, mode, state, snap, reader)
             local entry = entries[i]
             local rel = entry.path
             local key = M.fingerprint({ reader_key, pages[rel].hash, entry })
-            if pages[rel].render ~= key then
+            if only_set then
+                if only_set[rel] then
+                    pending[#pending + 1] = { rel = rel, key = key }
+                end
+            elseif pages[rel].render ~= key then
                 pending[#pending + 1] = { rel = rel, key = key }
             end
         end
         if #pending > 0 then
+            progress(string.format("rendering %d page(s) with tam...", #pending))
             local env = posix.environ()
             env.TAM_KNOWLEDGE_DIR = posix.join(root, "knowledge")
             local specs = {}
@@ -597,6 +654,8 @@ function M.process(root, mode, state, snap, reader)
                 }
             end
             local workers = math.min(8, posix.cpu_count())
+            local done_count = 0
+            local total_pending = #pending
             local ok, perr = proc.run_pool(specs, workers, function(spec, res)
                 if res.code ~= 0 or res.stdout == "" then
                     return false, spec.tag .. ": reader produced no text: " .. trim(res.stdout)
@@ -607,6 +666,10 @@ function M.process(root, mode, state, snap, reader)
                 if res.stdout:find("\x1b", 1, true) then
                     return false, spec.tag .. ": piped output contains escape sequences"
                 end
+                done_count = done_count + 1
+                if total_pending > 50 and (done_count % 250 == 0 or done_count == total_pending) then
+                    progress(string.format("  rendered %d/%d...", done_count, total_pending))
+                end
                 return true
             end)
             if not ok then error("CorpusError: " .. tostring(perr), 0) end
@@ -616,34 +679,37 @@ function M.process(root, mode, state, snap, reader)
             rendered = #pending
         end
 
-        local sig_keys = {}
-        for k in pairs(snap.signatures) do sig_keys[#sig_keys + 1] = k end
-        table.sort(sig_keys)
-        local bid = posix.read_file(posix.join(root, "knowledge/.build_id")) or ""
-        local behavior_key = M.fingerprint({ reader_key, snap.hashes, sig_keys, outputs, bid })
-        if state.behavior ~= behavior_key then
-            local guide_lua = posix.join(root, "tests/guide.lua")
-            local guide_sh = posix.join(root, "tests/guide.sh")
-            local cmd
-            if posix.is_file(guide_lua) then
-                cmd = { "luajit", guide_lua, rbin }
-            elseif posix.is_file(guide_sh) then
-                cmd = { "sh", guide_sh, rbin }
-            else
-                error("CorpusError: tests/guide.lua is required for corpus rendering checks", 0)
+        if not only_set then
+            local sig_keys = {}
+            for k in pairs(snap.signatures) do sig_keys[#sig_keys + 1] = k end
+            table.sort(sig_keys)
+            local bid = posix.read_file(posix.join(root, "knowledge/.build_id")) or ""
+            local behavior_key = M.fingerprint({ reader_key, snap.hashes, sig_keys, outputs, bid })
+            if state.behavior ~= behavior_key then
+                progress("running guide tests...")
+                local guide_lua = posix.join(root, "tests/guide.lua")
+                local guide_sh = posix.join(root, "tests/guide.sh")
+                local cmd
+                if posix.is_file(guide_lua) then
+                    cmd = { "luajit", guide_lua, rbin }
+                elseif posix.is_file(guide_sh) then
+                    cmd = { "sh", guide_sh, rbin }
+                else
+                    error("CorpusError: tests/guide.lua is required for corpus rendering checks", 0)
+                end
+                local res = proc.run(cmd, {
+                    cwd = root,
+                    env = { TAM_GUIDE_SKIP_PAGES = "1" },
+                    inherit_env = true,
+                    capture = true,
+                    timeout = 30,
+                })
+                if res.code ~= 0 then
+                    error("CorpusError: " .. res.stdout .. res.stderr, 0)
+                end
             end
-            local res = proc.run(cmd, {
-                cwd = root,
-                env = { TAM_GUIDE_SKIP_PAGES = "1" },
-                inherit_env = true,
-                capture = true,
-                timeout = 30,
-            })
-            if res.code ~= 0 then
-                error("CorpusError: " .. res.stdout .. res.stderr, 0)
-            end
+            next_state.behavior = behavior_key
         end
-        next_state.behavior = behavior_key
     end
 
     if not stable(root, snap, coverage_tool) then
@@ -663,9 +729,10 @@ function M.process(root, mode, state, snap, reader)
     return next_state
 end
 
-function M.run(root, mode, reader, fix_glossary)
+function M.run(root, mode, reader, fix_glossary, opts)
     root = root and (posix.realpath(root) or posix.abspath(root)) or posix.dirname(posix.abspath(script_dir))
     mode = mode or "build"
+    opts = opts or {}
     local glossary = M.load_module("glossary_index")
     local ok, res = pcall(function()
         if mode == "check" then
@@ -673,13 +740,16 @@ function M.run(root, mode, reader, fix_glossary)
             glossary.check_glossary_placement(posix.join(root, "knowledge"), {
                 fix = fix_glossary or false,
                 interactive = is_tty and not fix_glossary,
+                only = opts.only,
             })
         end
         if mode == "build" or mode == "check" then
+            progress("updating glossary indexes...")
             glossary.generate_glossary_indexes(posix.join(root, "knowledge"), M.atomic_write)
         end
-        local lock_path = posix.join(root, "build/corpus/lock")
-        local state_path = posix.join(root, "build/corpus/state.json")
+        local cache_dir = opts.cache_dir or posix.join(root, "build/corpus")
+        local lock_path = posix.join(cache_dir, "lock")
+        local state_path = posix.join(cache_dir, "state.json")
         return posix.with_flock(lock_path, function()
             local enabled = (os.getenv("CORPUS_CACHE") or "1") ~= "0"
             local state = enabled and read_cache(state_path) or {}
@@ -687,7 +757,7 @@ function M.run(root, mode, reader, fix_glossary)
             for attempt = 1, 2 do
                 local pok, next_state = pcall(function()
                     local snap = M.snapshot(root, coverage)
-                    return M.process(root, mode, state, snap, reader)
+                    return M.process(root, mode, state, snap, reader, opts)
                 end)
                 if pok then
                     if enabled and next_state ~= state then
