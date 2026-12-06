@@ -23,6 +23,7 @@ M.PAGE_CHECKS = {
     "tests/test_lint_corpus.py",
     "tests/test_build_index.lua",
     "tests/test_build_index.py",
+    "tests/guide.lua",
     "tests/guide.sh",
 }
 M.RECIPE_RE = re.compile("^(tests/\\S+|luajit |python3 |TAM_TEST_SKIP_OLLAMA=)")

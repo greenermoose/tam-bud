@@ -34,37 +34,19 @@ end
 
 local REPO = detect_repo()
 
--- Volume 1 pages that Volume 0 links to, declared in knowledge/volume1-pages.tsv.
--- A standalone Volume 0 build cannot serve those pages, so declared links are
--- stripped; an undeclared target is a genuine broken link, not a cross-volume one.
-local function load_volume1_manifest(bud_root)
+-- Cross-volume link manifests: Volume 1 pages linked from Volume 0
+-- (knowledge/volume1-pages.tsv) and Volume 0 pages linked from Volume 1
+-- (knowledge/volume0-pages.tsv). A standalone single-volume build strips
+-- declared neutral-keep links and rejects undeclared cross-volume links.
+local function load_volume_manifest(root_dir, filename, header_key)
     local manifest = {}
-    local text = posix.read_file(posix.join(bud_root, "knowledge", "volume1-pages.tsv"))
+    local text = posix.read_file(posix.join(root_dir, "knowledge", filename))
     if not text then return manifest end
     for line in text:gmatch("[^\n]+") do
         if line:sub(1, 1) ~= "#" then
             local path, class = line:match("^([^\t]+)\t[^\t]*\t([^\t]*)")
             path, class = trim(path), trim(class)
-            if path ~= "" and path ~= "volume1_path" then
-                manifest[path] = class
-            end
-        end
-    end
-    return manifest
-end
-
--- Volume 0 pages that Volume 1 links to, declared in knowledge/volume0-pages.tsv.
--- A standalone Volume 1 build cannot serve those pages, so declared links are
--- stripped; an undeclared target is a genuine broken link, not a cross-volume one.
-local function load_volume0_manifest(alot_root)
-    local manifest = {}
-    local text = posix.read_file(posix.join(alot_root, "knowledge", "volume0-pages.tsv"))
-    if not text then return manifest end
-    for line in text:gmatch("[^\n]+") do
-        if line:sub(1, 1) ~= "#" then
-            local path, class = line:match("^([^\t]+)\t[^\t]*\t([^\t]*)")
-            path, class = trim(path), trim(class)
-            if path ~= "" and path ~= "volume0_path" then
+            if path ~= "" and path ~= header_key then
                 manifest[path] = class
             end
         end
@@ -128,6 +110,19 @@ function M.materialize(tree, sources, has_bud, has_alot)
     local files = {}
     local rel_list = {}
 
+    -- Identify bud and alot roots up front so combined builds pick bud's version.
+    local bud_root = nil
+    local alot_root = nil
+    for i = 1, #sources do
+        local src = sources[i]
+        if posix.is_file(posix.join(src, "knowledge", "volume1-pages.tsv")) then
+            bud_root = src
+        end
+        if posix.is_file(posix.join(src, "knowledge", "volume0-pages.tsv")) then
+            alot_root = src
+        end
+    end
+
     for i = 1, #sources do
         local content = posix.join(sources[i], "knowledge")
         local seed = posix.join(content, "revisions.json")
@@ -168,35 +163,14 @@ function M.materialize(tree, sources, has_bud, has_alot)
         end
     end
 
-    -- Load manifests based on what sources are present
-    -- Find the bud and alot source roots
-    local bud_root = nil
-    local alot_root = nil
-    for i = 1, #sources do
-        local src = sources[i]
-        if posix.is_file(posix.join(src, "knowledge", "volume1-pages.tsv")) then
-            bud_root = src
-        end
-        if posix.is_file(posix.join(src, "knowledge", "volume0-pages.tsv")) then
-            alot_root = src
-        end
-    end
-
     local volume1 = nil
     local volume0 = nil
-    
-    if has_bud and has_alot then
-        -- Both volumes present: keep all cross-volume links (no stripping)
-        volume1 = nil
-        volume0 = nil
-    elseif has_bud and not has_alot then
+    if has_bud and not has_alot then
         -- Only Volume 0 (bud): strip Volume 0 -> Volume 1 links using volume1-pages.tsv
-        volume1 = load_volume1_manifest(bud_root or ROOT)
-        volume0 = nil
+        volume1 = load_volume_manifest(bud_root or ROOT, "volume1-pages.tsv", "volume1_path")
     elseif has_alot and not has_bud then
         -- Only Volume 1 (alot): strip Volume 1 -> Volume 0 links using volume0-pages.tsv
-        volume1 = nil
-        volume0 = load_volume0_manifest(alot_root or ROOT)
+        volume0 = load_volume_manifest(alot_root or ROOT, "volume0-pages.tsv", "volume0_path")
     end
 
     for i = 1, #rel_list do
@@ -220,17 +194,9 @@ function M.materialize(tree, sources, has_bud, has_alot)
     end
     assert(posix.makedirs(posix.join(tree, "tests")))
     if #sources > 1 then
-        if posix.is_file(posix.join(ROOT, "tests/guide.lua")) then
-            assert(posix.symlink(posix.join(ROOT, "tests/guide.lua"), posix.join(tree, "tests/guide.lua")))
-        else
-            assert(posix.symlink(posix.join(ROOT, "tests/guide.sh"), posix.join(tree, "tests/guide.sh")))
-        end
+        assert(posix.symlink(posix.join(ROOT, "tests/guide.lua"), posix.join(tree, "tests/guide.lua")))
     else
-        if posix.is_file(posix.join(ROOT, "tests/guide-essential.lua")) then
-            assert(posix.symlink(posix.join(ROOT, "tests/guide-essential.lua"), posix.join(tree, "tests/guide.lua")))
-        else
-            assert(posix.symlink(posix.join(ROOT, "tests/guide-essential.sh"), posix.join(tree, "tests/guide.sh")))
-        end
+        assert(posix.symlink(posix.join(ROOT, "tests/guide-essential.lua"), posix.join(tree, "tests/guide.lua")))
     end
 
     local id_chunks = {}

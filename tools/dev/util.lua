@@ -87,21 +87,7 @@ function M.resolve_path(p)
 end
 
 function M.which(name, path_str)
-    if not name or name == "" then return nil end
-    if name:find("/", 1, true) then
-        if posix.is_file(name) and C.access(name, 1) == 0 then
-            return name
-        end
-        return nil
-    end
-    path_str = path_str or os.getenv("PATH") or "/usr/bin:/bin"
-    for dir in path_str:gmatch("[^:]+") do
-        local cand = dir .. "/" .. name
-        if posix.is_file(cand) and C.access(cand, 1) == 0 then
-            return cand
-        end
-    end
-    return nil
+    return posix.which(name, path_str)
 end
 
 function M.is_list_member(list, val)

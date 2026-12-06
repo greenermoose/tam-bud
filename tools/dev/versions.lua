@@ -118,7 +118,7 @@ function M.step_versions(root, changes, claim_state, dry_run, today)
     end
 
     if need_cmd_bump then
-        local targets = { "src/version.h", "tests/run.sh", "ROADMAP.md", "docs/plans/development.md" }
+        local targets = { "src/version.h", version_files.command_test_runner(root), "ROADMAP.md", "docs/plans/development.md" }
         claim.step_claim(root, targets, claim_state, false)
         local touched = version_files.apply_command_version_edits(root, cmd_old, cmd_choice_ver, cmd_choice_kind, result.summary, today, texts)
         for i = 1, #touched do edited_files[#edited_files + 1] = touched[i] end

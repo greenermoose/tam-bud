@@ -585,6 +585,35 @@ S.test("test_unowned_endpoint_and_active_lock_are_refused", function()
     end)
 end)
 
+S.test("upgrade --apply without --channel honors current_record", function()
+    local saved_tty = module.stdin_isatty
+    local saved_rec = module.current_record
+    local saved_sel = module.selection
+    local ok, err = pcall(function()
+        module.stdin_isatty = function() return true end
+        module.selection = function()
+            error("selection should not be called when stage is missing or pinned")
+        end
+
+        module.current_record = function() return nil end
+        T.eq(module.main({ "upgrade", "--apply" }), 1)
+
+        module.current_record = function()
+            return {
+                stage = "release",
+                pinned_release = true,
+                command_version = "0.79.6",
+                corpus_version = "0.152.1",
+            }
+        end
+        T.eq(module.main({ "upgrade", "--apply" }), 0)
+    end)
+    module.stdin_isatty = saved_tty
+    module.current_record = saved_rec
+    module.selection = saved_sel
+    if not ok then error(err, 0) end
+end)
+
 if arg and arg[0] and arg[0]:match("test_upgrade%.lua$") then
     os.exit(S.run() and 0 or 1)
 end

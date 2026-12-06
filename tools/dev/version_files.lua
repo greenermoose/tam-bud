@@ -115,6 +115,14 @@ function M.apply_corpus_version_edits(root, old_ver, new_ver, summary, today, te
     return { "knowledge/version", "ROADMAP.md" }
 end
 
+function M.command_test_runner(root)
+    local lua_runner = posix.join(tostring(root), "tests", "run.lua")
+    if posix.is_file(lua_runner) then
+        return "tests/run.lua"
+    end
+    return "tests/run.sh"
+end
+
 function M.apply_command_version_edits(root, old_ver, new_ver, bump_kind, summary, today, texts)
     local owned = texts == nil
     texts = owned and {} or texts
@@ -128,10 +136,11 @@ function M.apply_command_version_edits(root, old_ver, new_ver, bump_kind, summar
         true
     )
 
-    local run_sh = posix.join(tostring(root), "tests", "run.sh")
+    local run_rel = M.command_test_runner(root)
+    local run_file = posix.join(tostring(root), run_rel)
     edit.replace_once(
         texts,
-        run_sh,
+        run_file,
         "^tam command " .. old_ver,
         "^tam command " .. new_ver
     )
@@ -165,7 +174,7 @@ function M.apply_command_version_edits(root, old_ver, new_ver, bump_kind, summar
     if owned then
         edit.write_staged(texts)
     end
-    return { "src/version.h", "tests/run.sh", "ROADMAP.md", "docs/plans/development.md" }
+    return { "src/version.h", run_rel, "ROADMAP.md", "docs/plans/development.md" }
 end
 
 return M

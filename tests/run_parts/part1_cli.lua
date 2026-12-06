@@ -79,13 +79,8 @@ return function(H)
     local ver_out = H.assert_ok(H.tam({ "--version" })).stdout
     H.assert_re(ver_out, "^tam command " .. re.escape(H.EXPECTED_COMMAND_VERSION), "--version missing command version", re.M)
 
-    local bi_lua = H.here .. "/test_bundle_identity.lua"
-    local bi_cmd = posix.is_file(bi_lua) and { "luajit", bi_lua } or { "python3", "-B", H.here .. "/test_bundle_identity.py" }
-    H.assert_ok(H.run(bi_cmd, { env = H.env({ TAM_TEST_BIN = H.TAM }), cwd = H.root }), "bundle identity and ownership")
-
-    local doc_lua = H.here .. "/test_documentation.lua"
-    local doc_cmd = posix.is_file(doc_lua) and { "luajit", doc_lua } or { "python3", "-B", H.here .. "/test_documentation.py" }
-    H.assert_ok(H.run(doc_cmd, { cwd = H.root }), "optional documentation and native identity")
+    H.assert_ok(H.run({ "luajit", H.here .. "/test_bundle_identity.lua" }, { env = H.env({ TAM_TEST_BIN = H.TAM }), cwd = H.root }), "bundle identity and ownership")
+    H.assert_ok(H.run({ "luajit", H.here .. "/test_documentation.lua" }, { cwd = H.root }), "optional documentation and native identity")
 
     H.assert_re(ver_out, "^knowledge corpus " .. re.escape(corpus_version), "--version missing corpus version", re.M)
     H.assert_has(ver_out, "knowledge corpus", "--version missing knowledge corpus")

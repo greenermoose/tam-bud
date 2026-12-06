@@ -251,7 +251,7 @@ int tam_cmd_uninstall(int argc, char **argv)
         /* A scion is installed; refuse self-only removal while scion is active. */
         fprintf(stderr,
                 "tam uninstall: an active Tamlinux scion is recorded at %s.\n"
-                "Remove the scion first with transaction.py uninstall --root %s.\n",
+                "Remove the scion first with 'tam uninstall' (without --self) or grow/main.lua transaction uninstall --root %s.\n",
                 state_active, root);
         return 1;
     }

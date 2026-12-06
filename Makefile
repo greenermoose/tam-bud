@@ -37,14 +37,20 @@ BASHCOMPDIR ?= $(PREFIX)/share/bash-completion/completions
 
 PKG_CONFIG ?= pkg-config
 ifdef LIBTAM_PREFIX
-LIBTAM_CFLAGS ?= -I$(LIBTAM_PREFIX)/include
-LIBTAM_LIBS   ?= -L$(LIBTAM_PREFIX)/lib -ltam
-LIBTAM_ERROR  = $(if $(shell grep -s -l tam_html_document_from_text $(LIBTAM_PREFIX)/include/tam_render.h),,LIBTAM_PREFIX=$(LIBTAM_PREFIX) has no libtam-render 0.24.1 or later)
+ifeq ($(origin LIBTAM_CFLAGS),undefined)
+  LIBTAM_CFLAGS := -I$(LIBTAM_PREFIX)/include
+endif
+ifeq ($(origin LIBTAM_LIBS),undefined)
+  LIBTAM_LIBS := -L$(LIBTAM_PREFIX)/lib -ltam
+endif
+LIBTAM_ERROR := $(if $(shell grep -s -l tam_html_document_from_text $(LIBTAM_PREFIX)/include/tam_render.h),,LIBTAM_PREFIX=$(LIBTAM_PREFIX) has no libtam-render 0.24.1 or later)
 else ifeq ($(origin LIBTAM_LIBS),undefined)
-LIBTAM_FOUND  = $(shell $(PKG_CONFIG) --atleast-version=0.24.1 libtam 2>/dev/null && echo yes)
-LIBTAM_CFLAGS = $(if $(LIBTAM_FOUND),$(shell $(PKG_CONFIG) --cflags libtam))
-LIBTAM_LIBS   = $(if $(LIBTAM_FOUND),$(shell $(PKG_CONFIG) --libs libtam))
-LIBTAM_ERROR  = $(if $(LIBTAM_FOUND),,$(PKG_CONFIG) cannot find libtam 0.24.1 or later)
+LIBTAM_FOUND := $(shell $(PKG_CONFIG) --atleast-version=0.24.1 libtam 2>/dev/null && echo yes)
+ifeq ($(origin LIBTAM_CFLAGS),undefined)
+  LIBTAM_CFLAGS := $(if $(LIBTAM_FOUND),$(shell $(PKG_CONFIG) --cflags libtam))
+endif
+LIBTAM_LIBS  := $(if $(LIBTAM_FOUND),$(shell $(PKG_CONFIG) --libs libtam))
+LIBTAM_ERROR := $(if $(LIBTAM_FOUND),,$(PKG_CONFIG) cannot find libtam 0.24.1 or later)
 endif
 
 override CPPFLAGS += -D_FILE_OFFSET_BITS=64
@@ -53,13 +59,23 @@ COMMAND_LIBTAM_LIBS = $(LIBTAM_RENDER_LIBS) $(LIBTAM_LIBS)
 
 LDFLAGS  ?=
 LDLIBS   ?= -lz
-TERMINFO_CFLAGS ?= $(shell pkg-config --cflags ncursesw 2>/dev/null)
-TERMINFO_LIBS   ?= $(shell pkg-config --libs ncursesw 2>/dev/null || echo -ltinfo)
-CPUID_CFLAGS    ?= $(shell $(PKG_CONFIG) --cflags libcpuid 2>/dev/null)
-CPUID_LIBS      ?= $(shell $(PKG_CONFIG) --libs libcpuid 2>/dev/null || echo -lcpuid)
+ifeq ($(origin TERMINFO_CFLAGS),undefined)
+  TERMINFO_CFLAGS := $(shell $(PKG_CONFIG) --cflags ncursesw 2>/dev/null)
+endif
+ifeq ($(origin TERMINFO_LIBS),undefined)
+  TERMINFO_LIBS := $(shell $(PKG_CONFIG) --libs ncursesw 2>/dev/null || echo -ltinfo)
+endif
+ifeq ($(origin CPUID_CFLAGS),undefined)
+  CPUID_CFLAGS := $(shell $(PKG_CONFIG) --cflags libcpuid 2>/dev/null)
+endif
+ifeq ($(origin CPUID_LIBS),undefined)
+  CPUID_LIBS := $(shell $(PKG_CONFIG) --libs libcpuid 2>/dev/null || echo -lcpuid)
+endif
 
 LUAJIT ?= luajit
 BUILD ?= build
+REPOS ?= ..
+GROW_WORK ?= $(BUILD)/grow
 TAM_ALOT_SRC ?=
 TEST_ALOT_SRC = $(or $(TAM_ALOT_SRC),$(wildcard ../tam-alot))
 ASSEMBLE = $(LUAJIT) tools/assemble-corpus.lua $(if $(TAM_ALOT_SRC),--alot "$(TAM_ALOT_SRC)")
@@ -70,18 +86,22 @@ INDEX := knowledge/index.tsv knowledge/index.json knowledge/index.parents.tsv kn
 OBJS  := $(SRC:src/%.c=$(BUILD)/%.o)
 TEST_OBJS := $(filter-out $(BUILD)/identity.o,$(OBJS)) $(BUILD)/identity-test.o
 
-RUN_TIMED    := $(if $(wildcard $(CURDIR)/tools/timer.lua),$(LUAJIT) $(CURDIR)/tools/timer.lua run,sh -c 'shift; exec "$$@"' _)
-TIME_SUMMARY := $(if $(wildcard $(CURDIR)/tools/timer.lua),$(LUAJIT) $(CURDIR)/tools/timer.lua summary,true)
-TIME_RESET   := $(if $(wildcard $(CURDIR)/tools/timer.lua),$(LUAJIT) $(CURDIR)/tools/timer.lua reset,true)
+RUN_TIMED := $(if $(wildcard $(CURDIR)/tools/timer.lua),$(LUAJIT) $(CURDIR)/tools/timer.lua run,sh -c 'shift; exec "$$@"' _)
 
 # A build from a Git checkout reports its commit in --version; packaged
 # builds have no .git and report the plain version. Only the command's own
 # paths count as dirty: a corpus-only edit must not change the command's
 # embedded build id.
 TAM_SOURCES := src bin completions Makefile source-build.json
-TAM_BUILD_ID = $(or $(shell git -C "$(CURDIR)" log -n 1 --format=%h -- $(TAM_SOURCES) 2>/dev/null),$(shell git -C "$(CURDIR)" describe --always 2>/dev/null))$(if $(filter 1,$(TAM_SOURCE_DIRTY)),-dirty)
-TAM_SOURCE_REVISION = $(or $(shell git -C "$(CURDIR)" log -n 1 --format=%H -- $(TAM_SOURCES) 2>/dev/null),$(shell git -C "$(CURDIR)" rev-parse HEAD 2>/dev/null))
-TAM_SOURCE_DIRTY = $(if $(strip $(shell git -C "$(CURDIR)" status --porcelain -- $(TAM_SOURCES) 2>/dev/null)),1,0)
+ifeq ($(origin TAM_SOURCE_DIRTY),undefined)
+  TAM_SOURCE_DIRTY := $(if $(strip $(shell git -C "$(CURDIR)" status --porcelain -- $(TAM_SOURCES) 2>/dev/null)),1,0)
+endif
+ifeq ($(origin TAM_BUILD_ID),undefined)
+  TAM_BUILD_ID := $(or $(shell git -C "$(CURDIR)" log -n 1 --format=%h -- $(TAM_SOURCES) 2>/dev/null),$(shell git -C "$(CURDIR)" describe --always 2>/dev/null))$(if $(filter 1,$(TAM_SOURCE_DIRTY)),-dirty)
+endif
+ifeq ($(origin TAM_SOURCE_REVISION),undefined)
+  TAM_SOURCE_REVISION := $(or $(shell git -C "$(CURDIR)" log -n 1 --format=%H -- $(TAM_SOURCES) 2>/dev/null),$(shell git -C "$(CURDIR)" rev-parse HEAD 2>/dev/null))
+endif
 
 # `override` matters: the flags above are override assignments, so a plain
 # `+=` here is silently ignored by make and the binary falls back to the
@@ -91,17 +111,65 @@ override CPPFLAGS += -DTAM_DATADIR=\"$(DATADIR)\"
 IDENTITY_FLAGS = -DTAM_BUILD=\"$(TAM_BUILD_ID)\" -DTAM_SOURCE_REVISION=\"$(TAM_SOURCE_REVISION)\" -DTAM_SOURCE_DIRTY=$(TAM_SOURCE_DIRTY)
 COMPILE_CONFIG = $(CC) $(CPPFLAGS) $(CFLAGS) $(TERMINFO_CFLAGS) $(CPUID_CFLAGS) $(LIBTAM_CFLAGS)
 LINK_CONFIG = $(CC) $(LDFLAGS) $(COMMAND_LIBTAM_LIBS) $(CPUID_LIBS) $(LDLIBS) $(TERMINFO_LIBS)
-LIBTAM_ARCHIVE = $(or $(filter %.a,$(LIBTAM_LIBS)),$(wildcard $(if $(LIBTAM_PREFIX),$(LIBTAM_PREFIX)/lib,$(shell $(PKG_CONFIG) --variable=libdir libtam 2>/dev/null))/libtam.a))
-LIBTAM_RENDER_ARCHIVE = $(or $(filter %.a,$(LIBTAM_RENDER_LIBS)),$(wildcard $(dir $(LIBTAM_ARCHIVE))libtam-render.a))
+ifeq ($(origin LIBTAM_ARCHIVE),undefined)
+  LIBTAM_ARCHIVE := $(or $(filter %.a,$(LIBTAM_LIBS)),$(wildcard $(if $(LIBTAM_PREFIX),$(LIBTAM_PREFIX)/lib,$(shell $(PKG_CONFIG) --variable=libdir libtam 2>/dev/null))/libtam.a))
+endif
+ifeq ($(origin LIBTAM_RENDER_ARCHIVE),undefined)
+  LIBTAM_RENDER_ARCHIVE := $(or $(filter %.a,$(LIBTAM_RENDER_LIBS)),$(wildcard $(dir $(LIBTAM_ARCHIVE))libtam-render.a))
+endif
 TAM_READER ?=
 CORPUS_CACHE ?= 1
 export CORPUS_CACHE TAM_READER SKIP_COVERAGE_CHECK
 SESSION = $(if $(wildcard $(CURDIR)/tools/timer.lua),$(LUAJIT) $(CURDIR)/tools/timer.lua session,)
 
-.PHONY: all command corpus corpus-check corpus-identity dev update preview bench-corpus check-repo check-clean-tree test test-command corpus-and-test check sanitize install install-archwiki install-corpus uninstall clean libtam-check FORCE _test _test-command _command-checks _corpus-and-test _check corpus-tool-tests
+.PHONY: help all command corpus corpus-check corpus-identity dev update preview bench-corpus \
+	check-repo check-clean-tree test test-command corpus-and-test check sanitize \
+	build check-deps install install-corpus install-full uninstall uninstall-full clean \
+	grow-preflight grow-deps grow-build grow-delivery grow-install grow-rollback grow-verify test-grow \
+	libtam-check FORCE _test _test-full _test-command _command-checks _corpus-and-test _check corpus-tool-tests
 
 # Whole project (default): the command and the corpus index.
 all: command corpus
+
+help:
+	@printf '%s\n' \
+	  'tam-bud Makefile targets:' \
+	  '' \
+	  '  Build lanes:' \
+	  '    all              Build the C command and assemble the corpus (default)' \
+	  '    command          Build $(TAM) (C command lane)' \
+	  '    corpus           Assemble the knowledge corpus into $(BUILD)/guide' \
+	  '    corpus-check     Validate the assembled corpus with $(TAM)' \
+	  '    corpus-identity  Print/update the corpus build id' \
+	  '    build            Build the rootstock-agnostic bud payload into $(BUILD)/bootstrap' \
+	  '    sanitize         Build $(BUILD)/sanitize/tam with ASan + UBSan' \
+	  '' \
+	  '  Tests & checks:' \
+	  '    test             Run bootstrap check-deps, command/corpus tests, and lifecycle test' \
+	  '    test-command     Run command integration/C/golden tests and check-repo' \
+	  '    corpus-and-test  Run corpus-check, corpus tool unit tests, and check-repo' \
+	  '    test-grow        Run Grow Lua test suites' \
+	  '    check            Run full suite (command, corpus, guard tests, test-grow, check-repo)' \
+	  '    check-repo       Verify repository metadata, versions, and lane rules' \
+	  '    bench-corpus     Benchmark incremental vs cold corpus builds' \
+	  '' \
+	  '  Developer workflow:' \
+	  '    dev              Interactive developer loop (DRY_RUN=1 to preview)' \
+	  '    update           Non-interactive corpus update (MINOR=1, SUMMARY=..., NO_PUSH=1, DRY_RUN=1)' \
+	  '    preview          Open a corpus page (PAGE=<path-or-topic>)' \
+	  '' \
+	  '  Install / uninstall:' \
+	  '    install          Install bud payload to $$(DESTDIR)/usr/{bin/tam,share/doc/tamlinux}' \
+	  '    uninstall        Remove bud payload from $$(DESTDIR)/usr' \
+	  '    install-full     Install full layout to $$(DESTDIR)$$(PREFIX) (requires TAM_ALOT_SRC=...)' \
+	  '    uninstall-full   Remove full layout from $$(DESTDIR)$$(PREFIX)' \
+	  '    install-corpus   Install assembled corpus to $$(DESTDIR)$$(DATADIR)' \
+	  '    clean            Remove $(BUILD)' \
+	  '' \
+	  '  Grow targets:' \
+	  '    grow-preflight | grow-deps | grow-build | grow-delivery | grow-install | grow-rollback | grow-verify' \
+	  '' \
+	  '  Key variables: PREFIX=$(PREFIX) DESTDIR= REPOS=$(REPOS) TAM_ALOT_SRC= LIBTAM_PREFIX='
 
 dev: ; @$(LUAJIT) tools/dev.lua $(if $(DRY_RUN),--dry-run)
 
@@ -112,7 +180,8 @@ dev: ; @$(LUAJIT) tools/dev.lua $(if $(DRY_RUN),--dry-run)
 update: ; @$(LUAJIT) tools/update.lua $(if $(MINOR),--minor) $(if $(SUMMARY),--summary "$(SUMMARY)") --prefix "$(PREFIX)" $(if $(NO_PUSH),--no-push) $(if $(DRY_RUN),--dry-run) $(if $(TAM_ALOT_SRC),--alot "$(TAM_ALOT_SRC)")
 
 preview: command corpus
-	@TAM_KNOWLEDGE_DIR="$(abspath $(BUILD)/guide)" "$(TAM)" show $(PAGE)
+	@test -n "$(PAGE)" || { printf '%s\n' 'Usage: make preview PAGE=<path-or-topic>' >&2; exit 1; }
+	@TAM_KNOWLEDGE_DIR="$(abspath $(BUILD)/guide)" "$(TAM)" show "$(PAGE)"
 
 bench-corpus:
 	@$(LUAJIT) tools/bench-corpus.lua $(if $(TAM_READER),--reader "$(TAM_READER)")
@@ -128,25 +197,24 @@ $(BUILD)/%.o: src/%.c $(BUILD)/compile-config | $(BUILD)/.directory libtam-check
 $(BUILD)/tam.o $(BUILD)/upgrade.o: private CPPFLAGS += $(IDENTITY_FLAGS)
 $(BUILD)/tam.o $(BUILD)/upgrade.o: $(BUILD)/identity-config
 
-.SECONDEXPANSION:
-$(TAM): $(OBJS) $$(LIBTAM_ARCHIVE) $$(LIBTAM_RENDER_ARCHIVE) $(BUILD)/link-config | $(BUILD)/.directory
+$(TAM): $(OBJS) $(LIBTAM_ARCHIVE) $(LIBTAM_RENDER_ARCHIVE) $(BUILD)/link-config | $(BUILD)/.directory
 	$(CC) $(OBJS) $(LDFLAGS) $(COMMAND_LIBTAM_LIBS) $(CPUID_LIBS) $(LDLIBS) $(TERMINFO_LIBS) -o $@
 
 # Exercise per-user identity independently of the host's active cultivar.
 $(BUILD)/identity-test.o: src/identity.c $(BUILD)/compile-config | $(BUILD)/.directory libtam-check
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(TERMINFO_CFLAGS) $(CPUID_CFLAGS) $(LIBTAM_CFLAGS) -DTAM_ACTIVE_CULTIVAR_ROOT=\"\" -MMD -MP -c $< -o $@
 
-$(BUILD)/tam-test: $(TEST_OBJS) $$(LIBTAM_ARCHIVE) $$(LIBTAM_RENDER_ARCHIVE) $(BUILD)/link-config | $(BUILD)/.directory
+$(BUILD)/tam-test: $(TEST_OBJS) $(LIBTAM_ARCHIVE) $(LIBTAM_RENDER_ARCHIVE) $(BUILD)/link-config | $(BUILD)/.directory
 	$(CC) $(TEST_OBJS) $(LDFLAGS) $(COMMAND_LIBTAM_LIBS) $(CPUID_LIBS) $(LDLIBS) $(TERMINFO_LIBS) -o $@
 
-$(BUILD)/test_wipe: tests/test_wipe.c $(BUILD)/wipe.o $$(LIBTAM_ARCHIVE) $(BUILD)/link-config | $(BUILD)/.directory
-	$(CC) $(CPPFLAGS) $(CFLAGS) $(LIBTAM_CFLAGS) tests/test_wipe.c $(BUILD)/wipe.o $(LDFLAGS) $(LIBTAM_LIBS) $(LDLIBS) -o $@
+$(BUILD)/test_wipe: tests/test_wipe.c $(BUILD)/wipe.o $(LIBTAM_ARCHIVE) $(BUILD)/compile-config $(BUILD)/link-config | $(BUILD)/.directory libtam-check
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(LIBTAM_CFLAGS) -MMD -MP -MF $(BUILD)/test_wipe.d tests/test_wipe.c $(BUILD)/wipe.o $(LDFLAGS) $(LIBTAM_LIBS) $(LDLIBS) -o $@
 
-$(BUILD)/test_look: tests/test_look.c $(BUILD)/look_hw.o $$(LIBTAM_ARCHIVE) $(BUILD)/link-config | $(BUILD)/.directory
-	$(CC) $(CPPFLAGS) $(CFLAGS) $(CPUID_CFLAGS) $(LIBTAM_CFLAGS) tests/test_look.c $(BUILD)/look_hw.o $(LDFLAGS) $(LIBTAM_LIBS) $(CPUID_LIBS) $(LDLIBS) -o $@
+$(BUILD)/test_look: tests/test_look.c $(BUILD)/look_hw.o $(LIBTAM_ARCHIVE) $(BUILD)/compile-config $(BUILD)/link-config | $(BUILD)/.directory libtam-check
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(CPUID_CFLAGS) $(LIBTAM_CFLAGS) -MMD -MP -MF $(BUILD)/test_look.d tests/test_look.c $(BUILD)/look_hw.o $(LDFLAGS) $(LIBTAM_LIBS) $(CPUID_LIBS) $(LDLIBS) -o $@
 
-$(BUILD)/test_start: tests/test_start.c $(BUILD)/start/frame.o $(BUILD)/start/menu.o $(BUILD)/start/screen.o $(BUILD)/start/util.o $$(LIBTAM_ARCHIVE) $(BUILD)/link-config | $(BUILD)/.directory
-	$(CC) $(CPPFLAGS) $(CFLAGS) $(LIBTAM_CFLAGS) tests/test_start.c $(BUILD)/start/frame.o $(BUILD)/start/menu.o $(BUILD)/start/screen.o $(BUILD)/start/util.o $(LDFLAGS) $(LIBTAM_LIBS) $(LDLIBS) -o $@
+$(BUILD)/test_start: tests/test_start.c $(BUILD)/start/frame.o $(BUILD)/start/menu.o $(BUILD)/start/screen.o $(BUILD)/start/util.o $(LIBTAM_ARCHIVE) $(BUILD)/compile-config $(BUILD)/link-config | $(BUILD)/.directory libtam-check
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(LIBTAM_CFLAGS) -MMD -MP -MF $(BUILD)/test_start.d tests/test_start.c $(BUILD)/start/frame.o $(BUILD)/start/menu.o $(BUILD)/start/screen.o $(BUILD)/start/util.o $(LDFLAGS) $(LIBTAM_LIBS) $(LDLIBS) -o $@
 
 $(BUILD)/compile-config: FORCE | $(BUILD)/.directory
 	@printf '%s\n' '$(COMPILE_CONFIG)' | cmp -s - $@ || printf '%s\n' '$(COMPILE_CONFIG)' > $@
@@ -157,7 +225,7 @@ $(BUILD)/link-config: FORCE | $(BUILD)/.directory
 $(BUILD)/identity-config: FORCE | $(BUILD)/.directory
 	@printf '%s\n' '$(IDENTITY_FLAGS)' | cmp -s - $@ || printf '%s\n' '$(IDENTITY_FLAGS)' > $@
 
--include $(OBJS:.o=.d) $(BUILD)/identity-test.d
+-include $(OBJS:.o=.d) $(BUILD)/identity-test.d $(BUILD)/test_wipe.d $(BUILD)/test_look.d $(BUILD)/test_start.d
 
 $(BUILD)/.directory:
 	mkdir -p $(BUILD)
@@ -170,36 +238,35 @@ libtam-check:
 		'  Install libtam 0.24.1 or later first, or set LIBTAM_PREFIX=<prefix>.' >&2; \
 		exit 1; fi
 
-# --- corpus lane: no compiler, libtam or command prerequisite --------------
+# --- corpus lane: assemble and validate the knowledge corpus --------------
 corpus:
 	@$(RUN_TIMED) "Corpus build" $(ASSEMBLE) --output "$(BUILD)/guide"
 
 corpus-identity:
 	@$(LUAJIT) tools/corpus_pipeline.lua identity
 
-corpus-check: command
-	@$(RUN_TIMED) "Corpus checks" env TAM_BUILD_REPOS="$(abspath $(REPOS))" $(ASSEMBLE) --check --reader "$(abspath $(TAM))"
-
-# Direct output requests share the same generation, including under make -j.
-$(INDEX): corpus
+corpus-check: $(if $(TAM_READER),,command)
+	@$(RUN_TIMED) "Corpus checks" env TAM_BUILD_REPOS="$(abspath $(REPOS))" $(ASSEMBLE) --check --reader "$(or $(TAM_READER),$(abspath $(TAM)))"
 
 # Session timing starts before recursive make expands any build prerequisites.
 test: check-deps
-	+@$(SESSION) $(MAKE) --no-print-directory _test TAM_ALOT_SRC="$(TEST_ALOT_SRC)"
-	$(LUAJIT) tests/test_bud_lifecycle.lua
+	+@$(SESSION) $(MAKE) --no-print-directory _test-full TAM_ALOT_SRC="$(TEST_ALOT_SRC)"
 
 test-command:
 	+@$(SESSION) $(MAKE) --no-print-directory _command-checks TAM_ALOT_SRC="$(TEST_ALOT_SRC)"
 
 corpus-and-test:
-	+@$(SESSION) $(MAKE) --no-print-directory _corpus-and-test CORPUS_CACHE=0
+	+@$(SESSION) $(MAKE) --no-print-directory _corpus-and-test CORPUS_CACHE=0 TAM_ALOT_SRC="$(TEST_ALOT_SRC)"
 
 check:
-	+@$(SESSION) $(MAKE) --no-print-directory _check
+	+@$(SESSION) $(MAKE) --no-print-directory _check TAM_ALOT_SRC="$(TEST_ALOT_SRC)"
 
 _test: _test-command
 	+@$(MAKE) --no-print-directory corpus-check CORPUS_CACHE=0
 	+@$(MAKE) --no-print-directory corpus-tool-tests
+
+_test-full: _test
+	@$(RUN_TIMED) "Bud lifecycle tests (test_bud_lifecycle.lua)" $(LUAJIT) tests/test_bud_lifecycle.lua
 
 _test-command: command corpus $(BUILD)/tam-test $(BUILD)/test_wipe $(BUILD)/test_look $(BUILD)/test_start
 	@$(RUN_TIMED) "Command integration tests (tests/run.lua)" env TAM_TEST_KNOWLEDGE_DIR="$(abspath $(BUILD)/guide)" $(LUAJIT) tests/run.lua "$(abspath $(BUILD)/tam-test)"
@@ -218,7 +285,7 @@ _corpus-and-test: corpus-check
 
 corpus-tool-tests:
 ifeq ($(SKIP_UNIT_TESTS),)
-	@$(RUN_TIMED) "Corpus tooling unit tests" $(LUAJIT) tools/lib/test.lua -q tests/test_lint_corpus.lua tests/test_build_index.lua tests/test_component_coverage.lua tests/test_corpus_pipeline.lua tests/test_glossary_index.lua
+	@$(RUN_TIMED) "Corpus tooling unit tests" $(LUAJIT) tools/lib/test.lua -q tools/lib/test_lib.lua tests/test_lint_corpus.lua tests/test_build_index.lua tests/test_component_coverage.lua tests/test_corpus_pipeline.lua tests/test_glossary_index.lua
 else
 	@printf '%s\n' 'tam: tooling unit tests skipped (SKIP_UNIT_TESTS).'
 endif
@@ -244,13 +311,15 @@ check-repo:
 
 _check: _test
 	@$(RUN_TIMED) "Developer and build guard unit tests" $(LUAJIT) tools/lib/test.lua -q tests/test_dev.lua tests/test_install_guard.lua tests/test_check_repo.lua tests/test_command_build.lua tests/test_update.lua
+	@$(RUN_TIMED) "Grow tests (test-grow)" $(LUAJIT) tests/vendor/tam_test/run.lua tests/grow/test_*.lua
+	@$(MAKE) --no-print-directory check-repo
 
 # A checkout installs only committed sources, so the installed --version names
 # a commit rather than `-dirty`. The check runs after `all`, because rebuilding
 # the corpus index can itself dirty the tree: the index records each page's
 # commit history, so a page commit leaves it one commit behind until the
 # follow-up index commit. Staged installs (DESTDIR) and builds without a .git
-# of their own, such as the Nix package, are not checked.
+# of their own are not checked.
 INSTALL_SOURCES := $(TAM_SOURCES) knowledge tools
 INDEX_FILES     := $(INDEX)
 
@@ -274,10 +343,7 @@ install-corpus:
 	@$(MAKE) --no-print-directory check-clean-tree
 	$(ASSEMBLE) --output "$(DESTDIR)$(DATADIR)"
 
-.PHONY: build check-deps install-full uninstall-full grow-preflight grow-deps grow-build grow-delivery grow-install grow-rollback grow-verify test-grow
-REPOS ?= ..
-GROW_WORK ?= $(BUILD)/grow
-
+# --- Grow engine and rootstock-agnostic bud payload -----------------------
 grow-preflight:
 	$(LUAJIT) -E "$(abspath grow/main.lua)" preflight --repos "$(REPOS)" --work "$(GROW_WORK)" $(if $(SOURCE_ROOT),--root "$(SOURCE_ROOT)")
 
@@ -326,17 +392,17 @@ install-full: command
 	@test -n "$(TAM_ALOT_SRC)" || { echo "set TAM_ALOT_SRC to the tam-alot source directory" >&2; exit 1; }
 	@$(MAKE) --no-print-directory check-clean-tree
 	$(ASSEMBLE) --output "$(BUILD)/install-guide"
-	install -d $(DESTDIR)$(BINDIR)
-	install -m 755 $(TAM) $(DESTDIR)$(BINDIR)/tam
-	install -m 755 bin/tam-man $(DESTDIR)$(BINDIR)/tam-man
-	install -m 755 bin/tam-info $(DESTDIR)$(BINDIR)/tam-info
-	install -m 755 bin/tam-tldr $(DESTDIR)$(BINDIR)/tam-tldr
-	install -m 755 bin/tam-archwiki $(DESTDIR)$(BINDIR)/tam-archwiki
-	install -d $(DESTDIR)$(WIPEDIR)
-	install -m 644 bin/wipe-profiles.json $(DESTDIR)$(WIPEDIR)/profiles.json
-	install -d $(DESTDIR)$(PREFIX)/share/tamlinux/start
-	install -m 644 data/start/menu.json $(DESTDIR)$(PREFIX)/share/tamlinux/start/menu.json
-	install -m 755 bin/tam-upgrade $(DESTDIR)$(BINDIR)/tam-upgrade
+	install -d "$(DESTDIR)$(BINDIR)"
+	install -m 755 "$(TAM)" "$(DESTDIR)$(BINDIR)/tam"
+	install -m 755 bin/tam-man "$(DESTDIR)$(BINDIR)/tam-man"
+	install -m 755 bin/tam-info "$(DESTDIR)$(BINDIR)/tam-info"
+	install -m 755 bin/tam-tldr "$(DESTDIR)$(BINDIR)/tam-tldr"
+	install -m 755 bin/tam-archwiki "$(DESTDIR)$(BINDIR)/tam-archwiki"
+	install -d "$(DESTDIR)$(WIPEDIR)"
+	install -m 644 bin/wipe-profiles.json "$(DESTDIR)$(WIPEDIR)/profiles.json"
+	install -d "$(DESTDIR)$(PREFIX)/share/tamlinux/start"
+	install -m 644 data/start/menu.json "$(DESTDIR)$(PREFIX)/share/tamlinux/start/menu.json"
+	install -m 755 bin/tam-upgrade "$(DESTDIR)$(BINDIR)/tam-upgrade"
 	rm -rf "$(DESTDIR)$(PREFIX)/lib/tamlinux/grow"
 	install -d "$(DESTDIR)$(PREFIX)/lib/tamlinux/grow"
 	install -m 644 grow/main.lua grow/session_settings.py grow/arch-packages grow/arch-rootstock "$(DESTDIR)$(PREFIX)/lib/tamlinux/grow/"
@@ -347,25 +413,25 @@ install-full: command
 	install -d "$(DESTDIR)$(DATADIR)" "$(DESTDIR)$(DOCDIR)"
 	cp -R "$(BUILD)/install-guide/." "$(DESTDIR)$(DATADIR)/"
 	mv "$(DESTDIR)$(DATADIR)/tldr" "$(DESTDIR)$(DOCDIR)/tldr"
-	install -d $(DESTDIR)$(MANDIR)/man1
-	install -m 644 man/tam.1 $(DESTDIR)$(MANDIR)/man1/tam.1
-	install -d $(DESTDIR)$(BASHCOMPDIR)
-	install -m 644 completions/bash/tam $(DESTDIR)$(BASHCOMPDIR)/tam
+	install -d "$(DESTDIR)$(MANDIR)/man1"
+	install -m 644 man/tam.1 "$(DESTDIR)$(MANDIR)/man1/tam.1"
+	install -d "$(DESTDIR)$(BASHCOMPDIR)"
+	install -m 644 completions/bash/tam "$(DESTDIR)$(BASHCOMPDIR)/tam"
 
 uninstall-full:
-	rm -f $(DESTDIR)$(BINDIR)/tam
-	rm -f $(DESTDIR)$(BINDIR)/tam-man
-	rm -f $(DESTDIR)$(BINDIR)/tam-info
-	rm -f $(DESTDIR)$(BINDIR)/tam-tldr
-	rm -f $(DESTDIR)$(BINDIR)/tam-archwiki
-	rm -f $(DESTDIR)$(WIPEDIR)/profiles.json
-	rm -f $(DESTDIR)$(PREFIX)/share/tamlinux/start/menu.json
-	rm -f $(DESTDIR)$(BINDIR)/tam-upgrade
+	rm -f "$(DESTDIR)$(BINDIR)/tam"
+	rm -f "$(DESTDIR)$(BINDIR)/tam-man"
+	rm -f "$(DESTDIR)$(BINDIR)/tam-info"
+	rm -f "$(DESTDIR)$(BINDIR)/tam-tldr"
+	rm -f "$(DESTDIR)$(BINDIR)/tam-archwiki"
+	rm -f "$(DESTDIR)$(WIPEDIR)/profiles.json"
+	rm -f "$(DESTDIR)$(PREFIX)/share/tamlinux/start/menu.json"
+	rm -f "$(DESTDIR)$(BINDIR)/tam-upgrade"
 	rm -rf "$(DESTDIR)$(PREFIX)/lib/tamlinux/grow"
-	rm -rf $(DESTDIR)$(DATADIR)
+	rm -rf "$(DESTDIR)$(DATADIR)"
 	rm -rf "$(DESTDIR)$(DOCDIR)/tldr"
-	rm -f $(DESTDIR)$(MANDIR)/man1/tam.1
-	rm -f $(DESTDIR)$(BASHCOMPDIR)/tam
+	rm -f "$(DESTDIR)$(MANDIR)/man1/tam.1"
+	rm -f "$(DESTDIR)$(BASHCOMPDIR)/tam"
 
 clean:
 	rm -rf $(BUILD)

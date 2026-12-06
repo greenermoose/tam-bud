@@ -2,9 +2,9 @@
 -- Map Tamlinux product components to corpus page mentions (plan 26 W1).
 --
 -- Inventory (sibling product trees, override with TAMLINUX_ROOT / TAMLINUX_TOOLS_ROOT):
---   - tamlinux/src/commands/<name>/       -> kind command
---   - tamlinux/src/desktop/plugins/fred.*/ -> kind plugin
---   - tamlinux/src/desktop/session/hypr/tamlinux/bindings/*.lua
+--   - tam-stem/src/commands/<name>/       -> kind command
+--   - tam-stem/src/desktop/plugins/fred.*/ -> kind plugin
+--   - tam-stem/src/desktop/session/hypr/tamlinux/bindings/*.lua
 --                                         -> kind bindings (one row per file)
 --   - tamlinux-tools/src/<name>/ or *.c   -> kind tool
 --
@@ -70,7 +70,11 @@ function M.resolve_sibling(tam, explicit, env_name, default_name)
 end
 
 function M.resolve_tamlinux(tam, explicit)
-    return M.resolve_sibling(tam, explicit, "TAMLINUX_ROOT", "tamlinux")
+    local found = M.resolve_sibling(tam, explicit, "TAMLINUX_ROOT", "tam-stem")
+    if found ~= nil or explicit ~= nil or (os.getenv("TAMLINUX_ROOT") or "") ~= "" then
+        return found
+    end
+    return M.resolve_sibling(tam, nil, "TAMLINUX_ROOT", "tamlinux")
 end
 
 function M.resolve_tamlinux_tools(tam, explicit)

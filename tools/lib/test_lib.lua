@@ -82,6 +82,10 @@ S.test("posix fs, atomic_write, flock, gzip", function()
         local gzp = tmp .. "/test.gz"
         T.ok(gzip.write_file(gzp, "compressed payload 123"))
         T.eq(gzip.read_file(gzp), "compressed payload 123")
+
+        T.eq(posix.which("/bin/sh"), "/bin/sh")
+        T.ok(posix.which("sh") ~= nil)
+        T.eq(posix.which("definitely-not-a-real-binary-xyz"), nil)
     end)
 end)
 
@@ -121,5 +125,9 @@ S.test("cli parser", function()
     T.eq(opts.positional, { "pos1" })
 end)
 
-local ok = S.run({ verbose = true })
-os.exit(ok and 0 or 1)
+if arg and arg[0] and arg[0]:match("test_lib%.lua$") then
+    local ok = S.run({ verbose = true })
+    os.exit(ok and 0 or 1)
+end
+
+return S

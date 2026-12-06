@@ -6,10 +6,10 @@
     "cc",
     "make",
     "pkg-config",
-    "python3",
+    "luajit",
     "zlib",
     "ncursesw",
-    "dbus-1"
+    "libcpuid"
   ],
   "tam_alot_revision": "b04575cc7f5d9800a1d4a09fabf226883258b030"
 }

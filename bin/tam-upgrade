@@ -1405,19 +1405,6 @@ function M.resolve_release(version, corpus_version, deadline)
     return matches[1]
 end
 
-M.LEGACY_BUILDS = {
-    ["efbd1037b1fab10375e8c729d7dd793358123217"] = { evidence = "tamlinux-packages delivery arch-hyprland-first-extraction.json" },
-    ["cacdd78922950d9e9b907be607e1326fad67888d"] = { evidence = "tamlinux-packages delivery tamlinux-0.4.1.json" },
-    ["abc1380dea7033d5ebab5336d66ec216b99e1e66"] = { evidence = "tamlinux-packages delivery tamlinux-0.4.2-c.json" },
-    ["81b9f0cdc6e14a2136e257561589dbb0ad208cd4"] = { evidence = "tamlinux-packages delivery tamlinux-0.4.4-b.json" },
-    ["46169798e6bdb4e371faaa4719897c5cf7184b11"] = { evidence = "tamlinux-packages delivery tamlinux-0.4.4-c.json" },
-}
-for _, pin in pairs(M.LEGACY_BUILDS) do
-    pin.libtam_revision = "c081708b5ed2c8ade4ecdf171cebc110c2cb316f"
-    pin.libtam_version = "0.2.0"
-    pin.dependencies = { "cc", "make", "pkg-config", "python3", "zlib", "ncursesw", "dbus-1" }
-end
-
 function M.source_build_manifest(sha, deadline)
     local obj = M.api_json("/contents/source-build.json?ref=" .. url_quote(sha), deadline, true)
     if obj == nil then
@@ -1725,18 +1712,18 @@ end
 function M.preflight(build)
     local path_env = os.getenv("PATH") or "/usr/bin:/bin"
     local missing = {}
-    for _, name in ipairs({ "cc", "make", "pkg-config", "python3", "git", "curl" }) do
+    for _, name in ipairs({ "cc", "make", "pkg-config", "luajit", "git", "curl" }) do
         if not p_which(name, path_env) then
             missing[#missing + 1] = name
         end
     end
     if p_which("pkg-config", path_env) then
-        local probe = M.run_cmd({ "pkg-config", "--exists", "zlib", "ncursesw", "dbus-1" }, {
+        local probe = M.run_cmd({ "pkg-config", "--exists", "zlib", "ncursesw", "libcpuid" }, {
             timeout = 5,
             env = { PATH = path_env, LC_ALL = "C" },
         })
         if probe.returncode ~= 0 then
-            missing[#missing + 1] = "pkg-config modules zlib, ncursesw and dbus-1"
+            missing[#missing + 1] = "pkg-config modules zlib, ncursesw and libcpuid"
         end
     end
     if #missing > 0 then
@@ -1769,6 +1756,8 @@ local EXPOSED_LINKS = {
     { "bin/tam", "../opt/tam/current/bin/tam" },
     { "bin/tam-man", "../opt/tam/current/bin/tam-man" },
     { "bin/tam-info", "../opt/tam/current/bin/tam-info" },
+    { "bin/tam-tldr", "../opt/tam/current/bin/tam-tldr" },
+    { "bin/tam-archwiki", "../opt/tam/current/bin/tam-archwiki" },
     { "bin/tam-upgrade", "../opt/tam/current/bin/tam-upgrade" },
     { "share/man/man1/tam.1", "../../../opt/tam/current/share/man/man1/tam.1" },
     { "share/bash-completion/completions/tam", "../../../opt/tam/current/share/bash-completion/completions/tam" },
@@ -2376,13 +2365,13 @@ function M.help_text(verb)
         return "Usage: tam upgrade [--check|--apply] [--channel STAGE] [--json]\n" ..
                "Checks Development, Test, Run and Release source metadata. Checks use bounded HTTPS.\n" ..
                "--apply builds and switches the tracked stage after an interactive confirmation.\n" ..
-               "Source builds require Git, curl, a C toolchain, make, pkg-config, Python and headers.\n" ..
+               "Source builds require Git, curl, a C toolchain, make, pkg-config, LuaJIT and headers.\n" ..
                "The development override is under ~/.local; rollback is offline with tam switch --rollback.\n"
     end
     return "Usage: tam switch STAGE [--version X.Y.Z --corpus-version A.B.C]\n" ..
            "       tam switch --rollback\n" ..
            "Selects Development, Test, Run or Release source. Downgrades require confirmation.\n" ..
-           "Source builds require Git, curl, a C toolchain, make, pkg-config, Python and headers.\n" ..
+           "Source builds require Git, curl, a C toolchain, make, pkg-config, LuaJIT and headers.\n" ..
            "The development override is under ~/.local; rollback is offline.\n"
 end
 
@@ -2554,7 +2543,7 @@ function M.main(argv)
 
     if ns.apply then
         local stage = ns.channel
-        if stage == nil or stage == "develop" then stage = "development" end
+        if stage == "develop" then stage = "development" end
         if stage == nil then
             local record = M.current_record()
             if record then

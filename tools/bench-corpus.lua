@@ -29,26 +29,7 @@ local cli = require("cli")
 
 local M = {}
 
-local X_OK = 1
-
-local function is_executable(path)
-    return path ~= nil and posix.is_file(path) and posix.C.access(path, X_OK) == 0
-end
-
-local function which(cmd)
-    if not cmd or cmd == "" then return nil end
-    if cmd:find("/", 1, true) then
-        return is_executable(cmd) and cmd or nil
-    end
-    local path_env = os.getenv("PATH") or "/usr/bin:/bin"
-    for dir in path_env:gmatch("[^:]+") do
-        local full = posix.join(dir, cmd)
-        if is_executable(full) then
-            return full
-        end
-    end
-    return nil
-end
+local which = posix.which
 
 function M.reader_path(root, requested)
     local ok_pipe, pipeline = pcall(require, "corpus_pipeline")
@@ -115,37 +96,24 @@ function M.benchmark(source, reader, repeats)
     local ok, err = pcall(function()
         local root = posix.join(temporary, "tam")
         assert(posix.makedirs(root))
-        local ignore_pycache = function(name) return name == "__pycache__" end
-        for _, directory in ipairs({ "knowledge", "tools" }) do
+        for _, directory in ipairs({ "knowledge", "tools", "src" }) do
             local cok, cerr = posix.copytree(
                 posix.join(source, directory),
-                posix.join(root, directory),
-                ignore_pycache
+                posix.join(root, directory)
             )
             if not cok then error("copytree " .. directory .. " failed: " .. tostring(cerr), 0) end
         end
 
-        assert(posix.makedirs(posix.join(root, "src")))
-        for _, name in ipairs({ "render.c", "tam.c", "install.c" }) do
-            local cok, cerr = posix.copy_file(posix.join(source, "src", name), posix.join(root, "src", name))
-            if not cok then error("copy src/" .. name .. " failed: " .. tostring(cerr), 0) end
-        end
-        if posix.is_file(posix.join(source, "src", "html_entities.inc")) then
-            posix.copy_file(
-                posix.join(source, "src", "html_entities.inc"),
-                posix.join(root, "src", "html_entities.inc")
-            )
-        end
-
         assert(posix.makedirs(posix.join(root, "tests")))
-        for _, name in ipairs({ "guide.sh", "guide.lua" }) do
+        for _, name in ipairs({ "guide.lua", "guide-essential.lua" }) do
             local sp = posix.join(source, "tests", name)
             if posix.is_file(sp) then
                 posix.copy_file(sp, posix.join(root, "tests", name), true)
             end
         end
         assert(posix.copy_file(posix.join(source, "Makefile"), posix.join(root, "Makefile")))
-        assert(posix.write_file(posix.join(root, ".gitignore"), "build/\n__pycache__/\nknowledge/.build_id\n"))
+        assert(posix.copy_file(posix.join(source, "source-build.json"), posix.join(root, "source-build.json")))
+        assert(posix.write_file(posix.join(root, ".gitignore"), "build/\nknowledge/.build_id\n"))
 
         -- A local fixture history permits real page and index follow-up commits.
         local env = posix.environ()
@@ -209,8 +177,11 @@ function M.benchmark(source, reader, repeats)
         end
 
         git("init", "-q", "-b", "dev")
-        git("add", "--", ".gitignore", "Makefile", "tools", "src", "tests", "knowledge")
+        git("add", "--", ".gitignore", "Makefile", "source-build.json", "tools", "src", "tests", "knowledge")
         git("commit", "-qm", "Fixture baseline")
+
+        local repos_arg = "REPOS=" .. posix.dirname(source)
+        local reader_arg = "TAM_READER=" .. tostring(reader)
 
         local walked = posix.walk_files(posix.join(root, "knowledge"))
         local pages = {}
@@ -228,7 +199,7 @@ function M.benchmark(source, reader, repeats)
 
         local function cold()
             posix.rmtree(posix.join(root, "build/corpus"))
-            return command("make", "-s", "corpus-check")
+            return command("make", "-s", "corpus-check", repos_arg, reader_arg)
         end
         measure("Cold build and content checks", cold)
         measure("Unchanged build", function() return command("make", "-s", "corpus") end)
@@ -237,7 +208,7 @@ function M.benchmark(source, reader, repeats)
             for j = 1, count do
                 append_file(pages[j], string.format("\n<!-- corpus benchmark %d:%d -->\n", count, i))
             end
-            return command("make", "-s", "corpus-check")
+            return command("make", "-s", "corpus-check", repos_arg, reader_arg)
         end
         measure("One edited page and checks", function(i) return changed(math.min(1, #pages), i) end)
         measure("100 edited pages and checks", function(i) return changed(math.min(100, #pages), i) end)
@@ -249,12 +220,15 @@ function M.benchmark(source, reader, repeats)
                 append_file(pages[j], string.format("\n<!-- finish batch %d -->\n", i))
             end
             local start = posix.monotonic()
-            command("make", "-s", "corpus-check")
+            command("make", "-s", "corpus-check", repos_arg, reader_arg)
             git("add", "--", "knowledge")
             git("commit", "-qm", "Edited corpus batch")
             command("make", "-s", "corpus")
-            git("add", "--", "knowledge")
-            git("commit", "-qm", "Refresh corpus metadata")
+            local st = proc.run({ "git", "status", "--porcelain", "--", "knowledge" }, { cwd = root, env = env, capture = true })
+            if st.code == 0 and (st.stdout or ""):match("%S") then
+                git("add", "--", "knowledge")
+                git("commit", "-qm", "Refresh corpus metadata")
+            end
             command("make", "-s", "corpus-identity")
             command("make", "-s", "install-corpus", "DESTDIR=" .. posix.join(temporary, "stage"), "PREFIX=/usr")
             return posix.monotonic() - start

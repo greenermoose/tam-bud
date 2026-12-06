@@ -1033,35 +1033,51 @@ local LIVE_CORPUS_LUA_RE = re.compile([[(?:root\s*\.\.\s*["']/knowledge["']|posi
 local PTY_LAUNCH_LUA_RE = re.compile([[\b(?:pty_spawn|pager_screen|run_pty|open_pager)\b]])
 
 function M.check_pager_fixtures(root)
-    -- Interactive tests in tests/run.lua (or tests/run.sh) must read tests/fixtures/,
-    -- not the live corpus, so a page edit cannot break a command test. A deliberate
-    -- exception carries '-- live-corpus: <reason>' or '# live-corpus: <reason>' on the line before.
+    -- Interactive tests in tests/run.lua and tests/run_parts/*.lua (or legacy tests/run.sh)
+    -- must read tests/fixtures/, not the live corpus, so a page edit cannot break a command test.
+    -- A deliberate exception carries '-- live-corpus: <reason>' or '# live-corpus: <reason>' on the line before.
     local findings = {}
     local run_rel = resolve_test_runner(root)
     if run_rel == nil then
         return findings
     end
-    local lines = M.read_lines(root, run_rel)
-    if lines == nil then
-        return findings
+    local targets = { run_rel }
+    if run_rel == "tests/run.lua" then
+        local parts_dir = posix.join(root, "tests", "run_parts")
+        if posix.is_dir(parts_dir) then
+            local entries = posix.listdir(parts_dir) or {}
+            table.sort(entries)
+            for i = 1, #entries do
+                if entries[i]:sub(-4) == ".lua" then
+                    targets[#targets + 1] = "tests/run_parts/" .. entries[i]
+                end
+            end
+        end
     end
-    local is_lua = run_rel:sub(-4) == ".lua"
-    local launch_re = is_lua and PTY_LAUNCH_LUA_RE or PTY_LAUNCH_SH_RE
-    local corpus_re = is_lua and LIVE_CORPUS_LUA_RE or LIVE_CORPUS_SH_RE
-    local comment_hint = is_lua and "'-- live-corpus: <reason>'" or "'# live-corpus: <reason>'"
 
-    for idx = 1, #lines do
-        local line = lines[idx]
-        if launch_re:search(line) and corpus_re:search(line) then
-            local prev = idx > 1 and lines[idx - 1] or ""
-            if not prev:find("live-corpus:", 1, true) then
-                findings[#findings + 1] = M.format_finding(
-                    run_rel, idx, "Pager fixtures",
-                    "an interactive test reads the live corpus",
-                    "a root under tests/fixtures/ (for example tests/fixtures/guide)",
-                    string.format("point the test on %s:%d at a fixture, or put %s on the line before it",
-                        run_rel, idx, comment_hint)
-                )
+    for t = 1, #targets do
+        local rel = targets[t]
+        local lines = M.read_lines(root, rel)
+        if lines ~= nil then
+            local is_lua = rel:sub(-4) == ".lua"
+            local launch_re = is_lua and PTY_LAUNCH_LUA_RE or PTY_LAUNCH_SH_RE
+            local corpus_re = is_lua and LIVE_CORPUS_LUA_RE or LIVE_CORPUS_SH_RE
+            local comment_hint = is_lua and "'-- live-corpus: <reason>'" or "'# live-corpus: <reason>'"
+
+            for idx = 1, #lines do
+                local line = lines[idx]
+                if launch_re:search(line) and corpus_re:search(line) then
+                    local prev = idx > 1 and lines[idx - 1] or ""
+                    if not prev:find("live-corpus:", 1, true) then
+                        findings[#findings + 1] = M.format_finding(
+                            rel, idx, "Pager fixtures",
+                            "an interactive test reads the live corpus",
+                            "a root under tests/fixtures/ (for example tests/fixtures/guide)",
+                            string.format("point the test on %s:%d at a fixture, or put %s on the line before it",
+                                rel, idx, comment_hint)
+                        )
+                    end
+                end
             end
         end
     end

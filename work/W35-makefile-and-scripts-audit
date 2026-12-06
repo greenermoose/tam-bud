@@ -1,0 +1,90 @@
+W35 MAKEFILE AND SCRIPTS AUDIT AND CLEANUP
+
+Date: 2026-12-06
+AI harness: agy 1.5.25
+AI model: gemini-4-neon-medium
+
+GUIDANCE
+
+  Fred: "/plan Test the Makefile and all scripts for tam-bud. Propose improvements to the make process. Look for bugs, cluttered code, and any other improvements that will make this repo easy to understand and maintain."
+  Fred: "/plan 1 prune / 2 update it / 3 delete it / Update your plan and let me review again"
+  Fred: "/plan a. Update the plan so I can review it again."
+  Fred: "[Approved] implementation_plan.md"
+
+DONE
+
+  - Makefile improvements and bug fixes:
+    - Eliminated redundant recursive $(shell ...) forks by converting
+      LIBTAM_*, TERMINFO_*, CPUID_*, TAM_BUILD_ID, TAM_SOURCE_REVISION,
+      TAM_SOURCE_DIRTY, and LIBTAM_*_ARCHIVE to one-shot := assignments
+      (preserving command-line overrides via origin checks) and using
+      $(PKG_CONFIG) consistently; make -n -B command dropped from 0.579s
+      to 0.050s (11.6x faster).
+    - Passed TAM_ALOT_SRC="$(TEST_ALOT_SRC)" in check and corpus-and-test.
+    - Wired tools/lib/test_lib.lua into corpus-tool-tests and wired
+      test-grow and check-repo into _check; wrapped test_bud_lifecycle.lua
+      in session timing under test.
+    - Added -MMD -MP header dependency tracking and compile-config /
+      libtam-check prerequisites to test_wipe, test_look, and test_start.
+    - Honored TAM_READER in corpus-check (skipping C build when set).
+    - Added a concise `make help` target, merged .PHONY declarations,
+      removed dead install-archwiki / TIME_SUMMARY / TIME_RESET / stale
+      $(INDEX) rule and Nix comment, guarded preview PAGE, and quoted
+      all install-full / uninstall-full paths.
+  - Updated source-build.json dependencies to declare luajit and libcpuid.
+  - Fixed tests/test_command_build.lua to blank LIBTAM_RENDER_LIBS,
+    LIBTAM_RENDER_ARCHIVE, CPUID_CFLAGS, and CPUID_LIBS (all 4 tests pass).
+  - Fixed script bugs:
+    - bin/tam-upgrade: fixed unreachable current_record() branch in
+      `tam upgrade --apply` (added regression test in tests/test_upgrade.lua),
+      updated preflight/help deps to luajit + libcpuid, added tam-tldr and
+      tam-archwiki to EXPOSED_LINKS, removed unused LEGACY_BUILDS.
+    - src/upgrade.c: replaced stale transaction.py uninstall message.
+    - tools/assemble-corpus.lua: fixed bud_root use-before-declaration,
+      deduplicated volume manifest loaders, removed deleted .sh fallbacks.
+    - tools/bench-corpus.lua: copied full src/, source-build.json, and
+      guide-essential.lua; passed REPOS and TAM_READER; guarded metadata
+      commit so the benchmark runs cleanly end-to-end.
+    - tools/report-component-coverage.lua: updated default sibling repo
+      from tamlinux to tam-stem (with tamlinux fallback), surfacing 15
+      uncovered tam-stem commands when run directly while keeping
+      corpus-check green.
+    - tools/check-repo.lua: expanded check_pager_fixtures() to scan
+      tests/run_parts/*.lua in addition to tests/run.lua.
+    - tools/dev/version_files.lua, tools/dev/versions.lua, tools/update.lua:
+      resolved tests/run.lua before legacy tests/run.sh.
+    - tools/update.lua: removed duplicate tam-alot bump block, fixed
+      release_all() per-repo claim tracking, fixed install target for
+      PREFIX installs, and deduplicated 8 helpers via tools/dev/util.lua.
+  - Pruned dead code and deduplicated helpers:
+    - Deleted 8 orphaned grow/tools/*.py scripts, dead tools/version_sync.lua,
+      and unused tools/report-coverage.lua.
+    - Added posix.which() in tools/lib/posix.lua (tested in
+      tools/lib/test_lib.lua) and delegated tools/dev/util.lua and
+      tools/bench-corpus.lua to it; guarded test_lib.lua so it runs cleanly
+      under tools/lib/test.lua.
+    - Removed dead .py fallbacks in tests/run_parts/part1_cli.lua.
+
+DEFERRED
+
+  - tools/corpus_pipeline.lua (missing warnings argument in calls to
+    build-index.lua and `{}` passed for exemptions) was left untouched
+    because another active session holds a tam-work claim on
+    tools/build-index.lua and tools/corpus_pipeline.lua.
+
+VERIFIED
+
+  - Syntax checks: 6 sh, 89 lua, 17 py (0 errors).
+  - Passing: make check-repo, make corpus-identity, make test-command,
+    make test-grow, test_bud_lifecycle.lua, and 103 unit tests across
+    test_lib, test_dev, test_install_guard, test_check_repo,
+    test_command_build, test_update, test_upgrade, test_component_coverage.
+  - bench-corpus --repeat 1 completes all 6 measurements cleanly.
+  - make -n install-full with spaces in PREFIX quotes all paths safely.
+
+HANDOFF
+
+  Commit is local on dev (not pushed). Once the concurrent claim on
+  tools/corpus_pipeline.lua clears, pass the warnings table through
+  corpus_pipeline.lua to fix the 6 remaining test_build_index.lua
+  failures and pass coverage_tool.load_exemptions(root) on line 481.

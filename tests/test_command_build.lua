@@ -45,7 +45,10 @@ local function with_fixture(fn)
             "make", "--no-print-directory", "command",
             "SRC=src/tam.c src/upgrade.c src/other.c",
             "LIBTAM_CFLAGS=", "LIBTAM_LIBS=", "LIBTAM_ARCHIVE=",
-            "TERMINFO_CFLAGS=", "TERMINFO_LIBS=", "LDLIBS=",
+            "LIBTAM_RENDER_LIBS=", "LIBTAM_RENDER_ARCHIVE=",
+            "TERMINFO_CFLAGS=", "TERMINFO_LIBS=",
+            "CPUID_CFLAGS=", "CPUID_LIBS=",
+            "LDLIBS=",
         }
 
         local function build(...)

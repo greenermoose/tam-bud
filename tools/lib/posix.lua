@@ -620,6 +620,24 @@ function M.tcp_probe(host, port, timeout_sec)
     return ok
 end
 
+function M.which(name, path_str)
+    if not name or name == "" then return nil end
+    if name:find("/", 1, true) then
+        if M.is_file(name) and C.access(name, 1) == 0 then
+            return name
+        end
+        return nil
+    end
+    path_str = path_str or os.getenv("PATH") or "/usr/bin:/bin"
+    for dir in path_str:gmatch("[^:]+") do
+        local cand = dir .. "/" .. name
+        if M.is_file(cand) and C.access(cand, 1) == 0 then
+            return cand
+        end
+    end
+    return nil
+end
+
 -- Initialize UTF-8 locale once so libc wcwidth() knows CJK/box-drawing widths
 C.setlocale(0, "") -- LC_CTYPE = 0
 
