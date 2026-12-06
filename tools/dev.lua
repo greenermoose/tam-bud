@@ -25,6 +25,7 @@ local re = require("re")
 local json = require("json")
 local cli = require("cli")
 local util = require("dev.util")
+local context = require("dev.context")
 
 local C = posix.C
 
@@ -64,24 +65,29 @@ M.CATEGORIES = {
     "history, read-only",
 }
 
-M.WORK_SECONDS = 0.0
-M.NETWORK_SECONDS = 0.0
-M.PROMPT_SECONDS = 0.0
-
-local DevError_mt = {
-    __tostring = function(self)
-        return self.message
-    end,
+local TIMER_KEYS = {
+    WORK_SECONDS = true,
+    NETWORK_SECONDS = true,
+    PROMPT_SECONDS = true,
 }
-M.DevError = DevError_mt
 
-function M.dev_error(msg)
-    error(setmetatable({ is_dev_error = true, message = tostring(msg) }, DevError_mt), 0)
-end
+setmetatable(M, {
+    __index = function(_, k)
+        if TIMER_KEYS[k] then return context[k] end
+    end,
+    __newindex = function(t, k, v)
+        if TIMER_KEYS[k] then
+            context[k] = v
+        else
+            rawset(t, k, v)
+        end
+    end,
+})
 
-function M.is_dev_error(err)
-    return type(err) == "table" and err.is_dev_error == true
-end
+M.DevError = context.DevError
+M.dev_error = context.dev_error
+M.is_dev_error = context.is_dev_error
+M.read_answer = context.read_answer
 
 -- Internal utility helpers (delegated to dev.util) --------------------------
 
@@ -204,18 +210,6 @@ function M.clean_make_env(extra)
         end
     end
     return env
-end
-
-function M.read_answer(message)
-    local start = posix.monotonic()
-    io.stdout:write(message or "")
-    io.stdout:flush()
-    local line = io.stdin:read("*l")
-    M.PROMPT_SECONDS = M.PROMPT_SECONDS + (posix.monotonic() - start)
-    if line == nil then
-        M.dev_error("unexpected EOF while reading prompt.")
-    end
-    return line
 end
 
 local NETWORK_GIT_CMDS = { push = true, fetch = true, ["ls-remote"] = true }
@@ -786,7 +780,7 @@ function M.step_collect_changes(root, claim_state, dry_run, changes)
     end
 
     while true do
-        local ans = trim(M.read_answer("[c]ontinue, [d]iff, [q]uit [c]: ")):lower()
+        local ans = trim(context.read_answer("[c]ontinue, [d]iff, [q]uit [c]: ")):lower()
         if ans == "" or ans == "c" or ans == "continue" then
             return changes
         end
@@ -886,7 +880,7 @@ function M.prompt_bump_choice(lane_label, current_ver, patch_ver, minor_ver)
             "%s version (%s -> patch %s or minor %s) [p]atch (default) / [m]inor: ",
             lane_label, current_ver, patch_ver, minor_ver
         )
-        local ans = trim(M.read_answer(prompt)):lower()
+        local ans = trim(context.read_answer(prompt)):lower()
         if ans == "" or ans == "p" or ans == "patch" then
             return "patch", patch_ver
         end
@@ -899,7 +893,7 @@ end
 
 function M.prompt_coverage_gap_check()
     while true do
-        local ans = trim(M.read_answer("Run the component coverage gap check? [y/N]: ")):lower()
+        local ans = trim(context.read_answer("Run the component coverage gap check? [y/N]: ")):lower()
         if ans == "" or ans == "n" or ans == "no" then
             return false
         end
@@ -912,7 +906,7 @@ end
 
 function M.prompt_unit_tests()
     while true do
-        local ans = trim(M.read_answer("Run tooling unit tests (test_build_index, etc.)? [y/N]: ")):lower()
+        local ans = trim(context.read_answer("Run tooling unit tests (test_build_index, etc.)? [y/N]: ")):lower()
         if ans == "" or ans == "n" or ans == "no" then
             return false
         end
@@ -1019,7 +1013,7 @@ function M.step_versions(root, changes, claim_state, dry_run, today)
         print("No corpus or command changes; version files unchanged.")
         if not dry_run then
             while not result.summary or result.summary == "" do
-                result.summary = trim(M.read_answer("One-line summary: "))
+                result.summary = trim(context.read_answer("One-line summary: "))
             end
         end
         return result
@@ -1092,7 +1086,7 @@ function M.step_versions(root, changes, claim_state, dry_run, today)
 
     if need_corpus_bump or need_cmd_bump or not result.summary then
         while not result.summary or result.summary == "" do
-            result.summary = trim(M.read_answer("One-line summary: "))
+            result.summary = trim(context.read_answer("One-line summary: "))
         end
     end
 
@@ -1300,16 +1294,16 @@ function M.step_commit(root, changes, version_info, committed)
     )
     local subject
     if default_subject ~= "" then
-        local ans = trim(M.read_answer(string.format("Commit subject [%s]: ", default_subject)))
+        local ans = trim(context.read_answer(string.format("Commit subject [%s]: ", default_subject)))
         subject = ans ~= "" and ans or default_subject
     else
         subject = ""
         while subject == "" do
-            subject = trim(M.read_answer("Commit subject: "))
+            subject = trim(context.read_answer("Commit subject: "))
         end
     end
 
-    local body = trim(M.read_answer("Commit body (optional): "))
+    local body = trim(context.read_answer("Commit body (optional): "))
 
     local untracked_to_add = {}
     for i = 1, #changes.paths do
@@ -1408,7 +1402,7 @@ function M.step_install(root, changes)
 
     local default_raw = "~/.local"
     local default_expanded = expanduser(default_raw)
-    local ans = trim(M.read_answer(string.format("Install prefix [%s]: ", default_raw)))
+    local ans = trim(context.read_answer(string.format("Install prefix [%s]: ", default_raw)))
     local raw_prefix = ans ~= "" and ans or default_raw
     local expanded_prefix = expanduser(raw_prefix)
     local resolved_prefix = resolve_path(expanded_prefix)
@@ -1418,7 +1412,7 @@ function M.step_install(root, changes)
     end
 
     if resolved_prefix ~= resolve_path(default_expanded) then
-        local confirm = trim(M.read_answer(string.format(
+        local confirm = trim(context.read_answer(string.format(
             "Install to non-default prefix '%s'? Type 'yes' to confirm: ", expanded_prefix
         )))
         if confirm ~= "yes" then
@@ -1477,7 +1471,7 @@ function M.step_push(root)
         return "not pushed (upstream has new commits)"
     end
 
-    local ans = trim(M.read_answer("Push dev? [y/N]: ")):lower()
+    local ans = trim(context.read_answer("Push dev? [y/N]: ")):lower()
     if ans == "y" or ans == "yes" then
         M.run_git(root, "push", "origin", "dev")
         print("Pushed dev to origin.")

@@ -9,6 +9,7 @@ local proc = require("proc")
 local json = require("json")
 local T = require("test")
 local dev_mod = require("dev")
+local dev_context = require("dev.context")
 
 local C = posix.C
 local REPO = assert(posix.realpath(script_dir .. "/.."))
@@ -561,7 +562,7 @@ S.test("test_already_bumped_rerun_adds_a_missing_history_row", function()
             untracked = {},
         }
         local out, result
-        T.with_patch(dev_mod, "read_answer", function() return "Refine using guide" end, function()
+        T.with_patch(dev_context, "read_answer", function() return "Refine using guide" end, function()
             T.with_patch(dev_mod, "step_claim", function() end, function()
                 out, result = capture_print(function()
                     return dev_mod.step_versions(root, changes, {}, false, "2026-10-21")
@@ -573,7 +574,7 @@ S.test("test_already_bumped_rerun_adds_a_missing_history_row", function()
         local roadmap = posix.read_file(roadmap_path)
         T.eq(count_plain(roadmap, "| **0.33.7 corpus** | Refine using guide | Done (2026-10-21) |"), 1)
 
-        T.with_patch(dev_mod, "read_answer", function() return "Unused" end, function()
+        T.with_patch(dev_context, "read_answer", function() return "Unused" end, function()
             T.with_patch(dev_mod, "step_claim", function() end, function()
                 capture_print(function()
                     dev_mod.step_versions(root, changes, {}, false, "2026-10-22")
@@ -793,7 +794,7 @@ S.test("test_step_install_lane_targeting", function()
         }
 
         T.with_patch(dev_mod, "run_make", fake_run_make, function()
-            T.with_patch(dev_mod, "read_answer", fake_read_answer, function()
+            T.with_patch(dev_context, "read_answer", fake_read_answer, function()
                 T.with_patch(proc, "run", fake_proc_run, function()
                     capture_print(function()
                         dev_mod.step_install(root, corpus_changes)
@@ -815,15 +816,15 @@ S.test("test_step_install_lane_targeting", function()
 end)
 
 S.test("test_coverage_gap_check_prompt", function()
-    T.with_patch(dev_mod, "read_answer", function() return "" end, function()
+    T.with_patch(dev_context, "read_answer", function() return "" end, function()
         T.is_false(dev_mod.prompt_coverage_gap_check())
     end)
-    T.with_patch(dev_mod, "read_answer", function() return "N" end, function()
+    T.with_patch(dev_context, "read_answer", function() return "N" end, function()
         T.is_false(dev_mod.prompt_coverage_gap_check())
     end)
     local seq = { "what", "y" }
     local idx = 0
-    T.with_patch(dev_mod, "read_answer", function() idx = idx + 1; return seq[idx] end, function()
+    T.with_patch(dev_context, "read_answer", function() idx = idx + 1; return seq[idx] end, function()
         capture_print(function()
             T.ok(dev_mod.prompt_coverage_gap_check())
         end)
@@ -831,15 +832,15 @@ S.test("test_coverage_gap_check_prompt", function()
 end)
 
 S.test("test_unit_tests_prompt", function()
-    T.with_patch(dev_mod, "read_answer", function() return "" end, function()
+    T.with_patch(dev_context, "read_answer", function() return "" end, function()
         T.is_false(dev_mod.prompt_unit_tests())
     end)
-    T.with_patch(dev_mod, "read_answer", function() return "n" end, function()
+    T.with_patch(dev_context, "read_answer", function() return "n" end, function()
         T.is_false(dev_mod.prompt_unit_tests())
     end)
     local seq = { "invalid", "y" }
     local idx = 0
-    T.with_patch(dev_mod, "read_answer", function() idx = idx + 1; return seq[idx] end, function()
+    T.with_patch(dev_context, "read_answer", function() idx = idx + 1; return seq[idx] end, function()
         capture_print(function()
             T.ok(dev_mod.prompt_unit_tests())
         end)
@@ -855,7 +856,7 @@ S.test("test_step_build_and_test_passes_the_coverage_choice_to_make", function()
             return { code = 0, returncode = 0, stdout = "", stderr = nil }
         end
 
-        T.with_patch(dev_mod, "read_answer", function() return "n" end, function()
+        T.with_patch(dev_context, "read_answer", function() return "n" end, function()
             T.with_patch(dev_mod, "run_make", fake_run_make, function()
                 capture_print(function()
                     dev_mod.step_build_and_test(root, changes)
@@ -865,7 +866,7 @@ S.test("test_step_build_and_test_passes_the_coverage_choice_to_make", function()
         T.eq(calls, { { root, "test", "SKIP_COVERAGE_CHECK=1", { stream = true } } })
 
         calls = {}
-        T.with_patch(dev_mod, "read_answer", function() return "y" end, function()
+        T.with_patch(dev_context, "read_answer", function() return "y" end, function()
             T.with_patch(dev_mod, "run_make", fake_run_make, function()
                 capture_print(function()
                     dev_mod.step_build_and_test(root, changes)
@@ -891,7 +892,7 @@ S.test("test_step_build_and_test_corpus_only_lane_targeting", function()
 
         local seq1 = { "n", "n" }
         local idx1 = 0
-        T.with_patch(dev_mod, "read_answer", function() idx1 = idx1 + 1; return seq1[idx1] end, function()
+        T.with_patch(dev_context, "read_answer", function() idx1 = idx1 + 1; return seq1[idx1] end, function()
             T.with_patch(dev_mod, "run_make", fake_run_make, function()
                 capture_print(function()
                     dev_mod.step_build_and_test(root, changes)
@@ -906,7 +907,7 @@ S.test("test_step_build_and_test_corpus_only_lane_targeting", function()
         calls = {}
         local seq2 = { "n", "y" }
         local idx2 = 0
-        T.with_patch(dev_mod, "read_answer", function() idx2 = idx2 + 1; return seq2[idx2] end, function()
+        T.with_patch(dev_context, "read_answer", function() idx2 = idx2 + 1; return seq2[idx2] end, function()
             T.with_patch(dev_mod, "run_make", fake_run_make, function()
                 capture_print(function()
                     dev_mod.step_build_and_test(root, changes)
