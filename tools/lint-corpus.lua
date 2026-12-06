@@ -543,6 +543,8 @@ function Page:check()
     return self.findings
 end
 
+local VALID_LEVELS = { novice = true, learner = true, expert = true }
+
 function Page:check_raw()
     -- Only supplied tags are checked: older fixtures may omit the canonical
     -- meta block, and the corpus build enforces that every real page has it.
@@ -550,13 +552,28 @@ function Page:check_raw()
         local tag = m:group(0)
         local name_m = META_NAME:search(tag)
         local content_m = META_CONTENT:search(tag)
-        if name_m and content_m then
+        if name_m and not content_m then
+            local name = name_m:group(1):lower()
+            if name == "level" then
+                self:add(m:start(), "META", "level meta must use a content attribute")
+            end
+        elseif name_m and content_m then
             local name = name_m:group(1):lower()
             local raw = html.unescape(content_m:group(1))
             local value = trim(raw)
             if name == "topic" then
                 if not TOPIC_SLUG:match(value) then
                     self:add(m:start(), "META", "topic meta is not a stable ID slug")
+                end
+            elseif name == "level" then
+                if value ~= "" then
+                    for tok in value:gmatch("[^,]+") do
+                        local lvl = trim(tok):lower()
+                        if lvl ~= "" and not VALID_LEVELS[lvl] then
+                            self:add(m:start(), "META",
+                                string.format("unknown level %q (expected novice, learner, or expert)", lvl))
+                        end
+                    end
                 end
             elseif name == "summary" then
                 if value == "" then

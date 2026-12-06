@@ -1,8 +1,14 @@
 WHATNOW
 
-Updated: 2026-12-06, with W36
+Updated: 2026-12-06, with W37
 
 STATE
+
+  W37 (corpus 0.152.3) declared desktop/graphics/index.html in
+  knowledge/volume1-pages.tsv (fixing standalone `make`), added
+  <meta name="level"> validation to tools/lint-corpus.lua with unit tests,
+  added standalone Volume 1 boundary support to tools/build-index.lua, and
+  installed tam 0.79.7 to ~/.local/bin/tam for local corpus development.
 
   W36 (command 0.79.7) updated src/corpus.c and src/ask.c to prefer
   ~/.local/share/doc/tamlinux/knowledge over /usr/share/doc/tamlinux/knowledge,

@@ -379,6 +379,28 @@ S.test("k4 glossary and hub pages skipped", function()
     end
 end)
 
+-- L: level metadata
+S.test("l1 valid levels pass", function()
+    check('<meta name="level" content="novice, learner, expert">', {}, 0)
+    check('<meta name="level" content="expert">', {}, 0)
+    check('<meta name="level" content="">', {}, 0)
+end)
+
+S.test("l2 retired level values flagged", function()
+    check('<meta name="level" content="advanced">', {
+        finding("META", 'unknown level "advanced" (expected novice, learner, or expert)'),
+    }, 1)
+    check('<meta name="level" content="intermediate">', {
+        finding("META", 'unknown level "intermediate" (expected novice, learner, or expert)'),
+    }, 1)
+end)
+
+S.test("l3 level meta without content attribute flagged", function()
+    check('<meta name="level" string="true">novice, learner, expert</meta>', {
+        finding("META", "level meta must use a content attribute"),
+    }, 1)
+end)
+
 if arg and arg[0] and arg[0]:match("test_lint_corpus%.lua$") then
     os.exit(S.run() and 0 or 1)
 end

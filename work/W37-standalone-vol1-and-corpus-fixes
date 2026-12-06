@@ -1,0 +1,45 @@
+W37-standalone-vol1-and-corpus-fixes
+
+Date: 2026-12-06
+Tool: agy 1.5.25
+Model: gemini-4-neon-medium
+
+PROMPT
+
+  /plan Take a look at tam-alot. Fix any problems with the tam knowledge
+  corpus. It should be possible to make both tam-bud and tam-alot cleanly.
+  If Fred edits a file in volume 1 of the knowledge corpus in tam-alot, he
+  should be able to run make dev to install and start playing with a
+  development version of the knowledge corpus.
+
+  /plan opencode's work claim is no longer valid. Take it over or retire it.
+
+  /plan 1 install tam 0.79.7
+  2 default make target for tam-alot should be help
+  3 tam-alot should not depend on tam-bud. We are reworking standalone
+  volume 1-only builds. And we are making sure the whole corpus builds
+  right when both tam-bud and tam-alot clones are available.
+
+  [Approved] implementation_plan.md
+
+WORK
+
+  - Declared desktop/graphics/index.html (neutral-keep) in
+    knowledge/volume1-pages.tsv so standalone `make` / `make corpus` in
+    tam-bud builds cleanly.
+  - Added <meta name="level"> syntax and value validation (novice,
+    learner, expert, or empty) in tools/lint-corpus.lua with unit tests in
+    tests/test_lint_corpus.lua.
+  - Added standalone Volume 1 boundary support in tools/build-index.lua
+    (when knowledge/volume0-pages.tsv is present without
+    knowledge/volume1-pages.tsv) so tam-bud and tam-alot share the same
+    indexing engine while keeping combined and Volume 0 validation strict.
+  - Bumped corpus version 0.152.0 -> 0.152.3 and installed tam 0.79.7 to
+    ~/.local/bin/tam for local development use.
+
+VERIFICATION
+
+  - make (standalone Volume 0 + command): 62 pages built cleanly
+  - make corpus TAM_ALOT_SRC=../tam-alot: 2,141 pages built cleanly
+  - make corpus-tool-tests: passed
+  - make check-repo: passed
