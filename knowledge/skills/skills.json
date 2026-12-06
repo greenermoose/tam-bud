@@ -488,6 +488,24 @@
       "can_do": "Explain font tables, kernel bitmap fonts, shaping and rasterization, and justify a diagnosis with reproducible evidence"
     },
     {
+      "id": "graphics.novice",
+      "domain": "graphics",
+      "level": "novice",
+      "can_do": "Recognise common image formats and explain what pixels, color, transparency and metadata are for"
+    },
+    {
+      "id": "graphics.learner",
+      "domain": "graphics",
+      "level": "learner",
+      "can_do": "Identify an image format from its signature, read its color and profile fields, and convert or optimize a copy safely"
+    },
+    {
+      "id": "graphics.expert",
+      "domain": "graphics",
+      "level": "expert",
+      "can_do": "Explain a format's container and codec, its compression algorithm and color model, and validate or diagnose a file with reproducible evidence"
+    },
+    {
       "id": "sanitization.novice",
       "domain": "sanitization",
       "level": "novice",
