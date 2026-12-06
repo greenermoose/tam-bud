@@ -1,8 +1,12 @@
 WHATNOW
 
-Updated: 2026-12-05, with W33
+Updated: 2026-12-06, with W34
 
 STATE
+
+  W34 split tools/dev.lua into 12 focused modules under tools/dev/
+  plus a 130-line compatibility facade (P03). All 13 commits are local
+  on dev for review (not pushed).
 
   Grow 0.79.6 uses LuaJIT through the C command and Make targets.
   The native desktop battery launcher now resolves its installed
@@ -22,7 +26,8 @@ NEXT
 
 WAITING FOR FRED
 
-  The exact next Package and Test request.
+  Review and push of the local P03 dev.lua refactor commits on dev,
+  plus the exact next Package and Test request.
 
 WATCH OUT
 

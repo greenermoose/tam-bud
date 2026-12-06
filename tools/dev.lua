@@ -33,12 +33,8 @@ local workflow = require("dev.workflow")
 
 local TIMER_KEYS = { WORK_SECONDS = true, NETWORK_SECONDS = true, PROMPT_SECONDS = true }
 local M = setmetatable({}, {
-    __index = function(_, k)
-        if TIMER_KEYS[k] then return context[k] end
-    end,
-    __newindex = function(t, k, v)
-        if TIMER_KEYS[k] then context[k] = v else rawset(t, k, v) end
-    end,
+    __index = function(_, k) if TIMER_KEYS[k] then return context[k] end end,
+    __newindex = function(t, k, v) if TIMER_KEYS[k] then context[k] = v else rawset(t, k, v) end end,
 })
 
 -- context (plus proxied WORK_SECONDS, NETWORK_SECONDS, PROMPT_SECONDS)
@@ -118,14 +114,14 @@ if debug.getinfo(3) == nil then
         os.exit(2)
     end
     if opts.help then
-        print("usage: dev.lua [-h] [--root ROOT] [--dry-run]")
-        print("")
-        print("Interactive developer loop for committing, testing, and installing tam edits.")
-        print("")
-        print("options:")
-        print("  -h, --help   show this help message and exit")
-        print("  --root ROOT  Tam command checkout (used for isolated fixtures)")
-        print("  --dry-run    Run steps 1, 3 and 4 as a preview without writing, building or committing")
+        print(table.concat({
+            "usage: dev.lua [-h] [--root ROOT] [--dry-run]", "",
+            "Interactive developer loop for committing, testing, and installing tam edits.", "",
+            "options:",
+            "  -h, --help   show this help message and exit",
+            "  --root ROOT  Tam command checkout (used for isolated fixtures)",
+            "  --dry-run    Run steps 1, 3 and 4 as a preview without writing, building or committing",
+        }, "\n"))
         os.exit(0)
     end
     os.exit(M.main(opts.root, opts["dry-run"] == true))

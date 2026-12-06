@@ -999,6 +999,88 @@ S.test("test_build_failure_before_tests", function()
     T.contains(table.concat(lines, "\n"), "Ask an agent")
 end)
 
+-- ModuleCharacterisationTest ------------------------------------------------
+
+S.test("test_util_helpers", function()
+    local util = require("dev.util")
+    T.eq(util.trim("  hi \t\n "), "hi")
+    T.eq(util.trim(nil), "")
+    T.eq(util.split_lines("a\r\nb\nc"), { "a", "b", "c" })
+    T.eq(util.split_lines(""), {})
+    T.eq(util.split_nul("a\0b\0"), { "a", "b" })
+    T.with_tempdir(function(dir)
+        local resolved = util.resolve_path(dir .. "/no/such/file.txt")
+        T.eq(resolved, assert(posix.realpath(dir)) .. "/no/such/file.txt")
+        local bin = dir .. "/tool"
+        assert(posix.write_file(bin, "#!/bin/sh\n"))
+        assert(posix.chmod(bin, tonumber("755", 8)))
+        T.eq(util.which(bin), bin)
+        T.eq(util.which("tool", dir), bin)
+        T.eq(util.which("missing-tool-xyz", dir), nil)
+    end)
+end)
+
+S.test("test_repo_scope_and_categorize", function()
+    local repo = require("dev.repo")
+    T.ok(repo.scope_covers_path("tam-bud", "src/tam.c"))
+    T.ok(repo.scope_covers_path("tam-bud/src/", "src/tam.c"))
+    T.ok(repo.scope_covers_path("src", "src/tam.c"))
+    T.is_false(repo.scope_covers_path("tam-bud/src", "src2/tam.c"))
+    local map = {
+        ["knowledge/"] = "you edit",
+        ["knowledge/index.tsv"] = "generated, never edit",
+    }
+    T.eq(repo.categorize_path("knowledge/welcome.html", map), "you edit")
+    T.eq(repo.categorize_path("knowledge/index.tsv", map), "generated, never edit")
+end)
+
+S.test("test_edit_replace_once_and_backreferences", function()
+    local edit = require("dev.edit")
+    T.with_tempdir(function(dir)
+        local p = dir .. "/sample.txt"
+        assert(posix.write_file(p, "alpha=1\nbeta=2\n"))
+        local texts = {}
+        edit.replace_once(texts, p, "^(alpha=)(\\d+)$", "\\g<1>99", true)
+        T.eq(texts[p], "alpha=99\nbeta=2\n")
+        T.raises(function() edit.replace_once(texts, p, "missing", "x") end)
+        assert(posix.write_file(p, "dup\ndup\n"))
+        local texts2 = {}
+        T.raises(function() edit.replace_once(texts2, p, "dup", "one") end)
+    end)
+end)
+
+S.test("test_version_files_and_publish_helpers", function()
+    local vf = require("dev.version_files")
+    local pub = require("dev.publish")
+    local a, b, c = vf.parse_semver("1.2.3", "test")
+    T.eq({ a, b, c }, { 1, 2, 3 })
+    local patch, minor = vf.next_versions("1.2.3", "test")
+    T.eq({ patch, minor }, { "1.2.4", "1.3.0" })
+    T.raises(function() vf.parse_semver("bad", "test") end)
+    T.eq(vf.read_command_version_from_text('#define TAM_COMMAND_VERSION "0.9.1"\n'), "0.9.1")
+    T.eq(pub.build_default_subject("Fix bug", nil, nil), "Fix bug")
+    T.eq(pub.build_default_subject("Fix bug", "0.2.0", nil), "Fix bug; corpus 0.2.0")
+    T.eq(pub.build_default_subject("Fix bug", nil, "0.3.0"), "Fix bug; command 0.3.0")
+    T.eq(pub.build_default_subject("Fix bug", "0.2.0", "0.3.0"), "Fix bug; corpus 0.2.0, command 0.3.0")
+    T.eq(pub.format_commit_status({}), "Nothing was committed.")
+    T.contains(pub.format_commit_status({ { "abc1234", "Fix bug" } }), "abc1234 (Fix bug)")
+end)
+
+S.test("test_facade_timer_proxy_synchronizes_with_context", function()
+    local old_w, old_n, old_p = dev_context.WORK_SECONDS, dev_context.NETWORK_SECONDS, dev_context.PROMPT_SECONDS
+    dev_mod.WORK_SECONDS = 1.5
+    dev_mod.NETWORK_SECONDS = 2.5
+    dev_mod.PROMPT_SECONDS = 3.5
+    T.eq(dev_context.WORK_SECONDS, 1.5)
+    T.eq(dev_context.NETWORK_SECONDS, 2.5)
+    T.eq(dev_context.PROMPT_SECONDS, 3.5)
+    dev_context.reset_timers()
+    T.eq(dev_mod.WORK_SECONDS, 0.0)
+    T.eq(dev_mod.NETWORK_SECONDS, 0.0)
+    T.eq(dev_mod.PROMPT_SECONDS, 0.0)
+    dev_context.WORK_SECONDS, dev_context.NETWORK_SECONDS, dev_context.PROMPT_SECONDS = old_w, old_n, old_p
+end)
+
 if arg and arg[0] and arg[0]:match("test_dev%.lua$") then
     os.exit(S.run() and 0 or 1)
 end

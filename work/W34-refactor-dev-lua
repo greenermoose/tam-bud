@@ -1,0 +1,43 @@
+W34 REFACTOR TOOLS/DEV.LUA INTO MODULES (P03)
+
+Date: 2026-12-06
+AI harness: agy 1.5.25
+AI model: gemini-4-neon-medium
+Commits: 1e76026, d70cefd, c925c15, d053433, 572ac98, 400e26d, d303264,
+  2f63c05, ff6a5bb, 8eff502, 9df2b08, 6af7706
+
+GUIDANCE
+
+  Fred: "Do P03 dev.lua refactor in tam-bud"
+  Fred: "1 I accept your proposal / 2 leave them local"
+
+DONE
+
+  - Split tools/dev.lua (1,712 lines) into 12 focused LuaJIT modules
+    under tools/dev/ (util, context, exec, repo, claim, edit, collect,
+    version_files, versions, build, publish, workflow), one extraction
+    per commit in dependency order.
+  - Slimmed tools/dev.lua to a 130-line compatibility facade with a
+    module map header, explicit re-exports for all 57 public M fields,
+    and a metatable timer proxy to dev.context.
+  - Updated the six T.with_patch tests in tests/test_dev.lua to patch
+    their owning modules (dev.context, dev.claim, dev.exec) and added
+    characterisation tests for util, repo, edit, version_files,
+    publish, and the facade timer proxy.
+  - Verified after every commit: bytecode syntax check, zero global
+    leaks, exact 57-field API inventory match, byte-identical --help
+    (including out-of-tree from /tmp), deterministic fixture --dry-run
+    match, test_dev.lua, test_update.lua, test_install_guard.lua,
+    test_check_repo.lua, and tools/check-repo.lua.
+  - Left all commits local on dev as requested.
+
+FAILED
+
+  - tests/test_command_build.lua failed in this environment because
+    the C linker could not find -ltam-render (unrelated to tools/dev).
+
+HANDOFF
+
+  All P03 refactor commits are local on dev for Fred's review and push.
+  Optional phase 2 cleanups in plans/P03-refactor-dev-lua.md remain
+  unscheduled.
