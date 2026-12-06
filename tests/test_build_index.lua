@@ -273,8 +273,8 @@ local function with_make_fixture(fn)
         -- Exercise the incremental pipeline directly in its synthetic checkout.
         local fixture_make = posix.read_file(MAKEFILE)
         fixture_make = rep_lit(fixture_make, '$(ASSEMBLE) --output "$(BUILD)/guide"', 'luajit tools/corpus_pipeline.lua build')
-        fixture_make = rep_lit(fixture_make, 'corpus-check: command', 'corpus-check:')
-        fixture_make = rep_lit(fixture_make, '$(ASSEMBLE) --check --reader "$(abspath $(TAM))"', 'luajit tools/corpus_pipeline.lua check')
+        fixture_make = rep_lit(fixture_make, 'corpus-check: $(if $(TAM_READER),,command)', 'corpus-check:')
+        fixture_make = rep_lit(fixture_make, '$(ASSEMBLE) --check --reader "$(or $(TAM_READER),$(abspath $(TAM)))"', 'luajit tools/corpus_pipeline.lua check')
         posix.write_file(posix.join(root, "Makefile"), fixture_make)
         posix.write_file(posix.join(root, ".gitignore"), "knowledge/.build_id\nbuild/\n__pycache__/\n")
         fn(root)
@@ -443,13 +443,14 @@ S.test("unknown and wrong-level skills do not replace good outputs", function()
             if severity == "error" then
                 T.eq(result.returncode, 1, label .. ": " .. result.stdout)
                 T.contains(result.stderr, message)
+                T.eq(before, outputs_snap(root))
             else
                 T.eq(result.returncode, 0, label .. ": " .. result.stdout)
-                -- Warnings go to stdout
+                -- Warnings go to stdout and allow outputs to update
                 T.contains(result.stdout, message)
+                before = outputs_snap(root)
             end
             T.not_contains(result.stdout .. result.stderr, "Traceback", label)
-            T.eq(before, outputs_snap(root))
         end
     end)
 end)
@@ -485,18 +486,23 @@ S.test("glossary and bibliography links resolve structurally", function()
     with_fixture("0.39.0", docs, function(root)
         T.eq(build(root).returncode, 0)
         local bad = {
-            { "<dfn>stream</dfn>", "dfn requires a glossary link" },
-            { '<dfn><a href="learn/glossary/absent.html">term</a></dfn>', "missing glossary target" },
-            { '<dfn><a href="learn/glossary/index.html#stream">term</a></dfn>', "cross-page glossary fragments" },
-            { '<cite data-ref="absent">Manual</cite>', "unknown bibliography ID" },
-            { '<cite data-ref="bash">Bash</cite>', "requires its bibliography link" },
+            { "<dfn>stream</dfn>", "dfn requires a glossary link", "warn" },
+            { '<dfn><a href="learn/glossary/absent.html">term</a></dfn>', "missing glossary target", "error" },
+            { '<dfn><a href="learn/glossary/index.html#stream">term</a></dfn>', "cross-page glossary fragments", "error" },
+            { '<cite data-ref="absent">Manual</cite>', "unknown bibliography ID", "error" },
+            { '<cite data-ref="bash">Bash</cite>', "requires its bibliography link", "error" },
         }
         for i = 1, #bad do
             posix.write_file(posix.join(root, "knowledge/index.html"),
                 rep_lit(page("Guide"), "</body>", bad[i][1] .. "</body>"))
             local result = build(root)
-            T.eq(result.returncode, 1)
-            T.contains(result.stderr, bad[i][2])
+            if bad[i][3] == "warn" then
+                T.eq(result.returncode, 0)
+                T.contains(result.stdout, bad[i][2])
+            else
+                T.eq(result.returncode, 1)
+                T.contains(result.stderr, bad[i][2])
+            end
         end
     end)
 end)
@@ -1209,15 +1215,15 @@ S.test("path contract rejects each broken shape", function()
           "does not name an existing page" },
         { "stage without a quiz",
           function(body) return rep_lit(body, STAGE_TWO_QUIZ, "") end,
-          "stage 2 needs a checkpoint quiz" },
+          "stage 2 needs a checkpoint quiz", "warn" },
         { "quiz without a question",
           function(body) return rep_lit(body, "<summary>Which page?</summary>", "<summary></summary>") end,
-          "quiz needs a question summary" },
+          "quiz needs a question summary", "warn" },
         { "quiz without an answer",
           function(body)
               return rep_lit(body, STAGE_ONE_QUIZ, '<details class="q"><summary>Which page?</summary></details>')
           end,
-          "quiz needs an answer" },
+          "quiz needs an answer", "warn" },
         { "capstone without a solution",
           function(body) return rep_lit(body, CAPSTONE_SOLUTION, "") end,
           "capstone needs exactly one folded solution" },
@@ -1231,20 +1237,23 @@ S.test("path contract rejects each broken shape", function()
           function(body)
               return rep_lit(body, '<li><a href="use/first.html?level=1">First again</a></li>', "<li>More later.</li>")
           end,
-          "Next paths needs at least one internal link" },
+          "Next paths needs at least one internal link", "warn" },
         { "missing next paths heading",
           function(body) return rep_lit(body, "<h2>Next paths</h2>", "<h2>Afterwards</h2>") end,
           "path needs one Next paths heading" },
     }
     for i = 1, #cases do
-        local label, mutate, message = cases[i][1], cases[i][2], cases[i][3]
+        local label, mutate, message, severity = cases[i][1], cases[i][2], cases[i][3], cases[i][4] or "error"
         with_fixture("0.82.0", path_documents(mutate(PATH_BODY)), function(root)
             local result = build(root)
-            -- Relaxed validations now produce warnings (exit code 0) instead of errors
-            T.eq(result.returncode, 0, label .. ": " .. result.stdout)
-            local output = result.stdout .. result.stderr
-            T.contains(output, message, label)
-            T.not_contains(output, "Traceback", label)
+            if severity == "warn" then
+                T.eq(result.returncode, 0, label .. ": " .. result.stdout .. result.stderr)
+                T.contains(result.stdout, message, label)
+            else
+                T.eq(result.returncode, 1, label .. ": " .. result.stdout)
+                T.contains(result.stderr, message, label)
+            end
+            T.not_contains(result.stdout .. result.stderr, "Traceback", label)
         end)
     end
 end)
@@ -1262,7 +1271,7 @@ S.test("path rejects each broken opening field", function()
           "path opening needs a prerequisites line" },
         { "bad prerequisite link",
           function(opening) return rep_lit(opening, "none beyond reading.", '<a href="use/absent.html">Absent</a>') end,
-          "prerequisite link" },
+          "prerequisite link", "error" },
         { "missing time",
           function(opening)
               return rep_lit(opening, "<p><strong>Time:</strong> About 30 minutes, including checkpoints and the capstone.</p>", "")
@@ -1270,7 +1279,7 @@ S.test("path rejects each broken opening field", function()
           "path opening needs a time line" },
         { "wrong time",
           function(opening) return rep_lit(opening, "About 30 minutes", "About 45 minutes") end,
-          "time should be about 30 minutes for 3 stages" },
+          "time should be about 30 minutes for 3 stages", "error" },
         { "missing stuck note",
           function(opening)
               local p = opening:find("<aside", 1, true)
@@ -1297,14 +1306,17 @@ S.test("path rejects each broken opening field", function()
           "failure branch needs search" },
     }
     for i = 1, #cases do
-        local label, mutate, message = cases[i][1], cases[i][2], cases[i][3]
+        local label, mutate, message, severity = cases[i][1], cases[i][2], cases[i][3], cases[i][4] or "warn"
         with_fixture("0.82.0", path_documents(nil, mutate(PATH_OPENING)), function(root)
             local result = build(root)
-            -- Relaxed validations now produce warnings (exit code 0) instead of errors
-            T.eq(result.returncode, 0, label .. ": " .. result.stdout)
-            local output = result.stdout .. result.stderr
-            T.contains(output, message, label)
-            T.not_contains(output, "Traceback", label)
+            if severity == "error" then
+                T.eq(result.returncode, 1, label .. ": " .. result.stdout)
+                T.contains(result.stderr, message, label)
+            else
+                T.eq(result.returncode, 0, label .. ": " .. result.stdout .. result.stderr)
+                T.contains(result.stdout, message, label)
+            end
+            T.not_contains(result.stdout .. result.stderr, "Traceback", label)
         end)
     end
 end)

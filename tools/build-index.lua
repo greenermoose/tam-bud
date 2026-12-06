@@ -953,7 +953,8 @@ function M.learning_metadata(knowledge, entries, errors, warnings, parsed)
         end
     end
 
-    local warnings = json.array()
+    local root = posix.dirname(knowledge)
+    local coverage_warnings = json.array()
     local SKIP_ANATOMY = { glossary = true, reference = true, hub = true, path = true, bibliography = true }
     for i = 1, #entries do
         local entry = entries[i]
@@ -1025,7 +1026,7 @@ function M.learning_metadata(knowledge, entries, errors, warnings, parsed)
                             if M.D221_PILOT_PAGES[p] then
                                 errors[#errors + 1] = msg
                             else
-                                warnings[#warnings + 1] = { path = p, level = lvl, forbidden = forbidden }
+                                coverage_warnings[#coverage_warnings + 1] = { path = p, level = lvl, forbidden = forbidden }
                             end
                         end
                     elseif lvl == "learner" then
@@ -1043,7 +1044,7 @@ function M.learning_metadata(knowledge, entries, errors, warnings, parsed)
                             if M.D221_PILOT_PAGES[p] then
                                 errors[#errors + 1] = msg
                             else
-                                warnings[#warnings + 1] = { path = p, level = lvl, missing = missing }
+                                coverage_warnings[#coverage_warnings + 1] = { path = p, level = lvl, missing = missing }
                             end
                         end
                     end
@@ -1085,7 +1086,7 @@ function M.learning_metadata(knowledge, entries, errors, warnings, parsed)
         version = 1,
         enforced_tracks = enforce_tracks,
         cells = coverage,
-        warnings = warnings,
+        warnings = coverage_warnings,
         unclassified_pages = unclassified,
         unmapped_pages = unmapped,
     }
@@ -1336,6 +1337,7 @@ end
 
 function M.validate_path_pages(knowledge, entries, errors, warnings, version, texts)
     if not ver_ge(version or "0.0.0", 0, 82) then return end
+    local root = posix.dirname(knowledge)
     for i = 1, #entries do
         local entry = entries[i]
         if entry.kind == "path" then

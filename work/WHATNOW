@@ -7,11 +7,12 @@ STATE
   W35 audited and cleaned up the Makefile and scripts: fixed live bugs
   in Makefile, test_command_build.lua, bin/tam-upgrade, bench-corpus.lua,
   assemble-corpus.lua, report-component-coverage.lua, check-repo.lua,
-  tools/dev/, and tools/update.lua; sped up Makefile evaluation (11.6x
-  faster dry-run); added `make help`; pruned 8 orphaned grow/tools/*.py
-  scripts plus dead tools/version_sync.lua and tools/report-coverage.lua;
-  and added posix.which(). Left tools/corpus_pipeline.lua untouched due
-  to an active concurrent claim on build-index.lua / corpus_pipeline.lua.
+  tools/dev/, tools/update.lua, tools/corpus_pipeline.lua,
+  tools/build-index.lua, and tests/test_build_index.lua; sped up Makefile
+  evaluation (11.6x faster dry-run); added `make help`; pruned 8 orphaned
+  grow/tools/*.py scripts plus dead tools/version_sync.lua and
+  tools/report-coverage.lua; and added posix.which(). All corpus tooling
+  and guard unit tests pass.
 
   W34 split tools/dev.lua into 12 focused modules under tools/dev/
   plus a 130-line compatibility facade (P03).
@@ -23,15 +24,11 @@ STATE
 
 NEXT
 
-  1. Once the concurrent claim on tools/corpus_pipeline.lua finishes,
-     pass warnings through corpus_pipeline.lua to build-index.lua (fixes
-     the 6 test_build_index.lua failures) and load exemptions instead of
-     passing {}.
-  2. Address or exempt the 15 uncovered tam-stem commands now reported by
+  1. Address or exempt the 15 uncovered tam-stem commands now reported by
      tools/report-component-coverage.lua.
-  3. Check Grow in the next separately approved candidate on Arch,
+  2. Check Grow in the next separately approved candidate on Arch,
      including the native session and a retained-stage rollback.
-  4. Retire the remaining grow/*.py oracle files and Python probes once
+  3. Retire the remaining grow/*.py oracle files and Python probes once
      test_cultivar.lua and test_build_cache.lua test Lua tam_grow directly.
 
 WAITING FOR FRED

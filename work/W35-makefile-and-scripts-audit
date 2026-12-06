@@ -10,6 +10,7 @@ GUIDANCE
   Fred: "/plan 1 prune / 2 update it / 3 delete it / Update your plan and let me review again"
   Fred: "/plan a. Update the plan so I can review it again."
   Fred: "[Approved] implementation_plan.md"
+  Fred: "The opencode work claim is bogus. Take it over and finish that work."
 
 DONE
 
@@ -65,26 +66,34 @@ DONE
       under tools/lib/test.lua.
     - Removed dead .py fallbacks in tests/run_parts/part1_cli.lua.
 
-DEFERRED
-
-  - tools/corpus_pipeline.lua (missing warnings argument in calls to
-    build-index.lua and `{}` passed for exemptions) was left untouched
-    because another active session holds a tam-work claim on
-    tools/build-index.lua and tools/corpus_pipeline.lua.
+  - Completed validation-relaxation follow-up (released stale opencode claim):
+    - tools/corpus_pipeline.lua: passed warnings table to build-index.lua's
+      learning_metadata, validate_path_pages, and validate_path_presentation,
+      emitted Warning: lines to stdout, loaded component-coverage exemptions
+      via coverage_tool.load_exemptions(), and delegated which_exec to
+      posix.which().
+    - tools/build-index.lua: fixed local warnings variable shadowing the
+      warnings parameter in learning_metadata(), and defined root from
+      posix.dirname(knowledge) in learning_metadata() and
+      validate_path_pages() so page_optout() resolves opt-out tags.
+    - tests/test_build_index.lua: updated make fixture substitutions for
+      TAM_READER-aware corpus-check and aligned warning vs. structural-error
+      assertions (all 41 test_build_index tests + 19 test_corpus_pipeline
+      tests pass).
+    - Makefile: kept $(INDEX): corpus for direct index target compatibility.
 
 VERIFIED
 
   - Syntax checks: 6 sh, 89 lua, 17 py (0 errors).
-  - Passing: make check-repo, make corpus-identity, make test-command,
-    make test-grow, test_bud_lifecycle.lua, and 103 unit tests across
-    test_lib, test_dev, test_install_guard, test_check_repo,
-    test_command_build, test_update, test_upgrade, test_component_coverage.
+  - Passing: make corpus-tool-tests (test_lib, test_lint_corpus,
+    test_build_index, test_component_coverage, test_corpus_pipeline,
+    test_glossary_index), make check-repo, make corpus-identity,
+    make test-command, make test-grow, test_bud_lifecycle.lua, and all
+    guard unit tests (test_dev, test_install_guard, test_check_repo,
+    test_command_build, test_update, test_upgrade).
   - bench-corpus --repeat 1 completes all 6 measurements cleanly.
   - make -n install-full with spaces in PREFIX quotes all paths safely.
 
 HANDOFF
 
-  Commit is local on dev (not pushed). Once the concurrent claim on
-  tools/corpus_pipeline.lua clears, pass the warnings table through
-  corpus_pipeline.lua to fix the 6 remaining test_build_index.lua
-  failures and pass coverage_tool.load_exemptions(root) on line 481.
+  Commits are local on dev (not pushed) for Fred's review.

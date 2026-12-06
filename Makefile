@@ -248,6 +248,9 @@ corpus-identity:
 corpus-check: $(if $(TAM_READER),,command)
 	@$(RUN_TIMED) "Corpus checks" env TAM_BUILD_REPOS="$(abspath $(REPOS))" $(ASSEMBLE) --check --reader "$(or $(TAM_READER),$(abspath $(TAM)))"
 
+# Direct output requests share the same generation, including under make -j.
+$(INDEX): corpus
+
 # Session timing starts before recursive make expands any build prerequisites.
 test: check-deps
 	+@$(SESSION) $(MAKE) --no-print-directory _test-full TAM_ALOT_SRC="$(TEST_ALOT_SRC)"

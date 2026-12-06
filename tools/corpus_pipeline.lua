@@ -208,23 +208,9 @@ local function stable(root, snap, coverage)
 end
 
 local function which_exec(name)
-    if not name or name == "" then return nil end
-    if name:find("/", 1, true) then
-        local st = posix.stat(name)
-        if st and st.is_file and bit.band(st.perm, 0x49) ~= 0 then
-            return posix.realpath(name) or posix.abspath(name)
-        end
-        return nil
-    end
-    local path_env = os.getenv("PATH") or "/usr/bin:/bin"
-    for dir in path_env:gmatch("[^:]+") do
-        local cand = posix.join(dir, name)
-        local st = posix.stat(cand)
-        if st and st.is_file and bit.band(st.perm, 0x49) ~= 0 then
-            return posix.realpath(cand) or posix.abspath(cand)
-        end
-    end
-    return nil
+    local found = posix.which(name)
+    if not found then return nil end
+    return posix.realpath(found) or posix.abspath(found)
 end
 
 function M.reader_path(root, requested)
@@ -426,10 +412,11 @@ function M.process(root, mode, state, snap, reader)
         parsed[rel] = row.learning
         documents[rel] = row.derived
     end
-    local learning = builder.learning_metadata(posix.join(root, "knowledge"), entries, errors, parsed)
+    local warnings = {}
+    local learning = builder.learning_metadata(posix.join(root, "knowledge"), entries, errors, warnings, parsed)
     builder.prepare_search(entries, documents, errors)
-    builder.validate_path_pages(posix.join(root, "knowledge"), entries, errors, version, snap.texts)
-    builder.validate_path_presentation(entries, errors, version)
+    builder.validate_path_pages(posix.join(root, "knowledge"), entries, errors, warnings, version, snap.texts)
+    builder.validate_path_presentation(entries, errors, warnings, version)
 
     if #errors > 0 then
         local msgs = {}
@@ -478,7 +465,8 @@ function M.process(root, mode, state, snap, reader)
             table.sort(h)
             hits[cid] = h
         end
-        local report = coverage_tool.build_report(root, snap.product, {}, components, hits)
+        local exemptions = coverage_tool.load_exemptions(posix.join(root, "tools/component-coverage-exemptions.tsv"))
+        local report = coverage_tool.build_report(root, snap.product, exemptions, components, hits)
         outputs["component-coverage.json"] = json.encode(report, { indent = 2, sort_keys = true }) .. "\n"
         if mode == "check" and os.getenv("SKIP_COVERAGE_CHECK") ~= "1" then
             if report.counts and report.counts.gap and report.counts.gap > 0 then
@@ -660,6 +648,9 @@ function M.process(root, mode, state, snap, reader)
 
     if not stable(root, snap, coverage_tool) then
         error("UnstableInputs: corpus inputs changed while checking", 0)
+    end
+    for i = 1, #warnings do
+        io.stdout:write("Warning: " .. warnings[i] .. "\n")
     end
     local np = 0
     for _ in pairs(pages) do np = np + 1 end
