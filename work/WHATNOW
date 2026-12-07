@@ -1,8 +1,16 @@
 WHATNOW
 
-Updated: 2026-12-06, with W37
+Updated: 2026-12-07, with W38
 
 STATE
+
+  W38 added a review-only extended first-mention
+  list (tools/first-mention-terms-extended.tsv,
+  seeded with GIMPLE, SIMPLE, RTL, UB, LTO) and
+  --review mode to tools/lint-corpus.lua (union of
+  both lists, findings name the listing file), plus
+  a lint-review target and r1-r4 unit tests; the bud
+  review run is clean.
 
   W37 (corpus 0.152.3) declared desktop/graphics/index.html in
   knowledge/volume1-pages.tsv (fixing standalone `make`), added

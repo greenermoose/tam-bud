@@ -1,0 +1,42 @@
+W38 FIRST-MENTION REVIEW: SHORT LIST PLUS EXTENDED LIST
+
+Date: 2026-12-07
+AI harness: Muse Code 1.4.25
+AI model: muse-spark-1.3
+Commits: a4a8498 (on origin/dev).
+Transcript: Retained privately by the author.
+
+GUIDANCE
+
+  Fred: "is there any good reason to keep the
+  first-mention-terms.tsv list short other than
+  the guide happened to say so?" Then "Let's
+  create two lists then, a short one and a long
+  one. We can use the long one when we want to
+  do a careful review of the entire knowledge
+  corpus and the short one for daily builds.
+  Make it so."
+
+DONE
+
+  - tools/first-mention-terms.tsv keeps the 18
+    daily terms; new
+    tools/first-mention-terms-extended.tsv holds
+    review-only terms (GIMPLE, SIMPLE, RTL, UB,
+    LTO). tools/lint-corpus.lua gains --review,
+    which checks the union; findings name the
+    listing file. New lint-review target, r1-r4
+    unit tests, short-list header updated.
+  - Review run is clean on tam-bud knowledge;
+    tam-alot findings were fixed on that side
+    (see tam-alot work/W37-glossary-and-review).
+
+FAILED
+
+  - Nothing.
+
+HANDOFF
+
+  - Private ledger row and AI-BLAME.md still to
+    confirm; AI-BLAME.md untouched so far,
+    matching current practice.
