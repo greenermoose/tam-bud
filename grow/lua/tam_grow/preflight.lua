@@ -58,7 +58,8 @@ local runtime_commands = {
 
 local runtime_files = {
     { "usr/share/icons/Adwaita/cursors/left_ptr", "adwaita-cursors" },
-    { "usr/share/fonts/TTF/JetBrainsMonoNerdFont-Regular.ttf", "ttf-jetbrains-mono-nerd" },
+    { "usr/share/fonts/TTF/JetBrainsMono-Regular.ttf", "ttf-jetbrains-mono" },
+    { "usr/share/fonts/TTF/SymbolsNerdFontMono-Regular.ttf", "ttf-nerd-fonts-symbols-mono" },
     { "lib64/ld-linux-x86-64.so.2", "glibc" },
     { "usr/lib/libc.so.6", "glibc" },
     { "usr/lib/libm.so.6", "glibc" },

@@ -44,7 +44,8 @@ RUNTIME_COMMANDS = {
 }
 RUNTIME_FILES = {
     "usr/share/icons/Adwaita/cursors/left_ptr": "adwaita-cursors",
-    "usr/share/fonts/TTF/JetBrainsMonoNerdFont-Regular.ttf": "ttf-jetbrains-mono-nerd",
+    "usr/share/fonts/TTF/JetBrainsMono-Regular.ttf": "ttf-jetbrains-mono",
+    "usr/share/fonts/TTF/SymbolsNerdFontMono-Regular.ttf": "ttf-nerd-fonts-symbols-mono",
     "lib64/ld-linux-x86-64.so.2": "glibc", "usr/lib/libc.so.6": "glibc",
     "usr/lib/libm.so.6": "glibc", "usr/lib/libmagic.so.1": "file",
     "usr/lib/libcpuid.so.18": "libcpuid", "usr/lib/libdbus-1.so.3": "dbus",

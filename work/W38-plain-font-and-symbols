@@ -1,0 +1,38 @@
+W38-plain-font-and-symbols
+
+Date: 2026-12-07
+Tool: Claude Code 2.1.337
+Model: claude-opus-5-5
+
+PROMPT
+
+  Yes, plan the switch to plain JetBrains Mono plus the separate symbols
+  font.
+
+  plan approved proceed
+
+WORK
+
+  - Command 0.79.8 (patch).
+  - grow/arch-packages declares ttf-jetbrains-mono and
+    ttf-nerd-fonts-symbols-mono in place of ttf-jetbrains-mono-nerd
+    (232 MiB on slowhp).
+  - Grow preflight (Lua, and the Python copy until Plan 68 retires it)
+    checks for JetBrainsMono-Regular.ttf and
+    SymbolsNerdFontMono-Regular.ttf.
+  - tests/grow/test_preflight.lua requires both new packages and refuses
+    the full Nerd Font package.
+  - make test-grow, make check-repo and make test-command pass.
+
+NOT DONE
+
+  - No development install. AGENTS.md says not to install as a side
+    effect, and make install targets /usr, not ~/.local. An attempt was
+    stopped by permissions before it changed anything. The installed tam
+    is still 0.79.7.
+
+HANDOFF
+
+  - Grow preflight now fails on a host without the two new packages.
+    Install them on each host before its next Grow run (private plan 69,
+    F6). Hosts keep their current packages until Fred gives the word.

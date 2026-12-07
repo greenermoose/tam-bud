@@ -453,6 +453,9 @@ record remains explicit in that plan and the index; it is not silently closed.
 
 ## Decision record
 
+- **2026-12-07:** Command 0.79.8 (patch). Grow declares and preflights
+  `ttf-jetbrains-mono` and `ttf-nerd-fonts-symbols-mono` in place of the
+  232 MiB `ttf-jetbrains-mono-nerd` (private plan 69, F4).
 - **2026-12-06:** Command 0.79.7 (patch). Prefer user-local
   `~/.local/share/doc/tamlinux/knowledge` (and `$XDG_DATA_HOME/doc/tamlinux/knowledge`)
   ahead of packaged `/usr/share/doc/tamlinux/knowledge` in `tam_find_knowledge_root()`,

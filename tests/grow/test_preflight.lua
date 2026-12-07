@@ -305,11 +305,12 @@ S.test("package list covers build and native runtime providers", function()
     for _, name in ipairs({
         "hyprland", "hyprland-plugin-hyprbars", "hypridle", "quickshell",
         "python-fonttools", "foot", "efl", "wl-clipboard", "ffmpeg",
-        "xdg-terminal-exec", "gum",
+        "xdg-terminal-exec", "gum", "ttf-jetbrains-mono-nerd",
     }) do
         T.eq(declared[name], nil)
     end
-    for _, name in ipairs({ "adwaita-cursors", "chromium" }) do
+    for _, name in ipairs({ "adwaita-cursors", "chromium", "ttf-jetbrains-mono",
+        "ttf-nerd-fonts-symbols-mono" }) do
         T.ok(declared[name], "missing declared package " .. name)
     end
     T.ok(info.commands.chromium)
