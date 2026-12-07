@@ -1,6 +1,8 @@
 # Terms whose first prose mention on a content page must link to their glossary
-# page. The FIRST-MENTION rule keeps the curated list short on purpose: add a
-# term here only when every page that uses it can meet the rule.
+# page. The FIRST-MENTION rule keeps this daily list short on purpose: add a
+# term here only when every page that uses it can meet the rule. Broader or
+# more specialized terms belong in tools/first-mention-terms-extended.tsv,
+# checked only in review mode (`make lint-review`).
 # Columns: term<TAB>glossary target
 3GPP	glossary/numeric/3gpp.html
 GSMA	glossary/g/gsma.html

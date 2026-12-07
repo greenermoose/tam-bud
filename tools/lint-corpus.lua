@@ -303,6 +303,18 @@ function M.load_rules(root, entity_source)
         title_allowlist[k] = true
     end
     local first_mentions = M.read_tsv(root, "tools/first-mention-terms.tsv")
+    -- Review-only terms: checked only when the caller asks for review mode
+    -- (--review). Missing file means no review terms.
+    local first_mentions_extended = M.read_tsv(root, "tools/first-mention-terms-extended.tsv")
+    local first_mention_file = {}
+    for term in pairs(first_mentions) do
+        first_mention_file[term] = "tools/first-mention-terms.tsv"
+    end
+    for term in pairs(first_mentions_extended) do
+        if first_mention_file[term] == nil then
+            first_mention_file[term] = "tools/first-mention-terms-extended.tsv"
+        end
+    end
     return {
         entities = entities,
         subcommands = subcommands,
@@ -310,6 +322,8 @@ function M.load_rules(root, entity_source)
         stubs = stubs,
         title_allowlist = title_allowlist,
         first_mentions = first_mentions,
+        first_mentions_extended = first_mentions_extended,
+        first_mention_file = first_mention_file,
     }
 end
 
@@ -508,6 +522,7 @@ function Page.new(rel, text, rules)
         stubs = rules.stubs,
         title_allowlist = rules.title_allowlist,
         first_mentions = rules.first_mentions,
+        first_mention_file = rules.first_mention_file,
         text = clean,
         starts = starts,
         findings = {},
@@ -782,8 +797,10 @@ function Page:check_first_mentions()
                 end
             end
             if not linked then
+                local list = self.first_mention_file and self.first_mention_file[term]
+                    or "tools/first-mention-terms.tsv"
                 self:add(pos, "FIRST-MENTION",
-                    string.format('first "%s" mention must link to %s; see tools/first-mention-terms.tsv', term, target))
+                    string.format('first "%s" mention must link to %s; see %s', term, target, list))
             end
         end
     end
@@ -798,8 +815,10 @@ end
 -- Main CLI ------------------------------------------------------------------
 
 local function print_usage(stream)
-    stream:write("usage: lint-corpus.lua [-h] [--root DIR] [pages ...]\n\n")
+    stream:write("usage: lint-corpus.lua [-h] [--root DIR] [--review] [pages ...]\n\n")
     stream:write("Check the knowledge corpus for defects a script can catch.\n")
+    stream:write("--review also checks the extended first-mention list\n")
+    stream:write("(tools/first-mention-terms-extended.tsv) for a full-corpus review.\n")
 end
 
 local function is_subpath(path, parent)
@@ -811,7 +830,7 @@ end
 
 function M.main(argv)
     local ok_cli, opts = pcall(cli.parse, argv or {}, {
-        flags = { help = true },
+        flags = { help = true, review = true },
         options = { root = true },
         shorts = { h = "help" },
     })
@@ -830,6 +849,15 @@ function M.main(argv)
         local msg = type(rules) == "table" and rules._source_error and rules.message or tostring(rules)
         io.stderr:write("lint-corpus: " .. msg .. "\n")
         return 2
+    end
+    if opts.review then
+        -- Review mode: the long list is the daily short list plus the
+        -- review-only extended list. The short list wins on conflict.
+        for term, page in pairs(rules.first_mentions_extended or {}) do
+            if rules.first_mentions[term] == nil then
+                rules.first_mentions[term] = page
+            end
+        end
     end
 
     local knowledge = posix.join(root, "knowledge")

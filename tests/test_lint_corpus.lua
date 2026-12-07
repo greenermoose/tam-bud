@@ -41,6 +41,8 @@ local function run_lint(page, opts)
     if sources == nil then sources = true end
     local titles = opts.titles
     local mentions = opts.mentions
+    local mentions_extended = opts.mentions_extended
+    local args = opts.args
 
     local out, err, rc
     T.with_tempdir(function(root)
@@ -56,6 +58,9 @@ local function run_lint(page, opts)
         end
         if mentions ~= nil then
             assert(posix.write_file(posix.join(tools, "first-mention-terms.tsv"), mentions))
+        end
+        if mentions_extended ~= nil then
+            assert(posix.write_file(posix.join(tools, "first-mention-terms-extended.tsv"), mentions_extended))
         end
         local src_dir = posix.join(root, "src")
         posix.makedirs(src_dir)
@@ -80,7 +85,9 @@ local function run_lint(page, opts)
         }
         T.with_patch(io, "stdout", fake_out, function()
             T.with_patch(io, "stderr", fake_err, function()
-                rc = lint_mod.main({ "--root", root })
+                local argv = { "--root", root }
+                for _, a in ipairs(args or {}) do argv[#argv + 1] = a end
+                rc = lint_mod.main(argv)
             end)
         end)
         out = table.concat(buf_out)
@@ -377,6 +384,48 @@ S.test("k4 glossary and hub pages skipped", function()
         T.eq(result.stdout, "")
         T.eq(result.returncode, 0)
     end
+end)
+
+-- R: review mode (extended first-mention list)
+S.test("r1 extended term ignored without --review", function()
+    local result = run_lint("<p>GIMPLE is new.</p>", {
+        mentions = "TTY\tglossary/t/tty.html\n",
+        mentions_extended = "GIMPLE\tglossary/g/gimple.html\n",
+    })
+    T.eq(result.stdout, "")
+    T.eq(result.returncode, 0)
+end)
+
+S.test("r2 extended term flagged with --review", function()
+    local result = run_lint("<p>GIMPLE is new.</p>", {
+        args = { "--review" },
+        mentions = "TTY\tglossary/t/tty.html\n",
+        mentions_extended = "GIMPLE\tglossary/g/gimple.html\n",
+    })
+    T.eq(result.stdout,
+        'knowledge/t.html:1: FIRST-MENTION: first "GIMPLE" mention must link to glossary/g/gimple.html; see tools/first-mention-terms-extended.tsv\n')
+    T.eq(result.returncode, 1)
+end)
+
+S.test("r3 extended term linked passes review", function()
+    local result = run_lint('<p><a href="glossary/g/gimple.html">GIMPLE</a> is new.</p>', {
+        args = { "--review" },
+        mentions = "TTY\tglossary/t/tty.html\n",
+        mentions_extended = "GIMPLE\tglossary/g/gimple.html\n",
+    })
+    T.eq(result.stdout, "")
+    T.eq(result.returncode, 0)
+end)
+
+S.test("r4 short list still enforced in review mode", function()
+    local result = run_lint("<p>TTY is old.</p>", {
+        args = { "--review" },
+        mentions = "TTY\tglossary/t/tty.html\n",
+        mentions_extended = "GIMPLE\tglossary/g/gimple.html\n",
+    })
+    T.eq(result.stdout,
+        'knowledge/t.html:1: FIRST-MENTION: first "TTY" mention must link to glossary/t/tty.html; see tools/first-mention-terms.tsv\n')
+    T.eq(result.returncode, 1)
 end)
 
 -- L: level metadata

@@ -154,6 +154,7 @@ help:
 	  '    test-grow        Run Grow Lua test suites' \
 	  '    check            Run full suite (command, corpus, guard tests, test-grow, check-repo)' \
 	  '    check-repo       Verify repository metadata, versions, and lane rules' \
+	  '    lint-review      Lint with the extended first-mention list (full-corpus review)' \
 	  '    bench-corpus     Benchmark incremental vs cold corpus builds' \
 	  '' \
 	  '  Developer workflow:' \
@@ -249,6 +250,10 @@ corpus:
 
 corpus-identity:
 	@$(LUAJIT) tools/corpus_pipeline.lua identity
+
+# Full-corpus review: daily short list plus tools/first-mention-terms-extended.tsv.
+lint-review:
+	@$(LUAJIT) tools/lint-corpus.lua --review
 
 corpus-check: $(if $(TAM_READER),,command)
 	@$(RUN_TIMED) "Corpus checks" env TAM_BUILD_REPOS="$(abspath $(REPOS))" $(ASSEMBLE) --check --reader "$(or $(TAM_READER),$(abspath $(TAM)))"

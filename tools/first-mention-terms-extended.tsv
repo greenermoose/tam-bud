@@ -1,0 +1,19 @@
+# Extended first-mention terms: the long list for careful full-corpus review.
+#
+# The daily short list lives in tools/first-mention-terms.tsv and is enforced
+# by every lint run. The terms below are checked ONLY in review mode:
+#   luajit tools/lint-corpus.lua --review   (or `make lint-review`)
+# Review mode checks the union of both files; the short list wins when a term
+# appears in both, so do not repeat short-list rows here.
+#
+# Add a term here when its first prose mention on a content page should link
+# to its glossary page but the term is too specialized, too new, or too
+# polysemous for the daily gate. After adding a term, run review mode and
+# link every finding (glossary, bibliography and index pages are exempt).
+#
+# Columns: term<TAB>glossary target
+GIMPLE	glossary/g/gimple.html
+SIMPLE	glossary/s/simple.html
+RTL	glossary/r/rtl.html
+UB	glossary/u/ub.html
+LTO	glossary/l/lto.html
