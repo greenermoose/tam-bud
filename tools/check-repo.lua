@@ -12,6 +12,7 @@
 --   6. Relative links (tracked Markdown and README files -> existing target paths)
 --   7. Lane table (AGENTS.md lane table -> existing paths)
 --   8. Pager fixtures (tests/run.lua|tests/run.sh interactive tests -> tests/fixtures/, not knowledge/)
+--   9. No Python (no tracked *.py files or python shebangs outside prose/docs directories)
 --
 -- Prints one finding per line naming the file, line, expected value and fix.
 -- Exits 0 when clean, 1 when drift is found.
@@ -1027,7 +1028,7 @@ end
 -- ---------------------------------------------------------------------------
 
 local LIVE_CORPUS_SH_RE = re.compile([=["\$root/knowledge"|"\$knowledge"]=])
-local PTY_LAUNCH_SH_RE = re.compile([=[^'\s|python3\s+"\$here/]=])
+local PTY_LAUNCH_SH_RE = re.compile([=[^'\s|luajit\s+"\$here/]=])
 
 local LIVE_CORPUS_LUA_RE = re.compile([[(?:root\s*\.\.\s*["']/knowledge["']|posix\.join\(\s*root\s*,\s*["']knowledge["']\s*\)|\bknowledge_dir\b)]])
 local PTY_LAUNCH_LUA_RE = re.compile([[\b(?:pty_spawn|pager_screen|run_pty|open_pager)\b]])
@@ -1084,6 +1085,69 @@ function M.check_pager_fixtures(root)
     return findings
 end
 
+-- ---------------------------------------------------------------------------
+-- 9. No Python
+-- ---------------------------------------------------------------------------
+
+local NO_PYTHON_SKIP_DIRS = {
+    [".git"] = true,
+    ["__pycache__"] = true,
+    ["build"] = true,
+    ["knowledge"] = true,
+    ["docs"] = true,
+    ["work"] = true,
+    ["bugs"] = true,
+    ["reviews"] = true,
+}
+
+function M.check_no_python(root)
+    local findings = {}
+    local function scan(rel_dir)
+        local dir = rel_dir == "" and root or posix.join(root, rel_dir)
+        local entries = posix.listdir(dir)
+        if not entries then return end
+        table.sort(entries)
+        for i = 1, #entries do
+            local name = entries[i]
+            local rel = rel_dir == "" and name or (rel_dir .. "/" .. name)
+            local full = posix.join(dir, name)
+            local st = posix.lstat(full)
+            if st then
+                if st.is_dir then
+                    if not (rel_dir == "" and NO_PYTHON_SKIP_DIRS[name]) and name ~= ".git" and name ~= "__pycache__" then
+                        scan(rel)
+                    end
+                elseif st.is_file then
+                    if name:sub(-3) == ".py" then
+                        findings[#findings + 1] = M.format_finding(
+                            rel, 1, "No Python",
+                            "Python file found in tam-bud",
+                            "LuaJIT (.lua) or shell script; no Python files in tam-bud",
+                            "rewrite " .. rel .. " in LuaJIT or remove it"
+                        )
+                    else
+                        local f = io.open(full, "rb")
+                        if f then
+                            local first = f:read("*l")
+                            f:close()
+                            if first and first:sub(1, 2) == "#!" and first:lower():find("python", 1, true) then
+                                findings[#findings + 1] = M.format_finding(
+                                    rel, 1, "No Python",
+                                    "Python shebang found: " .. first,
+                                    "LuaJIT (#!/usr/bin/env luajit) or POSIX sh shebang",
+                                    "rewrite " .. rel .. " in LuaJIT"
+                                )
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end
+    scan("")
+    return findings
+end
+
 function M.check_repo(root)
     local findings = {}
     local checks = {
@@ -1095,6 +1159,7 @@ function M.check_repo(root)
         M.check_relative_links,
         M.check_lane_table,
         M.check_pager_fixtures,
+        M.check_no_python,
     }
     for i = 1, #checks do
         local list = checks[i](root)

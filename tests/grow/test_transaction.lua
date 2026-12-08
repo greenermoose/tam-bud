@@ -59,7 +59,7 @@ local function lua_probe(root, spec)
     return { error = tostring(result) }
 end
 
-local function fixture_for(fn, use_lua)
+local function fixture(fn)
     T.with_tempdir(function(dir)
         local root = dir .. "/root"
         run({ "mkdir", root })
@@ -67,11 +67,7 @@ local function fixture_for(fn, use_lua)
         function f.probe(op, spec)
             spec = spec or {}
             spec.op = op
-            if use_lua then return lua_probe(root, spec) end
-            local r = P.run({ "python3", "-B", "tests/grow/transaction_probe.py", root },
-                { stdin = json.encode(spec), env = { PYTHONPATH = "grow" } })
-            T.eq(r.code, 0, r.stderr)
-            return json.decode(r.stdout)
+            return lua_probe(root, spec)
         end
         local constants = f.probe("constants")
         f.payload, f.links, f.shell = constants.payload, constants.links, constants.shell
@@ -106,11 +102,6 @@ local function fixture_for(fn, use_lua)
         end
         fn(f)
     end)
-end
-
-local function fixture(fn)
-    fixture_for(fn, false)
-    fixture_for(fn, true)
 end
 
 local function exists(path)

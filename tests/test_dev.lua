@@ -987,7 +987,7 @@ local PAGE_CHANGES = {
 
 local COMMAND_TEST_OUTPUT =
     "cc -o build/tam src/tam.c\n" ..
-    "python3 tools/build-index.py\n" ..
+    "luajit tools/build-index.lua\n" ..
     "tests/run.sh /work/tam/build/tam\n" ..
     "ok - show subcommand\n" ..
     "AssertionError: expected info:dir, got learn/documentation.html\n" ..
@@ -997,7 +997,7 @@ local COMMAND_TEST_OUTPUT =
 local PAGE_CHECK_OUTPUT =
     "tests/run.sh /work/tam/build/tam\n" ..
     "All tam command tests passed.\n" ..
-    "python3 tools/lint-corpus.py\n" ..
+    "luajit tools/lint-corpus.lua\n" ..
     "knowledge/use/index.html:12: unclosed <li>\n" ..
     "make: *** [Makefile:118: test] Error 1\n"
 
@@ -1012,20 +1012,20 @@ end)
 S.test("test_page_check_failure_asks_for_a_page_fix", function()
     local lines = dev_mod.explain_test_failure(PAGE_CHECK_OUTPUT, PAGE_CHANGES)
     local text = table.concat(lines, "\n")
-    T.contains(text, "Failing check: python3 tools/lint-corpus.py")
+    T.contains(text, "Failing check: luajit tools/lint-corpus.lua")
     T.contains(text, "Fix the page it names")
     T.not_contains(text, "Ask an agent")
 end)
 
 S.test("test_timed_corpus_pipeline_failure_is_a_page_check", function()
     local output =
-        "==> [start] Corpus checks: python3 tools/corpus_pipeline.py check\n" ..
+        "==> [start] Corpus checks: luajit tools/corpus_pipeline.lua check\n" ..
         "corpus: Error: terminal/shell/index.html: learner anatomy: missing worked example\n" ..
         "==> [failed (1)]  Corpus checks (0.32s)\n" ..
         "make: *** [Makefile:150: corpus-check] Error 1\n"
     local lines = dev_mod.explain_test_failure(output, PAGE_CHANGES)
     T.eq(lines, {
-        "Failing check: python3 tools/corpus_pipeline.py check",
+        "Failing check: luajit tools/corpus_pipeline.lua check",
         "This check reads the pages. Fix the page it names, then run make dev again.",
     })
 end)

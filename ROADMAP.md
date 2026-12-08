@@ -4,17 +4,17 @@
 standalone `/usr/bin/tam` and `/usr/share/doc/tamlinux/` on a bare
 rootstock.
 
-- **Current version:** `0.80.0` (branch `dev`)
+- **Current version:** `0.80.1` (branch `dev`)
 - **Progress:** 1 phase in progress (PH01: bootstrap and Guide split)
 - **Versioning:** `VERSION` tracks the program, not repository layout or
   documentation changes. `test` and `main` move only on Fred's word.
 
-**Current Command Version:** `0.80.0`.
+**Current Command Version:** `0.80.1`.
 **Current Corpus Version:** `0.152.4`.
 
 | Branch | Command / corpus |
 | --- | --- |
-| `dev` | 0.80.0 / 0.152.4 |
+| `dev` | 0.80.1 / 0.152.4 |
 
 ## Phase summary
 
@@ -45,6 +45,7 @@ rootstock.
 | **0.74.0 command** | Command and bootstrap move to tam-bud | In progress |
 | **0.74.1 command** | Report Release as unavailable before tam-bud has a Run branch | Done |
 | **0.75.0 command** | Migrate scion grow engine, layout builder, and rootstock tools into tam-bud behind `tam grow` / `tam install` | Done |
+| **0.80.1 command** | Remove all Python scripts and probes from tam-bud; Grow runs solely on LuaJIT and refuses pre-Lua cultivar rebuilds | Develop |
 | **0.80.0 command** | Grow places the graphical session from whichever component installs it (tam-twig after D303), keeping older tam-stem pins buildable | Develop |
 | **0.79.8 command** | Grow declares plain JetBrains Mono and Symbols Nerd Font Mono instead of the full Nerd Font | Develop |
 | **0.79.7 command** | Prefer `~/.local/share/doc/tamlinux/knowledge` over packaged corpus | Develop |

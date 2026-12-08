@@ -1,0 +1,59 @@
+W40 GROW PYTHON REMOVAL
+
+Date: 2026-12-08
+Tool: Antigravity
+Model: Gemini 4 Neon
+
+PROMPT
+
+  /plan Remove the python scripts from the tam-bud repo. Make sure all
+  scripts are only LuaJIT. The goal is to remove python as a requirement
+  for Tamlinux.
+
+WORK
+
+  - Command 0.80.1 (patch). Deleted all 17 Python files from tam-bud:
+    the 9 legacy Grow reference modules (`grow/*.py`, 3,389 lines) and
+    the 8 parity test probes (`tests/grow/*_probe.py`, 351 lines).
+  - Dropped Python fallbacks in Grow (`grow/lua/tam_grow/layout.lua`,
+    `build.lua`, `Makefile`): Grow no longer installs `session_settings.py`,
+    rejects the retired `wait-stopped.py` session owner, and refuses to
+    rebuild cultivars whose pinned `tam-bud` lacks `grow/main.lua`
+    (older releases roll back from retained stages). Kept the `tam-stem`
+    build cache key (`"lua-session"`) unchanged.
+  - Updated `grow/lua/tam_grow/session.lua` `apply_defaults` to dispatch
+    `#!/usr/bin/env luajit` via `/usr/bin/luajit -E` while keeping a
+    temporary `/usr/bin/python3 -I` bridge for `tam-stem`'s current
+    mode-0644 Python `user-defaults/apply` helper.
+  - Rewrote all 9 `tests/grow/test_*.lua` suites as pure LuaJIT tests
+    calling `tam_grow.*` directly (75 tests).
+  - Cleaned remaining `python3` fallbacks and fixtures in
+    `tests/run_parts/part4_docs_sandbox.lua`, `tools/dev/build.lua`,
+    `tests/test_dev.lua`, `tools/check-repo.lua`, and
+    `tests/test_check_repo.lua`.
+  - Added check #9 (`No Python`) to `tools/check-repo.lua` to reject
+    any `.py` files or Python shebangs outside prose/docs directories.
+
+VERIFICATION
+
+  - `git ls-files '*.py'`: empty.
+  - `make test-grow`: 75/75 passed (22.9s vs 46s baseline), and passed
+    with a python3-free `PATH` (only the single bridge test uses
+    `/usr/bin/python3` directly and skips if absent).
+  - `make check-repo`, `tests/test_check_repo.lua`, `tests/test_dev.lua`,
+    and `make test-command`: passed.
+
+FOLLOW-UP FOR PYTHON-FREE TAMLINUX
+
+  `python` remains in `grow/arch-packages`, `grow/arch-rootstock`,
+  `grow/lua/tam_grow/preflight.lua`, and the `session.lua` bridge until
+  these other repositories are ported off Python:
+  - `tam-stem`: 39 `.py` files plus 6 extensionless Python scripts
+    (`tam-work`, `tam-fleet`, `tam-browser-command`, `tam-settings-preserve`,
+    `tam-theme-payload`, `user-defaults/apply`), including session-path
+    helpers (`initialize.py`, `console.py`).
+  - `tam-twig`: `src/desktop/session/session-owner.py` (exec'd by
+    `tam-pane-session`).
+  - `tam-pane`: `tools/nested-input`.
+  Once those are ported, remove `python` from `arch-packages`,
+  `arch-rootstock`, `preflight.lua`, and the `session.lua` bridge.

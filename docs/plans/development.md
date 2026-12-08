@@ -453,6 +453,12 @@ record remains explicit in that plan and the index; it is not silently closed.
 
 ## Decision record
 
+- **2026-12-08:** Command 0.80.1 (patch). Removed all Python scripts
+  (`grow/*.py`) and test probes (`tests/grow/*_probe.py`) from tam-bud,
+  rewrote the Grow test suites in pure LuaJIT, dropped Grow's Python
+  fallbacks for rebuilding pre-Lua cultivars (older releases roll back
+  from retained stages), and added a `No Python` check to `check-repo.lua`.
+
 - **2026-12-08:** Command 0.80.0 (minor). D303 moves the graphical
   session from tam-stem to tam-twig. Grow's session layout (session entry,
   tam-pane.lua loader, capture portal, menu default) now runs on whichever

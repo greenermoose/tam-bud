@@ -10,6 +10,7 @@ git
 luajit
 make
 pkgconf
+# Needed by tam-stem/tam-twig/tam-pane session scripts; remove when ported (W40).
 python
 dbus
 libdrm

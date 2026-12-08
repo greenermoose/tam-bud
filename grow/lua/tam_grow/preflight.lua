@@ -14,6 +14,7 @@ local build_commands = {
     { "luajit", "luajit" },
     { "make", "make" },
     { "pkg-config", "pkgconf" },
+    -- Bridge: needed by tam-stem/tam-twig/tam-pane scripts; remove when ported (W40).
     { "python3", "python" },
     { "tic", "ncurses" },
     { "wayland-scanner", "wayland" },
@@ -43,6 +44,7 @@ local runtime_commands = {
     { "sh", "bash" },
     { "bash", "bash" },
     { "env", "coreutils" },
+    -- Bridge: needed by tam-stem/tam-twig/tam-pane session scripts; remove when ported (W40).
     { "python3", "python>=3.12" },
     { "dbus-update-activation-environment", "dbus" },
     { "jq", "jq" },
@@ -79,6 +81,11 @@ local runtime_files = {
     { "usr/lib/libpipewire-0.3.so.0", "libpipewire" },
     { "usr/lib/libpng16.so.16", "libpng" },
 }
+
+M.build_commands = build_commands
+M.build_headers = build_headers
+M.runtime_commands = runtime_commands
+M.runtime_files = runtime_files
 
 local git_environment = { PATH = "/usr/bin:/bin", LC_ALL = "C.UTF-8", GIT_NO_LAZY_FETCH = "1" }
 local pacman_environment = { PATH = "/usr/bin", LC_ALL = "C" }

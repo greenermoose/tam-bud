@@ -17,6 +17,7 @@ local components = {
     "tam-last", "tam-clam", "tam-pane", "tam-view", "tam-knox", "tam-hide",
     "tam-keys", "tam-atom", "tam-clif", "tam-twig", "tam-dump", "tam-file", "tam-ring", "tam-math",
 }
+M.components = components
 local allowed_components = { ["tam-dock"] = true }
 for _, name in ipairs(components) do allowed_components[name] = true end
 
@@ -323,16 +324,16 @@ function M.build(repos, work, grow_dir, explicit, ref, selected)
 
     local layout_hash = assert(sha256.file(fs.join(grow_dir, "lua/tam_grow/layout.lua")))
     local bud_repo = fs.join(repos, "tam-bud")
-    local lua_session = invoke_git(bud_repo, "cat-file", "-e", pins["tam-bud"] .. ":grow/main.lua").code == 0
-    local settings_hash = lua_session and "lua-session"
-        or assert(sha256.file(fs.join(grow_dir, "session_settings.py")))
+    assert(invoke_git(bud_repo, "cat-file", "-e", pins["tam-bud"] .. ":grow/main.lua").code == 0,
+        "cultivar pins a tam-bud without the Lua Grow; rebuild is unsupported, roll back from a retained stage")
+    local settings_hash = "lua-session"
     local stem_key = M.cache_key(cache_schema, "tam-stem", pins["tam-stem"], pins.tamlinux,
         libtam_key, atom_key, arch, payload, layout_hash, settings_hash)
     trees[#trees + 1] = record("tam-stem", stem_key, function(temporary)
         local src, dest = from_source("tam-stem", temporary), fs.join(temporary, "dest")
         run_make(src, temporary, library, "install", prefix, "DESTDIR=" .. dest, link,
             "CULTIVAR_VERSION=" .. version, "CULTIVAR_NAME=" .. cultivar, "TAM_SOURCE_INSTALL=1", atom_prefix)
-        layout.install(dest, grow_dir, nil, lua_session)
+        layout.install(dest)
         write(fs.join(dest, payload, "VERSION"), version .. "\n")
         write(fs.join(dest, payload, "share/tamlinux/version-notes.txt"), notes)
         return dest
@@ -383,8 +384,8 @@ function M.build(repos, work, grow_dir, explicit, ref, selected)
             end
             if spec.session then
                 -- D303: tam-twig installs the graphical session and its commands.
-                layout.render_commands(fs.join(dest, payload, "bin"), nil, lua_session)
-                if layout.has_session(dest) then layout.install_session(dest, grow_dir, nil, lua_session) end
+                layout.render_commands(fs.join(dest, payload, "bin"))
+                if layout.has_session(dest) then layout.install_session(dest) end
             end
             if spec.desktop then move_desktop(dest, name) end
             if spec.terminal then

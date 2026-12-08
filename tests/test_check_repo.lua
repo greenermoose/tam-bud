@@ -410,11 +410,11 @@ end)
 S.test("test_pager_test_on_live_corpus_fails", function()
     with_clean_fixture(function(root)
         local run_sh = assert(posix.read_file(root .. "/tests/run.sh"))
-        local pty = "python3 -c '\nimport pty\n' \"$TAM\" \"$root/knowledge\" || fail \"pager\"\n"
+        local pty = "luajit \"$here/pager_screen.lua\" \"$TAM\" \"$root/knowledge\" || fail \"pager\"\n"
         assert(posix.write_file(root .. "/tests/run.sh", run_sh .. pty))
         local findings = check_mod.check_repo(root)
         T.eq(#findings, 1, table.concat(findings, "\n"))
-        assert_finding_details(findings[1], "tests/run.sh", 5, "Pager fixtures")
+        assert_finding_details(findings[1], "tests/run.sh", 3, "Pager fixtures")
 
         -- A fixture root, or a marked exception, passes.
         assert(posix.write_file(root .. "/tests/run.sh",
@@ -422,8 +422,21 @@ S.test("test_pager_test_on_live_corpus_fails", function()
         T.eq(check_mod.check_repo(root), {})
 
         assert(posix.write_file(root .. "/tests/run.sh",
-            run_sh .. plain_replace(pty, "import pty\n", "import pty\n# live-corpus: checks the installed index\n")))
+            run_sh .. "# live-corpus: checks the installed index\n" .. pty))
         T.eq(check_mod.check_repo(root), {})
+    end)
+end)
+
+S.test("test_no_python_rejects_py_files_and_python_shebangs", function()
+    with_clean_fixture(function(root)
+        assert(posix.write_file(root .. "/tools/stray.py", "print(1)\n"))
+        assert(posix.write_file(root .. "/tools/stray-script", "#!/usr/bin/env python3\nprint(1)\n"))
+        assert(posix.makedirs(root .. "/docs/notes"))
+        assert(posix.write_file(root .. "/docs/notes/example.py", "# prose example\n"))
+        local findings = check_mod.check_no_python(root)
+        T.eq(#findings, 2, table.concat(findings, "\n"))
+        assert_finding_details(findings[1], "tools/stray-script", 1, "No Python")
+        assert_finding_details(findings[2], "tools/stray.py", 1, "No Python")
     end)
 end)
 

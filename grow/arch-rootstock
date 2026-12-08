@@ -48,6 +48,7 @@ nftables
 sudo
 polkit
 git
+# Needed by tam-stem/tam-twig/tam-pane session scripts; remove when ported (W40).
 python
 curl
 nano

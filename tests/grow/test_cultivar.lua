@@ -1,13 +1,15 @@
 local T = require("tam_test")
 local P = require("tam_test.process")
-package.path = "tools/lib/?.lua;" .. package.path
-local json = require("json")
+package.path = "grow/lua/?.lua;tools/lib/?.lua;" .. package.path
+local build = require("tam_grow.build")
+local main = require("tam_grow.main")
+local preflight = require("tam_grow.preflight")
 local S = T.suite("Grow cultivar")
 
-local function probe(...)
-    local r = P.run({ "python3", "-B", "tests/grow/cultivar_probe.py", ... }, { env = { PYTHONPATH = "grow" } })
-    T.eq(r.code, 0, r.stderr)
-    return json.decode(r.stdout)
+local function resolve(repo, cultivar)
+    local ok, result = pcall(build.resolve_cultivar_ref, repo, cultivar)
+    if ok then return { revision = result } end
+    return { error = tostring(result) }
 end
 
 local function repository(fn)
@@ -37,30 +39,48 @@ local function repository(fn)
 end
 
 S.test("default resolves to HEAD", function()
-    repository(function(repo, _, head) T.eq(probe("resolve", repo).revision, head) end)
+    repository(function(repo, _, head) T.eq(resolve(repo).revision, head) end)
 end)
 S.test("exact version tag", function()
-    repository(function(repo, first) T.eq(probe("resolve", repo, "0.6.42").revision, first) end)
+    repository(function(repo, first) T.eq(resolve(repo, "0.6.42").revision, first) end)
 end)
 S.test("minor version prefix", function()
-    repository(function(repo, first) T.eq(probe("resolve", repo, "0.6").revision, first) end)
+    repository(function(repo, first) T.eq(resolve(repo, "0.6").revision, first) end)
 end)
 S.test("case-insensitive cultivar names", function()
     repository(function(repo, first, head)
-        T.eq(probe("resolve", repo, "kbn wb").revision, first)
-        T.eq(probe("resolve", repo, "Northern Torch").revision, head)
+        T.eq(resolve(repo, "kbn wb").revision, first)
+        T.eq(resolve(repo, "Northern Torch").revision, head)
     end)
 end)
 S.test("unknown cultivar reports an error", function()
     repository(function(repo)
-        T.contains(probe("resolve", repo, "NoSuchCultivar").error, "unknown cultivar")
+        T.contains(resolve(repo, "NoSuchCultivar").error, "unknown cultivar")
     end)
 end)
 S.test("bare grow dispatches with the cultivar", function()
     T.with_tempdir(function(root)
-        local result = probe("dispatch", root, "Northern Torch")
-        T.eq(result.calls, 1)
-        T.eq(result.cultivar, "Northern Torch")
+        local orig_build = build.build
+        local orig_bp = preflight.build_problems
+        local orig_rp = preflight.runtime_problems
+        local calls, seen_cultivar = 0, nil
+        preflight.build_problems = function() return {} end
+        preflight.runtime_problems = function() return {} end
+        build.build = function(_, _, _, _, _, selected)
+            calls = calls + 1
+            seen_cultivar = selected
+            error("DISPATCH_OBSERVED", 0)
+        end
+        local ok, err = pcall(main.run,
+            { "--cultivar", "Northern Torch", "--root", root, "--repos", root, "--work", root .. "/work" },
+            "grow", "grow/main.lua")
+        build.build = orig_build
+        preflight.build_problems = orig_bp
+        preflight.runtime_problems = orig_rp
+        T.eq(ok, false)
+        T.eq(tostring(err), "DISPATCH_OBSERVED")
+        T.eq(calls, 1)
+        T.eq(seen_cultivar, "Northern Torch")
     end)
 end)
 

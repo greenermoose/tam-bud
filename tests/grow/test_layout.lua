@@ -16,15 +16,6 @@ local function file(path, bytes, mode)
     run({ "chmod", mode or "644", path })
 end
 
-local function python_render(bin, current)
-    return P.run({ "python3", "-B", "-c", [[
-from pathlib import Path
-from sys import argv
-from layout import render_commands
-render_commands(Path(argv[1]), argv[2])
-]], bin, current }, { env = { PYTHONPATH = "grow" } })
-end
-
 S.test("the packaged Lua launcher resolves the installed desktop battery", function()
     T.with_tempdir(function(root)
         local launcher = [=[#!/usr/bin/env luajit
@@ -45,18 +36,15 @@ end
 os.exit(1)
 ]=]
         local current = root .. "/runtime"
-        local python_bin, lua_bin = root .. "/python-bin", root .. "/lua-bin"
-        file(python_bin .. "/tam-desktop-test", launcher, "755")
+        local lua_bin = root .. "/lua-bin"
         file(lua_bin .. "/tam-desktop-test", launcher, "755")
         file(current .. "/share/tamlinux/desktop/test-battery", "installed battery\n")
-        local result = python_render(python_bin, current)
-        T.eq(result.code, 0, result.stderr)
         layout.render_commands(lua_bin, current)
         local path = lua_bin .. "/tam-desktop-test"
         local rendered = P.read(path)
-        T.eq(P.read(python_bin .. "/tam-desktop-test"), rendered)
         T.eq(rendered:find("../../../tests", 1, true), nil)
         T.eq(rendered:find("../share", 1, true), nil)
+        T.contains(rendered, current .. "/share/tamlinux/desktop/test-battery")
         T.eq(run({ path }, { cwd = "/" }), "installed battery\n")
     end)
 end)
@@ -64,13 +52,38 @@ end)
 S.test("the installed launcher guard still rejects an unknown relative data path", function()
     T.with_tempdir(function(root)
         file(root .. "/tam-desktop-test", '#!/usr/bin/env luajit\nprint("../share/tamlinux/unknown")\n', "755")
-        local expected = "Unmapped relative product data path in tam-desktop-test"
-        local result = python_render(root, layout.current)
-        T.eq(result.code, 1)
-        T.contains(result.stderr, expected)
         local ok, message = pcall(layout.render_commands, root)
         T.eq(ok, false)
-        T.contains(message, expected)
+        T.contains(message, "Unmapped relative product data path in tam-desktop-test")
+    end)
+end)
+
+S.test("tam-pane-session renders with Lua session-ready and rejects wait-stopped.py", function()
+    T.with_tempdir(function(root)
+        local bin = root .. "/bin"
+        local launcher = [=[#!/bin/sh
+commands="$bin_dir"
+[ -x "$commands/tam-theme-init" ] || commands="$HOME/.local/bin"
+export TAMLINUX_BIN="${TAMLINUX_BIN:-$commands}"
+config="${XDG_CONFIG_HOME:-$HOME/.config}/tamlinux/session/tam-pane.lua"
+exec /usr/bin/python3 -I "$session_dir/session-owner.py" run "$compositor" -c "$config"
+]=]
+        file(bin .. "/tam-pane-session", launcher, "755")
+        layout.render_commands(bin, layout.current)
+        local rendered = P.read(bin .. "/tam-pane-session")
+        T.contains(rendered, '/usr/bin/luajit -E "' .. layout.current .. '/lib/tamlinux/grow/main.lua" session-ready --session pane || exit $?')
+        T.contains(rendered, 'export TAMLINUX_BIN="/usr/bin/tamlinux"')
+        T.eq(rendered:find("session_settings.py", 1, true), nil)
+
+        local legacy_bin = root .. "/legacy-bin"
+        local legacy = [=[#!/bin/sh
+/usr/bin/python3 -I "$session_dir/wait-stopped.py" || exit $?
+config="${XDG_CONFIG_HOME:-$HOME/.config}/tamlinux/session/tam-pane.lua"
+]=]
+        file(legacy_bin .. "/tam-pane-session", legacy, "755")
+        local ok, err = pcall(layout.render_commands, legacy_bin, layout.current)
+        T.eq(ok, false)
+        T.contains(err, "Expected a known session owner")
     end)
 end)
 
@@ -131,26 +144,19 @@ S.test("a component tree without the session is left alone", function()
     end)
 end)
 
-S.test("the session from a tam-twig tree matches in Lua and Python", function()
+S.test("the session from a tam-twig tree places expected files without session_settings.py", function()
     T.with_tempdir(function(root)
-        local lua_root, python_root = root .. "/lua", root .. "/python"
+        local lua_root = root .. "/lua"
         session_tree(lua_root, true)
-        session_tree(python_root, true)
-        layout.install_session(lua_root, "grow", nil, false)
-        run({ "python3", "-B", "-c", [[
-from pathlib import Path
-from sys import argv
-from layout import install_session
-install_session(Path(argv[1]))
-]], python_root }, { env = { PYTHONPATH = "grow" } })
+        layout.install_session(lua_root)
         local result = listing(lua_root)
-        T.eq(listing(python_root), result)
         T.contains(result, "usr/share/wayland-sessions/tam-pane.desktop=")
         T.contains(result, "usr/share/applications/tamlinux/tam-last.desktop=")
         T.contains(result, "usr/share/xdg-desktop-portal/portals/tamlinux.portal=")
         T.contains(result, ".config/tamlinux/menu/default.jsonc={}")
         T.contains(result, ".config/tamlinux/session/tam-pane.lua=")
         T.eq(result:find(".config/uwsm/", 1, true), nil)
+        T.eq(result:find("session_settings.py", 1, true), nil)
     end)
 end)
 

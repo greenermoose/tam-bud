@@ -1,19 +1,17 @@
 local T = require("tam_test")
 local P = require("tam_test.process")
 package.path = "grow/lua/?.lua;tools/lib/?.lua;" .. package.path
-local json = require("json")
+local sha256 = require("sha256")
+local files = require("tam_grow.files")
+local manifest = require("tam_grow.manifest")
+local transaction = require("tam_grow.transaction")
 local verify = require("tam_grow.verify")
 local S = T.suite("Grow verify")
+
 local function run(argv, opts)
     local r = P.run(argv, opts)
     T.eq(r.code, 0, r.stderr)
     return r.stdout
-end
-local function probe(action, root, ...)
-    local expected = json.decode(run({ "python3", "-B", "tests/grow/verify_probe.py", action, root, ... },
-        { env = { PYTHONPATH = "grow" } }))
-    if action == "verify" then T.eq(verify.verify_root(root, false), expected) end
-    return expected
 end
 local function file(path, data, mode)
     run({ "mkdir", "-p", path:match("^(.*)/[^/]+$") })
@@ -21,18 +19,29 @@ local function file(path, data, mode)
     run({ "chmod", mode or "644", path })
 end
 
+local function activate(root, stage)
+    local manifest_path = stage .. "/manifest.json"
+    files.write_json(manifest_path, { version = "0.6.32", files = manifest.inventory(stage .. "/payload") })
+    local digest = assert(sha256.file(manifest_path))
+    local install = transaction.new(root)
+    install:locked(function()
+        install:retain(stage, digest)
+        install:start(nil, digest)
+    end)
+end
+
 local function installation(fn)
     T.with_tempdir(function(dir)
         local root, stage = dir .. "/root", dir .. "/stage"
         run({ "mkdir", root })
-        local payload = probe("payload", root).path
+        local payload = manifest.payload_current
         local stage_root = stage .. "/payload/" .. payload
         file(stage_root .. "/bin/tam", "#!/bin/sh\n", "755")
         file(stage_root .. "/bin/tam-last", "#!/bin/sh\n", "755")
         file(stage_root .. "/bin/tam-launch-terminal", "#!/bin/sh\n", "755")
         file(stage_root .. "/VERSION", "0.6.36\n")
         file(stage_root .. "/share/tamlinux/version-notes.txt", "Tamlinux 0.6.36 version notes\n\n- fix\n")
-        probe("activate", root, stage)
+        activate(root, stage)
         file(root .. "/usr/share/icons/default/index.theme", "[Icon Theme]\nInherits=Adwaita\n")
         file(root .. "/usr/share/icons/Adwaita/cursors/left_ptr", "cursor")
         file(root .. "/usr/bin/chromium", "#!/bin/sh\n", "755")
@@ -41,14 +50,14 @@ local function installation(fn)
 end
 
 S.test("intact installation", function()
-    installation(function(root) T.eq(probe("verify", root), {}) end)
+    installation(function(root) T.eq(verify.verify_root(root, false), {}) end)
 end)
 
 local function broken(name, expected, mutation)
     S.test(name, function()
         installation(function(root, payload)
             mutation(root, payload)
-            local problems = probe("verify", root)
+            local problems = verify.verify_root(root, false)
             T.contains(table.concat(problems, "\n"), expected)
         end)
     end)
@@ -84,7 +93,7 @@ if [ -d "%s" ]; then
   export PATH
 fi
 ]]):format(bin, bin))
-        T.eq(probe("verify", root), {})
+        T.eq(verify.verify_root(root, false), {})
         local result = run({ "/usr/bin/bash", "-l", "-c",
             '. /etc/profile; . "$1"; unset MANPATH; test -z "${MANPATH:-}" && man -w tam-journal && man -w pacman && man -w 2 open',
             "test", profile }, { clear_env = true, env = { HOME = dir }, timeout = 10 })

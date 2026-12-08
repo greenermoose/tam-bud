@@ -32,19 +32,14 @@ end
 
 M.PAGE_CHECKS = {
     "tools/corpus_pipeline.lua check",
-    "tools/corpus_pipeline.py check",
     "tools/build-index.lua",
-    "tools/build-index.py",
     "tools/lint-corpus.lua",
-    "tools/lint-corpus.py",
     "tests/test_lint_corpus.lua",
-    "tests/test_lint_corpus.py",
     "tests/test_build_index.lua",
-    "tests/test_build_index.py",
     "tests/guide.lua",
     "tests/guide.sh",
 }
-M.RECIPE_RE = re.compile("^(tests/\\S+|luajit |python3 |TAM_TEST_SKIP_OLLAMA=)")
+M.RECIPE_RE = re.compile("^(tests/\\S+|luajit |TAM_TEST_SKIP_OLLAMA=)")
 M.TIMED_RECIPE_RE = re.compile("^==> \\[start\\] [^:]+: (.+)$")
 M.PAGE_ONLY_OTHER = { ["ROADMAP.md"] = true }
 

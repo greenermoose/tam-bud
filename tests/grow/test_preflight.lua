@@ -2,21 +2,19 @@ local T = require("tam_test")
 local P = require("tam_test.process")
 package.path = "grow/lua/?.lua;tools/lib/?.lua;" .. package.path
 local json = require("json")
+local sha256 = require("sha256")
+local build = require("tam_grow.build")
+local chop = require("tam_grow.chop")
+local files = require("tam_grow.files")
+local manifest = require("tam_grow.manifest")
 local preflight = require("tam_grow.preflight")
 local S = T.suite("Grow preflight")
-local out = { PYTHONPATH = "grow" }
 
 local function good(r)
     T.eq(r.code, 0, r.stderr)
     return r.stdout
 end
 local function cmd(argv, opts) return good(P.run(argv, opts)) end
-local function probe(action, data, env)
-    env = env or {}
-    env.PYTHONPATH = out.PYTHONPATH
-    return json.decode(cmd({ "/usr/bin/python3", "-B", "tests/grow/preflight_probe.py", action },
-        { stdin = json.encode(data or {}), env = env }))
-end
 local function file(path, text, mode)
     cmd({ "mkdir", "-p", path:match("^(.*)/[^/]+$") })
     P.write(path, text)
@@ -24,6 +22,15 @@ local function file(path, text, mode)
 end
 local function exists(path) return P.run({ "test", "-e", path }).code == 0 end
 local function package_name(spec) return spec:match("^([^>=]+)") end
+
+local function seal(stage, data)
+    local receipt = {}
+    for k, v in pairs(data) do receipt[k] = v end
+    receipt.files = manifest.inventory(stage .. "/payload")
+    local path = stage .. "/manifest.json"
+    files.write_json(path, receipt)
+    return assert(sha256.file(path))
+end
 
 local function fixture(fn)
     if not exists("/usr/bin/pacman") then T.skip("requires native Pacman") end
@@ -36,37 +43,30 @@ local function fixture(fn)
             file(entry .. "/desc", ("%%NAME%%\n%s\n\n%%VERSION%%\n%s\n\n"):format(name, version))
             file(entry .. "/files", "%FILES%\n" .. table.concat(paths or {}, "\n") .. "\n\n")
         end
-        function f.runtime(twig, env)
-            local expected = probe("runtime", { root = root, twig = twig }, env)
-            T.eq(preflight.runtime_problems(root), expected)
-            return expected
+        function f.runtime()
+            return preflight.runtime_problems(root)
         end
         function f.owned(...)
-            local paths = { ... }
-            local expected = probe("owner", { root = root, paths = paths })
-            local ok, result = pcall(preflight.ownership_problems, root, paths)
-            if expected.error then
-                T.eq(ok, false)
-                T.contains(result, expected.error)
-            else
-                T.eq(ok, true)
-                T.eq(result, expected)
-            end
-            return expected
+            local ok, result = pcall(preflight.ownership_problems, root, { ... })
+            if ok then return result end
+            return { error = tostring(result) }
         end
         function f.install(action, ...)
-            return P.run({ "/usr/bin/python3", "-I", "-B", "grow/transaction.py", action, "--root", root, ... })
+            return P.run({ "luajit", "-E", "grow/main.lua", "transaction", action, "--root", root, ... })
         end
         fn(f)
     end)
 end
 
 local function providers(f, skip, include_minimum)
-    local info, packages, paths = probe("providers"), {}, {}
-    for name, spec in pairs(info.commands) do
+    local packages, paths = {}, {}
+    for _, entry in ipairs(preflight.runtime_commands) do
+        local name, spec = entry[1], entry[2]
         if name ~= skip then packages[spec], paths["usr/bin/" .. name] = true, "755" end
     end
-    for path, spec in pairs(info.files) do packages[spec], paths[path] = true, "644" end
+    for _, entry in ipairs(preflight.runtime_files) do
+        packages[entry[2]], paths[entry[1]] = true, "644"
+    end
     local versions = {}
     for spec in pairs(packages) do
         local name = package_name(spec)
@@ -99,20 +99,20 @@ S.test("native clipboard does not require wl-clipboard", function()
     fixture(function(f)
         T.not_contains(f.runtime(), "missing Arch package dependency: wl-clipboard")
         T.not_contains(table.concat(f.runtime(), "\n"), "/usr/bin/wl-copy ")
-        T.not_contains(probe("missing", { root = f.root }), "wl-clipboard")
+        T.not_contains(preflight.missing_pacman_packages(f.root, "grow/arch-packages"), "wl-clipboard")
     end)
 end)
 
 S.test("staged clipboard programs must be executable", function()
     fixture(function()
-        local path = probe("providers").payload .. "/bin/"
+        local path = manifest.payload_current .. "/bin/"
         local receipt = { components = { ["tam-twig"] = "commit" }, files = {} }
         for _, name in ipairs({ "tam-copy", "tam-paste", "wl-copy", "wl-paste" }) do
             receipt.files[path .. name] = { 493, "hash" }
         end
-        T.eq(probe("clipboard", { receipt = receipt }), {})
+        T.eq(manifest.clipboard_problems(receipt), {})
         receipt.files[path .. "tam-paste"][1] = 420
-        T.eq(probe("clipboard", { receipt = receipt }), { "tam-twig did not stage an executable tam-paste" })
+        T.eq(manifest.clipboard_problems(receipt), { "tam-twig did not stage an executable tam-paste" })
     end)
 end)
 
@@ -125,14 +125,15 @@ end)
 
 S.test("runtime tools require a native executable and its package", function()
     fixture(function(f)
+        local declared = preflight.declared_packages("grow/arch-packages")
         local localbin = f.root .. "/home/user/.local/bin"
         for _, tool in ipairs({ "jq", "grim" }) do
-            T.contains(probe("providers").declared, tool)
+            T.contains(declared, tool)
             file(localbin .. "/" .. tool, "", "755")
             local path = "usr/bin/" .. tool
             local package = "missing Arch package dependency: " .. tool
             local native = "missing native executable /" .. path .. " (Arch package: " .. tool .. ")"
-            local problems = f.runtime(false, { PATH = localbin })
+            local problems = f.runtime()
             T.contains(problems, package)
             T.contains(problems, native)
             f.package(tool, "1-1", { path })
@@ -171,7 +172,7 @@ S.test("a local override cannot satisfy a native command", function()
         file(localbin .. "/jq", "", "755")
         cmd({ "mkdir", system })
         cmd({ "ln", "-s", localbin .. "/jq", system .. "/jq" })
-        T.contains(f.runtime(false, { PATH = localbin }), "missing native executable /usr/bin/jq (Arch package: jq)")
+        T.contains(f.runtime(), "missing native executable /usr/bin/jq (Arch package: jq)")
         file(system .. "/jq-real", "", "755")
         assert(os.remove(system .. "/jq"))
         cmd({ "ln", "-s", "jq-real", system .. "/jq" })
@@ -199,7 +200,7 @@ S.test("install refuses package-owned cultivar links", function()
     fixture(function(f)
         local stage = f.root .. "/stage"
         file(stage .. "/payload/etc/profile.d/tamlinux.sh", "# profile\n")
-        local digest = assert(probe("seal", { stage = stage, manifest = {} }).digest)
+        local digest = seal(stage, {})
         for _, path in ipairs({ "usr/bin/tam", "usr/share/doc/tamlinux" }) do
             f.package("conflict-pkg", "1.0-1", { path })
             local r = f.install("install", "--stage", stage, "--digest", digest)
@@ -227,9 +228,7 @@ S.test("read-only preview validates retained rollback and Make installation", fu
             local path = f.root .. "/stage-" .. version
             local relative = "/payload/etc/profile.d/tamlinux.sh"
             file(path .. relative, text)
-            local digest = assert(probe("seal", { stage = path, manifest = {
-                version = version, components = {},
-            } }).digest)
+            local digest = seal(path, { version = version, components = {} })
             local function preview() return f.install("preview", "--stage", path, "--digest", digest) end
             local function keep()
                 local target = operator .. "/" .. digest
@@ -289,18 +288,29 @@ S.test("read-only preview validates retained rollback and Make installation", fu
 end)
 
 S.test("missing build tools list Arch packages", function()
-    local problems = probe("build")
-    T.eq(preflight.build_problems({ PATH = "/does-not-exist" }), problems)
+    local problems = preflight.build_problems({ PATH = "/does-not-exist" })
     T.contains(problems, "cc (Arch package: gcc)")
     T.contains(problems, "pkg-config (Arch package: pkgconf)")
 end)
 
 S.test("package list covers build and native runtime providers", function()
-    local info = probe("providers")
     local declared = {}
-    for _, spec in ipairs(info.declared) do declared[package_name(spec)] = true end
-    for _, list in ipairs({ info.build, info.headers, info.commands, info.files }) do
-        for _, spec in pairs(list) do T.ok(declared[package_name(spec)], "undeclared package " .. spec) end
+    for _, spec in ipairs(preflight.declared_packages("grow/arch-packages")) do
+        declared[package_name(spec)] = true
+    end
+    for _, entry in ipairs(preflight.build_commands) do
+        T.ok(declared[package_name(entry[2])], "undeclared package " .. entry[2])
+    end
+    for _, entry in ipairs(preflight.build_headers) do
+        T.ok(declared[package_name(entry[3])], "undeclared package " .. entry[3])
+    end
+    local has_chromium = false
+    for _, entry in ipairs(preflight.runtime_commands) do
+        T.ok(declared[package_name(entry[2])], "undeclared package " .. entry[2])
+        if entry[1] == "chromium" then has_chromium = true end
+    end
+    for _, entry in ipairs(preflight.runtime_files) do
+        T.ok(declared[package_name(entry[2])], "undeclared package " .. entry[2])
     end
     for _, name in ipairs({
         "hyprland", "hyprland-plugin-hyprbars", "hypridle", "quickshell",
@@ -313,13 +323,14 @@ S.test("package list covers build and native runtime providers", function()
         "ttf-nerd-fonts-symbols-mono" }) do
         T.ok(declared[name], "missing declared package " .. name)
     end
-    T.ok(info.commands.chromium)
+    T.ok(has_chromium)
 end)
 
 S.test("version notes require the requested section and wrap at 72 columns", function()
-    local absent = probe("notes", { changelog = "# Changelog\n\n## Unreleased\n\n- stale item\n", version = "0.6.32" })
-    T.contains(absent.error, "no '## [0.6.32]' section")
-    local notes = probe("notes", { changelog = [[
+    local ok, err = pcall(build.render_version_notes, "# Changelog\n\n## Unreleased\n\n- stale item\n", "0.6.32")
+    T.eq(ok, false)
+    T.contains(tostring(err), "no '## [0.6.32]' section")
+    local notes = build.render_version_notes([[
 # Changelog
 
 ## [0.6.37]
@@ -329,7 +340,7 @@ S.test("version notes require the requested section and wrap at 72 columns", fun
 ## Unreleased
 
 - stale
-]], version = "0.6.37" }).text
+]], "0.6.37")
     T.match(notes, "^Tamlinux 0%.6%.37 version notes\n\n%- real fix")
     for line in notes:gmatch("[^\n]+") do T.ok(#line <= 72, line) end
 end)
@@ -348,14 +359,9 @@ S.test("cultivar rootstocks.json and dependencies.json override fallback and val
         git("commit", "-q", "-m", "old cultivar without json")
 
         -- Older cultivar commit without JSON falls back cleanly.
-        local old_deps = probe("cultivar_deps", { repo = repo })
-        T.eq(old_deps.packages, json.null)
-        local old_rs = probe("cultivar_rootstock", { repo = repo })
         T.eq(preflight.cultivar_dependencies(repo), nil)
-        T.eq(preflight.cultivar_rootstock_problems(repo), old_rs.problems)
-        T.eq(#old_rs.problems, 0)
-        local old_seeds = probe("cultivar_seeds", { repo = repo })
-        T.eq(old_seeds.seeds, json.null)
+        T.eq(preflight.cultivar_rootstock_problems(repo), {})
+        T.eq(chop.cultivar_rootstock_seeds(repo), nil)
 
         -- Add rootstocks.json and dependencies.json and commit.
         file(repo .. "/rootstocks.json", [[
@@ -397,26 +403,17 @@ S.test("cultivar rootstocks.json and dependencies.json override fallback and val
         git("add", "rootstocks.json", "dependencies.json")
         git("commit", "-q", "-m", "add rootstocks and dependencies json")
 
-        local deps = probe("cultivar_deps", { repo = repo })
-        T.eq(preflight.cultivar_dependencies(repo), deps.packages)
-        T.eq(#deps.packages, 3)
-        T.eq(deps.packages[1], "gcc")
-        T.eq(deps.packages[2], "make")
-        T.eq(deps.packages[3], "bash")
+        local deps = preflight.cultivar_dependencies(repo)
+        T.eq(deps, { "gcc", "make", "bash" })
 
-        local ok_rs = probe("cultivar_rootstock", { repo = repo, rootstock = "arch-systemd" })
-        T.eq(preflight.cultivar_rootstock_problems(repo), ok_rs.problems)
-        T.eq(#ok_rs.problems, 0)
+        T.eq(preflight.cultivar_rootstock_problems(repo), {})
 
-        local bad_rs = probe("cultivar_rootstock", { repo = repo, rootstock = "void-runit" })
-        T.eq(preflight.cultivar_rootstock_problems(repo, "HEAD", "void-runit"), bad_rs.problems)
-        T.ok(#bad_rs.problems >= 1)
-        T.contains(bad_rs.problems[1], "planned")
+        local bad_rs = preflight.cultivar_rootstock_problems(repo, "HEAD", "void-runit")
+        T.ok(#bad_rs >= 1)
+        T.contains(bad_rs[1], "planned")
 
-        local seeds = probe("cultivar_seeds", { repo = repo, rootstock = "arch-systemd" })
-        T.eq(#seeds.seeds, 2)
-        T.eq(seeds.seeds[1], "base")
-        T.eq(seeds.seeds[2], "systemd")
+        local seeds = chop.cultivar_rootstock_seeds(repo, "HEAD", "arch-systemd")
+        T.eq(seeds, { "base", "systemd" })
     end)
 end)
 

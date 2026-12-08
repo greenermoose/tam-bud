@@ -1,8 +1,15 @@
 local T = require("tam_test")
 local P = require("tam_test.process")
 package.path = "grow/lua/?.lua;tools/lib/?.lua;" .. package.path
+local fs = require("posix")
 local json = require("json")
+local sha256 = require("sha256")
+local build = require("tam_grow.build")
+local files = require("tam_grow.files")
+local main = require("tam_grow.main")
+local manifest = require("tam_grow.manifest")
 local session = require("tam_grow.session")
+local transaction = require("tam_grow.transaction")
 local S = T.suite("Grow session settings")
 
 local function run(argv, opts)
@@ -10,38 +17,58 @@ local function run(argv, opts)
     T.eq(r.code, 0, r.stderr)
     return r.stdout
 end
-local function probe(action, spec, script)
-    return json.decode(run({ "/usr/bin/python3", "-B", "tests/grow/" .. (script or "session_probe.py"), action },
-        { stdin = json.encode(spec or {}), env = { PYTHONPATH = "grow" } }))
-end
-local function file(path, text)
+local function file(path, text, mode)
     run({ "mkdir", "-p", path:match("^(.*)/[^/]+$") })
     P.write(path, text)
-    run({ "chmod", "644", path })
+    run({ "chmod", mode or "644", path })
 end
 local function write_json(path, value) file(path, json.encode(value) .. "\n") end
 local function exists(path) return P.run({ "test", "-e", path }).code == 0 end
-local constants = probe("constants")
+
+local PAYLOAD = manifest.payload_current
+local REQUIRED = session.required
+local PORTALS = session.portal
+local STOCK = session.stock_portals
+
+local APPLY_LUA = [[#!/usr/bin/env luajit
+local home = assert(os.getenv("HOME"))
+local path = home .. "/.bashrc"
+local f = io.open(path, "r")
+local text = f and f:read("*a") or ""
+if f then f:close() end
+if not text:find("# >>> tamlinux env >>>", 1, true) then
+    local out = assert(io.open(path, "w"))
+    out:write(text .. "\n# >>> tamlinux env >>>\n# <<< tamlinux env <<<\n")
+    out:close()
+end
+]]
 
 local function seed(stage)
-    local runtime = stage .. "/payload/" .. constants.payload
-    local session = runtime .. "/share/tamlinux/session"
-    run({ "mkdir", "-p", session })
-    run({ "cp", "grow/session_settings.py", session })
+    local runtime = stage .. "/payload/" .. PAYLOAD
+    local session_dir = runtime .. "/share/tamlinux/session"
+    run({ "mkdir", "-p", session_dir })
     local defaults = runtime .. "/defaults/home"
     local texts = {
         [[local code, err = tp.read_file("/usr/lib/tamlinux/current/share/tamlinux/session/tam-pane.lua")
 assert(code, err)
 assert(load(code, "@/usr/lib/tamlinux/current/share/tamlinux/session/tam-pane.lua", "t"))()
 ]],
-        constants.stock,
+        STOCK,
         ". /usr/lib/tamlinux/current/share/tamlinux/session/uwsm-env\n",
     }
-    T.eq(#constants.required, #texts)
-    for i, relative in ipairs(constants.required) do file(defaults .. "/.config/" .. relative, texts[i]) end
-    run({ "cp", "-r", "../tam-stem/src/desktop/user-defaults", runtime .. "/share/tamlinux/user-defaults" })
-    run({ "find", runtime, "-type", "f", "-exec", "chmod", "644", "{}", "+" })
+    T.eq(#REQUIRED, #texts)
+    for i, relative in ipairs(REQUIRED) do file(defaults .. "/.config/" .. relative, texts[i]) end
+    file(runtime .. "/share/tamlinux/user-defaults/apply", APPLY_LUA, "644")
     return runtime, defaults
+end
+
+local function seal(stage, data)
+    local receipt = {}
+    for k, v in pairs(data) do receipt[k] = v end
+    receipt.files = manifest.inventory(stage .. "/payload")
+    local path = stage .. "/manifest.json"
+    files.write_json(path, receipt)
+    return assert(sha256.file(path))
 end
 
 local function install(base, root, stage)
@@ -65,7 +92,7 @@ local function install(base, root, stage)
         return git("rev-parse", "HEAD")
     end
     local pins = {}
-    for _, name in ipairs(constants.components) do
+    for _, name in ipairs(build.components) do
         run({ "mkdir", "-p", base .. "/" .. name })
         pins[name] = commit(base .. "/" .. name)
     end
@@ -73,29 +100,28 @@ local function install(base, root, stage)
     pins["tam-bud"] = commit(bud)
     local lock = checkout .. "/components.lock"
     local entries = {}
-    for _, name in ipairs(constants.components) do entries[#entries + 1] = name .. " " .. pins[name] .. "\n" end
+    for _, name in ipairs(build.components) do entries[#entries + 1] = name .. " " .. pins[name] .. "\n" end
     local original = table.concat(entries)
     P.write(lock, original)
     commit(checkout)
     local legacy = original:gsub("tam%-twig ", "tam-dock ")
     P.write(lock, legacy)
     local prior = commit(checkout)
-    T.eq(probe("revisions", { base = base, version = prior })["tam-dock"], pins["tam-twig"])
+    T.eq(build.revisions(base, checkout, prior)["tam-dock"], pins["tam-twig"])
     P.write(lock, legacy .. "tam-twig " .. pins["tam-twig"] .. "\n")
     local duplicate = commit(checkout)
-    T.contains(probe("revisions", { base = base, version = duplicate }).error, "exactly one")
+    local dup_ok, dup_err = pcall(build.revisions, base, checkout, duplicate)
+    T.eq(dup_ok, false)
+    T.contains(tostring(dup_err), "exactly one")
     P.write(lock, original)
     pins.tamlinux = commit(checkout)
 
-    local bindir = stage .. "/payload/" .. constants.payload .. "/bin"
+    local bindir = stage .. "/payload/" .. PAYLOAD .. "/bin"
     run({ "mkdir", "-p", bindir })
     for _, name in ipairs({ "tam-copy", "tam-paste", "wl-copy", "wl-paste" }) do
-        file(bindir .. "/" .. name, "#!/bin/sh\nexit 0\n")
-        run({ "chmod", "755", bindir .. "/" .. name })
+        file(bindir .. "/" .. name, "#!/bin/sh\nexit 0\n", "755")
     end
-    local digest = assert(probe("seal", { stage = stage, manifest = {
-        version = stage:match("[^/]+$"), components = pins,
-    } }, "preflight_probe.py").digest)
+    local digest = seal(stage, { version = stage:match("[^/]+$"), components = pins })
     local work = base .. "/build"
     run({ "mkdir", "-p", work .. "/stages" })
     local retained = work .. "/stages/" .. digest
@@ -103,13 +129,8 @@ local function install(base, root, stage)
     run({ "ln", "-s", retained, work .. "/build" })
     run({ "/usr/bin/make", "grow-install", "REPOS=" .. base, "SOURCE_ROOT=" .. root, "GROW_WORK=" .. work },
         { cwd = bud })
-    return probe("paths", { root = root })
-end
-
-local function ready(defaults, active, pending, env, opts)
-    opts = opts or {}
-    opts.defaults, opts.active, opts.pending, opts.env = defaults, active, pending, env
-    return probe("ready", opts)
+    local system = transaction.new(root)
+    return { active = system.active, pending = system.pending, runtime = system.runtime }
 end
 
 local function lua_ready(defaults, active, pending, env, opts)
@@ -121,7 +142,7 @@ local function lua_ready(defaults, active, pending, env, opts)
             if opts.interrupt then error("reload interrupted", 0) end
         end,
         apply_defaults = function(path)
-            run({ "/usr/bin/python3", "-I", path }, { env = env, clear_env = true })
+            run({ "/usr/bin/luajit", "-E", path }, { env = env, clear_env = true })
         end,
     }
     local ok, reason = pcall(function()
@@ -154,7 +175,7 @@ S.test("clean staged Make install and retry reload", function()
         local _, linked = shell_text:gsub("# >>> tamlinux env >>>", "")
         T.eq(existing, 1)
         T.eq(linked, 1)
-        T.eq(run({ "stat", "-c", "%u", config .. "/" .. constants.required[1] }), run({ "id", "-u" }))
+        T.eq(run({ "stat", "-c", "%u", config .. "/" .. REQUIRED[1] }), run({ "id", "-u" }))
         write_json(system.pending, { test = true })
         T.contains(call().error, "installation is incomplete")
     end)
@@ -166,21 +187,21 @@ S.test("native portal retires stock preference and rollback restores it", functi
         run({ "mkdir", home })
         local _, legacy = seed(base .. "/old")
         local native, defaults = seed(base .. "/current")
-        assert(os.remove(defaults .. "/.config/" .. constants.portals))
+        assert(os.remove(defaults .. "/.config/" .. PORTALS))
         file(native .. "/bin/xdg-desktop-portal-tamlinux", "")
         local active, pending = base .. "/active.json", base .. "/pending.json"
-        local preference = home .. "/.config/" .. constants.portals
-        local function switch(version, selected, count, prepare)
+        local preference = home .. "/.config/" .. PORTALS
+        local function switch(version, selected, count)
             write_json(active, { current = version:rep(64) })
-            T.eq((prepare or lua_ready)(selected, active, pending, { HOME = home }, { ["repeat"] = count }).error, nil)
+            T.eq(lua_ready(selected, active, pending, { HOME = home }, { ["repeat"] = count }).error, nil)
         end
-        switch("a", legacy, nil, ready)
-        T.eq(P.read(preference), constants.stock)
+        switch("a", legacy)
+        T.eq(P.read(preference), STOCK)
         switch("b", defaults, 2)
         T.eq(exists(preference), false)
         switch("a", legacy)
-        T.eq(P.read(preference), constants.stock)
-        local custom = constants.stock:gsub("default=gtk", "default=custom")
+        T.eq(P.read(preference), STOCK)
+        local custom = STOCK:gsub("default=gtk", "default=custom")
         P.write(preference, custom)
         switch("b", defaults)
         T.eq(P.read(preference), custom)
@@ -208,13 +229,60 @@ S.test("pane requires native settings and preserves legacy user files", function
     end)
 end)
 
+S.test("apply_defaults dispatches luajit and executable scripts by shebang", function()
+    T.with_tempdir(function(base)
+        local home = base .. "/home"
+        run({ "mkdir", home })
+        local settings = session.new({ HOME = home })
+        local marker = base .. "/marker"
+        local lua_helper = base .. "/apply.lua"
+        file(lua_helper, ('#!/usr/bin/env luajit\nlocal f = assert(io.open(%q, "w"))\nf:write("luajit")\nf:close()\n'):format(marker), "644")
+        settings.dependencies.apply_defaults(lua_helper)
+        T.eq(P.read(marker), "luajit")
+
+        local sh_helper = base .. "/apply.sh"
+        file(sh_helper, ('#!/bin/sh\nprintf sh > %q\n'):format(marker), "755")
+        settings.dependencies.apply_defaults(sh_helper)
+        T.eq(P.read(marker), "sh")
+    end)
+end)
+
+S.test("apply_defaults preserves python3 bridge for non-executable stem helper", function()
+    if not fs.is_file("/usr/bin/python3") then T.skip("requires /usr/bin/python3") end
+    T.with_tempdir(function(base)
+        local home = base .. "/home"
+        run({ "mkdir", home })
+        local settings = session.new({ HOME = home })
+        local marker = base .. "/marker"
+        local py_helper = base .. "/apply.py"
+        file(py_helper, ('#!/usr/bin/env python3\nopen(%q, "w").write("python3")\n'):format(marker), "644")
+        settings.dependencies.apply_defaults(py_helper)
+        T.eq(P.read(marker), "python3")
+    end)
+end)
+
 S.test("CLI accepts the optional session flag", function()
-    T.eq(probe("cli", { flags = json.array() }).session, json.null)
-    T.eq(probe("cli", { flags = { "--session", "pane" } }).session, "pane")
-    for _, flags in ipairs({ { "--session" }, { "--session", "hyprland" }, { "--session", "sway" },
-        { "--unknown" } }) do
-        T.eq(probe("cli", { flags = flags }).type, "ValueError")
+    local orig_new, orig_ready = session.new, session.ready
+    local calls = 0
+    session.new = function() return {} end
+    session.ready = function() calls = calls + 1 end
+    local function invoke(flags)
+        local argv = { "session-ready" }
+        for _, f in ipairs(flags) do argv[#argv + 1] = f end
+        return pcall(main.run, argv, "/usr/lib/tamlinux/current/lib/tamlinux/grow", "/usr/lib/tamlinux/current/lib/tamlinux/grow/main.lua")
     end
+    local ok1, err1 = invoke({})
+    local ok2, err2 = invoke({ "--session", "pane" })
+    local bad = {}
+    for _, flags in ipairs({ { "--session" }, { "--session", "hyprland" }, { "--session", "sway" }, { "--unknown" } }) do
+        local ok = invoke(flags)
+        bad[#bad + 1] = ok
+    end
+    session.new, session.ready = orig_new, orig_ready
+    T.ok(ok1, tostring(err1))
+    T.ok(ok2, tostring(err2))
+    T.eq(calls, 2)
+    T.eq(bad, { false, false, false, false })
 end)
 
 return S

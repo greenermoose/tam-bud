@@ -1,9 +1,13 @@
 local T = require("tam_test")
 local P = require("tam_test.process")
 package.path = "grow/lua/?.lua;tools/lib/?.lua;" .. package.path
-local json = require("json")
-local chop = require("tam_grow.chop")
 local fs = require("posix")
+local json = require("json")
+local sha256 = require("sha256")
+local chop = require("tam_grow.chop")
+local files = require("tam_grow.files")
+local manifest = require("tam_grow.manifest")
+local transaction = require("tam_grow.transaction")
 local S = T.suite("Grow chop")
 
 local function run(argv, opts)
@@ -12,28 +16,41 @@ local function run(argv, opts)
     return r.stdout
 end
 
-local function probe(action, data)
+local function plan_chop(data)
     local options = {}
     for name, value in pairs(data) do options[name] = value end
     options.rootstock_file = fs.abspath("grow/arch-rootstock")
-    if action == "apply" then
-        return chop.apply(data.root, options)
-    end
-    local expected = json.decode(run(
-        { "python3", "-B", "tests/grow/chop_probe.py", action },
-        { env = { PYTHONPATH = "grow" }, stdin = json.encode(data) }
-    ))
-    if action == "plan" then
-        local ok, result = pcall(chop.plan, data.root, options)
-        if expected.error then
-            T.eq(ok, false)
-            T.contains(result, expected.error)
-        else
-            T.eq(ok, true)
-            T.eq(result, expected)
-        end
-    end
-    return expected
+    local ok, result = pcall(chop.plan, data.root, options)
+    if ok then return result end
+    return { error = tostring(result) }
+end
+
+local function apply_chop(data)
+    local options = {}
+    for name, value in pairs(data) do options[name] = value end
+    options.rootstock_file = fs.abspath("grow/arch-rootstock")
+    return chop.apply(data.root, options)
+end
+
+local function activate(data)
+    local ok, result = pcall(function()
+        local stage = data.stage
+        local manifest_path = stage .. "/manifest.json"
+        files.write_json(manifest_path, {
+            version = data.version or "0.7.15",
+            components = {},
+            files = manifest.inventory(stage .. "/payload"),
+        })
+        local digest = assert(sha256.file(manifest_path))
+        local install = transaction.new(data.root)
+        install:locked(function()
+            install:retain(stage, digest)
+            install:start(nil, digest)
+        end)
+        return { digest = digest }
+    end)
+    if ok then return result end
+    return { error = tostring(result) }
 end
 
 local function file(path, data, mode)
@@ -94,7 +111,7 @@ end
 S.test("default arch-rootstock transitive closure and dry run", function()
     T.with_tempdir(function(dir)
         local root = fixture_root(dir)
-        local plan = probe("plan", { root = root })
+        local plan = plan_chop({ root = root })
         T.eq(plan.error, nil)
         T.eq(plan.installed_count, 16)
         T.eq(plan.keep_count, 12)
@@ -116,7 +133,7 @@ S.test("baseline file and --keep preserve extra packages", function()
             "pacman", "libarchive", "systemd", "dbus-broker-units",
             "openssh", "linux",
         }, "\n") .. "\n")
-        local plan = probe("plan", { root = root, baseline = baseline, keep = { "tmux" } })
+        local plan = plan_chop({ root = root, baseline = baseline, keep = { "tmux" } })
         T.eq(plan.error, nil)
         T.eq(plan.remove_packages, { "chromium", "foot", "wlroots0.20" })
     end)
@@ -132,7 +149,7 @@ S.test("snapshot-db mode reads package names from snapshot pacman db", function(
         }) do
             add_pkg(snap_db, pkg, "1.0-1", {})
         end
-        local plan = probe("plan", { root = root, snapshot_db = snap_db })
+        local plan = plan_chop({ root = root, snapshot_db = snap_db })
         T.eq(plan.error, nil)
         T.eq(plan.remove_packages, { "chromium", "foot", "tmux", "wlroots0.20" })
     end)
@@ -143,7 +160,7 @@ S.test("safety floor refuses removing protected core packages or last kernel", f
         local root = fixture_root(dir)
         local bad = dir .. "/bad-baseline.txt"
         P.write(bad, "base\nbash\ncoreutils\nfilesystem\nglibc\npacman\nsystemd\n")
-        local plan = probe("plan", { root = root, baseline = bad })
+        local plan = plan_chop({ root = root, baseline = bad })
         T.contains(plan.error, "protected rootstock packages")
         T.contains(plan.error, "openssh")
         T.contains(plan.error, "linux")
@@ -158,12 +175,12 @@ S.test("apply removes scion and extra packages while keeping tam and user config
         file(stage .. "/payload/usr/lib/tamlinux/current/VERSION", "0.7.15\n")
         file(stage .. "/payload/usr/lib/tamlinux/current/bin/tam", "#!/bin/sh\n", "755")
         file(stage .. "/payload/usr/lib/tamlinux/current/bin/tam-dock", "#!/bin/sh\n", "755")
-        local act = probe("activate", { root = root, stage = stage, version = "0.7.15" })
+        local act = activate({ root = root, stage = stage, version = "0.7.15" })
         T.eq(act.error, nil)
         file(home .. "/.config/tamlinux/theme", "dark\n")
         file(home .. "/Documents/keep.txt", "precious\n")
 
-        local result = probe("apply", { root = root, user_home = home })
+        local result = apply_chop({ root = root, user_home = home })
         T.eq(result.error, nil)
         T.eq(result.applied, true)
         T.eq(result.scion_version, "0.7.15")
@@ -189,7 +206,7 @@ S.test("apply with --self and --archive-user-config removes tam and archives con
         file(home .. "/.local/state/tamlinux/marker", "1\n")
         file(home .. "/Documents/keep.txt", "precious\n")
 
-        local result = probe("apply", {
+        local result = apply_chop({
             root = root,
             remove_self = true,
             archive_user_config = true,

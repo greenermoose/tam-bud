@@ -18,6 +18,11 @@ local pane = "tamlinux/session/tam-pane.lua"
 local stock_portals = "[preferred]\ndefault=gtk\norg.freedesktop.impl.portal.ScreenCast=wlr\n"
     .. "org.freedesktop.impl.portal.Screenshot=wlr\norg.freedesktop.impl.portal.FileChooser=gtk\n"
     .. "org.freedesktop.impl.portal.Inhibit=none\n"
+M.portal = portal
+M.uwsm = uwsm
+M.pane = pane
+M.required = { pane, portal, uwsm }
+M.stock_portals = stock_portals
 
 local function in_tree(path, root)
     return path == root or path:sub(1, #root + 1) == root .. "/"
@@ -113,7 +118,11 @@ local function default_dependencies()
             local handle = assert(io.open(path, "r"))
             local shebang = handle:read("*l")
             handle:close()
-            if shebang == "#!/usr/bin/env python3" then
+            if shebang == "#!/usr/bin/env luajit" or shebang == "#!/usr/bin/luajit" then
+                run_checked({ "/usr/bin/luajit", "-E", path })
+            elseif shebang == "#!/usr/bin/env python3" then
+                -- Bridge: tam-stem still ships user-defaults/apply in Python (mode 0644).
+                -- Remove when tam-stem ports it; see work/W40-grow-python-removal.
                 run_checked({ "/usr/bin/python3", "-I", path })
             else
                 run_checked({ path })

@@ -456,7 +456,7 @@ install-full: command
 	install -m 755 bin/tam-upgrade "$(DESTDIR)$(BINDIR)/tam-upgrade"
 	rm -rf "$(DESTDIR)$(PREFIX)/lib/tamlinux/grow"
 	install -d "$(DESTDIR)$(PREFIX)/lib/tamlinux/grow"
-	install -m 644 grow/main.lua grow/session_settings.py grow/arch-packages grow/arch-rootstock "$(DESTDIR)$(PREFIX)/lib/tamlinux/grow/"
+	install -m 644 grow/main.lua grow/arch-packages grow/arch-rootstock "$(DESTDIR)$(PREFIX)/lib/tamlinux/grow/"
 	install -d "$(DESTDIR)$(PREFIX)/lib/tamlinux/grow/lua/tam_grow" "$(DESTDIR)$(PREFIX)/lib/tamlinux/grow/lua/lib"
 	install -m 644 grow/lua/tam_grow/*.lua "$(DESTDIR)$(PREFIX)/lib/tamlinux/grow/lua/tam_grow/"
 	install -m 644 tools/lib/cli.lua tools/lib/json.lua tools/lib/posix.lua tools/lib/proc.lua tools/lib/sha256.lua "$(DESTDIR)$(PREFIX)/lib/tamlinux/grow/lua/lib/"

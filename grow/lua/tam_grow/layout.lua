@@ -143,35 +143,22 @@ local session_commands = {
     ["tam-pane-session"] = true, ["tam-session-init"] = true,
 }
 
-local function render_session(content, current, lua_session)
+local function render_session(content, current)
     local config = [=[config="${XDG_CONFIG_HOME:-$HOME/.config}/tamlinux/session/tam-pane.lua"]=]
     assert(content:find(config, 1, true), "Expected the installed session launch sequence")
-    local initialize = lua_session
-        and ('/usr/bin/luajit -E "%s/lib/tamlinux/grow/main.lua" session-ready --session pane || exit $?'):format(current)
-        or '/usr/bin/python3 -I -B "$session_dir/session_settings.py" --session pane || exit $?'
-    local wait = '/usr/bin/python3 -I "$session_dir/wait-stopped.py" || exit $?'
+    local initialize = ('/usr/bin/luajit -E "%s/lib/tamlinux/grow/main.lua" session-ready --session pane || exit $?'):format(current)
     local helper = 'export TAMLINUX_BIN="${TAMLINUX_BIN:-$commands}"'
     local _, config_count = content:gsub(config:gsub("(%W)", "%%%1"), "")
     assert(config_count == 1, "Expected the installed session launch sequence")
     local _, helper_count = content:gsub(helper:gsub("(%W)", "%%%1"), "")
-    if content:find('session-owner.py" run ', 1, true) and helper_count == 1 then
-        content = replace(content, config, initialize .. "\n" .. config)
-        content = replace(content, helper, 'export TAMLINUX_BIN="' .. bin_link .. '"')
-    else
-        local _, wait_count = content:gsub(wait:gsub("(%W)", "%%%1"), "")
-        assert(wait_count == 1, "Expected a known session owner")
-        content = replace(content, wait .. "\n", "")
-        content = replace(content, config, wait .. "\n" .. config)
-        for _, name in ipairs({ "tam-theme-init", "tam-session-init", "tam-macro" }) do
-            content = replace(content, '"${TAMLINUX_BIN:-$commands}/' .. name .. '"',
-                '"' .. bin_link .. '/' .. name .. '"')
-        end
-    end
+    assert(content:find('session-owner.py" run ', 1, true) and helper_count == 1, "Expected a known session owner")
+    content = replace(content, config, initialize .. "\n" .. config)
+    content = replace(content, helper, 'export TAMLINUX_BIN="' .. bin_link .. '"')
     return replace(content, 'commands="$bin_dir"\n'
         .. '[ -x "$commands/tam-theme-init" ] || commands="$HOME/.local/bin"\n', "")
 end
 
-function M.render_commands(directory, current, lua_session)
+function M.render_commands(directory, current)
     current = current or M.current
     local share = current .. "/share/tamlinux"
     for _, name in ipairs(assert(fs.listdir(directory))) do
@@ -198,7 +185,7 @@ function M.render_commands(directory, current, lua_session)
                     .. '  echo "Tamlinux installation is incomplete. Recover from the console." >&2\n'
                     .. '  exit 1\nfi\n' .. rest
             end
-            if name == "tam-pane-session" then content = render_session(content, current, lua_session) end
+            if name == "tam-pane-session" then content = render_session(content, current) end
             assert(not content:find("../share/tamlinux", 1, true),
                 "Unmapped relative product data path in " .. name)
             if content ~= data then write(command, content) end
@@ -329,14 +316,13 @@ end
 
 -- Places the session entry, its defaults and the capture portal from the
 -- component tree that installs share/tamlinux/session.
-function M.install_session(stage, grow_dir, current, lua_session)
+function M.install_session(stage, current)
     current = current or M.current
     local share = current .. "/share/tamlinux"
     local private = stage .. current
     local staged_share = stage .. share
     local usr = stage .. "/usr"
     local session = staged_share .. "/session"
-    if not lua_session then put(session .. "/session_settings.py", read(grow_dir .. "/session_settings.py")) end
     put(usr .. "/share/wayland-sessions/tam-pane.desktop",
         replace(read(session .. "/tam-pane.desktop"), M.current, current))
     if fs.is_file(session .. "/tam-last.desktop") then
@@ -429,7 +415,7 @@ local function install_native(stage, current, private, native, commands)
     assert(fs.rmtree(native))
 end
 
-function M.install(stage, grow_dir, current, lua_session)
+function M.install(stage, current)
     current = current or M.current
     local share = current .. "/share/tamlinux"
     local private = stage .. current
@@ -467,8 +453,8 @@ function M.install(stage, grow_dir, current, lua_session)
         local path = commands .. "/" .. name
         if fs.exists(path) then assert(fs.unlink(path)) end
     end
-    M.render_commands(commands, current, lua_session)
-    if M.has_session(stage, current) then M.install_session(stage, grow_dir, current, lua_session) end
+    M.render_commands(commands, current)
+    if M.has_session(stage, current) then M.install_session(stage, current) end
 
     copy_vendor_defaults(stage, native, wants_by_target)
     write_dropins(units, wants_by_target)

@@ -1,7 +1,7 @@
 local T = require("tam_test")
 local P = require("tam_test.process")
-package.path = "tools/lib/?.lua;" .. package.path
-local json = require("json")
+package.path = "grow/lua/?.lua;tools/lib/?.lua;" .. package.path
+local build = require("tam_grow.build")
 local S = T.suite("Grow build cache")
 
 local function run(argv, opts)
@@ -10,15 +10,30 @@ local function run(argv, opts)
     return result.stdout
 end
 
-local function probe(...)
-    return json.decode(run({ "python3", "-B", "tests/grow/build_cache_probe.py", ... },
-        { env = { PYTHONPATH = "grow" } }))
+local function cache_entry(root, name, key, payload)
+    local calls = {}
+    local path, hit = build.ensure_cached(root, name, key, function(tmp_dir)
+        calls[#calls + 1] = payload
+        local out = tmp_dir .. "/dest"
+        local subject = out .. "/usr/bin/demo"
+        run({ "mkdir", "-p", out .. "/usr/bin" })
+        P.write(subject, payload)
+        run({ "chmod", "755", subject })
+        return out
+    end)
+    return { path = path, hit = hit, calls = calls }
+end
+
+local function clone_tree(source, target)
+    local ok, err = pcall(build.clone_tree, source, target)
+    if ok then return {} end
+    return { error = tostring(err) }
 end
 
 S.test("cache hits skip the builder and prune stale entries", function()
     T.with_tempdir(function(dir)
         local root = dir .. "/cache"
-        local function cache(...) return probe("cache", root, ...) end
+        local function cache(...) return cache_entry(root, ...) end
         local first = cache("tam", "key1", "v1")
         T.eq(first.hit, false)
         T.eq(first.calls, { "v1" })
@@ -53,12 +68,12 @@ S.test("tree clones merge and reject collisions", function()
         P.write(first .. "/usr/bin/a", "alpha")
         P.write(second .. "/usr/bin/b", "beta")
         run({ "chmod", "755", first .. "/usr/bin/a" })
-        T.eq(probe("clone", first, stage).error, nil)
-        T.eq(probe("clone", second, stage).error, nil)
+        T.eq(clone_tree(first, stage).error, nil)
+        T.eq(clone_tree(second, stage).error, nil)
         T.eq(P.read(stage .. "/usr/bin/a"), "alpha")
         T.eq(P.read(stage .. "/usr/bin/b"), "beta")
         T.eq(run({ "stat", "-c", "%a", stage .. "/usr/bin/a" }), "755\n")
-        T.contains(probe("clone", first, stage).error, "collision")
+        T.contains(clone_tree(first, stage).error, "collision")
     end)
 end)
 
