@@ -939,3 +939,8 @@ terminal/shell/tools.html	terminal/shell/index.html	neutral-keep
 terminal/shell/word-splitting.html	terminal/index.html	neutral-keep	
 terminal/terminfo-and-termcap.html	terminal/index.html	neutral-keep	
 terminal/ttys-and-virtual-consoles.html	glossary/p/path.html, terminal/index.html	neutral-keep	
+glossary/c/claude.html	glossary/c/index.html	neutral-keep
+glossary/c/cursor.html	glossary/c/index.html	neutral-keep
+glossary/o/openai-codex.html	glossary/o/index.html	neutral-keep
+glossary/m/muse.html	glossary/m/index.html	neutral-keep
+glossary/o/opencode.html	glossary/o/index.html	neutral-keep
