@@ -396,12 +396,13 @@ end
 local function install_native(stage, current, private, native, commands)
     local usr = stage .. "/usr"
     local integration = native .. "/integration"
-    local browser = replace(read(native .. "/theme-browser-policy"), "/usr/lib/tamlinux/browser_policy.py",
-        current .. "/lib/browser_policy.py")
+    local policy_name = fs.is_file(native .. "/browser_policy.lua") and "browser_policy.lua" or "browser_policy.py"
+    local browser = replace(read(native .. "/theme-browser-policy"), "/usr/lib/tamlinux/" .. policy_name,
+        current .. "/lib/" .. policy_name)
     put(stage .. browser_policy_exec, browser, executable_mode)
     put(commands .. "/tam-theme-set-browser-policy",
         '#!/bin/sh\nexec ' .. browser_policy_exec .. ' "$@"\n', executable_mode)
-    put(private .. "/lib/browser_policy.py", read(native .. "/browser_policy.py"))
+    put(private .. "/lib/" .. policy_name, read(native .. "/" .. policy_name))
     put(usr .. "/lib/tmpfiles.d/tamlinux.conf", read(integration .. "/tamlinux.conf"))
     local policy = replace(read(integration .. "/org.tamlinux.native.policy"),
         "/usr/bin/tam-theme-set-browser-policy", browser_policy_exec)
