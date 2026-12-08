@@ -351,7 +351,7 @@ function M.build(repos, work, grow_dir, explicit, ref, selected)
         { name = "tam-hide" },
         { name = "tam-keys", atom = true },
         { name = "tam-clif" },
-        { name = twig, atom = true },
+        { name = twig, atom = true, session = true },
         { name = "tam-dump" },
         { name = "tam-file" },
         { name = "tam-ring", atom = true },
@@ -361,6 +361,10 @@ function M.build(repos, work, grow_dir, explicit, ref, selected)
         local name = spec.name
         local dependencies = { cache_schema, name, pins[name], libtam_key }
         if spec.atom then dependencies[#dependencies + 1] = atom_key end
+        if spec.session then
+            dependencies[#dependencies + 1] = layout_hash
+            dependencies[#dependencies + 1] = settings_hash
+        end
         if spec.guide then dependencies[#dependencies + 1] = pins["tam-alot"] end
         dependencies[#dependencies + 1] = arch
         dependencies[#dependencies + 1] = payload
@@ -376,6 +380,11 @@ function M.build(repos, work, grow_dir, explicit, ref, selected)
             else
                 local opts = spec.atom and { link, atom_prefix } or spec.opts or {}
                 run_make(src, temporary, library, "install", prefix, "DESTDIR=" .. dest, unpack(opts))
+            end
+            if spec.session then
+                -- D303: tam-twig installs the graphical session and its commands.
+                layout.render_commands(fs.join(dest, payload, "bin"), nil, lua_session)
+                if layout.has_session(dest) then layout.install_session(dest, grow_dir, nil, lua_session) end
             end
             if spec.desktop then move_desktop(dest, name) end
             if spec.terminal then
@@ -396,6 +405,7 @@ function M.build(repos, work, grow_dir, explicit, ref, selected)
         assert(fs.mkdir(stage))
         for _, tree in ipairs(trees) do M.clone_tree(tree, stage) end
         layout.adopt_component_units(stage)
+        layout.finish_session_units(stage)
         local man = fs.join(stage, payload, "share/man")
         if fs.is_dir(man) then
             M.clone_tree(man, fs.join(stage, "usr/share/man"))

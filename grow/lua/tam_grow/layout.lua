@@ -314,23 +314,65 @@ local function copy_vendor_defaults(stage, native, wants_by_target)
     end
 end
 
-local function install_session_defaults(private, staged_share, share, units)
+local function install_session_defaults(private, staged_share)
     local bash = private .. "/defaults/home/.config/bash/tamlinux"
     copy_tree(staged_share .. "/user-defaults/bash", bash)
     write(bash .. "/env", "# Tamlinux commands use /etc/profile.d/tamlinux.sh.\n")
+    put(private .. "/defaults/home/.config/autostart/org.fcitx.Fcitx5.desktop",
+        "[Desktop Entry]\nType=Application\nName=Fcitx 5\nHidden=true\n")
+end
+
+-- The graphical session (D303) may come from tam-stem (older pins) or tam-twig.
+function M.has_session(stage, current)
+    return fs.is_file(stage .. (current or M.current) .. "/share/tamlinux/session/tam-pane.desktop")
+end
+
+-- Places the session entry, its defaults and the capture portal from the
+-- component tree that installs share/tamlinux/session.
+function M.install_session(stage, grow_dir, current, lua_session)
+    current = current or M.current
+    local share = current .. "/share/tamlinux"
+    local private = stage .. current
+    local staged_share = stage .. share
+    local usr = stage .. "/usr"
+    local session = staged_share .. "/session"
+    if not lua_session then put(session .. "/session_settings.py", read(grow_dir .. "/session_settings.py")) end
+    put(usr .. "/share/wayland-sessions/tam-pane.desktop",
+        replace(read(session .. "/tam-pane.desktop"), M.current, current))
+    if fs.is_file(session .. "/tam-last.desktop") then
+        put(usr .. "/share/applications/tamlinux/tam-last.desktop", read(session .. "/tam-last.desktop"))
+    end
     local config = private .. "/defaults/home/.config"
     put(config .. "/tamlinux/session/tam-pane.lua",
         ('local code, err = tp.read_file("%s/session/tam-pane.lua")\n'
         .. 'assert(code, err)\n'
         .. 'assert(load(code, "@%s/session/tam-pane.lua", "t"))()\n'):format(share, share))
-    if not fs.is_file(units .. "/tam-pane-session.target") then
+    local target = "/systemd/user/tam-pane-session.target"
+    if not fs.is_file(usr .. "/lib" .. target) and not fs.is_file(private .. "/share" .. target) then
         put(config .. "/uwsm/env.d/10-tamlinux.sh",
             ('. %s/session/uwsm-env\nexport TAMLINUX_VERSION_NOTES=%s/version-notes.txt\n'
             .. 'export TAMLINUX_STAY_AWAKE_FILE="${XDG_STATE_HOME:-$HOME/.local/state}/tamlinux/stay-awake"\n')
                 :format(share, share))
     end
-    put(config .. "/autostart/org.fcitx.Fcitx5.desktop",
-        "[Desktop Entry]\nType=Application\nName=Fcitx 5\nHidden=true\n")
+    local portal = private .. "/share/xdg-desktop-portal"
+    if fs.is_dir(portal) then
+        move_tree(portal, usr .. "/share/xdg-desktop-portal")
+    else
+        put(config .. "/xdg-desktop-portal/tam-pane-portals.conf",
+            "[preferred]\ndefault=gtk\norg.freedesktop.impl.portal.ScreenCast=wlr\n"
+            .. "org.freedesktop.impl.portal.Screenshot=wlr\norg.freedesktop.impl.portal.FileChooser=gtk\n"
+            .. "org.freedesktop.impl.portal.Inhibit=none\n")
+    end
+    put(config .. "/tamlinux/menu/default.jsonc", read(staged_share .. "/menu/default.jsonc"))
+end
+
+-- After every component's units are adopted into the merged stage.
+function M.finish_session_units(stage)
+    local units = stage .. "/usr/lib/systemd/user"
+    if fs.is_file(units .. "/tam-pane-session.target") then
+        put(units .. "/tam-bt-agent.service.d/50-tamlinux-session.conf",
+            "[Unit]\nPartOf=graphical-session.target\n")
+    end
 end
 
 local function install_browser_defaults(config, staged_share, share)
@@ -399,7 +441,7 @@ function M.install(stage, grow_dir, current, lua_session)
     local sys_units = usr .. "/lib/systemd/system"
     local wants_by_target, system_wants = {}, {}
     local systemd = private .. "/share/systemd"
-    move_tree(systemd .. "/user", units)
+    if fs.is_dir(systemd .. "/user") then move_tree(systemd .. "/user", units) end
     if fs.is_dir(systemd .. "/system") then
         move_tree(systemd .. "/system", sys_units)
         for _, name in ipairs(assert(fs.listdir(sys_units))) do
@@ -407,8 +449,8 @@ function M.install(stage, grow_dir, current, lua_session)
             if fs.is_file(path) then collect_wants(system_wants, path) end
         end
     end
-    assert(ffi.C.rmdir(systemd) == 0, fs.strerror())
-    for _, name in ipairs(assert(fs.listdir(units))) do
+    if fs.is_dir(systemd) then assert(ffi.C.rmdir(systemd) == 0, fs.strerror()) end
+    for _, name in ipairs(fs.is_dir(units) and assert(fs.listdir(units)) or {}) do
         collect_wants(wants_by_target, units .. "/" .. name)
     end
 
@@ -426,20 +468,9 @@ function M.install(stage, grow_dir, current, lua_session)
         if fs.exists(path) then assert(fs.unlink(path)) end
     end
     M.render_commands(commands, current, lua_session)
-
-    local session = staged_share .. "/session"
-    if not lua_session then put(session .. "/session_settings.py", read(grow_dir .. "/session_settings.py")) end
-    put(usr .. "/share/wayland-sessions/tam-pane.desktop",
-        replace(read(session .. "/tam-pane.desktop"), M.current, current))
-    if fs.is_file(session .. "/tam-last.desktop") then
-        put(usr .. "/share/applications/tamlinux/tam-last.desktop", read(session .. "/tam-last.desktop"))
-    end
+    if M.has_session(stage, current) then M.install_session(stage, grow_dir, current, lua_session) end
 
     copy_vendor_defaults(stage, native, wants_by_target)
-    if fs.is_file(units .. "/tam-pane-session.target") then
-        put(units .. "/tam-bt-agent.service.d/50-tamlinux-session.conf",
-            "[Unit]\nPartOf=graphical-session.target\n")
-    end
     write_dropins(units, wants_by_target)
     write_dropins(sys_units, system_wants)
     put(stage .. "/etc/profile.d/tamlinux.sh", profile_script)
@@ -451,19 +482,9 @@ function M.install(stage, grow_dir, current, lua_session)
     local values = json.decode(read(providers))
     values.asdcontrol = "/usr/bin/asdcontrol"
     write(providers, json.encode(values, json_format) .. "\n")
-    install_session_defaults(private, staged_share, share, units)
+    install_session_defaults(private, staged_share)
 
     local config = private .. "/defaults/home/.config"
-    local portal = private .. "/share/xdg-desktop-portal"
-    if fs.is_dir(portal) then
-        move_tree(portal, usr .. "/share/xdg-desktop-portal")
-    else
-        put(config .. "/xdg-desktop-portal/tam-pane-portals.conf",
-            "[preferred]\ndefault=gtk\norg.freedesktop.impl.portal.ScreenCast=wlr\n"
-            .. "org.freedesktop.impl.portal.Screenshot=wlr\norg.freedesktop.impl.portal.FileChooser=gtk\n"
-            .. "org.freedesktop.impl.portal.Inhibit=none\n")
-    end
-    put(config .. "/tamlinux/menu/default.jsonc", read(staged_share .. "/menu/default.jsonc"))
     install_browser_defaults(config, staged_share, share)
 end
 

@@ -249,6 +249,66 @@ def copy_vendor_defaults(stage: Path, native_dir: Path, wants_by_target: dict[st
         put(stage / relative, data, mode)
 
 
+def has_session(stage: Path, current: str = CURRENT) -> bool:
+    """The graphical session (D303) may come from tam-stem (older pins) or tam-twig."""
+    return (stage / current.lstrip("/") / "share/tamlinux/session/tam-pane.desktop").is_file()
+
+
+def install_session(stage: Path, current: str = CURRENT) -> None:
+    """Place the session entry, its defaults and the capture portal from the
+    component tree that installs share/tamlinux/session."""
+    share = f"{current}/share/tamlinux"
+    private = stage / current.lstrip("/")
+    usr = stage / "usr"
+    session = private / "share/tamlinux/session"
+    origin = GROW_DIR / "session_settings.py"
+    put(session / origin.name, origin.read_bytes())
+    pane_desktop = (session / "tam-pane.desktop").read_bytes().replace(
+        b"/usr/lib/tamlinux/current", current.encode(),
+    )
+    put(usr / "share/wayland-sessions/tam-pane.desktop", pane_desktop, 0o644)
+    terminal_desktop = session / "tam-last.desktop"
+    if terminal_desktop.is_file():
+        put(usr / "share/applications/tamlinux/tam-last.desktop",
+            terminal_desktop.read_bytes(), 0o644)
+    home = private / "defaults/home"
+    put(home / ".config/tamlinux/session/tam-pane.lua", (
+        f'local code, err = tp.read_file("{share}/session/tam-pane.lua")\n'
+        f'assert(code, err)\n'
+        f'assert(load(code, "@{share}/session/tam-pane.lua", "t"))()\n'
+    ).encode())
+    # Older pinned stem trees still need their UWSM defaults.
+    target = "systemd/user/tam-pane-session.target"
+    if not (usr / "lib" / target).is_file() and not (private / "share" / target).is_file():
+        put(home / ".config/uwsm/env.d/10-tamlinux.sh", (
+            f'. {share}/session/uwsm-env\n'
+            f'export TAMLINUX_VERSION_NOTES={share}/version-notes.txt\n'
+            'export TAMLINUX_STAY_AWAKE_FILE="${XDG_STATE_HOME:-$HOME/.local/state}/tamlinux/stay-awake"\n'
+        ).encode())
+    portal = private / "share/xdg-desktop-portal"
+    if portal.is_dir():
+        move_tree(portal, usr / "share/xdg-desktop-portal")
+    else:
+        put(home / ".config/xdg-desktop-portal/tam-pane-portals.conf", (
+            b"[preferred]\n"
+            b"default=gtk\n"
+            b"org.freedesktop.impl.portal.ScreenCast=wlr\n"
+            b"org.freedesktop.impl.portal.Screenshot=wlr\n"
+            b"org.freedesktop.impl.portal.FileChooser=gtk\n"
+            b"org.freedesktop.impl.portal.Inhibit=none\n"
+        ))
+    put(home / ".config/tamlinux/menu/default.jsonc",
+        (private / "share/tamlinux/menu/default.jsonc").read_bytes())
+
+
+def finish_session_units(stage: Path) -> None:
+    """After every component's units are adopted into the merged stage."""
+    units = stage / "usr/lib/systemd/user"
+    if (units / "tam-pane-session.target").is_file():
+        put(units / "tam-bt-agent.service.d/50-tamlinux-session.conf",
+            b"[Unit]\nPartOf=graphical-session.target\n")
+
+
 def install(stage: Path, current: str = CURRENT) -> None:
     share = f"{current}/share/tamlinux"
     private = stage / current.lstrip("/")
@@ -260,7 +320,8 @@ def install(stage: Path, current: str = CURRENT) -> None:
     usr = stage / "usr"
 
     units = usr / "lib/systemd/user"
-    move_tree(private / "share/systemd/user", units)
+    if (private / "share/systemd/user").is_dir():
+        move_tree(private / "share/systemd/user", units)
     sys_units = usr / "lib/systemd/system"
     sys_wants_by_target: dict[str, set[str]] = {}
     if (private / "share/systemd/system").is_dir():
@@ -269,9 +330,10 @@ def install(stage: Path, current: str = CURRENT) -> None:
             if unit.is_file():
                 for unit_target in wanted_targets(unit):
                     sys_wants_by_target.setdefault(unit_target, set()).add(unit.name)
-    (private / "share/systemd").rmdir()
+    if (private / "share/systemd").is_dir():
+        (private / "share/systemd").rmdir()
     wants_by_target: dict[str, set[str]] = {}
-    for unit in sorted(units.iterdir()):
+    for unit in sorted(units.iterdir()) if units.is_dir() else ():
         for unit_target in wanted_targets(unit):
             wants_by_target.setdefault(unit_target, set()).add(unit.name)
 
@@ -292,23 +354,10 @@ def install(stage: Path, current: str = CURRENT) -> None:
         if (commands / stale).exists():
             (commands / stale).unlink()
     render_commands(commands, current)
-
-    session = staged_share / "session"
-    origin = GROW_DIR / "session_settings.py"
-    put(session / origin.name, origin.read_bytes())
-    pane_desktop = (session / "tam-pane.desktop").read_bytes().replace(
-        b"/usr/lib/tamlinux/current", current.encode(),
-    )
-    put(usr / "share/wayland-sessions/tam-pane.desktop", pane_desktop, 0o644)
-    terminal_desktop = session / "tam-last.desktop"
-    if terminal_desktop.is_file():
-        put(usr / "share/applications/tamlinux/tam-last.desktop",
-            terminal_desktop.read_bytes(), 0o644)
+    if has_session(stage, current):
+        install_session(stage, current)
 
     copy_vendor_defaults(stage, native, wants_by_target)
-    if (units / "tam-pane-session.target").is_file():
-        put(units / "tam-bt-agent.service.d/50-tamlinux-session.conf",
-            b"[Unit]\nPartOf=graphical-session.target\n")
     for unit_target, unit_names in sorted(wants_by_target.items()):
         dropin = units / f"{unit_target}.d/{SERVICES_DROPIN}"
         put(dropin, ("[Unit]\nWants=" + " ".join(sorted(unit_names)) + "\n").encode())
@@ -353,34 +402,8 @@ def install(stage: Path, current: str = CURRENT) -> None:
     shutil.copytree(staged_share / "user-defaults/bash", bash)
     (bash / "env").write_text("# Tamlinux commands use /etc/profile.d/tamlinux.sh.\n")
     home = private / "defaults/home"
-    put(home / ".config/tamlinux/session/tam-pane.lua", (
-        f'local code, err = tp.read_file("{share}/session/tam-pane.lua")\n'
-        f'assert(code, err)\n'
-        f'assert(load(code, "@{share}/session/tam-pane.lua", "t"))()\n'
-    ).encode())
-    # Older pinned stem trees still need their UWSM defaults.
-    if not (units / "tam-pane-session.target").is_file():
-        put(home / ".config/uwsm/env.d/10-tamlinux.sh", (
-            f'. {share}/session/uwsm-env\n'
-            f'export TAMLINUX_VERSION_NOTES={share}/version-notes.txt\n'
-            'export TAMLINUX_STAY_AWAKE_FILE="${XDG_STATE_HOME:-$HOME/.local/state}/tamlinux/stay-awake"\n'
-        ).encode())
     put(home / ".config/autostart/org.fcitx.Fcitx5.desktop",
         b"[Desktop Entry]\nType=Application\nName=Fcitx 5\nHidden=true\n")
-    portal = private / "share/xdg-desktop-portal"
-    if portal.is_dir():
-        move_tree(portal, usr / "share/xdg-desktop-portal")
-    else:
-        put(home / ".config/xdg-desktop-portal/tam-pane-portals.conf", (
-            b"[preferred]\n"
-            b"default=gtk\n"
-            b"org.freedesktop.impl.portal.ScreenCast=wlr\n"
-            b"org.freedesktop.impl.portal.Screenshot=wlr\n"
-            b"org.freedesktop.impl.portal.FileChooser=gtk\n"
-            b"org.freedesktop.impl.portal.Inhibit=none\n"
-        ))
-    put(home / ".config/tamlinux/menu/default.jsonc",
-        (staged_share / "menu/default.jsonc").read_bytes())
     shutil.copytree(staged_share / "browser/extensions", home / ".config/tamlinux/chromium/extensions")
     browsers = (
         "chromium", "google-chrome", "google-chrome-beta", "google-chrome-unstable",

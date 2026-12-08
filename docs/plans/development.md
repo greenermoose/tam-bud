@@ -453,6 +453,13 @@ record remains explicit in that plan and the index; it is not silently closed.
 
 ## Decision record
 
+- **2026-12-08:** Command 0.80.0 (minor). D303 moves the graphical
+  session from tam-stem to tam-twig. Grow's session layout (session entry,
+  tam-pane.lua loader, capture portal, menu default) now runs on whichever
+  component tree installs `share/tamlinux/session`, tam-twig's commands get
+  the same launcher rendering as tam-stem's, and the tam-bt-agent session
+  drop-in is written after all units are merged. Older pins still build.
+
 - **2026-12-07:** Command 0.79.8 (patch). Grow declares and preflights
   `ttf-jetbrains-mono` and `ttf-nerd-fonts-symbols-mono` in place of the
   232 MiB `ttf-jetbrains-mono-nerd` (private plan 69, F4).

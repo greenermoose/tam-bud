@@ -100,4 +100,70 @@ S.test("staging rejects protected roots through a directory link", function()
     end)
 end)
 
+-- D303: the graphical session may come from tam-twig rather than tam-stem.
+local function session_tree(root, with_target)
+    local private = root .. layout.current
+    file(private .. "/share/tamlinux/session/tam-pane.desktop",
+        "[Desktop Entry]\nExec=" .. layout.current .. "/bin/tam-pane-session\n")
+    file(private .. "/share/tamlinux/session/tam-last.desktop", "[Desktop Entry]\nName=tam-last\n")
+    file(private .. "/share/tamlinux/menu/default.jsonc", "{}\n")
+    file(private .. "/share/xdg-desktop-portal/portals/tamlinux.portal", "[portal]\n")
+    if with_target then
+        file(private .. "/share/systemd/user/tam-pane-session.target", "[Unit]\nDescription=session\n")
+    end
+end
+
+local function listing(root)
+    local out = {}
+    for path in run({ "find", root, "-type", "f" }):gmatch("[^\n]+") do
+        out[#out + 1] = path:sub(#root + 2) .. "=" .. P.read(path)
+    end
+    table.sort(out)
+    return table.concat(out, "\n")
+end
+
+S.test("a component tree without the session is left alone", function()
+    T.with_tempdir(function(root)
+        file(root .. layout.current .. "/bin/tam-dock", "\127ELF", "755")
+        T.eq(layout.has_session(root), false)
+        session_tree(root, true)
+        T.eq(layout.has_session(root), true)
+    end)
+end)
+
+S.test("the session from a tam-twig tree matches in Lua and Python", function()
+    T.with_tempdir(function(root)
+        local lua_root, python_root = root .. "/lua", root .. "/python"
+        session_tree(lua_root, true)
+        session_tree(python_root, true)
+        layout.install_session(lua_root, "grow", nil, false)
+        run({ "python3", "-B", "-c", [[
+from pathlib import Path
+from sys import argv
+from layout import install_session
+install_session(Path(argv[1]))
+]], python_root }, { env = { PYTHONPATH = "grow" } })
+        local result = listing(lua_root)
+        T.eq(listing(python_root), result)
+        T.contains(result, "usr/share/wayland-sessions/tam-pane.desktop=")
+        T.contains(result, "usr/share/applications/tamlinux/tam-last.desktop=")
+        T.contains(result, "usr/share/xdg-desktop-portal/portals/tamlinux.portal=")
+        T.contains(result, ".config/tamlinux/menu/default.jsonc={}")
+        T.contains(result, ".config/tamlinux/session/tam-pane.lua=")
+        T.eq(result:find(".config/uwsm/", 1, true), nil)
+    end)
+end)
+
+S.test("the tam-bt-agent session drop-in follows the merged session target", function()
+    T.with_tempdir(function(root)
+        local units = root .. "/usr/lib/systemd/user/"
+        layout.finish_session_units(root)
+        T.eq(P.run({ "test", "-e", units .. "tam-bt-agent.service.d" }).code, 1)
+        file(units .. "tam-pane-session.target", "[Unit]\n")
+        layout.finish_session_units(root)
+        T.eq(P.read(units .. "tam-bt-agent.service.d/50-tamlinux-session.conf"),
+            "[Unit]\nPartOf=graphical-session.target\n")
+    end)
+end)
+
 return S

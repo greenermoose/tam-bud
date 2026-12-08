@@ -10,7 +10,8 @@ import subprocess
 import tempfile
 import textwrap
 
-from layout import adopt_component_units, install as arrange_layout
+from layout import (adopt_component_units, finish_session_units, has_session,
+                    install as arrange_layout, install_session, render_commands)
 from preflight import build_problems
 from source_snapshot import snapshot
 from transaction import PAYLOAD_CURRENT, _clone_or_copy, inventory, write_json
@@ -306,11 +307,13 @@ def build(repos, work, cultivar_repo=None, cultivar_ref="HEAD", cultivar=None):
     component_trees.append(atom_tree)
 
     # 3. Build or reuse tam-stem + cultivar layout + cultivar identity/notes from tamlinux.
-    stem_key = cache_key(
-        CACHE_SCHEMA, "tam-stem", pins["tam-stem"], pins["tamlinux"],
-        libtam_key, atom_key, arch, PAYLOAD_CURRENT,
+    layout_hashes = (
         hashlib.sha256(Path(__file__).with_name("layout.py").read_bytes()).hexdigest(),
         hashlib.sha256(Path(__file__).with_name("session_settings.py").read_bytes()).hexdigest(),
+    )
+    stem_key = cache_key(
+        CACHE_SCHEMA, "tam-stem", pins["tam-stem"], pins["tamlinux"],
+        libtam_key, atom_key, arch, PAYLOAD_CURRENT, *layout_hashes,
     )
 
     def build_stem(tmp_dir, _target):
@@ -333,6 +336,14 @@ def build(repos, work, cultivar_repo=None, cultivar_ref="HEAD", cultivar=None):
     stem_tree, hit = ensure_cached(cache_root, "tam-stem", stem_key, build_stem)
     record("tam-stem", hit)
     component_trees.append(stem_tree)
+
+    def install_twig(src, dest, env):
+        run_make(src, env, "install", f"PREFIX={private}", f"DESTDIR={dest}", link,
+                 f"ATOM_PREFIX={atom_tree / PAYLOAD_CURRENT}")
+        # D303: tam-twig installs the graphical session and its commands.
+        render_commands(dest / PAYLOAD_CURRENT / "bin", private)
+        if has_session(dest, private):
+            install_session(dest, private)
 
     def install_command(src, dest, env):
         run_make(src, env, "install", f"PREFIX={private}", f"DESTDIR={dest}")
@@ -405,10 +416,7 @@ def build(repos, work, cultivar_repo=None, cultivar_ref="HEAD", cultivar=None):
             f"ATOM_PREFIX={atom_tree / PAYLOAD_CURRENT}",
         )),
         ("tam-clif", install_command),
-        (twig, lambda src, dest, env: run_make(
-            src, env, "install", f"PREFIX={private}", f"DESTDIR={dest}", link,
-            f"ATOM_PREFIX={atom_tree / PAYLOAD_CURRENT}",
-        )),
+        (twig, install_twig),
         ("tam-dump", install_command),
         ("tam-file", install_command),
         ("tam-ring", lambda src, dest, env: run_make(
@@ -422,6 +430,8 @@ def build(repos, work, cultivar_repo=None, cultivar_ref="HEAD", cultivar=None):
         dependencies = (libtam_key, atom_key) if comp in (twig, "tam-keys", "tam-ring", "tam-math") else (libtam_key,)
         if comp == "tam-bud":
             dependencies += (pins["tam-alot"],)
+        if comp == twig:
+            dependencies += layout_hashes
         comp_key = cache_key(CACHE_SCHEMA, comp, pins[comp], *dependencies, arch, PAYLOAD_CURRENT)
 
         def build_sibling(tmp_dir, _target, _comp=comp, _runner=runner):
@@ -447,6 +457,7 @@ def build(repos, work, cultivar_repo=None, cultivar_ref="HEAD", cultivar=None):
         for tree in component_trees:
             clone_tree(tree, stage)
         adopt_component_units(stage, current=private)
+        finish_session_units(stage)
         staged_man = stage / PAYLOAD_CURRENT / "share/man"
         if staged_man.is_dir():
             clone_tree(staged_man, stage / "usr/share/man")
