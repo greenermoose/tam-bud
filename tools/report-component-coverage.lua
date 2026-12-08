@@ -1,11 +1,14 @@
 #!/usr/bin/env luajit
 -- Map Tamlinux product components to corpus page mentions (plan 26 W1).
 --
--- Inventory (sibling product trees, override with TAMLINUX_ROOT / TAMLINUX_TOOLS_ROOT):
+-- Inventory (sibling product trees, override with TAMLINUX_ROOT /
+-- TAMLINUX_TWIG_ROOT / TAMLINUX_TOOLS_ROOT):
 --   - tam-stem/src/commands/<name>/       -> kind command
 --   - tam-stem/src/desktop/plugins/fred.*/ -> kind plugin
 --   - tam-stem/src/desktop/session/hypr/tamlinux/bindings/*.lua
 --                                         -> kind bindings (one row per file)
+--   - the same three in tam-twig, the product's sibling, which owns the
+--     graphical session since D303; its sources read ../tam-twig/...
 --   - tamlinux-tools/src/<name>/ or *.c   -> kind tool
 --
 -- A component is covered when any knowledge/*.html page contains its id as a
@@ -77,6 +80,14 @@ function M.resolve_tamlinux(tam, explicit)
     return M.resolve_sibling(tam, nil, "TAMLINUX_ROOT", "tamlinux")
 end
 
+-- tam-twig beside the product tree (D303), or TAMLINUX_TWIG_ROOT.
+function M.resolve_twig(product)
+    local env = os.getenv("TAMLINUX_TWIG_ROOT")
+    if env and env ~= "" then return resolve_dir(env) end
+    if product == nil then return nil end
+    return resolve_dir(posix.join(posix.dirname(product), "tam-twig"))
+end
+
 function M.resolve_tamlinux_tools(tam, explicit)
     return M.resolve_sibling(tam, explicit, "TAMLINUX_TOOLS_ROOT", "tamlinux-tools")
 end
@@ -110,59 +121,67 @@ function M.tools_inventory(tools_root)
     return rows
 end
 
-function M.inventory(product, tools_root)
-    local rows = {}
-    if product ~= nil then
-        local commands = posix.join(product, "src", "commands")
-        if posix.is_dir(commands) then
-            local entries = posix.listdir(commands) or {}
-            for i = 1, #entries do
-                local name = entries[i]
-                if name:sub(1, 1) ~= "." then
-                    local full = posix.join(commands, name)
-                    if posix.is_dir(full) then
-                        rows[#rows + 1] = {
-                            id = name,
-                            kind = "command",
-                            source = posix.relpath(full, product),
-                        }
-                    end
-                end
-            end
-        end
-
-        local plugins = posix.join(product, "src", "desktop", "plugins")
-        if posix.is_dir(plugins) then
-            local entries = posix.listdir(plugins) or {}
-            for i = 1, #entries do
-                local name = entries[i]
-                if name:sub(1, 5) == "fred." then
-                    local full = posix.join(plugins, name)
-                    if posix.is_dir(full) then
-                        rows[#rows + 1] = {
-                            id = name,
-                            kind = "plugin",
-                            source = posix.relpath(full, product),
-                        }
-                    end
-                end
-            end
-        end
-
-        local bindings = posix.join(product, "src", "desktop", "session", "hypr", "tamlinux", "bindings")
-        if posix.is_dir(bindings) then
-            local entries = posix.listdir(bindings) or {}
-            for i = 1, #entries do
-                local name = entries[i]
-                if name:sub(-4) == ".lua" then
-                    local full = posix.join(bindings, name)
+local function product_inventory(rows, tree, product)
+    local commands = posix.join(tree, "src", "commands")
+    if posix.is_dir(commands) then
+        local entries = posix.listdir(commands) or {}
+        for i = 1, #entries do
+            local name = entries[i]
+            if name:sub(1, 1) ~= "." then
+                local full = posix.join(commands, name)
+                if posix.is_dir(full) then
                     rows[#rows + 1] = {
                         id = name,
-                        kind = "bindings",
+                        kind = "command",
                         source = posix.relpath(full, product),
                     }
                 end
             end
+        end
+    end
+
+    local plugins = posix.join(tree, "src", "desktop", "plugins")
+    if posix.is_dir(plugins) then
+        local entries = posix.listdir(plugins) or {}
+        for i = 1, #entries do
+            local name = entries[i]
+            if name:sub(1, 5) == "fred." then
+                local full = posix.join(plugins, name)
+                if posix.is_dir(full) then
+                    rows[#rows + 1] = {
+                        id = name,
+                        kind = "plugin",
+                        source = posix.relpath(full, product),
+                    }
+                end
+            end
+        end
+    end
+
+    local bindings = posix.join(tree, "src", "desktop", "session", "hypr", "tamlinux", "bindings")
+    if posix.is_dir(bindings) then
+        local entries = posix.listdir(bindings) or {}
+        for i = 1, #entries do
+            local name = entries[i]
+            if name:sub(-4) == ".lua" then
+                local full = posix.join(bindings, name)
+                rows[#rows + 1] = {
+                    id = name,
+                    kind = "bindings",
+                    source = posix.relpath(full, product),
+                }
+            end
+        end
+    end
+end
+
+function M.inventory(product, tools_root)
+    local rows = {}
+    if product ~= nil then
+        product_inventory(rows, product, product)
+        local twig = M.resolve_twig(product)
+        if twig ~= nil and twig ~= product then
+            product_inventory(rows, twig, product)
         end
     end
 

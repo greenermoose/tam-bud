@@ -47,6 +47,21 @@ S.test("inventory kinds", function()
     end)
 end)
 
+S.test("inventory includes sibling tam-twig (D303)", function()
+    with_fixture(function(root, _, product)
+        local twig = posix.join(root, "tam-twig")
+        write(posix.join(twig, "src/commands/tam-twig-demo/README"), "demo\n")
+        write(posix.join(twig, "src/desktop/plugins/fred.twig/manifest.json"), "{}\n")
+        T.eq(mod.resolve_twig(product), posix.realpath(twig))
+        local rows = mod.inventory(product, nil)
+        local source = {}
+        for i = 1, #rows do source[rows[i].kind .. ":" .. rows[i].id] = rows[i].source end
+        T.eq(source["command:tam-demo"], "src/commands/tam-demo")
+        T.eq(source["command:tam-twig-demo"], "../tam-twig/src/commands/tam-twig-demo")
+        T.eq(source["plugin:fred.twig"], "../tam-twig/src/desktop/plugins/fred.twig")
+    end)
+end)
+
 S.test("tamlinux-tools coverage and gap", function()
     with_fixture(function(root, tam, product)
         write(posix.join(root, "tamlinux-tools/src/tam-bundle/main.c"), "int main(void){return 0;}\n")
