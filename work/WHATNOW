@@ -1,8 +1,14 @@
 WHATNOW
 
-Updated: 2026-12-07, with W38
+Updated: 2026-12-08, with W39
 
 STATE
+
+  W39 (command 0.80.0, corpus 0.152.4) makes Grow place the graphical
+  session from whichever component installs it: tam-stem for older
+  pins, tam-twig after D303. Component coverage also reads tam-twig.
+  A stage built before and after the move is the same apart from two
+  documentation-level files.
 
   W38 added a review-only extended first-mention
   list (tools/first-mention-terms-extended.tsv,
@@ -47,8 +53,8 @@ STATE
 
 NEXT
 
-  1. Address or exempt the 15 uncovered tam-stem commands now reported by
-     tools/report-component-coverage.lua.
+  1. Address or exempt the 113 uncovered components now reported by
+     tools/report-component-coverage.lua (tam-stem and tam-twig).
   2. Check Grow in the next separately approved candidate on Arch,
      including the native session and a retained-stage rollback.
   3. Retire the remaining grow/*.py oracle files and Python probes once

@@ -1,0 +1,51 @@
+W39 SESSION PLACEMENT
+
+Date: 2026-12-08
+Tool: Claude Code 2.1.339
+Model: claude-opus-5-5
+Pairs with: tam-stem W31-session-to-twig, tam-twig W63-session-from-stem
+
+PROMPT
+
+  drop the stopgap make dev. Instead, let's cleanly separate tam-stem
+  and tam-twig. Your proposed line sounds good. Think that through,
+  make a list, and let's get this done.
+
+WORK
+
+  - Command 0.80.0 (minor). D303 moves the graphical session from
+    tam-stem to tam-twig at unchanged installed paths.
+  - Grow places the session from whichever component tree holds
+    share/tamlinux/session/tam-pane.desktop: tam-stem for older pins,
+    tam-twig for new ones (layout.has_session, install_session).
+    layout.install tolerates a tam-stem tree without user units. The
+    tam-bt-agent drop-in waits for the merged session target
+    (finish_session_units). tam-twig's cache key covers the layout code
+    and session settings. Lua and Python copies match; three new
+    tests in tests/grow/test_layout.lua.
+  - Corpus 0.152.4: the tam-pane binding source in
+    knowledge/desktop/navigation points at tam-twig.
+  - tools/report-component-coverage.lua also reads the sibling tam-twig
+    (or TAMLINUX_TWIG_ROOT). The report matches the pre-move one: 221
+    components, the same 113 gaps.
+  - Stage check: old Grow on the old pins and new Grow on the old pins
+    give the same stage apart from the manifest and build noise; the
+    new pins differ only in share/tamlinux/README and dock_start.lua.
+    Installed into scratch roots, integration files and /etc match, and
+    grow verify reports the same scratch-root findings for both.
+  - make test-grow, test-command, check-repo and corpus-and-test pass.
+
+NOT DONE
+
+  - No development install: make install targets /usr, as W38 found.
+    The installed tam is still 0.79.7.
+  - tests/test_build_index.lua "parent sidecar changed legacy updated
+    metadata" fails, as it already did at a5a6dd0.
+  - tools/report-component-coverage.lua --check reports 113 gaps, not
+    the 15 WHATNOW named; the count is unchanged by this work.
+
+HANDOFF
+
+  - Nothing is pinned or deployed. A candidate carrying D303 needs all
+    three: this Grow, tam-stem 0.3.0 and tam-twig 0.4.14. Grow 0.80.0
+    also still builds the old pins.
