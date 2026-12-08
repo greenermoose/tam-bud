@@ -10,11 +10,11 @@ rootstock.
   documentation changes. `test` and `main` move only on Fred's word.
 
 **Current Command Version:** `0.80.0`.
-**Current Corpus Version:** `0.152.3`.
+**Current Corpus Version:** `0.152.4`.
 
 | Branch | Command / corpus |
 | --- | --- |
-| `dev` | 0.80.0 / 0.152.3 |
+| `dev` | 0.80.0 / 0.152.4 |
 
 ## Phase summary
 
@@ -82,6 +82,7 @@ rootstock.
 | **0.150.0 corpus** | Fix | Done (2026-12-04) | Fix |
 | **0.151.0 corpus** | Migrate | Done (2026-12-04) | Migrate |
 | **0.152.0 corpus** | P02 M1 glossary title expansions and allowlist | Done (2026-12-04) |
+| **0.152.4 corpus** | Point the tam-pane binding source at tam-twig, which owns the graphical session since D303 | Develop |
 | **0.152.3 corpus** | Declare desktop/graphics in volume1-pages.tsv, add level meta lint, and support standalone Volume 1 indexing | Done (2026-12-06) |
 
 ## How a milestone is done
