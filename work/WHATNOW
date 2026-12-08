@@ -1,8 +1,16 @@
 WHATNOW
 
-Updated: 2026-12-08, with W39
+Updated: 2026-12-08, with W41
 
 STATE
+
+  W41 updated Makefile so `make install` / `make uninstall` honor PREFIX
+  (defaulting to ~/.local for dev builds, allowing dirty trees and
+  auto-detecting ../tam-alot; pass PREFIX=/usr for package/system builds)
+  and moved the static bare-rootstock bootstrap payload to `install-bud`
+  / `uninstall-bud` (keeping `install-full` / `uninstall-full` for Grow
+  and tam-upgrade). Updated tests/test_bud_lifecycle.lua,
+  tests/test_install_guard.lua, README, and AGENTS.md.
 
   W39 (command 0.80.0, corpus 0.152.4) makes Grow place the graphical
   session from whichever component installs it: tam-stem for older

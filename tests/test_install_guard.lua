@@ -183,6 +183,69 @@ S.test("test_staged_essential_install_contains_its_own_index", function()
     end)
 end)
 
+S.test("test_install_and_uninstall_refuse_usr_local", function()
+    with_repo(function(_, root)
+        local res = proc.run(
+            { "make", "--no-print-directory", "-C", root, "-o", "command",
+              "PREFIX=/usr/local", "install" },
+            { capture = true }
+        )
+        T.neq(res.code, 0)
+        T.contains(res.stderr, "refusing to install to /usr/local")
+
+        local ures = proc.run(
+            { "make", "--no-print-directory", "-C", root, "PREFIX=/usr/local", "uninstall" },
+            { capture = true }
+        )
+        T.neq(ures.code, 0)
+        T.contains(ures.stderr, "refusing to remove under /usr/local")
+    end)
+end)
+
+S.test("test_install_honors_prefix_and_uninstalls_cleanly", function()
+    T.with_tempdir(function(tmp)
+        local build_dir = tmp .. "/build"
+        assert(posix.makedirs(build_dir))
+        local fake_tam = build_dir .. "/tam"
+        assert(posix.write_file(fake_tam, "#!/bin/sh\necho fake-tam\n"))
+        assert(posix.chmod(fake_tam, tonumber("755", 8)))
+
+        -- 1. User dev prefix (~/.local equivalent), standalone (no tam-alot).
+        local user_prefix = tmp .. "/local"
+        proc.run(
+            { "make", "--no-print-directory", "-C", REPO, "-o", "command", "install",
+              "BUILD=" .. build_dir, "PREFIX=" .. user_prefix, "AUTO_ALOT_SRC=" },
+            { capture = true, check = true }
+        )
+        T.ok(posix.is_file(user_prefix .. "/bin/tam"))
+        T.ok(posix.is_file(user_prefix .. "/bin/tam-man"))
+        T.ok(posix.is_file(user_prefix .. "/share/doc/tamlinux/knowledge/index.tsv"))
+        T.ok(posix.is_file(user_prefix .. "/share/man/man1/tam.1"))
+        T.ok(posix.is_file(user_prefix .. "/share/bash-completion/completions/tam"))
+        T.is_false(posix.exists(user_prefix .. "/share/doc/tldr"))
+
+        -- Uninstall from user prefix.
+        proc.run(
+            { "make", "--no-print-directory", "-C", REPO, "uninstall", "PREFIX=" .. user_prefix },
+            { capture = true, check = true }
+        )
+        T.is_false(posix.exists(user_prefix .. "/bin/tam"))
+        T.is_false(posix.exists(user_prefix .. "/share/doc/tamlinux/knowledge"))
+        T.is_false(posix.exists(user_prefix .. "/share/man/man1/tam.1"))
+
+        -- 2. Package/system prefix (/usr) with DESTDIR staging.
+        local stage = tmp .. "/stage"
+        proc.run(
+            { "make", "--no-print-directory", "-C", REPO, "-o", "command", "install",
+              "BUILD=" .. build_dir, "PREFIX=/usr", "DESTDIR=" .. stage, "AUTO_ALOT_SRC=" },
+            { capture = true, check = true }
+        )
+        T.ok(posix.is_file(stage .. "/usr/bin/tam"))
+        T.ok(posix.is_file(stage .. "/usr/share/doc/tamlinux/knowledge/index.tsv"))
+        T.ok(posix.is_file(stage .. "/usr/lib/tamlinux/grow/main.lua"))
+    end)
+end)
+
 if arg and arg[0] and arg[0]:match("test_install_guard%.lua$") then
     os.exit(S.run() and 0 or 1)
 end

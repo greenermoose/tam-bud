@@ -7,7 +7,10 @@ Tam-alot holds Volume 1 and curated reference material. Tamlinux pins
 cultivar versions that tam-bud grows onto a rootstock.
 
   make build REPOS=..        build the static bootstrap and Volume 0
-  make install DESTDIR=...   stage /usr/bin/tam and /usr/share/doc/tamlinux
+  make install               install tam and the Guide to ~/.local (dev build;
+                             pass PREFIX=/usr DESTDIR=... for a package build)
+  make install-bud DESTDIR=...
+                             stage /usr/bin/tam and /usr/share/doc/tamlinux
   make grow-preflight        check build/runtime rootstock prerequisites
   make grow-build REPOS=..   build and stage the cultivar pinned in tamlinux
   make grow-verify           verify an installed Tamlinux scion
@@ -21,7 +24,7 @@ cultivar versions that tam-bud grows onto a rootstock.
   make test TAM_ALOT_SRC=../tam-alot
                             run command, Guide and bootstrap checks
   make install-full TAM_ALOT_SRC=../tam-alot PREFIX=... DESTDIR=...
-                            stage the command and full Guide
+                            clean-tree stage of the command and full Guide
 
 The command links libtam and libtam-render 0.24.1 or later. Use
 LIBTAM_PREFIX to select a library build. The bootstrap uses the libtam

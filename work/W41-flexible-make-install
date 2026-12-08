@@ -1,0 +1,54 @@
+W41-flexible-make-install
+
+Date: 2026-12-08
+Tool: agy 1.5.26
+Model: gemini-4-neon-medium
+
+PROMPT
+
+  /plan make it so it's easy to install tam to ~/.local. claude reported
+  that make install for tam-bud could only install to /usr. I need to be
+  able to choose: either install a package build to /usr/ or a dev build
+  to ~/.local/.
+
+  /plan 1 yes 2 explain the pros and cons
+
+  Let's discuss 2 before proceeding
+
+  /plan option B
+
+  update the plan and let me review it again
+
+  [Approved] implementation_plan.md
+
+  yes
+
+WORK
+
+  - Updated Makefile so `make install` and `make uninstall` honor PREFIX
+    (defaulting to $(HOME)/.local for dev builds; pass PREFIX=/usr and
+    optional DESTDIR=... for package/system builds), auto-detect sibling
+    ../tam-alot via ASSEMBLE_DEV, allow dirty working trees (with
+    TAM_BUILD_ID tagging uncommitted command builds with -dirty), guard
+    the optional tldr move for standalone Volume 0 installs, and refuse
+    PREFIX=/usr/local when DESTDIR is empty.
+  - Moved the minimal static bare-rootstock bootstrap payload
+    (/usr/bin/tam + /usr/share/doc/tamlinux) to `make install-bud` and
+    `make uninstall-bud`.
+  - Kept `make install-full` (clean-tree check + explicit TAM_ALOT_SRC)
+    and `make uninstall-full` for Grow, tam-upgrade, tools/dev, and
+    tools/update.lua compatibility; factored the shared full-layout
+    install steps into INSTALL_FULL_LAYOUT and updated `make help`.
+  - Updated tests/test_bud_lifecycle.lua to call `install-bud`, added
+    prefix/uninstall and /usr/local guard tests to
+    tests/test_install_guard.lua, and updated README and AGENTS.md.
+
+VERIFICATION
+
+  - luajit tools/lib/test.lua -q tests/test_install_guard.lua
+    tests/test_dev.lua tests/test_update.lua tests/test_command_build.lua:
+    OK (62 tests)
+  - luajit tests/test_bud_lifecycle.lua: ok
+  - make check-repo: passed
+  - Staged end-to-end verification in /tmp for user prefix, PREFIX=/usr
+    with DESTDIR, install-bud, and uninstall: all passed.

@@ -116,11 +116,14 @@ steps for adding a page. Corpus audits follow `docs/corpus-audit.md`.
   After committing pages, rerun `make corpus` and commit any changed indexes:
   the index records each page's commit history, so it is one commit behind
   until that follow-up commit.
-- `make install` installs only a clean checkout. It rebuilds the index, then
-  refuses while any command or corpus path is uncommitted, and names the index
-  follow-up commit when that is all that is missing. Do not work around it:
-  commit your paths, and wait for another session's uncommitted work rather
-  than installing it.
+- `make install` honors `PREFIX` (defaulting to `~/.local` for dev builds;
+  pass `PREFIX=/usr` for a package/system build), auto-detects `../tam-alot`
+  when present, and allows uncommitted working trees (`--version` appends
+  `-dirty` for uncommitted command sources). `make install-full` and
+  `make install-corpus` enforce `check-clean-tree` and refuse while any
+  command or corpus path is uncommitted, naming the index follow-up commit
+  when that is all that is missing. `make install-bud` stages the static
+  bare-rootstock bootstrap payload under `$(DESTDIR)/usr`.
 - The live `tam ask` checks need a local Ollama server with the models named
   in `tests/run.sh`; without one they are skipped with a note.
 - Run builds and tests in the foreground with a time limit. Do not wait on

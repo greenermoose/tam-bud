@@ -127,7 +127,7 @@ SESSION = $(if $(wildcard $(CURDIR)/tools/timer.lua),$(LUAJIT) $(CURDIR)/tools/t
 
 .PHONY: help all command corpus corpus-check corpus-identity dev update preview bench-corpus \
 	check-repo check-clean-tree test test-command corpus-and-test check sanitize \
-	build check-deps install install-corpus install-corpus-dev uninstall-corpus install-full uninstall uninstall-full clean \
+	build check-deps install uninstall install-bud uninstall-bud install-corpus install-corpus-dev uninstall-corpus install-full uninstall-full clean \
 	grow-preflight grow-deps grow-build grow-delivery grow-install grow-rollback grow-verify test-grow \
 	libtam-check FORCE _test _test-full _test-command _command-checks _corpus-and-test _check corpus-tool-tests
 
@@ -163,9 +163,11 @@ help:
 	  '    preview          Open a corpus page (PAGE=<path-or-topic>)' \
 	  '' \
 	  '  Install / uninstall:' \
-	  '    install            Install bud payload to $$(DESTDIR)/usr/{bin/tam,share/doc/tamlinux}' \
-	  '    uninstall          Remove bud payload from $$(DESTDIR)/usr' \
-	  '    install-full       Install full layout to $$(DESTDIR)$$(PREFIX) (requires TAM_ALOT_SRC=...)' \
+	  '    install            Install full layout to $$(DESTDIR)$$(PREFIX) (default ~/.local; PREFIX=/usr for package)' \
+	  '    uninstall          Remove full layout from $$(DESTDIR)$$(PREFIX)' \
+	  '    install-bud        Install static bud payload to $$(DESTDIR)/usr/{bin/tam,share/doc/tamlinux}' \
+	  '    uninstall-bud      Remove static bud payload from $$(DESTDIR)/usr' \
+	  '    install-full       Clean-tree install to $$(DESTDIR)$$(PREFIX) (requires TAM_ALOT_SRC=...)' \
 	  '    uninstall-full     Remove full layout from $$(DESTDIR)$$(PREFIX)' \
 	  '    install-corpus     Install assembled corpus from clean tree to $$(DESTDIR)$$(DATADIR)' \
 	  '    install-corpus-dev Install uncommitted combined corpus to $$(DESTDIR)$$(DATADIR) (no C build)' \
@@ -429,20 +431,17 @@ build:
 check-deps: build
 	@! ldd "$(BUILD)/bootstrap/usr/bin/tam" | grep -q libtam
 
-install: check-deps
+install-bud: check-deps
 	rm -rf "$(DESTDIR)/usr/share/doc/tamlinux"
 	install -Dm755 "$(BUILD)/bootstrap/usr/bin/tam" "$(DESTDIR)/usr/bin/tam"
 	install -d "$(DESTDIR)/usr/share/doc/tamlinux"
 	cp -R "$(BUILD)/bootstrap/usr/share/doc/tamlinux/." "$(DESTDIR)/usr/share/doc/tamlinux/"
 
-uninstall:
+uninstall-bud:
 	rm -f "$(DESTDIR)/usr/bin/tam"
 	rm -rf "$(DESTDIR)/usr/share/doc/tamlinux"
 
-install-full: command
-	@test -n "$(TAM_ALOT_SRC)" || { echo "set TAM_ALOT_SRC to the tam-alot source directory" >&2; exit 1; }
-	@$(MAKE) --no-print-directory check-clean-tree
-	$(ASSEMBLE) --output "$(BUILD)/install-guide"
+define INSTALL_FULL_LAYOUT
 	install -d "$(DESTDIR)$(BINDIR)"
 	install -m 755 "$(TAM)" "$(DESTDIR)$(BINDIR)/tam"
 	install -m 755 bin/tam-man "$(DESTDIR)$(BINDIR)/tam-man"
@@ -463,13 +462,32 @@ install-full: command
 	rm -rf "$(DESTDIR)$(DATADIR)" "$(DESTDIR)$(DOCDIR)/tldr"
 	install -d "$(DESTDIR)$(DATADIR)" "$(DESTDIR)$(DOCDIR)"
 	cp -R "$(BUILD)/install-guide/." "$(DESTDIR)$(DATADIR)/"
-	mv "$(DESTDIR)$(DATADIR)/tldr" "$(DESTDIR)$(DOCDIR)/tldr"
+	if [ -d "$(DESTDIR)$(DATADIR)/tldr" ]; then mv "$(DESTDIR)$(DATADIR)/tldr" "$(DESTDIR)$(DOCDIR)/tldr"; fi
 	install -d "$(DESTDIR)$(MANDIR)/man1"
 	install -m 644 man/tam.1 "$(DESTDIR)$(MANDIR)/man1/tam.1"
 	install -d "$(DESTDIR)$(BASHCOMPDIR)"
 	install -m 644 completions/bash/tam "$(DESTDIR)$(BASHCOMPDIR)/tam"
+endef
 
-uninstall-full:
+install: command
+	@if [ -z "$(DESTDIR)" ]; then \
+		resolved=$$(realpath -m "$(PREFIX)"); \
+		if [ "$$resolved" = "/usr/local" ]; then \
+			echo "install: refusing to install to /usr/local (use PREFIX=\$$HOME/.local or /usr)" >&2; \
+			exit 1; \
+		fi; \
+	fi
+	$(ASSEMBLE_DEV) --output "$(BUILD)/install-guide"
+	$(INSTALL_FULL_LAYOUT)
+
+uninstall:
+	@if [ -z "$(DESTDIR)" ]; then \
+		resolved=$$(realpath -m "$(PREFIX)"); \
+		if [ "$$resolved" = "/usr/local" ]; then \
+			echo "uninstall: refusing to remove under /usr/local" >&2; \
+			exit 1; \
+		fi; \
+	fi
 	rm -f "$(DESTDIR)$(BINDIR)/tam"
 	rm -f "$(DESTDIR)$(BINDIR)/tam-man"
 	rm -f "$(DESTDIR)$(BINDIR)/tam-info"
@@ -483,6 +501,21 @@ uninstall-full:
 	rm -rf "$(DESTDIR)$(DOCDIR)/tldr"
 	rm -f "$(DESTDIR)$(MANDIR)/man1/tam.1"
 	rm -f "$(DESTDIR)$(BASHCOMPDIR)/tam"
+
+install-full: command
+	@if [ -z "$(DESTDIR)" ]; then \
+		resolved=$$(realpath -m "$(PREFIX)"); \
+		if [ "$$resolved" = "/usr/local" ]; then \
+			echo "install-full: refusing to install to /usr/local (use PREFIX=\$$HOME/.local or /usr)" >&2; \
+			exit 1; \
+		fi; \
+	fi
+	@test -n "$(TAM_ALOT_SRC)" || { echo "set TAM_ALOT_SRC to the tam-alot source directory" >&2; exit 1; }
+	@$(MAKE) --no-print-directory check-clean-tree
+	$(ASSEMBLE) --output "$(BUILD)/install-guide"
+	$(INSTALL_FULL_LAYOUT)
+
+uninstall-full: uninstall
 
 clean:
 	rm -rf $(BUILD)

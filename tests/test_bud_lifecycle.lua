@@ -39,7 +39,7 @@ S.test("test_bare_rootstock_bud_grow_upgrade_rollback_uninstall", function()
 
             -- 1. Install tam-bud into a bare rootstock (no pacman!).
             proc.run({
-                "/usr/bin/make", "-C", BUD_ROOT, "install",
+                "/usr/bin/make", "-C", BUD_ROOT, "install-bud",
                 "REPOS=" .. REPOS, "DESTDIR=" .. root,
             }, { capture = true, check = true })
 
@@ -167,7 +167,7 @@ S.test("test_bare_rootstock_bud_grow_upgrade_rollback_uninstall", function()
 
             -- Reinstall bud and self-uninstall using `tam uninstall --self --root`.
             proc.run({
-                "/usr/bin/make", "-C", BUD_ROOT, "install",
+                "/usr/bin/make", "-C", BUD_ROOT, "install-bud",
                 "REPOS=" .. REPOS, "DESTDIR=" .. root,
             }, { capture = true, check = true })
             proc.run({
