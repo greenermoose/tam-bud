@@ -1,8 +1,12 @@
 WHATNOW
 
-Updated: 2026-12-08, with W41
+Updated: 2026-12-09, with W43
 
 STATE
+
+  W43 (command 0.80.2) records the three Grow fixes found while
+  packaging Tamlinux 0.7.25: tam-alot pin, LuaJIT share-path mapping,
+  and libtam compositor libraries (cache v4).
 
   W41 updated Makefile so `make install` / `make uninstall` honor PREFIX
   (defaulting to ~/.local for dev builds, allowing dirty trees and

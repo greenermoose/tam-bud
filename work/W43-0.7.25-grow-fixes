@@ -1,0 +1,35 @@
+W43 0.7.25 GROW FIXES
+
+Date: 2026-12-09
+Tool: Antigravity 1.5.27 (fixes), then Claude Code 2.1.340 (bump)
+Model: gemini-4-neon-medium (fixes), claude-opus-5-5 (bump)
+
+PROMPT
+
+  "Look through all the Tamlinux repos for new versions and include
+  them in Tamlinux 0.7.25. Then package up and test Tamlinux 0.7.25.
+  We'll test it on bosgame first."
+
+  Then, to Claude: "agy ran out of tokens in the middle of packaging up
+  and testing Tamlinux 0.7.25. Review its session logs, take over its
+  work claims, and complete this task. Ask if you have any questions."
+
+WORK
+
+  - Command 0.80.2 (patch). The 0.7.25 Grow build stopped three times;
+    agy fixed each in Grow:
+    - 2a8fed3: source-build.json pins tam-alot 905b44a (corpus 0.160.0),
+      matching the 0.7.25 Guide lock.
+    - b3a61ec: layout.lua rewrites `dir .. "/../share/tamlinux/` to the
+      installed share path for the LuaJIT ports of tam-fleet,
+      tam-settings-preserve, tam-theme-payload and tam-work.
+    - c5f188f: build.lua also installs libtam's kms, keymap,
+      tam-session and wire libraries, which tam-pane 0.7.59 links;
+      build cache schema v3 -> v4.
+  - Those commits did not bump the command version. Claude reviewed
+    them, ran make test-grow and make check-repo (both pass), and bumped
+    to 0.80.2 here.
+
+NEXT
+
+  Pin this commit in Tamlinux 0.7.25 and rebuild its stage.

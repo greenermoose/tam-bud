@@ -453,6 +453,15 @@ record remains explicit in that plan and the index; it is not silently closed.
 
 ## Decision record
 
+- **2026-12-09:** Command 0.80.2 (patch). Packaging Tamlinux 0.7.25
+  found three Grow gaps, fixed by agy in 2a8fed3, b3a61ec and c5f188f:
+  `source-build.json` pins tam-alot 905b44a; `layout.lua` rewrites the
+  `dir .. "/../share/tamlinux/` search path used by the LuaJIT ports of
+  `tam-fleet`, `tam-settings-preserve`, `tam-theme-payload` and
+  `tam-work`; `build.lua` installs libtam's `kms`, `keymap`,
+  `tam-session` and `wire` libraries that tam-pane 0.7.59 links, with
+  the build cache schema raised to v4. The bump lands after the fixes
+  because they shipped without one.
 - **2026-12-08:** Command 0.80.1 (patch). Removed all Python scripts
   (`grow/*.py`) and test probes (`tests/grow/*_probe.py`) from tam-bud,
   rewrote the Grow test suites in pure LuaJIT, dropped Grow's Python
