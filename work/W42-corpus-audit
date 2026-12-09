@@ -1,0 +1,42 @@
+W42 FULL CORPUS AUDIT
+
+Date: 2026-12-09
+AI harness: GitHub Copilot CLI 1.0.123
+AI model: Auto
+Continues: W41
+
+GUIDANCE
+
+  Fred: "Review the knowledge corpus in tam-bud and tam-alot.
+  File the results of your review in tam-bud/reviews/ and
+  tam-alot/reviews/."
+
+  Fred selected "Full corpus audit" and then said "commit".
+
+WORK
+
+  - Filed R2-full-corpus-audit.md covering Volume 0, the
+    assembled cross-volume corpus and corpus-facing tooling.
+  - Recorded one Low finding for the developer-name first mention
+    and kept it open for separate Develop work.
+  - Rechecked the previous tam-alot W34 F2 bud-rename finding
+    across the assembled Guide and recorded its status there.
+  - Verified no private session, transcript or machine-specific
+    strings in the public review record.
+
+VERIFICATION
+
+  - make corpus-and-test passed; 2267 pages parsed and rendered,
+    zero broken links, corpus tooling and guide tests passed.
+  - Tam-alot make corpus-check and make lint passed.
+  - The new report uses the established R<n> review template.
+
+FAILED
+
+  - Nothing. Direct tam:welcome discovery was unavailable from
+    the source context, but the assembled corpus checks passed.
+
+HANDOFF
+
+  - W42 commits only the tam-bud R2 report and this work record.
+  - The tam-bud developer-name finding remains open.
