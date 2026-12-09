@@ -172,6 +172,8 @@ function M.render_commands(directory, current)
             for _, path in ipairs(data_paths) do content = replace(content, path, share) end
             content = replace(content, 'self_dir.parent / "share/tamlinux/desktop/test-battery"',
                 'Path("' .. share .. '/desktop/test-battery")')
+            content = replace(content, 'dir .. "/../share/tamlinux/',
+                '"' .. share .. '/')
             if name == "tam-desktop-test" then
                 content = replace(content,
                     '    directory and directory .. "/../../../tests/test-battery" or "",\n', "")
