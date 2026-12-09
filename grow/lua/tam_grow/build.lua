@@ -25,7 +25,7 @@ M.environment = {
     PATH = "/usr/bin:/bin", LC_ALL = "C.UTF-8",
     PKG_CONFIG_LIBDIR = "/usr/lib/pkgconfig:/usr/share/pkgconfig", GIT_NO_LAZY_FETCH = "1",
 }
-local cache_schema = "v3"
+local cache_schema = "v4"
 local directory_mode = tonumber("755", 8)
 local data_mode = tonumber("644", 8)
 
@@ -305,6 +305,7 @@ function M.build(repos, work, grow_dir, explicit, ref, selected)
     local library = record("libtam", libtam_key, function(temporary, target)
         local src, root = from_source("libtam", temporary), fs.join(temporary, "dest")
         run_make(src, temporary, nil, "install", "install-dbus", "install-display", "install-session",
+            "install-kms", "install-keymap", "install-tam-session", "install-wire",
             "PREFIX=" .. target, "DESTDIR=" .. root)
         return fs.join(root, target:sub(2))
     end)
