@@ -127,10 +127,36 @@ end)
 S.test("quiz requires summary and answer", function()
     check('<details class="q open"><p>Answer</p></details>',
         { finding("QUIZ", "details.q requires a summary") }, 1)
-    check('<details class="q"><summary>Question?</summary>  <p> </p></details>',
+    check('<details class="q"><summary><i>Question?</i></summary>  <p> </p></details>',
         { finding("QUIZ", "details.q requires a nonempty answer body") }, 1)
-    check('<details class="q"><summary>Question?</summary><p><em>Answer</em></p></details>', {}, 0)
+    check('<details class="q"><summary><i>Question?</i></summary><p><em>Answer</em></p></details>', {}, 0)
     check('<details class="hint"><summary>Hint?</summary></details>', {}, 0)
+end)
+
+S.test("quiz questions are italicized", function()
+    check('<details class="q"><summary>Question?</summary><p>Answer</p></details>',
+        { finding("QUIZ-STYLE", "quiz question must be italicized: <summary><i>question?</i></summary>") }, 1)
+    check('<details class="q open"><summary>Question?</summary><p>Answer</p></details>',
+        { finding("QUIZ-STYLE", "quiz question must be italicized: <summary><i>question?</i></summary>") }, 1)
+    check('<details class="q"><summary><i>Question?</i></summary><p>Answer</p></details>', {}, 0)
+    check('<details class="q"><summary><em>Question?</em></summary><p>Answer</p></details>', {}, 0)
+    check('<details class="q"><summary><i>What does <code>|</code> do?</i></summary><p>Answer</p></details>', {}, 0)
+    check('<details class="q"><summary><i>Question?</i> extra</summary><p>Answer</p></details>',
+        { finding("QUIZ-STYLE", "quiz question must be italicized: <summary><i>question?</i></summary>") }, 1)
+end)
+
+S.test("pages do not link to themselves", function()
+    check('<p><a href="t.html">This page</a></p>',
+        { finding("SELF-LINK", "link points at this page; link elsewhere or write plain text") }, 1)
+    check('<p><a href="t.html?level=2">This page</a></p>',
+        { finding("SELF-LINK", "link points at this page; link elsewhere or write plain text") }, 1)
+    check('<p><a href="other.html">Another page</a></p>', {}, 0)
+    check('<p><a href="#section">Same page fragment</a></p>', {}, 0)
+    check('<p><a href="glossary/t/tty.html">TTY</a></p>', {}, 0)
+    check('<p><a href="glossary/t/t.html">This page</a></p>', {
+        finding("SELF-LINK", "link points at this page; link elsewhere or write plain text",
+            1, "knowledge/glossary/t/t.html"),
+    }, 1, "glossary/t/t.html")
 end)
 
 S.test("canonical meta tags are bounded when present", function()

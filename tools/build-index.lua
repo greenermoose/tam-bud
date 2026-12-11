@@ -1010,7 +1010,14 @@ function M.learning_metadata(knowledge, entries, errors, warnings, parsed)
                     end
                 end
                 if #g_links == 0 then
-                    report(errors, warnings, root, p, "glossary_links", "dfn requires a glossary link")
+                    -- A glossary page defines its own term: the dfn is the
+                    -- definition, not a reference elsewhere, so it links
+                    -- nowhere (a page never links to itself).
+                    local is_glossary_page = starts_with(p, "glossary/") or
+                        starts_with(p, "learn/glossary/")
+                    if not is_glossary_page then
+                        report(errors, warnings, root, p, "glossary_links", "dfn requires a glossary link")
+                    end
                 end
                 for k = 1, #g_links do
                     local lnk = g_links[k]
@@ -1054,7 +1061,12 @@ function M.learning_metadata(knowledge, entries, errors, warnings, parsed)
                         end
                     elseif lvl == "learner" then
                         local req = { "goal:" }
-                        if not sec["sandbox-example"] then req[#req + 1] = "worked example" end
+                        -- A page that only explains a concept does not teach a
+                        -- command and needs no interactive sandbox. Command
+                        -- practice pages (tutorial and how-to) still do.
+                        if kind ~= "explanation" and not sec["sandbox-example"] then
+                            req[#req + 1] = "worked example"
+                        end
                         req[#req + 1] = "try it"
                         req[#req + 1] = "if it goes wrong"
                         local missing = json.array()

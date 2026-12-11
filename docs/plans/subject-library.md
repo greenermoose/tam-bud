@@ -36,7 +36,7 @@ page. It records canonical destinations, merged identities, and rationale.
   glossary material; preserve distinct tasks and precise reference details.
 - Separate security setup responsibilities and general programming decisions
   from project-specific policy. Make titles describe actual page contents.
-- Provide Before this, Next, Related, and Sources where they have content.
+- Provide Background knowledge, Next, Related, and Sources where they have content.
 - Keep prerequisite metadata and visible links consistent. Learning-path Next
   remains the active course's next step, distinct from suggested reading.
 - Retain path outcomes and IDs, deduplicate merged stops, and renumber steps.

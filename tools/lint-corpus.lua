@@ -67,6 +67,11 @@ local TITLE = re.compile([[<title>(.*?)</title>]], bit.bor(re.I, re.S))
 local BARE_ACRONYM_TITLE = re.compile([[^[A-Z][A-Z0-9]{1,9}(?:[./-][A-Z0-9]+)*$]])
 local ANCHOR = re.compile([[<a\b([^>]*)>(.*?)</a>]], bit.bor(re.I, re.S))
 local HREF = re.compile([=[(?<![\w-])href\s*=\s*["']([^"']*)["']]=], re.I)
+local CLASS_ATTR = re.compile([=[(?<![\w-])class\s*=\s*["']([^"']*)["']]=], re.I)
+local DETAILS_START = re.compile([[<details\b([^>]*)>]], re.I)
+local SUMMARY = re.compile([[<summary\b[^>]*>(.*?)</summary>]], bit.bor(re.I, re.S))
+-- A quiz summary counts as italicized when its whole text is one i or em element.
+local QUIZ_ITALIC = re.compile([[^\s*<(i|em)\b[^>]*>.*</\1>\s*$]], bit.bor(re.I, re.S))
 local OPAQUE = re.compile([[<(nav|pre|code|script|style)\b[^>]*>.*?</\1\s*>]], bit.bor(re.I, re.S))
 -- Regions audit-glossary.sh excludes from prose: navigation, code, sample
 -- output, file trees, form fields and the head block.
@@ -550,6 +555,8 @@ end
 function Page:check()
     self:check_raw()
     self:check_text()
+    self:check_self_links()
+    self:check_quiz_italics()
     self:check_glossary_title()
     self:check_first_mentions()
     local parser = PedagogyParser.new(self)
@@ -744,6 +751,61 @@ function Page:close_block(block)
                 string.format("tam install %s is not implemented; mark it planned", stubs[i][2]))
         end
     end
+end
+
+function Page:check_self_links()
+    -- SELF-LINK: a page never links to itself. Root-relative hrefs resolve
+    -- from the Guide root; compare them with this page's corpus path.
+    local self_path = self.rel
+    local prefix = "knowledge/"
+    if self_path:sub(1, #prefix) == prefix then
+        self_path = self_path:sub(#prefix + 1)
+    end
+    for m in ANCHOR:finditer(self.text) do
+        local href = HREF:search(m:group(1) or "")
+        if href then
+            local target = M.normalize_href(href:group(1))
+            if target ~= "" and target == self_path then
+                self:add(m:start(), "SELF-LINK",
+                    "link points at this page; link elsewhere or write plain text")
+            end
+        end
+    end
+end
+
+function Page:check_quiz_italics()
+    -- QUIZ-STYLE: the visible question of an expandable answer is italic, so
+    -- a folded question stands apart from body text at every reading level.
+    local found = M.quiz_style_findings(self.text)
+    for i = 1, #found do
+        self:add(found[i][1], "QUIZ-STYLE", found[i][2])
+    end
+end
+
+function M.quiz_style_findings(text)
+    local out = {}
+    for m in DETAILS_START:finditer(text) do
+        local class_m = CLASS_ATTR:search(m:group(1) or "")
+        local is_quiz = false
+        if class_m then
+            for tok in class_m:group(1):gmatch("%S+") do
+                if tok == "q" then is_quiz = true; break end
+            end
+        end
+        if is_quiz then
+            local summary = SUMMARY:search(text, m:finish(0) + 1)
+            if summary then
+                local inner = trim(summary:group(1))
+                if inner ~= "" and not QUIZ_ITALIC:match(inner) then
+                    out[#out + 1] = {
+                        summary:start(),
+                        "quiz question must be italicized: <summary><i>question?</i></summary>",
+                    }
+                end
+            end
+        end
+    end
+    return out
 end
 
 function Page:check_glossary_title()

@@ -507,6 +507,26 @@ S.test("glossary and bibliography links resolve structurally", function()
     end)
 end)
 
+S.test("a glossary page defines its term without a self link", function()
+    local entry = rep_lit(
+        rep_lit(page("Stream", "learn", "learn/glossary/index.html",
+            { { "learn/index.html", "Learning" }, { "learn/glossary/index.html", "Glossary" } }),
+            "</head>", '<meta name="kind" content="glossary"></head>'),
+        "</body>", "<p><dfn>stream</dfn> is a sequence of bytes.</p></body>")
+    local docs = {
+        ["index.html"] = page("Guide"),
+        ["learn/index.html"] = page("Learning", "learn", "index.html"),
+        ["learn/glossary/index.html"] = page("Glossary", "learn", "learn/index.html",
+            { { "learn/index.html", "Learning" } }),
+        ["learn/glossary/stream.html"] = entry,
+    }
+    with_fixture("0.39.0", docs, function(root)
+        local result = build(root)
+        T.eq(result.returncode, 0, result.stderr)
+        T.not_contains(result.stdout, "dfn requires a glossary link")
+    end)
+end)
+
 S.test("anatomy gaps warn without breaking legacy build", function()
     local text = rep_lit(
         rep_lit(page("Guide"), 'content="novice"', 'content="learner"'),
@@ -558,6 +578,34 @@ S.test("scripted sandbox output counts as a worked example", function()
             else
                 T.eq(result.returncode, 1)
                 T.contains(result.stderr, "learner anatomy: missing worked example")
+            end
+        end
+    end)
+end)
+
+S.test("explanation pages do not need a sandbox", function()
+    local concept = '<section data-level="learner"><h2>Understand the idea</h2>' ..
+        '<p><strong>Goal:</strong> explain why the idea matters.</p>' ..
+        '<h3>Try it</h3><p>Predict the outcome in your head.</p>' ..
+        '<h3>If it goes wrong</h3><p>Re-read the explanation.</p>' ..
+        '<details class="q"><summary><i>Why?</i></summary><p>Because.</p></details>' ..
+        '</section>'
+    local text = rep_lit(
+        rep_lit(page("Concept", "use", "index.html"), "</head>",
+            '<meta name="kind" content="explanation"></head>'),
+        "</body>", concept .. "</body>"
+    )
+    with_fixture("0.40.0", {
+        ["index.html"] = page("Guide"),
+        ["use/concept.html"] = text,
+    }, function(root)
+        local result = build(root)
+        T.eq(result.returncode, 0, result.stderr)
+        local report = json.decode(posix.read_file(posix.join(root, "knowledge/coverage.json")))
+        for i = 1, #report.warnings do
+            local missing = report.warnings[i].missing or {}
+            for j = 1, #missing do
+                T.ok(missing[j] ~= "worked example", "explanation page asked for a sandbox")
             end
         end
     end)
