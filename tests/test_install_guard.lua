@@ -173,7 +173,7 @@ S.test("test_staged_essential_install_contains_its_own_index", function()
         local staged_dest = tmp .. "/staged"
         proc.run(
             { "make", "--no-print-directory", "-C", REPO,
-              "install-corpus", "PREFIX=/usr", "DESTDIR=" .. staged_dest },
+              "install-corpus", "TAM_ALOT_SRC=", "PREFIX=/usr", "DESTDIR=" .. staged_dest },
             { capture = true, check = true }
         )
         local guide = staged_dest .. "/usr/share/doc/tamlinux/knowledge"

@@ -1,0 +1,25 @@
+W48 ISOLATE THE ESSENTIAL CORPUS INSTALL TEST
+
+Date: 2026-12-12
+AI harness: Codex 0.177.3
+AI model: gpt-6.2-sol
+Transcript: Retained privately by the author.
+Commits: This commit.
+
+GUIDANCE
+
+  Fred: "Fix the problems that are preventing fred-stage from producing a
+  Run plan for 0.7.26. Consider fixes to fred-stage as well as fixes to
+  the two component test failures. We do not need to be taking idle
+  energy readings any more. Note that decision."
+
+  Fred: "Implement the plan."
+
+DONE
+
+  The guard passes with MAKEFLAGS set to use the Alot source.
+  The fixture explicitly requests a Bud-only staged corpus.
+
+HANDOFF
+
+  The fix belongs in a separately authorized candidate.

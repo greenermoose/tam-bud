@@ -1,8 +1,11 @@
 WHATNOW
 
-Updated: 2026-12-12, with W46
+Updated: 2026-12-12, with W48
 
 STATE
+
+  The essential corpus install guard isolates its Make inputs.
+  See W48.
 
   W47 (command 0.80.4) lets Grow accept session-owner.lua, which
   Tamlinux 0.7.26 needs. make check still fails one dev-only guard
