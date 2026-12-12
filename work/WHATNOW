@@ -4,6 +4,10 @@ Updated: 2026-12-12, with W46
 
 STATE
 
+  W47 (command 0.80.4) lets Grow accept session-owner.lua, which
+  Tamlinux 0.7.26 needs. make check still fails one dev-only guard
+  test (W47).
+
   W46 sets corpus 0.161.1 and pins tam-alot 3a14604 for Tamlinux
   0.7.26. Command stays 0.80.3.
 

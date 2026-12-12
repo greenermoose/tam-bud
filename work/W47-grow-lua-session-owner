@@ -1,0 +1,27 @@
+W47 GROW LUA SESSION OWNER
+
+Date: 2026-12-12
+AI harness: Claude Code 2.1.346
+AI model: claude-sonnet-5-5
+Commits: This commit.
+
+PROMPT
+
+  "Then package up and test Tamlinux 0.7.26." (excerpt)
+  Fred chose "Yes, tam 0.80.4 (0.161.1)" after the build stopped.
+
+DONE
+
+  - Command 0.80.4 (patch). Grow stopped the 0.7.26 build with
+    "Expected a known session owner": tam-twig 0.4.16 replaced
+    session-owner.py with session-owner.lua. Grow accepts both.
+  - A probe build with this change staged all of 0.7.26 before the
+    version question was asked.
+
+FAILED
+
+  make check fails one guard test,
+  test_staged_essential_install_contains_its_own_index: with
+  TAM_ALOT_SRC set, install-corpus leaves tldr inside the knowledge
+  directory. Grow uses install-full, which moves it out. The recipe and
+  test are unchanged since the 0.7.25 pin; not fixed here.

@@ -151,7 +151,10 @@ local function render_session(content, current)
     local _, config_count = content:gsub(config:gsub("(%W)", "%%%1"), "")
     assert(config_count == 1, "Expected the installed session launch sequence")
     local _, helper_count = content:gsub(helper:gsub("(%W)", "%%%1"), "")
-    assert(content:find('session-owner.py" run ', 1, true) and helper_count == 1, "Expected a known session owner")
+    -- tam-twig 0.4.16 ported the owner to LuaJIT; older pins still name the Python one.
+    local owner = content:find('session-owner.lua" run ', 1, true)
+        or content:find('session-owner.py" run ', 1, true)
+    assert(owner and helper_count == 1, "Expected a known session owner")
     content = replace(content, config, initialize .. "\n" .. config)
     content = replace(content, helper, 'export TAMLINUX_BIN="' .. bin_link .. '"')
     return replace(content, 'commands="$bin_dir"\n'

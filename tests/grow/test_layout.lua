@@ -75,6 +75,14 @@ exec /usr/bin/python3 -I "$session_dir/session-owner.py" run "$compositor" -c "$
         T.contains(rendered, 'export TAMLINUX_BIN="/usr/bin/tamlinux"')
         T.eq(rendered:find("session_settings.py", 1, true), nil)
 
+        local lua_bin = root .. "/lua-bin"
+        local ported = launcher:gsub('/usr/bin/python3 %-I "%$session_dir/session%-owner%.py"',
+            '/usr/bin/luajit "$session_dir/session-owner.lua"')
+        T.contains(ported, 'session-owner.lua" run ')
+        file(lua_bin .. "/tam-pane-session", ported, "755")
+        layout.render_commands(lua_bin, layout.current)
+        T.contains(P.read(lua_bin .. "/tam-pane-session"), 'export TAMLINUX_BIN="/usr/bin/tamlinux"')
+
         local legacy_bin = root .. "/legacy-bin"
         local legacy = [=[#!/bin/sh
 /usr/bin/python3 -I "$session_dir/wait-stopped.py" || exit $?
