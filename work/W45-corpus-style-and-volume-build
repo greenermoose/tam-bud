@@ -1,0 +1,59 @@
+W45 CORPUS STYLE RULES AND SINGLE-VOLUME BUILD
+
+Date: 2026-12-10 to 2026-12-12
+AI harness: OpenCode 2.4.3
+AI model: big-pickle
+
+GUIDANCE
+
+  The session opened with a corpus style request, summarised here
+  because its exact wording predates this record: move the "Before
+  this" prerequisites into the learner section as a Background
+  knowledge list, remove self-referential links, stop requiring a
+  sandbox on pages that only explain concepts, and italicize
+  expandable quiz answers. Fred authorised it with "Make it so".
+
+  Fred later, verbatim: "Fix the pre-existing volume - build
+  artifact/"
+
+DONE
+
+  - Moved every prerequisite block into the learner section as an
+    <h3>Background knowledge</h3> list after the Goal paragraph:
+    74 pages across both volumes. No "Before this" block remains.
+  - Removed all self-links. Glossary definitions use <dfn>term</dfn>
+    without linking to their own page.
+  - Italicized 168 expandable details.q questions.
+  - Added linter rules SELF-LINK and QUIZ-STYLE, plus
+    tools/check-quiz-italics.lua as a standalone checker.
+    build-index no longer requires a worked example for
+    kind="explanation" pages and accepts a glossary page's own
+    <dfn> without a self-link. Committed as 2d155c8; tam-alot's
+    matching corpus commit is 0da2b89.
+  - Fixed the single-volume build artifact: project_page replaced a
+    declared neutral-keep cross-volume link with the bare <a ...>
+    prefix, leaving an unclosed anchor and no term link. It now
+    keeps the anchor's inner HTML, so the words survive as plain
+    text. Plain make corpus-check in tam-bud used to fail on
+    desktop/tasks/screenshots.html:19 (PNG, a Volume 1 glossary
+    page). The linter now skips a term only when its target is
+    declared in a cross-volume manifest and is absent from the build
+    being linted; the combined build still enforces the link.
+  - Tests: pipeline projection expectation now <p>Wayland</p>; new
+    linter cases k5 (declared foreign target not required) and k6
+    (declared target present here still required).
+  - Verified: plain make corpus-check passes (62 pages, 0 broken
+    links) with CORPUS_CACHE=0; combined check passes (2269 pages);
+    tam-bud and tam-alot lint clean; corpus tool tests and make
+    check pass; vendored linter resynced into tam-alot.
+  - The tam-bud fix is commit 3c4da63; tam-alot mirrors it with its
+    W43 record.
+  - No version bump; command 0.80.3 and corpus 0.160.1 are current.
+
+FAILED
+
+  - Nothing.
+
+HANDOFF
+
+  - None. Both checkouts are committed on dev; no push requested.
