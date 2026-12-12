@@ -118,6 +118,18 @@ function M.locked_components(repo, product)
     return pins
 end
 
+-- A product revision can change its dependency list before its next pin.
+-- Only the selected compositor revision decides which backend it builds.
+function M.needs_wlroots(repos, pins)
+    local pin = assert(pins["tam-pane"], "missing tam-pane component pin")
+    local version = assert(git_text(component_checkout(repos, "tam-pane"), pin, "VERSION"),
+        "tam-pane: cannot read VERSION at locked commit " .. pin)
+    local major, minor, patch = version:match("^(%d+)%.(%d+)%.(%d+)$")
+    assert(major, "invalid pinned tam-pane VERSION: " .. version)
+    return tonumber(major) == 0 and (tonumber(minor) < 8 or
+        (tonumber(minor) == 8 and tonumber(patch) < 29))
+end
+
 function M.revisions(repos, explicit, ref, cultivar)
     local repo = M.cultivar_repo_path(repos, explicit)
     assert(fs.exists(fs.join(repo, ".git")), "tamlinux: local cultivar repository required in " .. repo)
@@ -260,11 +272,12 @@ end
 
 function M.build(repos, work, grow_dir, explicit, ref, selected)
     assert(C.geteuid() ~= 0, "run build as your regular user")
-    local problems = preflight.build_problems(M.environment)
-    assert(#problems == 0, "missing build prerequisites:\n  " .. table.concat(problems, "\n  "))
     repos = assert(fs.realpath(repos))
     local repo = M.cultivar_repo_path(repos, explicit)
     local pins = M.revisions(repos, repo, ref, selected)
+    local legacy = M.needs_wlroots(repos, pins)
+    local problems = preflight.build_problems(M.environment, legacy)
+    assert(#problems == 0, "missing build prerequisites:\n  " .. table.concat(problems, "\n  "))
     local version = assert(git_text(repo, pins.tamlinux, "VERSION"))
     local cultivar = assert(git_text(repo, pins.tamlinux, "CULTIVAR"))
     local changelog = git(repo, "show", pins.tamlinux .. ":CHANGELOG.md")
@@ -414,6 +427,8 @@ function M.build(repos, work, grow_dir, explicit, ref, selected)
             M.clone_tree(man, fs.join(stage, payload, "share/doc/man"))
         end
         local receipt = { version = version, components = pins, files = manifest.inventory(stage) }
+        -- Keep older stage digests stable. Their receipts predate this flag.
+        if not legacy then receipt.native_pane = true end
         local bytes = manifest.encode(receipt)
         local digest = sha256.hex(bytes)
         local ready, stages = fs.join(temporary, "ready"), fs.join(work, "stages")

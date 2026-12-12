@@ -326,7 +326,7 @@ function Installation:preview(stage, digest, root_info)
     assert(not fs.lexists(self.pending), "resume or roll back the pending installation")
     assert(stage, "preview requires a source stage")
     local receipt = manifest.verified_stage(stage, digest)
-    local problems = preflight.runtime_problems(self.root)
+    local problems = preflight.runtime_problems(self.root, preflight.stage_needs_wlroots(receipt))
     assert(#problems == 0, "runtime preflight found problems:\n  " .. table.concat(problems, "\n  "))
     local current = self:current()
     local old = current.current
@@ -489,7 +489,7 @@ function M.install_plan(path)
     local receipt = manifest.verified_stage(stage, digest)
     assert(receipt.version == target.version and manifest.encode(receipt.components) == manifest.encode(target.components),
         "the staged version or Git revisions differ from approval")
-    local problems = preflight.runtime_problems(root)
+    local problems = preflight.runtime_problems(root, preflight.stage_needs_wlroots(receipt))
     assert(#problems == 0, "runtime preflight found problems:\n  " .. table.concat(problems, "\n  "))
     if root == "/" then M.check_console() end
     local system = M.new(root)

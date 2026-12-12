@@ -216,8 +216,9 @@ Plan: Knowledge system, corpus 0.31.0 <knowledge-system-0.31.0.md>
 
 Plan: Development contract <development.md>
   Status: Active
-  Disposition: Living ownership, behavior and integration contract;
-  incorporate each overhaul slice without rewriting historical decisions.
+  Disposition: Living ownership, behavior and integration contract.
+  Command 0.80.3 records Grow's dependency checks for native tam-pane
+  and earlier pinned compositors. See work/W44-native-pane.
 
 Plan: Pager display portability <pager-display-portability.md>
   Status: In progress

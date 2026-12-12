@@ -23,6 +23,7 @@ local build_commands = {
 local build_headers = {
     { "dbus-1", "dbus/dbus.h", "dbus" },
     { "libdrm", "drm_mode.h", "libdrm" },
+    { "libdrm", "drm_fourcc.h", "libdrm" },
     { "libsystemd", "systemd/sd-device.h", "systemd-libs" },
     { "libpipewire-0.3", "pipewire/pipewire.h", "libpipewire" },
     { "libpng", "png.h", "libpng" },
@@ -30,10 +31,12 @@ local build_headers = {
     { "libarchive", "archive.h", "libarchive" },
     { "ncursesw", "curses.h", "ncurses" },
     { "zlib", "zlib.h", "zlib" },
-    { "wayland-server", "wayland-server-core.h", "wayland" },
+    { "egl", "EGL/egl.h", "libglvnd" },
+    { "glesv2", "GLES2/gl2.h", "libglvnd" },
+    { "gbm", "gbm.h", "mesa" },
+    { "libinput", "libinput.h", "libinput" },
     { "wayland-client", "wayland-client-core.h", "wayland" },
     { "wayland-protocols", false, "wayland-protocols" },
-    { "wlroots-0.20", "wlr/version.h", "wlroots0.20" },
     { "xkbcommon", "xkbcommon/xkbcommon.h", "libxkbcommon" },
     { "json-c", "json-c/json.h", "json-c" },
     { "gio-unix-2.0", "gio/gdesktopappinfo.h", "glib2" },
@@ -71,8 +74,11 @@ local runtime_files = {
     { "usr/lib/libsystemd.so.0", "systemd-libs" },
     { "usr/lib/libz.so.1", "zlib" },
     { "usr/lib/libncursesw.so.6", "ncurses" },
-    { "usr/lib/libwayland-server.so.0", "wayland" },
-    { "usr/lib/libwlroots-0.20.so", "wlroots0.20" },
+    { "usr/lib/libEGL.so.1", "libglvnd" },
+    { "usr/lib/libGLESv2.so.2", "libglvnd" },
+    { "usr/lib/libgbm.so.1", "mesa" },
+    { "usr/lib/libinput.so.10", "libinput" },
+    { "usr/lib/libwayland-client.so.0", "wayland" },
     { "usr/lib/libxkbcommon.so.0", "libxkbcommon" },
     { "usr/lib/libjson-c.so.5", "json-c" },
     { "usr/lib/libgio-2.0.so.0", "glib2" },
@@ -86,6 +92,17 @@ M.build_commands = build_commands
 M.build_headers = build_headers
 M.runtime_commands = runtime_commands
 M.runtime_files = runtime_files
+
+local legacy_headers = { unpack(build_headers) }
+legacy_headers[#legacy_headers + 1] = { "wayland-server", "wayland-server-core.h", "wayland" }
+legacy_headers[#legacy_headers + 1] = { "wlroots-0.20", "wlr/version.h", "wlroots0.20" }
+local legacy_files = { unpack(runtime_files) }
+legacy_files[#legacy_files + 1] = { "usr/lib/libwayland-server.so.0", "wayland" }
+legacy_files[#legacy_files + 1] = { "usr/lib/libwlroots-0.20.so", "wlroots0.20" }
+
+function M.stage_needs_wlroots(receipt)
+    return (receipt.components or {})["tam-pane"] ~= nil and receipt.native_pane ~= true
+end
 
 local git_environment = { PATH = "/usr/bin:/bin", LC_ALL = "C.UTF-8", GIT_NO_LAZY_FETCH = "1" }
 local pacman_environment = { PATH = "/usr/bin", LC_ALL = "C" }
@@ -180,6 +197,20 @@ function M.declared_packages(path)
     return packages
 end
 
+-- Keep deps, preflight and the fallback package list in step when the
+-- cultivar and compositor are at different points in the transition.
+function M.pane_packages(packages, legacy)
+    local result = {}
+    for _, spec in ipairs(packages) do
+        if legacy or spec ~= "wlroots0.20" then result[#result + 1] = spec end
+    end
+    for _, spec in ipairs({ "libdrm", "libglvnd", "mesa", "libinput" }) do
+        if not contains(result, spec) then result[#result + 1] = spec end
+    end
+    if legacy and not contains(result, "wlroots0.20") then result[#result + 1] = "wlroots0.20" end
+    return result
+end
+
 local function pacman_query(root, arguments, missing)
     local db = fs.join(root, "var/lib/pacman")
     local local_db = db .. "/local"
@@ -260,7 +291,7 @@ local function which(name, path)
     end
 end
 
-function M.build_problems(env)
+function M.build_problems(env, legacy)
     local tools, problems = {}, {}
     for _, entry in ipairs(build_commands) do
         local name, package = unpack(entry)
@@ -269,7 +300,7 @@ function M.build_problems(env)
             problems[#problems + 1] = ("%s (Arch package: %s)"):format(name, package)
         end
     end
-    for _, entry in ipairs(build_headers) do
+    for _, entry in ipairs(legacy and legacy_headers or build_headers) do
         local module, header, package = unpack(entry)
         local flags
         if not module then
@@ -302,7 +333,7 @@ function M.native_file(root, path, mode)
         and fs.is_file(resolved) and fs.C.access(resolved, mode) == 0
 end
 
-function M.runtime_problems(root)
+function M.runtime_problems(root, legacy)
     local is_arch = false
     if ffi.arch == "x64" and M.native_file(root, "usr/lib/os-release", read_ok) then
         for line in lines(assert(fs.read_file(fs.join(root, "usr/lib/os-release")))) do
@@ -312,7 +343,8 @@ function M.runtime_problems(root)
     if not is_arch then return { "runtime preflight requires x86_64 Arch Linux with systemd" } end
 
     local requirements, seen, problems = {}, {}, {}
-    for _, group in ipairs({ runtime_commands, runtime_files }) do
+    local required_files = legacy and legacy_files or runtime_files
+    for _, group in ipairs({ runtime_commands, required_files }) do
         for _, entry in ipairs(group) do
             local package = entry[2]
             if not seen[package] then
@@ -333,7 +365,7 @@ function M.runtime_problems(root)
             problems[#problems + 1] = ("missing native executable /usr/bin/%s (Arch package: %s)"):format(name, package)
         end
     end
-    for _, entry in ipairs(runtime_files) do
+    for _, entry in ipairs(required_files) do
         local path, package = unpack(entry)
         if not M.native_file(root, path, read_ok) then
             problems[#problems + 1] = ("missing native file /%s (Arch package: %s)"):format(path, package)

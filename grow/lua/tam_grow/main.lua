@@ -45,12 +45,16 @@ local function package_requirements(settings)
     local checkout = build.cultivar_repo_path(settings.repos, settings.cultivar_repo)
     if not fs.exists(fs.join(checkout, ".git")) then return {}, nil end
     local product = build.resolve_cultivar_ref(checkout, settings.cultivar, settings.cultivar_ref)
-    return preflight.cultivar_rootstock_problems(checkout, product), preflight.cultivar_dependencies(checkout, product)
+    local legacy = build.needs_wlroots(settings.repos, build.locked_components(checkout, product))
+    local packages = preflight.cultivar_dependencies(checkout, product)
+        or preflight.declared_packages(settings.arch_packages)
+    return preflight.cultivar_rootstock_problems(checkout, product),
+        preflight.pane_packages(packages, legacy), legacy
 end
 
 local function do_preflight(settings)
-    local problems = preflight.build_problems(build.environment)
-    local required, packages = package_requirements(settings)
+    local required, packages, legacy = package_requirements(settings)
+    local problems = preflight.build_problems(build.environment, legacy)
     for _, reason in ipairs(required) do problems[#problems + 1] = reason end
     local built = fs.lexists(fs.join(settings.work, "build"))
     if built then
@@ -59,7 +63,7 @@ local function do_preflight(settings)
         local ok, reason = pcall(system.check_ownership, system, receipt.files)
         if not ok then problems[#problems + 1] = tostring(reason) end
     end
-    for _, reason in ipairs(preflight.runtime_problems(settings.root)) do problems[#problems + 1] = reason end
+    for _, reason in ipairs(preflight.runtime_problems(settings.root, legacy)) do problems[#problems + 1] = reason end
     if #problems ~= 0 then
         local ok, missing = pcall(preflight.missing_pacman_packages, settings.root, settings.arch_packages, packages)
         local message = "preflight found problems:\n  " .. table.concat(problems, "\n  ")

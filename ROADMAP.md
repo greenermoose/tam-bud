@@ -4,17 +4,17 @@
 standalone `/usr/bin/tam` and `/usr/share/doc/tamlinux/` on a bare
 rootstock.
 
-- **Current version:** `0.80.2` (branch `dev`)
+- **Current version:** `0.80.3` (branch `dev`)
 - **Progress:** 1 phase in progress (PH01: bootstrap and Guide split)
 - **Versioning:** `VERSION` tracks the program, not repository layout or
   documentation changes. `test` and `main` move only on Fred's word.
 
-**Current Command Version:** `0.80.2`.
+**Current Command Version:** `0.80.3`.
 **Current Corpus Version:** `0.160.1`.
 
 | Branch | Command / corpus |
 | --- | --- |
-| `dev` | 0.80.2 / 0.160.1 |
+| `dev` | 0.80.3 / 0.160.1 |
 
 ## Phase summary
 
@@ -45,6 +45,7 @@ rootstock.
 | **0.74.0 command** | Command and bootstrap move to tam-bud | In progress |
 | **0.74.1 command** | Report Release as unavailable before tam-bud has a Run branch | Done |
 | **0.75.0 command** | Migrate scion grow engine, layout builder, and rootstock tools into tam-bud behind `tam grow` / `tam install` | Done |
+| **0.80.3 command** | Grow selects compositor dependencies using the tam-pane pin and preserves wlroots checks for older stages | Develop |
 | **0.80.2 command** | Grow maps LuaJIT commands' relative `share/tamlinux` paths, installs libtam's kms, keymap, tam-session and wire libraries (build cache v4), and pins tam-alot 905b44a for Tamlinux 0.7.25 | Develop |
 | **0.80.1 command** | Remove all Python scripts and probes from tam-bud; Grow runs solely on LuaJIT and refuses pre-Lua cultivar rebuilds | Develop |
 | **0.80.0 command** | Grow places the graphical session from whichever component installs it (tam-twig after D303), keeping older tam-stem pins buildable | Develop |

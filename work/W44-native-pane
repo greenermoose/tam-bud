@@ -1,0 +1,34 @@
+W44 PINNED COMPOSITOR DEPENDENCIES
+
+Date: 2026-12-12
+AI harness: Codex 0.177.3
+AI model: gpt-6.3-astra
+Commits: This commit.
+
+GUIDANCE
+
+  Fred: "Do tam-pane 0.8.29." (excerpt)
+  Fred: "Update the dependency lists and Grow checks too, preserving
+  older pinned builds. Leave installed packages and stages alone."
+  Fred: "Implement the plan."
+
+DONE
+
+  - Command 0.80.3 selects build and runtime checks from the tam-pane
+    version at the locked commit. The native profile starts at 0.8.29.
+    A digest-covered manifest flag lets target machines select the same
+    checks without Git clones. Older pane manifests still need wlroots.
+  - make test-grow and make check-repo passed. Fixtures cover pinned
+    versions, missing headers, mixed package lists and stage previews.
+    Both header profiles passed with Arch's installed build libraries.
+    The 0.7.59 product pin still selects wlroots.
+  - The fallback package set matches Northern Torch's development list.
+
+FAILED
+
+  Nothing.
+
+HANDOFF
+
+  Verify a native compositor stage when the next candidate is authorized.
+  No pins, installed packages or live stages changed.

@@ -243,7 +243,9 @@ function M.verify_root(root, check_runtime)
     local receipt = system:manifest(system:current().current)
     extends(problems, manifest.clipboard_problems(receipt))
     extends(problems, M.unit_problems(root, receipt, check_runtime))
-    if check_runtime ~= false then extends(problems, preflight.runtime_problems(root)) end
+    if check_runtime ~= false then
+        extends(problems, preflight.runtime_problems(root, preflight.stage_needs_wlroots(receipt)))
+    end
     extends(problems, M.session_problems(system))
     return problems
 end

@@ -1,8 +1,8 @@
 # tam development plan
 
 **Plan status:** Active
-**Reviewed:** 2026-11-13
-**Scope:** Living integration contract; current command 0.56.0 and corpus 0.84.0.
+**Reviewed:** 2026-12-12
+**Scope:** Living integration contract for command 0.80.3 and corpus 0.160.1.
 **Authority:** The developer's current decisions; [roadmap](../../ROADMAP.md),
 [plan index](README), [corpus 0.31.0 work plan](knowledge-system-0.31.0.md),
 the [upgrade/stage-switching plan](upgrade.md), [corpus build plan](corpus-build.md),
@@ -453,6 +453,11 @@ record remains explicit in that plan and the index; it is not silently closed.
 
 ## Decision record
 
+- **2026-12-12** — Command 0.80.3 (patch). Grow reads the locked tam-pane
+  version for dependency checks. From tam-pane 0.8.29 the compositor
+  requires Mesa, libglvnd, libinput and DRM headers. Earlier pins also
+  require wlroots and the Wayland server. See the [stage compatibility
+  rules](../../arch/dependencies.md#grow-and-the-compositor).
 - **2026-12-09:** Command 0.80.2 (patch). Packaging Tamlinux 0.7.25
   found three Grow gaps, fixed by agy in 2a8fed3, b3a61ec and c5f188f:
   `source-build.json` pins tam-alot 905b44a; `layout.lua` rewrites the

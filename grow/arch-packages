@@ -21,7 +21,9 @@ ncurses
 zlib
 wayland
 wayland-protocols
-wlroots0.20
+mesa
+libglvnd
+libinput
 libxkbcommon
 # tam-hide (screen locker): drawing, passcode hashing and PAM
 cairo

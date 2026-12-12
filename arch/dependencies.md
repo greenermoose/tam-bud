@@ -1,10 +1,33 @@
 # Dependencies
 
-This describes command 0.67.8 at `4acc95a`. The Makefile accepts
+## Grow and the compositor
+
+Since command 0.80.3, Grow reads `VERSION` at the exact tam-pane commit
+in the selected cultivar's `components.lock`. Local edits and the tip of
+the compositor branch cannot change a build's requirements. Missing or
+malformed version data stops the check.
+
+The Arch build checks cover DRM headers, EGL and GLES2 from libglvnd,
+GBM from Mesa and physical input through libinput. Preflight checks both
+the installed packages and the runtime libraries. Other clients, including
+tam-hide, still use Wayland client headers, wayland-scanner and libxkbcommon.
+Only tam-pane pins before 0.8.29 add wlroots 0.20 and Wayland server checks.
+The same selection governs the package list printed by `tam grow deps`.
+
+The stage manifest records `native_pane: true` for tam-pane 0.8.29 and
+later. The manifest digest covers that field, so preview, installation
+and verification can use the recorded requirements without source clones.
+An older receipt containing a tam-pane pin has no field and keeps its
+wlroots checks. The component cache key already includes the compositor
+pin. No cache format migration is needed.
+
+## Historical command review
+
+The following review describes command 0.67.8 at `4acc95a`. The Makefile accepts
 `libtam` 0.8.0 or later. The source-upgrade manifest still pins 0.4.0, an
 incompatibility tracked in [B1](../bugs/B1-source-upgrade-libtam-pin.md).
 
-## Build and runtime
+### Build and runtime
 
 | Dependency | Purpose |
 | --- | --- |
@@ -26,7 +49,7 @@ explain its D-Bus build dependency. The `tam` executable links the core
 archive without the portal or display adapters.
 [Makefile](../Makefile) · [Source-upgrade helper](../bin/tam-upgrade)
 
-## libtam use and fit
+### libtam use and fit
 
 The baseline is the published 0.8.0 default branch at `4b10a2e`
 and development branch at `725dd1f`. Both report 0.8.0. The
@@ -51,7 +74,7 @@ policy and subprocess handoff belong to `tam`. `tam_rec` has a
 different record grammar from the existing TSV projections and is
 unsuitable as a direct replacement for that reader.
 
-## Pager helpers under development
+### Pager helpers under development
 
 The local 0.9.0 work in progress includes OSC 8 writers, styling and
 footer helpers, URI classification and resolution, slugification and
