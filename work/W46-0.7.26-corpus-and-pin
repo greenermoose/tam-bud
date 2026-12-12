@@ -1,0 +1,23 @@
+W46 0.7.26 CORPUS VERSION AND TAM-ALOT PIN
+
+Date: 2026-12-12
+AI harness: Claude Code 2.1.346
+AI model: claude-sonnet-5-5
+Commits: This commit.
+
+PROMPT
+
+  "Include libtam 0.29.1, tam 0.80.3 (0.161.1), tam-atom 0.5.1,
+  tam-file 0.2.2, tam-pane 0.8.30, tam-stem 0.3.3, and tam-twig 0.4.17
+  in Tamlinux 0.7.26. Then package up and test Tamlinux 0.7.26."
+
+DONE
+
+  - Bumped knowledge/version to 0.161.1. W45 changed corpus pages
+    without a bump, and tam-alot is at 0.161.1.
+  - Pinned tam-alot 3a14604 in source-build.json so Grow accepts the
+    0.7.26 component lock. Command stays 0.80.3.
+
+NEXT
+
+  Pin this commit in Tamlinux 0.7.26 and build its stage.

@@ -1,8 +1,11 @@
 WHATNOW
 
-Updated: 2026-12-12, with W45
+Updated: 2026-12-12, with W46
 
 STATE
+
+  W46 sets corpus 0.161.1 and pins tam-alot 3a14604 for Tamlinux
+  0.7.26. Command stays 0.80.3.
 
   Command 0.80.3 and corpus 0.160.1 on dev. W45 changed the corpus
   style rules and fixed the Volume 0 single-volume build.

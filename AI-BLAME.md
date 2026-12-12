@@ -26,3 +26,6 @@ Codex 0.173.0 with gpt-6.2-sol assisted with the
 
 Codex 0.173.0 with gpt-6.2-sol assisted with the
 [LuaJIT test migration](work/W22-luajit-tests).
+
+Claude Code 2.1.346 with claude-sonnet-5-5 set the
+[0.7.26 corpus version and tam-alot pin](work/W46-0.7.26-corpus-and-pin).
