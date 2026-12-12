@@ -1,8 +1,19 @@
 WHATNOW
 
-Updated: 2026-12-12, with W44
+Updated: 2026-12-12, with W45
 
 STATE
+
+  Command 0.80.3 and corpus 0.160.1 on dev. W45 changed the corpus
+  style rules and fixed the Volume 0 single-volume build.
+  Prerequisite blocks are now a Background knowledge list in the
+  learner section, no page links to itself, concept pages need no
+  sandbox, and expandable quiz questions are italic. A single-volume
+  build keeps the words of a declared cross-volume link as plain
+  text instead of an empty anchor. Plain make corpus-check passes
+  (62 pages); the combined check passes (2269 pages); make lint is
+  clean in both corpora. The corpus work landed as 2d155c8 and
+  3c4da63; W45 records the session.
 
   Command 0.80.3 and corpus 0.160.1 on dev. W44 selects the
   compositor prerequisites for the tam-pane pin in components.lock.
