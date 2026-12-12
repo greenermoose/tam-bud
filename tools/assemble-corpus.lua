@@ -15,7 +15,7 @@ local pipeline = require("corpus_pipeline")
 local M = {}
 
 local ROOT = posix.dirname(posix.abspath(script_dir))
-local LINK_RE = re.compile([=[(<a\b[^>]*?)\s+href\s*=\s*(["'])(.*?)\2]=], bit.bor(re.I, re.S))
+local LINK_RE = re.compile([=[(<a\b[^>]*?)\s+href\s*=\s*(["'])(.*?)\2[^>]*>(.*?)</a\s*>]=], bit.bor(re.I, re.S))
 local PATHS_RE = re.compile([[((?:<meta\s+name="paths"\s+content="))([^"]*)("\s*/?>)]])
 local TOPIC_RE = re.compile([[<meta name="topic" content="([^"]+)"]])
 
@@ -93,7 +93,9 @@ function M.project_page(text, paths, path_ids, volume1, volume0, source_rel)
             -- Check Volume 1 manifest (for Volume 0 -> Volume 1 links)
             local class = volume1 and volume1[target]
             if class == "neutral-keep" then
-                return m:group(1)
+                -- Single-volume build: the target lives in the other volume.
+                -- Keep the words, drop the link so the page has no dead anchor.
+                return m:group(4)
             elseif class == "remove-link" then
                 error("volume1-pages.tsv: " .. (source_rel or "page") .. " must not link "
                     .. target .. " (classified remove-link)", 0)
@@ -104,7 +106,9 @@ function M.project_page(text, paths, path_ids, volume1, volume0, source_rel)
             -- Check Volume 0 manifest (for Volume 1 -> Volume 0 links)
             class = volume0 and volume0[target]
             if class == "neutral-keep" then
-                return m:group(1)
+                -- Single-volume build: the target lives in the other volume.
+                -- Keep the words, drop the link so the page has no dead anchor.
+                return m:group(4)
             elseif class == "remove-link" then
                 error("volume0-pages.tsv: " .. (source_rel or "page") .. " must not link "
                     .. target .. " (classified remove-link)", 0)

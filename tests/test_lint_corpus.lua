@@ -49,6 +49,11 @@ local function run_lint(page, opts)
         local target = posix.join(root, "knowledge", path)
         posix.makedirs(posix.dirname(target))
         assert(posix.write_file(target, page))
+        for rel, content in pairs(opts.extra or {}) do
+            local extra = posix.join(root, "knowledge", rel)
+            posix.makedirs(posix.dirname(extra))
+            assert(posix.write_file(extra, content))
+        end
         local tools = posix.join(root, "tools")
         if titles ~= nil or mentions ~= nil then
             posix.makedirs(tools)
@@ -410,6 +415,32 @@ S.test("k4 glossary and hub pages skipped", function()
         T.eq(result.stdout, "")
         T.eq(result.returncode, 0)
     end
+end)
+
+S.test("k5 first mention in the other volume need not link", function()
+    local result = run_lint("<p>TTY is old.</p>", {
+        mentions = "TTY\tglossary/t/tty.html\n",
+        extra = {
+            ["volume1-pages.tsv"] = "volume1_path\tvolume0_source_page\tclassification\tnotes\n"
+                .. "glossary/t/tty.html\tdesktop/index.html\tneutral-keep\t\n",
+        },
+    })
+    T.eq(result.stdout, "")
+    T.eq(result.returncode, 0)
+end)
+
+S.test("k6 declared target present here still must be linked", function()
+    local result = run_lint("<p>TTY is old.</p>", {
+        mentions = "TTY\tglossary/t/tty.html\n",
+        extra = {
+            ["volume1-pages.tsv"] = "volume1_path\tvolume0_source_page\tclassification\tnotes\n"
+                .. "glossary/t/tty.html\tdesktop/index.html\tneutral-keep\t\n",
+            ["glossary/t/tty.html"] = "<p>TTY.</p>",
+        },
+    })
+    T.eq(result.stdout,
+        'knowledge/t.html:1: FIRST-MENTION: first "TTY" mention must link to glossary/t/tty.html; see tools/first-mention-terms.tsv\n')
+    T.eq(result.returncode, 1)
 end)
 
 -- R: review mode (extended first-mention list)

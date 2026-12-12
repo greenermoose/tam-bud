@@ -320,6 +320,17 @@ function M.load_rules(root, entity_source)
             first_mention_file[term] = "tools/first-mention-terms-extended.tsv"
         end
     end
+    -- Pages declared in either cross-volume manifest. In a single-volume
+    -- build their link targets are absent and projected to plain text, so
+    -- the first-mention rule cannot require a link to them.
+    local cross_volume = {}
+    for _, rel in ipairs({ "knowledge/volume1-pages.tsv", "knowledge/volume0-pages.tsv" }) do
+        for path in pairs(M.read_tsv(root, rel)) do
+            if path ~= "volume1_path" and path ~= "volume0_path" then
+                cross_volume[path] = true
+            end
+        end
+    end
     return {
         entities = entities,
         subcommands = subcommands,
@@ -329,6 +340,7 @@ function M.load_rules(root, entity_source)
         first_mentions = first_mentions,
         first_mentions_extended = first_mentions_extended,
         first_mention_file = first_mention_file,
+        cross_volume = cross_volume,
     }
 end
 
@@ -508,7 +520,7 @@ M.PedagogyParser = PedagogyParser
 local Page = {}
 Page.__index = Page
 
-function Page.new(rel, text, rules)
+function Page.new(rel, text, rules, available)
     -- Blank comments but keep their newlines, so offsets keep their lines.
     local clean = COMMENT:sub(blank_keep_newlines, text)
     local starts = { 1 }
@@ -528,6 +540,8 @@ function Page.new(rel, text, rules)
         title_allowlist = rules.title_allowlist,
         first_mentions = rules.first_mentions,
         first_mention_file = rules.first_mention_file,
+        cross_volume = rules.cross_volume,
+        available = available,
         text = clean,
         starts = starts,
         findings = {},
@@ -849,20 +863,26 @@ function Page:check_first_mentions()
     end
     local prose = TAG:sub(blank_keep_newlines, blanked)
     for term, target in pairs(self.first_mentions) do
-        local pos = M.first_mention_pos(prose, term)
-        if pos >= 0 then
-            local linked = false
-            for i = 1, #links do
-                if links[i][1] <= pos and pos <= links[i][2] and M.normalize_href(links[i][3]) == target then
-                    linked = true
-                    break
+        -- A target declared in the other volume's manifest is absent from a
+        -- single-volume build, where its link is projected to plain text.
+        local foreign = self.cross_volume and self.cross_volume[target]
+            and (not self.available or not self.available[target])
+        if not foreign then
+            local pos = M.first_mention_pos(prose, term)
+            if pos >= 0 then
+                local linked = false
+                for i = 1, #links do
+                    if links[i][1] <= pos and pos <= links[i][2] and M.normalize_href(links[i][3]) == target then
+                        linked = true
+                        break
+                    end
                 end
-            end
-            if not linked then
-                local list = self.first_mention_file and self.first_mention_file[term]
-                    or "tools/first-mention-terms.tsv"
-                self:add(pos, "FIRST-MENTION",
-                    string.format('first "%s" mention must link to %s; see %s', term, target, list))
+                if not linked then
+                    local list = self.first_mention_file and self.first_mention_file[term]
+                        or "tools/first-mention-terms.tsv"
+                    self:add(pos, "FIRST-MENTION",
+                        string.format('first "%s" mention must link to %s; see %s', term, target, list))
+                end
             end
         end
     end
@@ -870,8 +890,8 @@ end
 
 M.Page = Page
 
-function M.check_page(rel, text, rules)
-    return Page.new(rel, text, rules):check()
+function M.check_page(rel, text, rules, available)
+    return Page.new(rel, text, rules, available):check()
 end
 
 -- Main CLI ------------------------------------------------------------------
@@ -928,6 +948,14 @@ function M.main(argv)
         return 2
     end
 
+    local available = {}
+    local walked = posix.walk_files(knowledge)
+    for i = 1, #walked do
+        if walked[i].path:sub(-5) == ".html" then
+            available[posix.relpath(walked[i].path, knowledge)] = true
+        end
+    end
+
     local target_paths = {}
     if #opts.positional > 0 then
         for i = 1, #opts.positional do
@@ -940,11 +968,8 @@ function M.main(argv)
             target_paths[#target_paths + 1] = resolved
         end
     else
-        local walked = posix.walk_files(knowledge)
-        for i = 1, #walked do
-            if walked[i].path:sub(-5) == ".html" then
-                target_paths[#target_paths + 1] = walked[i].path
-            end
+        for rel in pairs(available) do
+            target_paths[#target_paths + 1] = posix.join(knowledge, rel)
         end
         table.sort(target_paths)
     end
@@ -959,7 +984,7 @@ function M.main(argv)
             rel = path
         end
         local text = posix.read_file(path) or ""
-        local page_findings = Page.new(rel, text, rules):check()
+        local page_findings = Page.new(rel, text, rules, available):check()
         for j = 1, #page_findings do
             findings[#findings + 1] = page_findings[j]
         end

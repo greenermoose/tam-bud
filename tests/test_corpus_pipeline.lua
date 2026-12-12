@@ -517,7 +517,7 @@ S.test("cross-volume links must be declared in the manifest", function()
     local assemble = dofile(posix.join(REPO, "tools/assemble-corpus.lua"))
     local page = '<p><a href="glossary/w/wayland.html">Wayland</a></p>'
     local declared = { ["glossary/w/wayland.html"] = "neutral-keep" }
-    T.eq(assemble.project_page(page, {}, {}, declared, "desktop/index.html"), "<p><a>Wayland</a></p>")
+    T.eq(assemble.project_page(page, {}, {}, declared, "desktop/index.html"), "<p>Wayland</p>")
     T.raises(function()
         assemble.project_page(page, {}, {}, { ["glossary/w/wayland.html"] = "remove-link" }, "desktop/index.html")
     end, "remove-link")

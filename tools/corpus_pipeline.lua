@@ -571,7 +571,7 @@ function M.process(root, mode, state, snap, reader, opts)
             local should_lint = (not only_set) or only_set[rel]
             if should_lint then
                 if not row.lint or only_set then
-                    row.lint = linter.check_page("knowledge/" .. rel, snap.texts[rel], rules)
+                    row.lint = linter.check_page("knowledge/" .. rel, snap.texts[rel], rules, available)
                 end
                 for i = 1, #row.lint do findings[#findings + 1] = row.lint[i] end
             end
