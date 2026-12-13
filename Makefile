@@ -83,7 +83,7 @@ ASSEMBLE = $(LUAJIT) tools/assemble-corpus.lua $(if $(TAM_ALOT_SRC),--alot "$(TA
 ASSEMBLE_DEV = $(LUAJIT) tools/assemble-corpus.lua $(if $(AUTO_ALOT_SRC),--alot "$(AUTO_ALOT_SRC)")
 PREVIEW_READER = $(or $(TAM_READER),$(wildcard $(TAM)),$(shell command -v tam 2>/dev/null))
 TAM   := $(BUILD)/tam
-SRC   := src/tam.c src/identity.c src/documentation.c src/corpus.c src/views.c src/address.c src/html.c src/html_scan.c src/render.c src/sandbox.c src/display.c src/pager.c src/pager_draw.c src/pager_input.c src/pager_links.c src/pager_nav.c src/pager_search.c src/pager_screen.c src/external.c src/terminal.c src/install.c src/look_hw.c src/start_cmd.c src/start/frame.c src/start/input.c src/start/menu.c src/start/run.c src/start/screen.c src/start/util.c src/wipe.c src/man.c src/index.c src/depth.c src/fold.c src/ask.c src/info.c src/discovery.c src/tldr.c src/archwiki.c src/upgrade.c
+SRC   := src/tam.c src/identity.c src/documentation.c src/corpus.c src/views.c src/template.c src/address.c src/html.c src/html_scan.c src/render.c src/sandbox.c src/display.c src/pager.c src/pager_draw.c src/pager_input.c src/pager_links.c src/pager_nav.c src/pager_search.c src/pager_screen.c src/external.c src/terminal.c src/install.c src/look_hw.c src/start_cmd.c src/start/frame.c src/start/input.c src/start/menu.c src/start/run.c src/start/screen.c src/start/util.c src/wipe.c src/man.c src/index.c src/depth.c src/fold.c src/ask.c src/info.c src/discovery.c src/tldr.c src/archwiki.c src/upgrade.c
 INDEX := knowledge/index.tsv knowledge/index.json knowledge/index.parents.tsv knowledge/index.kinds.tsv knowledge/index.skills.tsv knowledge/index.paths.tsv knowledge/index.search.tsv knowledge/index.anchors.tsv knowledge/coverage.json knowledge/component-coverage.json
 
 OBJS  := $(SRC:src/%.c=$(BUILD)/%.o)
@@ -224,6 +224,9 @@ $(BUILD)/test_look: tests/test_look.c $(BUILD)/look_hw.o $(LIBTAM_ARCHIVE) $(BUI
 $(BUILD)/test_start: tests/test_start.c $(BUILD)/start/frame.o $(BUILD)/start/menu.o $(BUILD)/start/screen.o $(BUILD)/start/util.o $(LIBTAM_ARCHIVE) $(BUILD)/compile-config $(BUILD)/link-config | $(BUILD)/.directory libtam-check
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(LIBTAM_CFLAGS) -MMD -MP -MF $(BUILD)/test_start.d tests/test_start.c $(BUILD)/start/frame.o $(BUILD)/start/menu.o $(BUILD)/start/screen.o $(BUILD)/start/util.o $(LDFLAGS) $(LIBTAM_LIBS) $(LDLIBS) -o $@
 
+$(BUILD)/test_template: tests/test_template.c $(BUILD)/template.o $(BUILD)/html.o $(LIBTAM_ARCHIVE) $(LIBTAM_RENDER_ARCHIVE) $(BUILD)/compile-config $(BUILD)/link-config | $(BUILD)/.directory libtam-check
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(LIBTAM_CFLAGS) -MMD -MP -MF $(BUILD)/test_template.d tests/test_template.c $(BUILD)/template.o $(BUILD)/html.o $(LDFLAGS) $(COMMAND_LIBTAM_LIBS) $(LDLIBS) -o $@
+
 $(BUILD)/compile-config: FORCE | $(BUILD)/.directory
 	@printf '%s\n' '$(COMPILE_CONFIG)' | cmp -s - $@ || printf '%s\n' '$(COMPILE_CONFIG)' > $@
 
@@ -233,7 +236,7 @@ $(BUILD)/link-config: FORCE | $(BUILD)/.directory
 $(BUILD)/identity-config: FORCE | $(BUILD)/.directory
 	@printf '%s\n' '$(IDENTITY_FLAGS)' | cmp -s - $@ || printf '%s\n' '$(IDENTITY_FLAGS)' > $@
 
--include $(OBJS:.o=.d) $(BUILD)/identity-test.d $(BUILD)/test_wipe.d $(BUILD)/test_look.d $(BUILD)/test_start.d
+-include $(OBJS:.o=.d) $(BUILD)/identity-test.d $(BUILD)/test_wipe.d $(BUILD)/test_look.d $(BUILD)/test_start.d $(BUILD)/test_template.d
 
 $(BUILD)/.directory:
 	mkdir -p $(BUILD)
@@ -283,11 +286,12 @@ _test: _test-command
 _test-full: _test
 	@$(RUN_TIMED) "Bud lifecycle tests (test_bud_lifecycle.lua)" $(LUAJIT) tests/test_bud_lifecycle.lua
 
-_test-command: command corpus $(BUILD)/tam-test $(BUILD)/test_wipe $(BUILD)/test_look $(BUILD)/test_start
+_test-command: command corpus $(BUILD)/tam-test $(BUILD)/test_wipe $(BUILD)/test_look $(BUILD)/test_start $(BUILD)/test_template
 	@$(RUN_TIMED) "Command integration tests (tests/run.lua)" env TAM_TEST_KNOWLEDGE_DIR="$(abspath $(BUILD)/guide)" $(LUAJIT) tests/run.lua "$(abspath $(BUILD)/tam-test)"
 	@$(RUN_TIMED) "Wipe C unit tests (test_wipe)" $(BUILD)/test_wipe
 	@$(RUN_TIMED) "Look C unit tests (test_look)" $(BUILD)/test_look
 	@$(RUN_TIMED) "Start C unit tests (test_start)" $(BUILD)/test_start
+	@$(RUN_TIMED) "Template C unit tests (test_template)" $(BUILD)/test_template
 	@$(RUN_TIMED) "Upgrade tests (test_upgrade.lua)" $(LUAJIT) tools/lib/test.lua -q tests/test_upgrade.lua
 	@$(RUN_TIMED) "Renderer golden tests" $(LUAJIT) tests/render.lua $(CURDIR)/$(TAM)
 
@@ -335,7 +339,7 @@ _check: _test
 # commit history, so a page commit leaves it one commit behind until the
 # follow-up index commit. Staged installs (DESTDIR) and builds without a .git
 # of their own are not checked.
-INSTALL_SOURCES := $(TAM_SOURCES) knowledge tools
+INSTALL_SOURCES := $(TAM_SOURCES) knowledge templates tools
 INDEX_FILES     := $(INDEX)
 
 check-clean-tree:

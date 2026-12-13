@@ -22,6 +22,11 @@ typedef struct {
     const char *label;
 } tam_crumb_t;
 
+/* Render the breadcrumb navigation bar (`<nav aria-label="Breadcrumb">...`),
+ * or an empty string when ncrumbs is 0. Labels are escaped; hrefs are written
+ * as given. */
+tam_str_t tam_breadcrumbs_html(const tam_crumb_t *crumbs, size_t ncrumbs);
+
 /* Start a page: the document head with the escaped title and `head_extra`
  * (raw HTML such as <link> tags, or NULL), then the body and, when ncrumbs
  * is not zero, the breadcrumb row. Labels are escaped; hrefs are written as

@@ -2,7 +2,7 @@
 
 **Plan status:** Active
 **Reviewed:** 2026-12-12
-**Scope:** Living integration contract for command 0.80.4 and corpus 0.161.1.
+**Scope:** Living integration contract for command 0.81.0 and corpus 0.161.1.
 **Authority:** The developer's current decisions; [roadmap](../../ROADMAP.md),
 [plan index](README), [corpus 0.31.0 work plan](knowledge-system-0.31.0.md),
 the [upgrade/stage-switching plan](upgrade.md), [corpus build plan](corpus-build.md),
@@ -453,6 +453,12 @@ record remains explicit in that plan and the index; it is not silently closed.
 
 ## Decision record
 
+- **2026-12-13** — Command 0.81.0 (minor). Add HTML template system
+  (`src/template.c`, top-level `templates/*.html`) for generated Guide views
+  (`paths`, `path`, `hubs`, `topics`, `catalog`, `topic-guide`, `search`).
+  Templates support `{{ var }}` (typed text/HTML), `{{#if}}`/`{{else}}`/`{{/if}}`,
+  `{{! comments }}`, per-category path placeholders, visible passthrough for
+  unknown placeholders, `$TAM_TEMPLATES_DIR` live override, and C fallback.
 - **2026-12-12** — Command 0.80.4 (patch). Grow accepts the LuaJIT
   `session-owner.lua` that tam-twig 0.4.16 introduced, and still accepts
   `session-owner.py` from older pins. Fred chose the version.

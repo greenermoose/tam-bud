@@ -1,0 +1,37 @@
+{{! Variables: page_title, breadcrumbs, level_line, level_name, level_label,
+    level_query, has_level, query, has_query, has_corpus, has_index,
+    result_count, has_results, results, glossary_href }}
+<!DOCTYPE html>
+<html>
+<head>
+<title>{{ page_title }}</title>
+</head>
+<body>
+{{ breadcrumbs }}
+<h1>Guide Search</h1>
+{{#if has_query}}
+{{#if has_corpus}}
+{{#if has_index}}
+<p>Results for <strong>{{ query }}</strong>:</p>
+{{#if has_results}}
+{{ results }}
+{{else}}
+<p>No Guide pages matched this search.</p>
+{{/if}}
+<p><a href="tam:prompt:guide-search">Search again</a> · <a href="tam:man">Find a manual page</a></p>
+{{else}}
+<p>The Guide index could not be loaded.</p>
+{{/if}}
+{{else}}
+<p>The offline Guide is not installed, so Guide Search is unavailable.</p>
+{{/if}}
+{{else}}
+<p>Search the installed Tamlinux Guide. This searches guide topics and pages; manual lookup is available from <a href="tam:man">Man pages</a>.</p>
+<p><a href="tam:prompt:guide-search">Search for a word, subject, or task</a></p>
+{{/if}}
+{{#if glossary_href}}
+<p><a href="{{ glossary_href }}">Glossary A–Z</a></p>
+{{/if}}
+<p><a href="tam:hubs">Browse hubs</a> · <a href="tam:catalog">All pages A–Z</a></p>
+</body>
+</html>

@@ -225,6 +225,20 @@ function M.materialize(tree, sources, has_bud, has_alot)
     for _, name in ipairs({ "src", "tools" }) do
         assert(posix.symlink(posix.join(ROOT, name), posix.join(tree, name)))
     end
+    local templates_src = nil
+    for i = 1, #sources do
+        local cand = posix.join(sources[i], "templates")
+        if posix.is_dir(cand) then
+            templates_src = cand
+            break
+        end
+    end
+    if not templates_src and posix.is_dir(posix.join(ROOT, "templates")) then
+        templates_src = posix.join(ROOT, "templates")
+    end
+    if templates_src then
+        assert(posix.symlink(templates_src, posix.join(tree, "templates")))
+    end
     assert(posix.makedirs(posix.join(tree, "tests")))
     if #sources > 1 then
         assert(posix.symlink(posix.join(ROOT, "tests/guide.lua"), posix.join(tree, "tests/guide.lua")))
@@ -236,6 +250,13 @@ function M.materialize(tree, sources, has_bud, has_alot)
     for i = 1, #rel_list do
         local rel = rel_list[i]
         id_chunks[#id_chunks + 1] = rel .. "\0" .. (posix.read_file(posix.join(knowledge, rel)) or "")
+    end
+    if templates_src then
+        local tfiles = posix.walk_files(templates_src)
+        table.sort(tfiles, function(a, b) return a.rel < b.rel end)
+        for i = 1, #tfiles do
+            id_chunks[#id_chunks + 1] = "templates/" .. tfiles[i].rel .. "\0" .. (posix.read_file(tfiles[i].path) or "")
+        end
     end
     assert(posix.write_file(posix.join(knowledge, ".build_id"), sha256.hex(table.concat(id_chunks)):sub(1, 12) .. "\n"))
     return knowledge
@@ -314,6 +335,10 @@ local function main()
                 assert(posix.copytree(knowledge, opts.output, function(name)
                     return name == "revisions.json"
                 end))
+                local work_templates = posix.join(work, "templates")
+                if posix.is_dir(work_templates) then
+                    assert(posix.copytree(work_templates, posix.join(opts.output, "templates")))
+                end
             end
         end)
         posix.rmtree(work)

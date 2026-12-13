@@ -1,0 +1,17 @@
+{{! Variables: page_title, breadcrumbs, level_line, level_name, level_label,
+    level_query, has_level, topic, match_count, matches }}
+<!DOCTYPE html>
+<html>
+<head>
+<title>{{ page_title }}</title>
+</head>
+<body>
+{{ breadcrumbs }}
+{{ level_line }}
+<h1>Topic Guide: {{ topic }}{{#if has_level}} ({{ level_name }} Level){{/if}}</h1>
+<p>Topic guide to pages in the Tamlinux guide covering <strong>{{ topic }}</strong>.<br>
+Select a page with <kbd>Tab</kbd> and press <kbd>Enter</kbd> to view it.<br>
+Press <kbd>u</kbd> to go back, <kbd>`</kbd> to return to the guide index, or <kbd>q</kbd> to exit.</p>
+{{ matches }}
+</body>
+</html>

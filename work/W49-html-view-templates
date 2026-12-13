@@ -1,0 +1,65 @@
+W49 HTML VIEW TEMPLATES
+
+Date: 2026-12-13
+AI harness: agy 1.5.30
+AI model: Gemini 4 Neon (Medium)
+
+GUIDANCE
+
+  Fred: "Review the summary of how tam show paths works now. Change it so
+  we can create templates for generated pages like paths that the tam
+  command shows. I want to be able to leave placeholders, perhaps
+  {{ learning_paths }} for a list of learning paths, in an HTML template.
+  That way, changing how those pages look doesn't require editing a source
+  filen and recompiling the tam binary. Think through what variables and
+  interpolation strings should be availble for the templating system.
+  paths is just one of a few pages that should be templated. Decide where
+  to store template files. We have knowledge/ and src/ already in the
+  tam-bud repo. Would it make sense to store templates in templates/ or
+  put them under knowledge/ or src/?"
+
+  Fred: "3 I would also like per-category placeholders, and unknown
+  placeholders should stay visible in rendered output, making mistakes
+  obvious in make preview. Rewrite the plan so I can think more about it."
+
+  Fred: "[Approved] implementation_plan.md"
+
+  Fred: "commit, update and finish now"
+
+DONE
+
+  - Added src/template.h and src/template.c: lightweight HTML template
+    engine supporting {{ var }} (typed text auto-escaping vs raw HTML),
+    nestable {{#if}} / {{else}} / {{/if}}, {{! comments }}, and verbatim
+    passthrough of unknown placeholders so typos stand out in preview.
+  - Exported tam_breadcrumbs_html() from src/html.c.
+  - Wired all 7 generated Guide views in src/views.c and src/discovery.c
+    (paths, path, hubs, topics, catalog, topic-guide, search) to load
+    templates from $TAM_TEMPLATES_DIR, <root>/templates/, or
+    <root>/../templates/, with built-in C fallback when absent.
+  - Added 7 default templates under top-level templates/ (outside
+    knowledge/ so corpus walkers ignore them, and outside TAM_SOURCES so
+    edits do not dirty the C binary). paths.html exposes both
+    {{ learning_paths }} and all 8 per-category slots.
+  - Updated tools/assemble-corpus.lua to symlink templates/ during
+    corpus-check, copy templates/*.html into <output>/templates/ after
+    the corpus pipeline passes, and include templates/ in .build_id.
+  - Updated Makefile (SRC, test_template target, INSTALL_SOURCES),
+    docs/repo-map.md, and bumped command version 0.80.4 -> 0.81.0 across
+    src/version.h, ROADMAP.md, docs/plans/development.md, tests/run.lua.
+  - Added tests/test_template.c, TAM_TEMPLATES_DIR override/fallback
+    checks in tests/run.lua, and unresolved-placeholder checks across all
+    templated views in tests/guide.lua.
+  - Verified with make test-command, make check-repo, make corpus-and-test
+    (2,269 pages), and make sanitize (ASan + UBSan across all 8 view
+    addresses).
+
+FAILED
+
+  - Nothing.
+
+HANDOFF
+
+  - Command 0.81.0 on dev adds editable HTML templates under templates/.
+  - External-doc views (tam:man, tam:tldr, tam:archwiki, info:dir) can
+    adopt the same template engine in a follow-up if desired.

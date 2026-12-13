@@ -1,0 +1,13 @@
+{{! Variables: page_title, breadcrumbs, level_line, level_name, level_label,
+    level_query, has_level, page_count, catalog_rows, catalog_table }}
+<!DOCTYPE html>
+<html>
+<head>
+<title>{{ page_title }}</title>
+</head>
+<body>
+{{ breadcrumbs }}
+<h1>All Pages A to Z{{#if has_level}} ({{ level_name }}){{/if}}</h1>
+{{ catalog_table }}
+</body>
+</html>

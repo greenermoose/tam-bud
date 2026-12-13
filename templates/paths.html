@@ -1,0 +1,53 @@
+{{! Variables: page_title, breadcrumbs, level_line, level_name, level_label,
+    level_query, has_level, path_count, has_paths, path_jump_links,
+    learning_paths, paths_start_here, paths_understand_computer,
+    paths_keep_running, paths_connect, paths_stay_safe,
+    paths_write_software, paths_improve_work, paths_other }}
+<!DOCTYPE html>
+<html>
+<head>
+<title>{{ page_title }}</title>
+</head>
+<body>
+{{ breadcrumbs }}
+{{ level_line }}
+<p>Learning paths are short courses you can follow at your own pace. Each one tells you what you will be able to do, what you need first, and about how long it takes, then walks you through a few pages with checkpoints and a final task. Choose the outcome you want; the Guide keeps your place when a page belongs to more than one path.</p>
+{{#if has_paths}}
+<p><strong>Jump to a path:</strong> {{ path_jump_links }}</p>
+{{#if paths_start_here}}
+<h2 id="category-start-here">Start here</h2>
+{{ paths_start_here }}
+{{/if}}
+{{#if paths_understand_computer}}
+<h2 id="category-understand-computer">Understand your computer</h2>
+{{ paths_understand_computer }}
+{{/if}}
+{{#if paths_keep_running}}
+<h2 id="category-keep-running">Keep it running</h2>
+{{ paths_keep_running }}
+{{/if}}
+{{#if paths_connect}}
+<h2 id="category-connect">Connect</h2>
+{{ paths_connect }}
+{{/if}}
+{{#if paths_stay_safe}}
+<h2 id="category-stay-safe">Stay safe</h2>
+{{ paths_stay_safe }}
+{{/if}}
+{{#if paths_write_software}}
+<h2 id="category-write-software">Write software</h2>
+{{ paths_write_software }}
+{{/if}}
+{{#if paths_improve_work}}
+<h2 id="category-improve-work">Improve work</h2>
+{{ paths_improve_work }}
+{{/if}}
+{{#if paths_other}}
+<h2 id="category-other">Other paths</h2>
+{{ paths_other }}
+{{/if}}
+{{else}}
+<p>No learning paths are indexed.</p>
+{{/if}}
+</body>
+</html>

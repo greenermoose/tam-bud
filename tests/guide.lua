@@ -279,6 +279,18 @@ local ok, err = pcall(function()
     if not p_hub:find("Time:", 1, true) then fail("path detail missing Time") end
     pass("path presentation: intro, menu, categories and opening fields work")
 
+    -- Verify templated generated Guide views render with no unresolved placeholders
+    for _, addr in ipairs({
+        "tam:paths", "tam:path?id=first-steps", "tam:hubs",
+        "tam:topics", "tam:catalog", "tam:search", "tam:search?query=shell",
+    }) do
+        local out = guide({ addr, "--pipe" }).stdout
+        if out:find("{{", 1, true) or out:find("}}", 1, true) then
+            fail("unresolved template placeholder in " .. addr)
+        end
+    end
+    pass("templated generated views render with no unresolved placeholders")
+
     local stage = tmp .. "/stage/usr"
     posix.makedirs(stage .. "/bin")
     posix.makedirs(stage .. "/share/tamlinux/knowledge")

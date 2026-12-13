@@ -1,0 +1,32 @@
+{{! Variables: page_title, breadcrumbs, level_line, level_name, level_label,
+    level_query, has_level, path_id, path_id_encoded, title, summary,
+    category, outcome, prerequisites, time, step_count, step_word,
+    has_steps, start_href, intro_path, steps }}
+<!DOCTYPE html>
+<html>
+<head>
+<title>{{ page_title }}</title>
+</head>
+<body>
+{{ breadcrumbs }}
+<h1>{{ title }}</h1>
+<p>{{ summary }}</p>
+{{#if outcome}}
+<p><strong>Outcome:</strong> {{ outcome }}</p>
+{{/if}}
+{{#if prerequisites}}
+<p><strong>Prerequisites:</strong> {{ prerequisites }}</p>
+{{/if}}
+{{#if time}}
+<p><strong>Time:</strong> {{ time }}</p>
+{{/if}}
+{{#if has_steps}}
+<p><a href="{{ start_href }}">Start this path</a>{{#if intro_path}} | <a href="{{ intro_path }}">Path overview and practice</a>{{/if}}</p>
+<h2>Steps</h2>
+{{ steps }}
+{{else}}
+<p>No steps are assigned to this path yet.</p>
+{{/if}}
+<p><a href="tam:paths">Browse all learning paths</a></p>
+</body>
+</html>

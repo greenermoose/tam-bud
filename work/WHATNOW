@@ -1,8 +1,20 @@
 WHATNOW
 
-Updated: 2026-12-13, with Bear Swamp 0.8.0 prep
+Updated: 2026-12-13, with W49
 
 STATE
+
+  Command 0.81.0 and corpus 0.161.1 on dev.
+
+  W49 (command 0.81.0) adds an HTML templating system (src/template.c and
+  top-level templates/*.html) for all 7 generated Guide views (paths,
+  path, hubs, topics, catalog, topic-guide, search). Templates support
+  {{ var }}, {{#if}}/{{else}}/{{/if}}, {{! comments }}, per-category path
+  placeholders, visible passthrough for unknown placeholders,
+  $TAM_TEMPLATES_DIR live preview, and C fallback. assemble-corpus.lua
+  copies templates/ into <output>/templates/ after corpus checks and
+  hashes them into .build_id. Verified with make test-command,
+  make corpus-and-test (2,269 pages), make check-repo, and make sanitize.
 
   Bear Swamp (Tamlinux 0.8.0) preparation has started while Northern Torch
   closes at 0.7.27. Grow cultivar tests now cover Bear Swamp (0.8.0)
@@ -11,46 +23,22 @@ STATE
   and preserve critical Mac connectivity firmware/drivers across `tam chop`
   stump cuts.
 
-  The essential corpus install guard isolates its Make inputs.
-  See W48.
-
-  W47 (command 0.80.4) lets Grow accept session-owner.lua, which
-  Tamlinux 0.7.26 needs. make check still fails one dev-only guard
-  test (W47).
-
-  W46 sets corpus 0.161.1 and pins tam-alot 3a14604 for Tamlinux
-  0.7.26. Command stays 0.80.3.
-
-  Command 0.80.3 and corpus 0.160.1 on dev. W45 changed the corpus
-  style rules and fixed the Volume 0 single-volume build.
-  Prerequisite blocks are now a Background knowledge list in the
-  learner section, no page links to itself, concept pages need no
-  sandbox, and expandable quiz questions are italic. A single-volume
-  build keeps the words of a declared cross-volume link as plain
-  text instead of an empty anchor. Plain make corpus-check passes
-  (62 pages); the combined check passes (2269 pages); make lint is
-  clean in both corpora. The corpus work landed as 2d155c8 and
-  3c4da63; W45 records the session.
-
-  Command 0.80.3 and corpus 0.160.1 on dev. W44 selects the
-  compositor prerequisites for the tam-pane pin in components.lock.
-  The native profile starts at tam-pane 0.8.29. The 0.7.59 pin in
-  Northern Torch 0.7.25 still needs wlroots.
-
-  Grow builds from committed sources, with the tam-alot pin and
-  libtam platform archives covered in W43. W41 documents user-local
-  builds and the separate bare-rootstock install-bud target.
+  The essential corpus install guard isolates its Make inputs (W48).
+  W47 (command 0.80.4) lets Grow accept session-owner.lua for Tamlinux
+  0.7.26. W46 sets corpus 0.161.1 and pins tam-alot 3a14604.
 
 NEXT
 
-  1. Check Grow with native tam-pane in the next separately approved
+  1. Optionally adopt the same template engine for external-doc views
+     (tam:man, tam:tldr, tam:archwiki, info:dir) if desired.
+  2. Check Grow with native tam-pane in the next separately approved
      candidate, including the desktop and retained-stage rollback.
-  2. Address or exempt the 113 uncovered tam-stem and tam-twig
+  3. Address or exempt the 113 uncovered tam-stem and tam-twig
      components previously reported by tools/report-component-coverage.lua.
 
 WAITING FOR FRED
 
-  The next Package and Test request.
+  The next Package and Test request, or any template layout tweaks.
 
 WATCH OUT
 
@@ -59,3 +47,6 @@ WATCH OUT
   A single-volume corpus build replaces a declared cross-volume
   link with its inner text; FIRST-MENTION does not then require
   the projected mention to link.
+  Templates live in top-level templates/, not knowledge/, so corpus page
+  walkers do not lint or index them; assemble-corpus.lua copies them into
+  the output tree after pipeline.run() completes.

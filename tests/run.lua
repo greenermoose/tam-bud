@@ -26,8 +26,8 @@ base_env.XDG_RUNTIME_DIR = tmp .. "/runtime-default"
 base_env.TAM_LEVEL = nil
 
 -- The command version is asserted here (checked by tools/check-repo.lua):
--- ^tam command 0.80.4
-local EXPECTED_COMMAND_VERSION = "0.80.4"
+-- ^tam command 0.81.0
+local EXPECTED_COMMAND_VERSION = "0.81.0"
 
 local H = helpers.new({
     TAM = TAM,
@@ -48,6 +48,31 @@ local ok, err = pcall(function()
     part2(H)
     part3(H)
     part4(H)
+
+    -- HTML template override & fallback integration test
+    local tmpl_dir = tmp .. "/custom-templates"
+    assert(posix.makedirs(tmpl_dir))
+    assert(posix.write_file(tmpl_dir .. "/paths.html", table.concat({
+        "<!DOCTYPE html><html><head><title>Custom Paths</title></head><body>",
+        "<h1>Custom Template Banner</h1>",
+        "{{ paths_start_here }}",
+        "<p>Typo check: {{ unknown_placeholder }}</p>",
+        "</body></html>",
+    }, "\n")))
+    local env_t = {}
+    for k, v in pairs(base_env) do env_t[k] = v end
+    env_t.TAM_TEMPLATES_DIR = tmpl_dir
+    local r_custom = H.run({ TAM, "show", "paths", "--pipe" }, { env = env_t })
+    H.assert_ok(r_custom, "custom paths template exits 0")
+    H.assert_has(r_custom.stdout, "Custom Template Banner", "custom template banner rendered")
+    H.assert_has(r_custom.stdout, "{{ unknown_placeholder }}", "unknown placeholder stays visible")
+    local env_fb = {}
+    for k, v in pairs(base_env) do env_fb[k] = v end
+    env_fb.TAM_TEMPLATES_DIR = tmp .. "/nonexistent-templates"
+    local r_fb = H.run({ TAM, "show", "paths", "--pipe" }, { env = env_fb })
+    H.assert_ok(r_fb, "default/fallback paths view exits 0")
+    H.assert_has(r_fb.stdout, "Learning paths are short courses", "default paths intro restored")
+    H.pass("HTML templates: TAM_TEMPLATES_DIR override, unknown placeholder visibility, and fallback")
 end)
 
 posix.rmtree(tmp)
