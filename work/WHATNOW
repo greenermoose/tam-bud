@@ -1,8 +1,15 @@
 WHATNOW
 
-Updated: 2026-12-12, with W48
+Updated: 2026-12-13, with Bear Swamp 0.8.0 prep
 
 STATE
+
+  Bear Swamp (Tamlinux 0.8.0) preparation has started while Northern Torch
+  closes at 0.7.27. Grow cultivar tests now cover Bear Swamp (0.8.0)
+  resolution alongside Northern Torch and KBN WB. Upcoming Bear Swamp work
+  will add Mac hardware diagnostics to `tam look` / `tam grow preflight`
+  and preserve critical Mac connectivity firmware/drivers across `tam chop`
+  stump cuts.
 
   The essential corpus install guard isolates its Make inputs.
   See W48.
