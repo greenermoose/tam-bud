@@ -1,6 +1,6 @@
 WHATNOW
 
-Updated: 2026-12-14, with W51
+Updated: 2026-12-14, with W52
 
 STATE
 
@@ -13,8 +13,11 @@ STATE
   installer and desktop paths. Grow, command and Guide tests passed.
   Rehearsed rollback with two retained releases in an isolated root.
 
-  Command 0.82.0 and corpus 0.162.0 on dev.
+  Command 0.83.0 and corpus 0.163.0 on dev.
 
+  W52 implements TCK39.1 Grow source access (`fetch`, `check-sources`,
+  `pack-media`, and pure-LuaJIT `serve`), fault-injection tests, and
+  synchronized Volume 0 / plain-text bootstrap docs.
   W51 adds the SATA and network entries in Volume 0 and plain text.
   W49 added Guide templates. The optional follow-up remains below.
 

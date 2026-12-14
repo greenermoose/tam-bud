@@ -1,0 +1,236 @@
+local T = require("tam_test")
+local P = require("tam_test.process")
+package.path = "grow/lua/?.lua;tools/lib/?.lua;../libtam/lua/?.lua;"
+    .. (os.getenv("HOME") and (os.getenv("HOME") .. "/.local/share/tamlinux/lua/?.lua;") or "")
+    .. "/usr/share/tamlinux/lua/?.lua;" .. package.path
+
+local build = require("tam_grow.build")
+local serve = require("tam_grow.serve")
+local sources = require("tam_grow.sources")
+local S = T.suite("Grow source access and offline media")
+
+local environment = {
+    PATH = "/usr/bin:/bin", LC_ALL = "C.UTF-8", GIT_NO_LAZY_FETCH = "1",
+    GIT_AUTHOR_NAME = "Test", GIT_AUTHOR_EMAIL = "test@example.invalid",
+    GIT_COMMITTER_NAME = "Test", GIT_COMMITTER_EMAIL = "test@example.invalid",
+}
+
+local function run(argv)
+    local result = P.run(argv, { env = environment, clear_env = true })
+    T.eq(result.code, 0, result.stderr)
+    return result.stdout
+end
+
+local function init_repo(dir, files)
+    run({ "git", "init", "-q", dir })
+    for rel, content in pairs(files) do
+        local full = dir .. "/" .. rel
+        local parent = full:match("^(.+)/[^/]+$")
+        if parent then run({ "mkdir", "-p", parent }) end
+        P.write(full, content)
+    end
+    run({ "git", "-C", dir, "add", "." })
+    run({ "git", "-C", dir, "commit", "-qm", "fixture" })
+    return run({ "git", "-C", dir, "rev-parse", "HEAD" }):match("^%x+")
+end
+
+local function make_fixture(root)
+    local src_repos = root .. "/idol-repos"
+    run({ "mkdir", "-p", src_repos })
+    local pins = {}
+    -- Create tam-alot first so tam-bud/source-build.json can pin its exact SHA
+    pins["tam-alot"] = init_repo(src_repos .. "/tam-alot", { ["README"] = "tam-alot\n" })
+    for _, name in ipairs(build.components) do
+        if name == "tam-bud" then
+            pins[name] = init_repo(src_repos .. "/" .. name, {
+                ["source-build.json"] = ('{"tam_alot_revision":"%s"}\n'):format(pins["tam-alot"]),
+                ["docs/install-help.txt"] = "INSTALLATION HELP\nOffline test fixture.\n",
+            })
+        elseif name ~= "tam-alot" then
+            pins[name] = init_repo(src_repos .. "/" .. name, { ["README"] = name .. "\n" })
+        end
+    end
+
+    local lock_lines = {}
+    for _, name in ipairs(build.components) do
+        lock_lines[#lock_lines + 1] = name .. " " .. pins[name]
+    end
+    local deps_json = '{"schema":1,"cultivars":{"Bear Swamp":{"rootstocks":{"arch-systemd":{"groups":{"build_tools":["git","make"]}}}}}}\n'
+    local rootstocks_json = '{"schema":1,"rootstocks":{"arch-systemd":{"status":"supported"}},"cultivars":{"Bear Swamp":{"rootstocks":["arch-systemd"]}}}\n'
+    local comp_entries = {}
+    for _, name in ipairs(build.components) do
+        comp_entries[#comp_entries + 1] = ('"%s":"%s"'):format(name, pins[name])
+    end
+    local delivery_json = ('{"format":1,"version":"0.8.1","components":{%s}}\n'):format(table.concat(comp_entries, ","))
+
+    local product = init_repo(src_repos .. "/tamlinux", {
+        ["VERSION"] = "0.8.1\n",
+        ["CULTIVAR"] = "Bear Swamp\n",
+        ["components.lock"] = table.concat(lock_lines, "\n") .. "\n",
+        ["dependencies.json"] = deps_json,
+        ["rootstocks.json"] = rootstocks_json,
+        ["deliveries/tamlinux-0.8.1.json"] = delivery_json,
+    })
+
+    local pkg_cache = root .. "/pkg-cache"
+    local sync_db = root .. "/sync-db"
+    run({ "mkdir", "-p", pkg_cache, sync_db })
+    P.write(sync_db .. "/core.db", "core-db-fixture\n")
+    P.write(sync_db .. "/extra.db", "extra-db-fixture\n")
+    P.write(pkg_cache .. "/git-2.49.0-1-x86_64.pkg.tar.zst", "fake-git-pkg-bytes\n")
+    P.write(pkg_cache .. "/git-2.49.0-1-x86_64.pkg.tar.zst.sig", "fake-git-sig\n")
+    P.write(pkg_cache .. "/make-4.4.1-2-x86_64.pkg.tar.zst", "fake-make-pkg-bytes\n")
+    P.write(pkg_cache .. "/make-4.4.1-2-x86_64.pkg.tar.zst.sig", "fake-make-sig\n")
+
+    return {
+        src_repos = src_repos,
+        pkg_cache = pkg_cache,
+        sync_db = sync_db,
+        product = product,
+        pins = pins,
+    }
+end
+
+S.test("pack-media, fetch, and check-sources succeed from an empty cache", function()
+    T.with_tempdir(function(root)
+        local fx = make_fixture(root)
+        local media = root .. "/usb-media"
+        local packed = sources.pack_media({
+            media = media,
+            repos = fx.src_repos,
+            pkg_cache = fx.pkg_cache,
+            sync_db = fx.sync_db,
+            pack_packages = { "git", "make" },
+        })
+        T.eq(packed.repos_packed, 21)
+        T.eq(packed.packages_packed, 2)
+        T.eq(packed.version, "0.8.1")
+
+        local target_repos = root .. "/empty-cache-repos"
+        local fetched = sources.fetch({
+            source = "media",
+            media = media,
+            repos = target_repos,
+        })
+        T.eq(fetched.repos_fetched, 21)
+        T.eq(fetched.product, fx.product)
+
+        local checked = sources.check_sources({
+            source = "media",
+            media = media,
+            repos = target_repos,
+            check_packages = { "git", "make" },
+            sig_verifier = function(pkg, sig)
+                return P.read(sig) ~= "", nil
+            end,
+        })
+        T.eq(checked.ok, true)
+        T.eq(checked.repos_verified, 21)
+        T.eq(checked.packages_verified, 2)
+    end)
+end)
+
+S.test("rejects interrupted or truncated copy on media with retry guidance", function()
+    T.with_tempdir(function(root)
+        local fx = make_fixture(root)
+        local media = root .. "/usb-media"
+        sources.pack_media({
+            media = media,
+            repos = fx.src_repos,
+            pkg_cache = fx.pkg_cache,
+            sync_db = fx.sync_db,
+            pack_packages = { "git", "make" },
+        })
+        local target_repos = root .. "/empty-cache-repos"
+        sources.fetch({ source = "media", media = media, repos = target_repos })
+
+        -- Simulate an interrupted copy by truncating a staged package
+        P.write(media .. "/pkg/make-4.4.1-2-x86_64.pkg.tar.zst", "trunc")
+        local ok, err = pcall(sources.check_sources, {
+            source = "media",
+            media = media,
+            repos = target_repos,
+            check_packages = { "git", "make" },
+            sig_verifier = function() return true end,
+        })
+        T.eq(ok, false)
+        T.contains(err, "pkg/make-4.4.1-2-x86_64.pkg.tar.zst")
+        T.contains(err, "size mismatch")
+        T.contains(err, "Source: media")
+        T.contains(err, "Next action:")
+    end)
+end)
+
+S.test("rejects missing component repository on media without remote fallback", function()
+    T.with_tempdir(function(root)
+        local fx = make_fixture(root)
+        local media = root .. "/usb-media"
+        sources.pack_media({
+            media = media,
+            repos = fx.src_repos,
+            pkg_cache = fx.pkg_cache,
+            sync_db = fx.sync_db,
+            pack_packages = { "git", "make" },
+        })
+        run({ "rm", "-rf", media .. "/repos/tam-math.git", media .. "/media-manifest.json" })
+        local ok, err = pcall(sources.fetch, {
+            source = "media",
+            media = media,
+            repos = root .. "/empty-cache-repos",
+        })
+        T.eq(ok, false)
+        T.contains(err, "repos/tam-math.git")
+        T.contains(err, "Source: media")
+        T.contains(err, "Next action:")
+    end)
+end)
+
+S.test("rejects missing package signature on media", function()
+    T.with_tempdir(function(root)
+        local fx = make_fixture(root)
+        local media = root .. "/usb-media"
+        sources.pack_media({
+            media = media,
+            repos = fx.src_repos,
+            pkg_cache = fx.pkg_cache,
+            sync_db = fx.sync_db,
+            pack_packages = { "git", "make" },
+        })
+        local target_repos = root .. "/empty-cache-repos"
+        sources.fetch({ source = "media", media = media, repos = target_repos })
+
+        run({ "rm", "-f", media .. "/pkg/git-2.49.0-1-x86_64.pkg.tar.zst.sig" })
+        local ok, err = pcall(sources.check_sources, {
+            source = "media",
+            media = media,
+            repos = target_repos,
+            check_packages = { "git", "make" },
+            sig_verifier = function() return true end,
+        })
+        T.eq(ok, false)
+        T.contains(err, "git-2.49.0-1-x86_64.pkg.tar.zst.sig")
+        T.contains(err, "Source: media")
+    end)
+end)
+
+S.test("serve.resolve_http_path serves /pkg files and blocks traversal", function()
+    T.with_tempdir(function(root)
+        run({ "mkdir", "-p", root .. "/pkg" })
+        P.write(root .. "/pkg/core.db", "ok")
+        P.write(root .. "/secret.txt", "no")
+
+        local p, err = serve.resolve_http_path(root, "/pkg/core.db")
+        T.eq(err, nil)
+        T.eq(p, root .. "/pkg/core.db")
+
+        local p2, err2 = serve.resolve_http_path(root, "/pkg/../secret.txt")
+        T.eq(p2, nil)
+        T.eq(err2, "403 Forbidden")
+
+        local p3, err3 = serve.resolve_http_path(root, "/pkg/missing.db")
+        T.eq(p3, nil)
+        T.eq(err3, "404 Not Found")
+    end)
+end)
+
+return S

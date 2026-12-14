@@ -1,0 +1,39 @@
+W52 BEAR SWAMP SOURCE ACCESS
+
+Date: 2026-12-14
+AI harness: agy 1.5.30
+AI model: gemini-4-neon-medium
+Transcript: Retained privately by the author.
+
+GUIDANCE
+
+  Fred: "/plan Do 0.8.1 of Tamlinux. I don't have a USB to Ethernet dongle,
+  so I can't test wired networking on two of the four Mac laptops. I have
+  ordered a dongle but it won't arrive for a week. We'll have to defer USB
+  networking until a later milestone."
+
+DONE
+
+  - Added grow/lua/tam_grow/sources.lua implementing `tam grow fetch`,
+    `tam grow check-sources`, and `tam grow pack-media` across Internet,
+    local Ethernet SSH, and disconnected removable media without remote
+    fallback on local/media errors.
+  - Added grow/lua/tam_grow/serve.lua implementing a pure LuaJIT HTTP/1.0
+    static mirror bound to 127.0.0.1:8079 and transient systemd user units
+    (`tam-grow-http.service`, `tam-grow-git.service`) for idol hosts.
+  - Added tests/grow/test_sources.lua covering empty-cache fetch/verify,
+    interrupted/truncated media copies, missing repos, missing .sig files,
+    and HTTP path traversal checks (74/74 Grow tests passing).
+  - Updated knowledge/tamlinux/install.html and docs/install-help.txt with
+    bare-Arch bootstrap prerequisites and all three source-access paths;
+    bumped command to 0.83.0 and corpus to 0.163.0.
+
+FAILED
+
+  - Initial `tam_grow.serve` ffi.cdef collided with `struct sockaddr_in`
+    from tam.posix; fixed by using a module-local struct name.
+
+HANDOFF
+
+  - Run live K83 (Internet), K76 (Ethernet SSH), and K84 (disconnected USB
+    media) physical trials on the bare-Arch MacBookPro9,2 target.

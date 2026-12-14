@@ -52,3 +52,42 @@ the public sources, build tools, packages and any required drivers or
 firmware. Guided offline transfer is planned. Stop if anything is missing.
 Retry once the complete materials are available or a working connection is
 verified. Neither workaround has been proved on these two machines.
+
+GETTING THE BUD AND VERIFYING INSTALLATION MATERIALS
+
+Before bud code runs on a bare Arch Linux console
+Install the Arch build prerequisites (git, base-devel, luajit, pkgconf,
+ncurses, zlib, libcpuid) and obtain the small tam-bud checkout from one of
+three independent source paths:
+
+1. Public Internet (solo install)
+   Clone https://github.com/greenermoose/tam-bud.git and run:
+     luajit -E tam-bud/grow/main.lua fetch --source internet --repos <dir>
+     luajit -E tam-bud/grow/main.lua check-sources --source internet --repos <dir>
+
+2. Direct local link over Ethernet SSH (install fest)
+   On the nearby idol computer:
+     luajit -E tam-bud/grow/main.lua serve start --repos <idol-repos>
+   Connect from the idol with reverse forwards and ExitOnForwardFailure=yes:
+     ssh -R 127.0.0.1:8079:127.0.0.1:8079 -R 127.0.0.1:9418:127.0.0.1:19418 \
+       -o ExitOnForwardFailure=yes <user@target>
+   On the target, probe the tunnel and verify into an empty cache:
+     curl -fsS http://127.0.0.1:8079/pkg/core.db >/dev/null
+     git ls-remote git://127.0.0.1:9418/tamlinux
+     luajit -E tam-bud/grow/main.lua fetch --source local --repos <dir>
+     luajit -E tam-bud/grow/main.lua check-sources --source local --repos <dir>
+   Stop the idol units when finished:
+     luajit -E tam-bud/grow/main.lua serve stop
+
+3. Disconnected removable media (all target networking disabled)
+   On the nearby idol computer, pack the offline kit:
+     luajit -E tam-bud/grow/main.lua pack-media --media <usb-dir> --repos <idol-repos>
+   On the offline target, mount read-only (e.g. /mnt/tam-media), clone
+   tam-bud from /mnt/tam-media/repos/tam-bud.git, and verify:
+     luajit -E tam-bud/grow/main.lua fetch --source media \
+       --media /mnt/tam-media --repos <dir>
+     luajit -E tam-bud/grow/main.lua check-sources --source media \
+       --media /mnt/tam-media --repos <dir>
+   If any file is missing, truncated, or fails signature verification, Grow
+   stops without going online and names the exact item, source, and retry
+   step. Re-copy the kit on the idol host and retry.

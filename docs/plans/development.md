@@ -2,7 +2,7 @@
 
 **Plan status:** Active
 **Reviewed:** 2026-12-14
-**Scope:** Living integration contract for command 0.82.0 and corpus 0.162.0.
+**Scope:** Living integration contract for command 0.83.0 and corpus 0.163.0.
 **Authority:** The developer's current decisions; [roadmap](../../ROADMAP.md),
 [plan index](README), [corpus 0.31.0 work plan](knowledge-system-0.31.0.md),
 the [upgrade/stage-switching plan](upgrade.md), [corpus build plan](corpus-build.md),
@@ -453,6 +453,11 @@ record remains explicit in that plan and the index; it is not silently closed.
 
 ## Decision record
 
+- **2026-12-14** — Command 0.83.0 and corpus 0.163.0 (minor). Add `tam grow`
+  source acquisition (`fetch`), integrity verification (`check-sources`),
+  offline media packing (`pack-media`), and transient idol-host serving
+  (`serve`) across Internet, local Ethernet SSH, and disconnected removable
+  media (TCK39.1), plus synchronized Volume 0 and plain-text bootstrap docs.
 - **2026-12-14** — Corpus 0.162.0 adds offline storage and connectivity
   help. The [installation plan](bear-swamp.md) owns the future guided
   Make workflow. Current command and development install behavior remain unchanged.

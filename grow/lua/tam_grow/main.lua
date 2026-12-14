@@ -8,7 +8,9 @@ local chop = require("tam_grow.chop")
 local files = require("tam_grow.files")
 local manifest = require("tam_grow.manifest")
 local preflight = require("tam_grow.preflight")
+local serve = require("tam_grow.serve")
 local session = require("tam_grow.session")
+local sources = require("tam_grow.sources")
 local transaction = require("tam_grow.transaction")
 local verify = require("tam_grow.verify")
 
@@ -17,11 +19,13 @@ local C = ffi.C
 
 local options = {
     flags = { apply = true, self = true, ["archive-user-config"] = true, ["no-snapshot"] = true, json = true,
-        ["live-recovery"] = true, help = true },
+        ["live-recovery"] = true, help = true, ["allow-missing-pkgs"] = true, ["skip-sigs"] = true },
     options = { work = true, repos = true, ["cultivar-repo"] = true, ["cultivar-ref"] = true, cultivar = true,
         root = true, stage = true, digest = true, baseline = true, ["snapshot-db"] = true, ["user-home"] = true,
-        plan = true, session = true },
-    multi = { keep = true },
+        plan = true, session = true, source = true, media = true, ["base-url"] = true, ["git-url"] = true,
+        ["pkg-url"] = true, ["pkg-cache"] = true, ["sync-db"] = true, ["http-port"] = true, ["git-port"] = true,
+        ["install-help"] = true },
+    multi = { keep = true, ["extra-pkg"] = true },
     shorts = { h = "help" },
 }
 
@@ -207,8 +211,9 @@ local function help(transaction_mode)
         print("usage: transaction {install,preview,status,resume,rollback,uninstall} --root DIR [--stage DIR --digest HASH]")
         print("       transaction install --plan FILE")
     else
-        print("usage: tam grow [grow|check|deps|build|delivery|apply|rollback|uninstall|verify|status] [OPTIONS]")
+        print("usage: tam grow [grow|check|deps|build|delivery|apply|rollback|uninstall|verify|status|fetch|check-sources|pack-media|serve] [OPTIONS]")
         print("  --cultivar NAME|VERSION   --repos DIR   --work DIR   --root DIR")
+        print("  --source internet|local|media   --media DIR   --git-url URL   --pkg-url URL")
     end
 end
 
@@ -225,6 +230,49 @@ function M.run(argv, grow_dir, script)
             digest = parsed.digest, live_recovery = parsed["live-recovery"],
         })
         if result then io.write(manifest.encode(result)) end
+        return
+    end
+    if position[1] == "serve-http" then
+        serve.serve_http(assert(parsed.root, "--root DIR is required for serve-http"), parsed["http-port"])
+        return
+    end
+    if position[1] == "serve" then
+        local sub = position[2] or "status"
+        if sub == "start" then
+            local info = serve.start({
+                repos = parsed.repos or "..",
+                pkg_cache = parsed["pkg-cache"],
+                sync_db = parsed["sync-db"],
+                http_port = parsed["http-port"],
+                git_port = parsed["git-port"],
+                script = script,
+            })
+            if parsed.json then
+                io.write(manifest.encode(info))
+            else
+                print("Started transient idol units: " .. info.http_unit .. ", " .. info.git_unit)
+                print("HTTP mirror: 127.0.0.1:" .. info.http_port .. " (/pkg/)")
+                print("Git daemon:  127.0.0.1:" .. info.git_port .. " (forward to target 127.0.0.1:" .. info.target_git_port .. ")")
+                print("Connect with:\n  " .. info.ssh_command)
+            end
+        elseif sub == "stop" then
+            local info = serve.stop()
+            if parsed.json then
+                io.write(manifest.encode(info))
+            else
+                print(("Stopped idol units (%s=%s, %s=%s).")
+                    :format(serve.http_unit, info.http_state, serve.git_unit, info.git_state))
+            end
+        elseif sub == "status" then
+            local info = serve.status()
+            if parsed.json then
+                io.write(manifest.encode(info))
+            else
+                print(("%s: %s\n%s: %s"):format(info.http_unit, info.http_state, info.git_unit, info.git_state))
+            end
+        else
+            error("unknown serve action: " .. sub .. " (expected start, stop, or status)", 0)
+        end
         return
     end
     assert(#position <= 1, "expected one Grow action")
@@ -275,6 +323,62 @@ function M.run(argv, grow_dir, script)
             format = 1, backend = "source-install", rootstock = "arch-systemd",
             version = receipt.version, components = receipt.components,
         }))
+    elseif action == "fetch" then
+        local result = sources.fetch({
+            source = parsed.source or "internet",
+            repos = settings.repos,
+            media = parsed.media and fs.abspath(parsed.media),
+            base_url = parsed["base-url"],
+            git_url = parsed["git-url"],
+            cultivar = settings.cultivar,
+            cultivar_ref = settings.cultivar_ref,
+        })
+        if settings.json_output then
+            io.write(manifest.encode(result))
+        else
+            print(("Fetched %d pinned repositories for %s (%s) from %s into %s.")
+                :format(result.repos_fetched, result.version, result.product:sub(1, 7), result.source, result.repos))
+        end
+    elseif action == "check-sources" then
+        local result = sources.check_sources({
+            source = parsed.source or "internet",
+            repos = settings.repos,
+            cultivar_repo = settings.cultivar_repo,
+            cultivar = settings.cultivar,
+            cultivar_ref = settings.cultivar_ref,
+            media = parsed.media and fs.abspath(parsed.media),
+            base_url = parsed["base-url"],
+            git_url = parsed["git-url"],
+            pkg_url = parsed["pkg-url"],
+            verify_sigs = not parsed["skip-sigs"],
+        })
+        if settings.json_output then
+            io.write(manifest.encode(result))
+        else
+            print(("Source verification passed (%s): %s (%s), %d repos, %d packages checked.")
+                :format(result.source, result.version, result.product:sub(1, 7),
+                    result.repos_verified, result.packages_verified))
+        end
+    elseif action == "pack-media" then
+        local result = sources.pack_media({
+            media = assert(parsed.media, "--media DIR is required") and fs.abspath(parsed.media),
+            repos = settings.repos,
+            cultivar_repo = settings.cultivar_repo,
+            cultivar = settings.cultivar,
+            cultivar_ref = settings.cultivar_ref,
+            pkg_cache = parsed["pkg-cache"],
+            sync_db = parsed["sync-db"],
+            extra_pkg = parsed["extra-pkg"],
+            install_help = parsed["install-help"],
+            allow_missing_pkgs = parsed["allow-missing-pkgs"],
+        })
+        if settings.json_output then
+            io.write(manifest.encode(result))
+        else
+            print(("Packed offline media for %s (%s) into %s (%d repos, %d packages, %d files).")
+                :format(result.version, result.product:sub(1, 7), result.media,
+                    result.repos_packed, result.packages_packed, result.files_recorded))
+        end
     elseif action == "chop" then do_chop(settings)
     elseif action == "install" then
         assert(parsed.root,

@@ -21,8 +21,15 @@
 <li><a href="tamlinux/no-network.html">No network connection on an older Mac</a></li>
 </ul>
 <p>If the computer cannot start, read <code>docs/install-help.txt</code> in the tam-bud repository on another computer.</p>
+<h2>Getting the bud and installation materials</h2>
+<p>Before any bud code runs on a bare Arch Linux console, install the Arch build prerequisites (<code>git</code>, <code>base-devel</code>, <code>luajit</code>, <code>pkgconf</code>, <code>ncurses</code>, <code>zlib</code>, and <code>libcpuid</code>) and obtain <code>tam-bud</code> from one of three source paths:</p>
+<ul>
+<li><strong>Public Internet:</strong> clone <code>https://github.com/greenermoose/tam-bud.git</code>, then run <code>tam grow fetch --source internet</code> and <code>tam grow check-sources --source internet</code> into an empty directory to verify every pinned repository and signed Arch package policy.</li>
+<li><strong>Direct local link (install fest):</strong> on a nearby idol computer run <code>tam grow serve start</code> (transient HTTP package mirror on <code>127.0.0.1:8079</code> and Git daemon on <code>127.0.0.1:19418</code>) and connect over key-only SSH with reverse forwards (<code>ExitOnForwardFailure=yes</code>), then verify with <code>--source local</code>.</li>
+<li><strong>Disconnected removable media:</strong> pack the complete kit on an idol computer with <code>tam grow pack-media</code> (repositories, signed packages, <code>install-help.txt</code>, and SHA-256 <code>media-manifest.json</code>). On the offline target, mount read-only and run <code>tam grow fetch --source media</code> and <code>tam grow check-sources --source media</code>; missing or truncated files report the exact item and offline retry step without going online.</li>
+</ul>
 <h2>What is available today?</h2>
-<p>Grow builds Tamlinux from pinned sources. In the tam-bud checkout, <code>make</code> and <code>make install</code> currently build and install the development command and Guide. They do not install the complete desktop.</p>
+<p>Grow builds Tamlinux from pinned sources and verifies Internet, local-link, and removable-media inputs. In the tam-bud checkout, <code>make</code> and <code>make install</code> currently build and install the development command and Guide. They do not install the complete desktop.</p>
 <h2>Planned for Bear Swamp</h2>
 <p>The goal is to obtain the bud and its prerequisites over the Internet or from a nearby computer by cable or removable media. The same two commands will guide you through hardware checks, show proposed changes, ask for confirmation and verify the installation.</p>
 <h2>Continue learning</h2><ul><li><a href="help/learning.html">Learning paths</a></li><li><a href="desktop/tasks/index.html">Using the workstation</a></li><li><a href="index.html">Guide</a></li></ul>
