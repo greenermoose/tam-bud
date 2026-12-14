@@ -304,7 +304,8 @@ function M.build(repos, work, grow_dir, explicit, ref, selected, opts)
         assert(fs.makedirs(env.HOME))
         if library then
             env.PKG_CONFIG_PATH = fs.join(library, "lib/pkgconfig")
-            env.LUA_PATH = fs.join(library, "share/tamlinux/lua/?.lua") .. ";;"
+            env.LUA_PATH = fs.join(repos, "libtam/lua/?.lua") .. ";"
+                .. fs.join(library, "share/tamlinux/lua/?.lua") .. ";;"
         end
         local argv = { "/usr/bin/make", "-C", src, jobs }
         for _, item in ipairs({ ... }) do argv[#argv + 1] = item end

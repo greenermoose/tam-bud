@@ -13,7 +13,7 @@ STATE
   installer and desktop paths. Grow, command and Guide tests passed.
   Rehearsed rollback with two retained releases in an isolated root.
 
-  Command 0.84.1 and corpus 0.163.1 on dev.
+  Command 0.84.2 and corpus 0.163.1 on dev.
 
   W53 implements TCK39.2 guided installation (`tam grow guide`, bare-rootstock
   static `make` with staged `libtam` LuaJIT modules, plain `make install`
