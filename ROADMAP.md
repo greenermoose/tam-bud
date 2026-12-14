@@ -4,17 +4,17 @@
 standalone `/usr/bin/tam` and `/usr/share/doc/tamlinux/` on a bare
 rootstock.
 
-- **Current version:** `0.84.3` (branch `dev`)
+- **Current version:** `0.84.4` (branch `dev`)
 - **Progress:** 1 phase in progress (PH01: bootstrap and Guide split)
 - **Versioning:** `VERSION` tracks the program, not repository layout or
   documentation changes. `test` and `main` move only on Fred's word.
 
-**Current Command Version:** `0.84.3`.
+**Current Command Version:** `0.84.4`.
 **Current Corpus Version:** `0.163.1`.
 
 | Branch | Command / corpus |
 | --- | --- |
-| `dev` | 0.84.3 / 0.163.1 |
+| `dev` | 0.84.4 / 0.163.1 |
 
 ## Bear Swamp installation
 
@@ -52,6 +52,7 @@ tests public Internet sources, direct transfer and removable media.
 | **0.74.0 command** | Command and bootstrap move to tam-bud | In progress |
 | **0.74.1 command** | Report Release as unavailable before tam-bud has a Run branch | Done |
 | **0.75.0 command** | Migrate scion grow engine, layout builder, and rootstock tools into tam-bud behind `tam grow` / `tam install` | Done |
+| **0.84.4 command** | Allow `usr/share/tamlinux/lua` in `manifest.lua` placements and search cultivar `share/tamlinux/lua` in `grow/main.lua` | Develop |
 | **0.84.3 command** | Stage `libtam` `share/tamlinux/lua/` modules into the cultivar payload in `build.lua` so installed Grow and session tools find `tam.*` on bare rootstocks | Develop |
 | **0.84.2 command** | Add `repos/libtam/lua/?.lua` to Grow `build.lua` `LUA_PATH` so component builds resolve `tam.*` modules on bare rootstocks | Develop |
 | **0.84.1 command** | Export `LUA_PATH` from cached `libtam` in Grow `build.lua` for bare-rootstock builds, fix `tam look --json` CPU field parsing and error deduplication in `guide.lua` | Develop |

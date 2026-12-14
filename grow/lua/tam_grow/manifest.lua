@@ -24,7 +24,7 @@ local placements = {
     "usr/lib/NetworkManager/conf.d", "usr/lib/sysctl.d", "usr/lib/systemd",
     "usr/lib/tmpfiles.d", "usr/share/applications/tamlinux",
     "usr/share/fontconfig", "usr/share/fonts/tamlinux", "usr/share/libalpm/hooks",
-    "usr/share/man", "usr/share/polkit-1/actions", M.payload_current,
+    "usr/share/man", "usr/share/polkit-1/actions", "usr/share/tamlinux/lua", M.payload_current,
 }
 local standalone = {
     ["usr/lib/tamlinux/browser-policy-exec"] = true,

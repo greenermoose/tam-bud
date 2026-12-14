@@ -10,6 +10,7 @@ ffi.C.free(canonical)
 local directory = assert(script:match("^(.+)/[^/]+$"))
 local home = os.getenv("HOME") or ""
 package.path = directory .. "/lua/?.lua;"
+    .. directory .. "/../../../share/tamlinux/lua/?.lua;"
     .. directory .. "/../build/bootstrap/lib/lua/?.lua;"
     .. directory .. "/../../libtam/lua/?.lua;"
     .. (home ~= "" and (home .. "/.local/share/tamlinux/lua/?.lua;") or "")
