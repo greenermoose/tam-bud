@@ -1,10 +1,14 @@
 WHATNOW
 
-Updated: 2026-12-13, with W49
+Updated: 2026-12-14, with W50
 
 STATE
 
-  Command 0.81.0 and corpus 0.161.1 on dev.
+  Grow protects the 0.7.27 anchor across upgrades. Removed obsolete
+  installer and desktop paths. Grow, command and Guide tests passed.
+  Rehearsed rollback with two retained releases in an isolated root.
+
+  Command 0.82.0 and corpus 0.161.2 on dev.
 
   W49 (command 0.81.0) adds an HTML templating system (src/template.c and
   top-level templates/*.html) for all 7 generated Guide views (paths,

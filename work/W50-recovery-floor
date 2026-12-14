@@ -1,0 +1,23 @@
+2026-12-14  Recovery floor
+Codex CLI 0.177.4, gpt-6.3-astra. AI-assisted implementation.
+Transcript retained privately by the author.
+
+REQUEST
+
+  "We don't need to roll back any further than Tamlinux 0.7.27. Remove
+  any code or plans or documentation from the current checkout of all
+  Tamlinux repos that suppport rolling back to any version older than
+  that. We don't need anything installed on [redacted: host] that is a
+  relic of older versions of Tamlinux or any past version of another
+  system (such as Omarchy). We want to maintain code hygiene and clean up
+  everything to the minimal set of software require to keep the current
+  system running optimally and enable rollback to 0.7.27 cleanly if
+  necessary."
+
+  "Implement the plan."
+
+RESULT
+
+Grow protects the 0.7.27 anchor across upgrades. Removed obsolete
+installer and desktop paths. Grow, command and Guide tests passed.
+Rehearsed rollback with two retained releases in an isolated root.

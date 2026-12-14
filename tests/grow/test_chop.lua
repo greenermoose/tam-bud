@@ -37,7 +37,7 @@ local function activate(data)
         local stage = data.stage
         local manifest_path = stage .. "/manifest.json"
         files.write_json(manifest_path, {
-            version = data.version or "0.7.15",
+            version = data.version or "0.7.27",
             components = {},
             files = manifest.inventory(stage .. "/payload"),
         })
@@ -172,10 +172,10 @@ S.test("apply removes scion and extra packages while keeping tam and user config
         local root = fixture_root(dir)
         local stage = dir .. "/stage"
         local home = dir .. "/home"
-        file(stage .. "/payload/usr/lib/tamlinux/current/VERSION", "0.7.15\n")
+        file(stage .. "/payload/usr/lib/tamlinux/current/VERSION", "0.7.27\n")
         file(stage .. "/payload/usr/lib/tamlinux/current/bin/tam", "#!/bin/sh\n", "755")
         file(stage .. "/payload/usr/lib/tamlinux/current/bin/tam-dock", "#!/bin/sh\n", "755")
-        local act = activate({ root = root, stage = stage, version = "0.7.15" })
+        local act = activate({ root = root, stage = stage, version = "0.7.27" })
         T.eq(act.error, nil)
         file(home .. "/.config/tamlinux/theme", "dark\n")
         file(home .. "/Documents/keep.txt", "precious\n")
@@ -183,7 +183,7 @@ S.test("apply removes scion and extra packages while keeping tam and user config
         local result = apply_chop({ root = root, user_home = home })
         T.eq(result.error, nil)
         T.eq(result.applied, true)
-        T.eq(result.scion_version, "0.7.15")
+        T.eq(result.scion_version, "0.7.27")
         T.eq(result.archive_dir, json.null)
         -- Scion uninstalled and extra packages pruned
         T.ok(not exists(root .. "/var/lib/tamlinux/active.json"))

@@ -4,7 +4,19 @@ local fs = require("tam.posix")
 local json = require("tam.json")
 local sha256 = require("tam.sha256")
 
-local M = {}
+local M = { floor = "0.7.27" }
+
+function M.supported(version)
+    if type(version) ~= "string" then return false end
+    local major, minor, patch = version:match("^(%d+)%.(%d+)%.(%d+)$")
+    if not major or version:find("^0%d") or version:find("%.0%d") then return false end
+    return tonumber(major) > 0 or tonumber(minor) > 7 or (minor == "7" and tonumber(patch) >= 27)
+end
+
+function M.require_supported(version)
+    assert(M.supported(version), "Tamlinux " .. M.floor .. " or newer required, got " .. tostring(version))
+end
+
 M.payload_current = "usr/lib/tamlinux/current"
 
 local placements = {

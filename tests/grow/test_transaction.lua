@@ -34,7 +34,7 @@ local function lua_probe(root, spec)
         return system:locked(function()
             if op == "retain" then
                 local path = spec.stage .. "/manifest.json"
-                local contents = { version = spec.version, files = manifest.inventory(spec.stage .. "/payload") }
+                local contents = { version = spec.version:match("^%d") and spec.version or "0.8.0", files = manifest.inventory(spec.stage .. "/payload") }
                 files.write_json(path, contents)
                 local digest = assert(sha256.file(path))
                 system:retain(spec.stage, digest)
@@ -145,6 +145,39 @@ S.test("instant symlink rollback and pruning", function()
         T.eq(f.probe("start", { old = digests[3], new = digests[2], copy_failure = "unexpected copy on rollback" }).error, nil)
         T.eq(P.read(f.root .. "/" .. entry), "0.6.37")
         T.eq(run({ "readlink", f.paths.runtime }), "versions/" .. digests[2] .. "\n")
+    end)
+end)
+
+S.test("protect the floor across upgrades and explicit rollback", function()
+    fixture(function(f)
+        local entry = f.payload .. "/bin/tam"
+        local function stage(v)
+            return f.retain(v, { [entry] = v, ["etc/profile.d/tamlinux.sh"] = v })
+        end
+        local anchor = stage("0.7.27")
+        f.start(nil, anchor)
+        -- Migrate the two-field state written before anchor pinning.
+        files.write_json(f.paths.active, { current = anchor, previous = json.null })
+        local old = anchor
+        for i = 0, 2 do
+            local new = stage("0.8." .. i)
+            f.start(old, new)
+            old = new
+        end
+        T.eq(f.probe("current").anchor, anchor)
+        f.start(old, anchor)
+        T.eq(P.read(f.root .. "/" .. entry), "0.7.27")
+        T.eq(P.read(f.root .. "/etc/profile.d/tamlinux.sh"), "0.7.27")
+        T.eq(pcall(stage, "0.7.26"), false)
+        local receipt = { version = "0.7.26", files = {} }
+        local old_path = f.root .. "/var/lib/tamlinux/manifests/obsolete"
+        files.write_json(old_path, receipt)
+        local obsolete = assert(sha256.file(old_path))
+        assert(os.rename(old_path, old_path:gsub("obsolete$", obsolete .. ".json")))
+        T.contains(f.probe("start", { old = anchor, new = obsolete }).error, "0.7.27 or newer")
+        T.eq(exists(f.paths.pending), false)
+        P.write(f.paths.versions .. "/" .. anchor .. "/bin/tam", "damaged")
+        T.contains(f.probe("start", { old = anchor, new = old }).error, "differs")
     end)
 end)
 

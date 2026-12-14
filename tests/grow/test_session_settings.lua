@@ -53,8 +53,6 @@ local function seed(stage)
 assert(code, err)
 assert(load(code, "@/usr/lib/tamlinux/current/share/tamlinux/session/tam-pane.lua", "t"))()
 ]],
-        STOCK,
-        ". /usr/lib/tamlinux/current/share/tamlinux/session/uwsm-env\n",
     }
     T.eq(#REQUIRED, #texts)
     for i, relative in ipairs(REQUIRED) do file(defaults .. "/.config/" .. relative, texts[i]) end
@@ -98,6 +96,7 @@ local function install(base, root, stage)
     end
     write_json(bud .. "/source-build.json", { tam_alot_revision = pins["tam-alot"] })
     pins["tam-bud"] = commit(bud)
+    P.write(checkout .. "/VERSION", "0.8.0\n")
     local lock = checkout .. "/components.lock"
     local entries = {}
     for _, name in ipairs(build.components) do entries[#entries + 1] = name .. " " .. pins[name] .. "\n" end
@@ -107,12 +106,12 @@ local function install(base, root, stage)
     local legacy = original:gsub("tam%-twig ", "tam-dock ")
     P.write(lock, legacy)
     local prior = commit(checkout)
-    T.eq(build.revisions(base, checkout, prior)["tam-dock"], pins["tam-twig"])
+    T.eq(pcall(build.revisions, base, checkout, prior), false)
     P.write(lock, legacy .. "tam-twig " .. pins["tam-twig"] .. "\n")
     local duplicate = commit(checkout)
     local dup_ok, dup_err = pcall(build.revisions, base, checkout, duplicate)
     T.eq(dup_ok, false)
-    T.contains(tostring(dup_err), "exactly one")
+    T.contains(tostring(dup_err), "invalid component pin")
     P.write(lock, original)
     pins.tamlinux = commit(checkout)
 
@@ -121,7 +120,7 @@ local function install(base, root, stage)
     for _, name in ipairs({ "tam-copy", "tam-paste", "wl-copy", "wl-paste" }) do
         file(bindir .. "/" .. name, "#!/bin/sh\nexit 0\n", "755")
     end
-    local digest = seal(stage, { version = stage:match("[^/]+$"), components = pins })
+    local digest = seal(stage, { version = "0.8.0", components = pins })
     local work = base .. "/build"
     run({ "mkdir", "-p", work .. "/stages" })
     local retained = work .. "/stages/" .. digest
@@ -181,26 +180,20 @@ S.test("clean staged Make install and retry reload", function()
     end)
 end)
 
-S.test("native portal retires stock preference and rollback restores it", function()
+S.test("native portal removes stock preference and preserves user changes", function()
     T.with_tempdir(function(base)
         local home = base .. "/home"
         run({ "mkdir", home })
-        local _, legacy = seed(base .. "/old")
-        local native, defaults = seed(base .. "/current")
-        assert(os.remove(defaults .. "/.config/" .. PORTALS))
-        file(native .. "/bin/xdg-desktop-portal-tamlinux", "")
+        local _, defaults = seed(base .. "/current")
         local active, pending = base .. "/active.json", base .. "/pending.json"
         local preference = home .. "/.config/" .. PORTALS
         local function switch(version, selected, count)
             write_json(active, { current = version:rep(64) })
             T.eq(lua_ready(selected, active, pending, { HOME = home }, { ["repeat"] = count }).error, nil)
         end
-        switch("a", legacy)
-        T.eq(P.read(preference), STOCK)
+        file(preference, STOCK)
         switch("b", defaults, 2)
         T.eq(exists(preference), false)
-        switch("a", legacy)
-        T.eq(P.read(preference), STOCK)
         local custom = STOCK:gsub("default=gtk", "default=custom")
         P.write(preference, custom)
         switch("b", defaults)

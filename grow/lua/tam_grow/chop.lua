@@ -12,7 +12,7 @@ local C = ffi.C
 local protected = { "base", "bash", "coreutils", "filesystem", "glibc", "openssh", "pacman", "systemd" }
 local kernels = { "linux", "linux-hardened", "linux-lts", "linux-zen" }
 local archive_paths = {
-    ".config/tamlinux", ".config/uwsm", ".config/xdg-terminals.list", ".config/chromium-flags.conf",
+    ".config/tamlinux", ".config/xdg-terminals.list", ".config/chromium-flags.conf",
     ".config/autostart", ".config/bash/tamlinux", ".local/state/tamlinux",
 }
 local executable = tonumber("755", 8)

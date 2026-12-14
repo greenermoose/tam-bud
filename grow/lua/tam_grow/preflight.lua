@@ -89,17 +89,6 @@ M.build_headers = build_headers
 M.runtime_commands = runtime_commands
 M.runtime_files = runtime_files
 
-local legacy_headers = { unpack(build_headers) }
-legacy_headers[#legacy_headers + 1] = { "wayland-server", "wayland-server-core.h", "wayland" }
-legacy_headers[#legacy_headers + 1] = { "wlroots-0.20", "wlr/version.h", "wlroots0.20" }
-local legacy_files = { unpack(runtime_files) }
-legacy_files[#legacy_files + 1] = { "usr/lib/libwayland-server.so.0", "wayland" }
-legacy_files[#legacy_files + 1] = { "usr/lib/libwlroots-0.20.so", "wlroots0.20" }
-
-function M.stage_needs_wlroots(receipt)
-    return (receipt.components or {})["tam-pane"] ~= nil and receipt.native_pane ~= true
-end
-
 local git_environment = { PATH = "/usr/bin:/bin", LC_ALL = "C.UTF-8", GIT_NO_LAZY_FETCH = "1" }
 local pacman_environment = { PATH = "/usr/bin", LC_ALL = "C" }
 local read_ok, exec_ok = 4, 1
@@ -193,17 +182,15 @@ function M.declared_packages(path)
     return packages
 end
 
--- Keep deps, preflight and the fallback package list in step when the
--- cultivar and compositor are at different points in the transition.
-function M.pane_packages(packages, legacy)
+-- Require native compositor libraries even with a minimal package list.
+function M.pane_packages(packages)
     local result = {}
     for _, spec in ipairs(packages) do
-        if legacy or spec ~= "wlroots0.20" then result[#result + 1] = spec end
+        if spec ~= "wlroots0.20" then result[#result + 1] = spec end
     end
     for _, spec in ipairs({ "libdrm", "libglvnd", "mesa", "libinput" }) do
         if not contains(result, spec) then result[#result + 1] = spec end
     end
-    if legacy and not contains(result, "wlroots0.20") then result[#result + 1] = "wlroots0.20" end
     return result
 end
 
@@ -287,7 +274,7 @@ local function which(name, path)
     end
 end
 
-function M.build_problems(env, legacy)
+function M.build_problems(env)
     local tools, problems = {}, {}
     for _, entry in ipairs(build_commands) do
         local name, package = unpack(entry)
@@ -296,7 +283,7 @@ function M.build_problems(env, legacy)
             problems[#problems + 1] = ("%s (Arch package: %s)"):format(name, package)
         end
     end
-    for _, entry in ipairs(legacy and legacy_headers or build_headers) do
+    for _, entry in ipairs(build_headers) do
         local module, header, package = unpack(entry)
         local flags
         if not module then
@@ -329,7 +316,7 @@ function M.native_file(root, path, mode)
         and fs.is_file(resolved) and fs.C.access(resolved, mode) == 0
 end
 
-function M.runtime_problems(root, legacy)
+function M.runtime_problems(root)
     local is_arch = false
     if ffi.arch == "x64" and M.native_file(root, "usr/lib/os-release", read_ok) then
         for line in lines(assert(fs.read_file(fs.join(root, "usr/lib/os-release")))) do
@@ -339,7 +326,7 @@ function M.runtime_problems(root, legacy)
     if not is_arch then return { "runtime preflight requires x86_64 Arch Linux with systemd" } end
 
     local requirements, seen, problems = {}, {}, {}
-    local required_files = legacy and legacy_files or runtime_files
+    local required_files = runtime_files
     for _, group in ipairs({ runtime_commands, required_files }) do
         for _, entry in ipairs(group) do
             local package = entry[2]

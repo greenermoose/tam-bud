@@ -108,24 +108,16 @@ S.test("tam-pane stages carry their own runtime requirements", function()
         providers(f)
         local stage = f.root .. "/stage"
         file(stage .. "/payload/etc/profile.d/tamlinux.sh", "# profile\n")
-        local receipt = { version = "0.7.25", components = { ["tam-pane"] = "locked" } }
+        local receipt = { version = "0.7.27", components = { ["tam-pane"] = "locked" } }
         local function preview()
             local digest = seal(stage, receipt)
             return f.install("preview", "--stage", stage, "--digest", digest)
         end
-        local old = preview()
-        T.eq(old.code, 1)
-        T.contains(old.stderr, "missing Arch package dependency: wlroots0.20")
-        T.contains(old.stderr, "libwayland-server.so.0")
         receipt.native_pane = true
         good(preview())
         assert(os.remove(f.root .. "/usr/lib/libgbm.so.1"))
         T.contains(preview().stderr, "libgbm.so.1")
         file(f.root .. "/usr/lib/libgbm.so.1", "")
-        f.package("wlroots0.20", "0.20.2-1")
-        file(f.root .. "/usr/lib/libwlroots-0.20.so", "")
-        file(f.root .. "/usr/lib/libwayland-server.so.0", "")
-        receipt.native_pane = nil
         good(preview())
     end)
 end)
@@ -133,30 +125,10 @@ end)
 S.test("tam-pane package transition preserves other clients", function()
     local current = preflight.declared_packages("grow/arch-packages")
     T.not_contains(current, "wlroots0.20")
-    local old = preflight.pane_packages(current, true)
-    T.contains(old, "wlroots0.20")
-    T.eq(preflight.pane_packages(old, false), current)
-    T.eq(preflight.pane_packages(old, true), old)
     for _, name in ipairs({ "mesa", "libglvnd", "libinput", "libdrm",
         "wayland", "wayland-protocols", "libxkbcommon" }) do
         T.contains(current, name)
     end
-end)
-
-S.test("only an older tam-pane probes the wlroots and Wayland server headers", function()
-    T.with_tempdir(function(root)
-        file(root .. "/pkg-config", [[#!/bin/sh
-case $2 in wlroots-0.20|wayland-server) exit 1 ;; esac
-]], "755")
-        file(root .. "/cc", "#!/bin/sh\nexit 0\n", "755")
-        local env = { PATH = root .. ":/usr/bin:/bin" }
-        for _, legacy in ipairs({ true, false, true }) do
-            local problems = preflight.build_problems(env, legacy)
-            local check = legacy and T.contains or T.not_contains
-            check(problems, "pkg-config:wlroots-0.20 (Arch package: wlroots0.20)")
-            check(problems, "pkg-config:wayland-server (Arch package: wayland)")
-        end
-    end)
 end)
 
 S.test("staged clipboard programs must be executable", function()
@@ -256,7 +228,7 @@ S.test("install refuses package-owned cultivar links", function()
     fixture(function(f)
         local stage = f.root .. "/stage"
         file(stage .. "/payload/etc/profile.d/tamlinux.sh", "# profile\n")
-        local digest = seal(stage, {})
+        local digest = seal(stage, { version = "0.8.0" })
         for _, path in ipairs({ "usr/bin/tam", "usr/share/doc/tamlinux" }) do
             f.package("conflict-pkg", "1.0-1", { path })
             local r = f.install("install", "--stage", stage, "--digest", digest)
@@ -294,7 +266,7 @@ S.test("read-only preview validates retained rollback and Make installation", fu
             end
             return digest, preview, keep
         end
-        local digest, preview, keep = stage("0.0.1", "one")
+        local digest, preview, keep = stage("0.8.1", "one")
         local first = json.decode(good(preview()))
         T.eq(first.rollback, { kind = "clean" })
         T.eq(exists(state), false)
@@ -321,7 +293,7 @@ S.test("read-only preview validates retained rollback and Make installation", fu
         local current = { kind = "source", manifest = digest }
         T.eq(json.decode(good(preview())).rollback, current)
 
-        local _, preview_second, keep_second = stage("0.0.2", "two")
+        local _, preview_second, keep_second = stage("0.8.2", "two")
         local second = json.decode(good(preview_second()))
         T.eq(second.rollback, current)
         keep_second()

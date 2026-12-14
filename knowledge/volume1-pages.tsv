@@ -907,7 +907,6 @@ systems/operating-systems/microkernels.html	glossary/r/rootstock.html	neutral-ke
 systems/packages/commands.html	help/commands.html	neutral-keep	
 systems/packages/index.html	systems/index.html	neutral-keep	
 systems/packages/packaging.html	glossary/r/rootstock.html	neutral-keep	
-systems/packages/tam-bundle.html	desktop/session/start.html, glossary/b/bundle.html	neutral-keep	
 systems/power.html	systems/index.html	neutral-keep	
 systems/recovery/index.html	systems/index.html	neutral-keep	
 systems/storage/archives.html	glossary/d/directory.html, glossary/f/file.html, systems/storage/hierarchy.html, systems/storage/index.html	neutral-keep	
@@ -944,3 +943,4 @@ glossary/c/cursor.html	glossary/c/index.html	neutral-keep
 glossary/o/openai-codex.html	glossary/o/index.html	neutral-keep
 glossary/m/muse.html	glossary/m/index.html	neutral-keep
 glossary/o/opencode.html	glossary/o/index.html	neutral-keep
+systems/recovery/rollback.html	desktop/session/start.html, glossary/b/bundle.html	neutral-keep	Grow recovery

@@ -338,22 +338,7 @@ function M.install_session(stage, current)
         ('local code, err = tp.read_file("%s/session/tam-pane.lua")\n'
         .. 'assert(code, err)\n'
         .. 'assert(load(code, "@%s/session/tam-pane.lua", "t"))()\n'):format(share, share))
-    local target = "/systemd/user/tam-pane-session.target"
-    if not fs.is_file(usr .. "/lib" .. target) and not fs.is_file(private .. "/share" .. target) then
-        put(config .. "/uwsm/env.d/10-tamlinux.sh",
-            ('. %s/session/uwsm-env\nexport TAMLINUX_VERSION_NOTES=%s/version-notes.txt\n'
-            .. 'export TAMLINUX_STAY_AWAKE_FILE="${XDG_STATE_HOME:-$HOME/.local/state}/tamlinux/stay-awake"\n')
-                :format(share, share))
-    end
-    local portal = private .. "/share/xdg-desktop-portal"
-    if fs.is_dir(portal) then
-        move_tree(portal, usr .. "/share/xdg-desktop-portal")
-    else
-        put(config .. "/xdg-desktop-portal/tam-pane-portals.conf",
-            "[preferred]\ndefault=gtk\norg.freedesktop.impl.portal.ScreenCast=wlr\n"
-            .. "org.freedesktop.impl.portal.Screenshot=wlr\norg.freedesktop.impl.portal.FileChooser=gtk\n"
-            .. "org.freedesktop.impl.portal.Inhibit=none\n")
-    end
+    move_tree(private .. "/share/xdg-desktop-portal", usr .. "/share/xdg-desktop-portal")
     put(config .. "/tamlinux/menu/default.jsonc", read(staged_share .. "/menu/default.jsonc"))
 end
 

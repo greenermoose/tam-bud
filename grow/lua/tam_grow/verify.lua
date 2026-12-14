@@ -179,7 +179,7 @@ function M.session_problems(system)
         local config = os.getenv("XDG_CONFIG_HOME")
         if not config or config == "" then config = fs.join(assert(os.getenv("HOME")), ".config") end
         local settings = { "tamlinux/session/tam-pane.lua" }
-        if not native then settings[#settings + 1] = "uwsm/env.d/10-tamlinux.sh" end
+        if not native then problems[#problems + 1] = "missing tam-pane session target" end
         for _, relative in ipairs(settings) do
             local target = fs.join(config, relative)
             if accessible(target, read_ok) and read(target):find("/nix/store/", 1, true) then
@@ -244,7 +244,7 @@ function M.verify_root(root, check_runtime)
     extends(problems, manifest.clipboard_problems(receipt))
     extends(problems, M.unit_problems(root, receipt, check_runtime))
     if check_runtime ~= false then
-        extends(problems, preflight.runtime_problems(root, preflight.stage_needs_wlroots(receipt)))
+        extends(problems, preflight.runtime_problems(root))
     end
     extends(problems, M.session_problems(system))
     return problems

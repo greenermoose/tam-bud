@@ -13,15 +13,13 @@ local limit = 1024 * 1024
 local private_directory = tonumber("700", 8)
 local standard_mode = tonumber("777", 8)
 local portal = "xdg-desktop-portal/tam-pane-portals.conf"
-local uwsm = "uwsm/env.d/10-tamlinux.sh"
 local pane = "tamlinux/session/tam-pane.lua"
 local stock_portals = "[preferred]\ndefault=gtk\norg.freedesktop.impl.portal.ScreenCast=wlr\n"
     .. "org.freedesktop.impl.portal.Screenshot=wlr\norg.freedesktop.impl.portal.FileChooser=gtk\n"
     .. "org.freedesktop.impl.portal.Inhibit=none\n"
 M.portal = portal
-M.uwsm = uwsm
 M.pane = pane
-M.required = { pane, portal, uwsm }
+M.required = { pane }
 M.stock_portals = stock_portals
 
 local function in_tree(path, root)
@@ -92,15 +90,6 @@ local function publish_default(target, default)
         if C.link(staged, target) ~= 0 then assert(ffi.errno() == fs.EEXIST, fs.strerror()) end
         files.sync_dir(parent, true)
     end)
-end
-
-local function runtime_ready(defaults)
-    local runtime = fs.dirname(fs.dirname(defaults))
-    local native = fs.is_file(fs.join(runtime, "bin/xdg-desktop-portal-tamlinux"))
-    local required = { pane }
-    if not native then required[#required + 1] = portal end
-    if fs.is_file(fs.join(defaults, ".config", uwsm)) then required[#required + 1] = uwsm end
-    return runtime, native, required
 end
 
 local function run_checked(argv, timeout)
@@ -176,7 +165,7 @@ local function read_identity(active, pending)
 end
 
 function M.ready(settings, defaults, active, pending)
-    local runtime, native, required = runtime_ready(defaults)
+    local runtime, required = fs.dirname(fs.dirname(defaults)), M.required
     local config, source = settings.config, fs.join(defaults, ".config")
     locked(settings.state, function()
         local digest = read_identity(active, pending)
@@ -209,7 +198,7 @@ function M.ready(settings, defaults, active, pending)
                 and not bytes:find("/nix/store/", 1, true),
                 "source session setting is unavailable or references retired paths: " .. target)
         end
-        if native then
+        do
             local target = fs.join(config, portal)
             local value = snapshot(target)
             if value.bytes == stock_portals then

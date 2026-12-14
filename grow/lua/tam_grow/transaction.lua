@@ -251,6 +251,7 @@ end
 function Installation:retain(stage, digest)
     local source = fs.join(stage, "payload")
     local receipt = manifest.verified_stage(stage, digest)
+    manifest.require_supported(receipt.version)
     M.secure_directory(self.root, fs.relpath(self.manifests, self.root), true)
     M.secure_directory(self.root, fs.relpath(self.integration, self.root), true)
     local cultivar, integration = split_files(receipt.files)
@@ -314,11 +315,30 @@ end
 
 function Installation:current()
     local record = files.read_json(self.active) or {}
-    return { current = optional_id(record.current), previous = optional_id(record.previous) }
+    return { current = optional_id(record.current), previous = optional_id(record.previous),
+        anchor = optional_id(record.anchor) }
+end
+
+-- Existing two-generation installations acquire the pin on their next switch.
+function Installation:anchor(current)
+    local digest = current.anchor
+    if not digest then
+        for _, candidate in ipairs({ current.current, current.previous }) do
+            if assert(self:manifest(candidate).version, "missing retained version") == manifest.floor then
+                digest = candidate
+                break
+            end
+        end
+    end
+    if digest then
+        assert(self:verify_retained(digest).version == manifest.floor, "wrong recovery anchor version")
+    end
+    return digest
 end
 
 local function state_record(current)
-    return { current = current.current or json.null, previous = current.previous or json.null }
+    return { current = current.current or json.null, previous = current.previous or json.null,
+        anchor = current.anchor or json.null }
 end
 
 function Installation:preview(stage, digest, root_info)
@@ -326,10 +346,12 @@ function Installation:preview(stage, digest, root_info)
     assert(not fs.lexists(self.pending), "resume or roll back the pending installation")
     assert(stage, "preview requires a source stage")
     local receipt = manifest.verified_stage(stage, digest)
-    local problems = preflight.runtime_problems(self.root, preflight.stage_needs_wlroots(receipt))
+    manifest.require_supported(receipt.version)
+    local problems = preflight.runtime_problems(self.root)
     assert(#problems == 0, "runtime preflight found problems:\n  " .. table.concat(problems, "\n  "))
     local current = self:current()
     local old = current.current
+    self:anchor(current)
     if old then self:verify_retained(old) end
     self:check_switch(old, receipt.files)
     local observed = self:current()
@@ -373,7 +395,7 @@ function Installation:switch_files(old, new)
 end
 
 function Installation:prune(current)
-    local function retained(name) return name == current.current or name == current.previous end
+    local function retained(name) return name == current.current or name == current.previous or name == current.anchor end
     for _, directory in ipairs({ self.versions, self.integration }) do
         if fs.is_dir(directory) then
             for _, name in ipairs(assert(fs.listdir(directory))) do
@@ -397,8 +419,14 @@ function Installation:complete(reverse)
     local pending = assert(files.read_json(self.pending), "no pending source installation")
     local old, new = optional_id(pending.from), optional_id(pending.to)
     if reverse then old, new = new, old end
+    local anchor = self:anchor(self:current())
+    if new then
+        local version = self:manifest(new).version
+        manifest.require_supported(version)
+        if version == manifest.floor then anchor = anchor or new end
+    end
     self:switch_files(old, new)
-    local current = { current = new, previous = old }
+    local current = { current = new, previous = old, anchor = anchor }
     files.write_json(self.active, state_record(current))
     assert(fs.unlink(self.pending))
     files.sync_dir(self.state)
@@ -406,6 +434,8 @@ function Installation:complete(reverse)
 end
 
 function Installation:start(old, new)
+    if new then manifest.require_supported(self:manifest(new).version) end
+    self:anchor(self:current())
     self:check_switch(old, self:manifest(new).files)
     if old == new then return end
     files.write_json(self.pending, { from = old or json.null, to = new or json.null })
@@ -487,9 +517,10 @@ function M.install_plan(path)
     assert(fs.is_dir(stage), "the approved stage is missing")
     approve_entries(stage, uid)
     local receipt = manifest.verified_stage(stage, digest)
+    manifest.require_supported(receipt.version)
     assert(receipt.version == target.version and manifest.encode(receipt.components) == manifest.encode(target.components),
         "the staged version or Git revisions differ from approval")
-    local problems = preflight.runtime_problems(root, preflight.stage_needs_wlroots(receipt))
+    local problems = preflight.runtime_problems(root)
     assert(#problems == 0, "runtime preflight found problems:\n  " .. table.concat(problems, "\n  "))
     if root == "/" then M.check_console() end
     local system = M.new(root)

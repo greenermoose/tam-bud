@@ -4,17 +4,17 @@
 standalone `/usr/bin/tam` and `/usr/share/doc/tamlinux/` on a bare
 rootstock.
 
-- **Current version:** `0.81.0` (branch `dev`)
+- **Current version:** `0.82.0` (branch `dev`)
 - **Progress:** 1 phase in progress (PH01: bootstrap and Guide split)
 - **Versioning:** `VERSION` tracks the program, not repository layout or
   documentation changes. `test` and `main` move only on Fred's word.
 
-**Current Command Version:** `0.81.0`.
-**Current Corpus Version:** `0.161.1`.
+**Current Command Version:** `0.82.0`.
+**Current Corpus Version:** `0.161.2`.
 
 | Branch | Command / corpus |
 | --- | --- |
-| `dev` | 0.81.0 / 0.161.1 |
+| `dev` | 0.82.0 / 0.161.2 |
 
 ## Phase summary
 
@@ -45,6 +45,7 @@ rootstock.
 | **0.74.0 command** | Command and bootstrap move to tam-bud | In progress |
 | **0.74.1 command** | Report Release as unavailable before tam-bud has a Run branch | Done |
 | **0.75.0 command** | Migrate scion grow engine, layout builder, and rootstock tools into tam-bud behind `tam grow` / `tam install` | Done |
+| **0.82.0 command** | Protect the 0.7.27 recovery anchor across upgrades | Develop |
 | **0.81.0 command** | Add HTML template system (`templates/*.html`) for generated Guide views with `{{ placeholder }}` interpolation, per-category path slots, and `$TAM_TEMPLATES_DIR` override | Develop |
 | **0.80.4 command** | Grow accepts the LuaJIT session owner from tam-twig 0.4.16 and later, and the Python one from older pins | Develop |
 | **0.80.3 command** | Grow selects compositor dependencies using the tam-pane pin and preserves wlroots checks for older stages | Develop |
@@ -89,6 +90,7 @@ rootstock.
 | **0.152.0 corpus** | P02 M1 glossary title expansions and allowlist | Done (2026-12-04) |
 | **0.152.4 corpus** | Point the tam-pane binding source at tam-twig, which owns the graphical session since D303 | Develop |
 | **0.152.3 corpus** | Declare desktop/graphics in volume1-pages.tsv, add level meta lint, and support standalone Volume 1 indexing | Done (2026-12-06) |
+| **0.161.2 corpus** | Update Guide links for Grow recovery | Develop |
 | **0.161.1 corpus** | Combined corpus version for Tamlinux 0.7.26: single-volume cross-volume words and the Background knowledge page style, matching tam-alot 0.161.1 | Develop |
 | **0.160.1 corpus** | Wordsmithed about page in knowledge corpus | Done (2026-12-08) | Wordsmithed about page in knowledge corpus |
 

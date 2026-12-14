@@ -18,7 +18,7 @@ local components = {
     "tam-keys", "tam-atom", "tam-clif", "tam-twig", "tam-dump", "tam-file", "tam-ring", "tam-math",
 }
 M.components = components
-local allowed_components = { ["tam-dock"] = true }
+local allowed_components = {}
 for _, name in ipairs(components) do allowed_components[name] = true end
 
 M.environment = {
@@ -66,17 +66,22 @@ end
 
 function M.resolve_cultivar_ref(repo, cultivar, ref)
     ref = ref or "HEAD"
-    if not cultivar or cultivar == "" then return commit_ref(repo, ref, true) end
+    local function selected(commit)
+        manifest.require_supported(git_text(repo, commit, "VERSION"))
+        return commit
+    end
+    if not cultivar or cultivar == "" then return selected(commit_ref(repo, ref, true)) end
     local wanted = trim(cultivar)
     assert(wanted ~= "", "cultivar name or version must not be empty")
     for _, candidate in ipairs({ "refs/tags/" .. wanted, "refs/tags/v" .. wanted, wanted }) do
         local commit = commit_ref(repo, candidate)
-        if commit then return commit end
+        if commit then return selected(commit) end
     end
 
     local available = {}
     local function matches(candidate)
         local version = git_text(repo, candidate, "VERSION") or ""
+        if not manifest.supported(version) then return false end
         local name = git_text(repo, candidate, "CULTIVAR") or ""
         if version ~= "" or name ~= "" then available[trim(name .. " " .. version)] = true end
         return version == wanted or version:sub(1, #wanted + 1) == wanted .. "."
@@ -99,7 +104,7 @@ function M.resolve_cultivar_ref(repo, cultivar, ref)
 end
 
 local function component_checkout(repos, name)
-    return fs.join(repos, name == "tam-dock" and "tam-twig" or name)
+    return fs.join(repos, name)
 end
 
 function M.locked_components(repo, product)
@@ -113,21 +118,7 @@ function M.locked_components(repo, product)
             pins[name] = revision
         end
     end
-    assert(not (pins["tam-twig"] and pins["tam-dock"]),
-        "components.lock must pin exactly one of tam-twig and tam-dock")
     return pins
-end
-
--- A product revision can change its dependency list before its next pin.
--- Only the selected compositor revision decides which backend it builds.
-function M.needs_wlroots(repos, pins)
-    local pin = assert(pins["tam-pane"], "missing tam-pane component pin")
-    local version = assert(git_text(component_checkout(repos, "tam-pane"), pin, "VERSION"),
-        "tam-pane: cannot read VERSION at locked commit " .. pin)
-    local major, minor, patch = version:match("^(%d+)%.(%d+)%.(%d+)$")
-    assert(major, "invalid pinned tam-pane VERSION: " .. version)
-    return tonumber(major) == 0 and (tonumber(minor) < 8 or
-        (tonumber(minor) == 8 and tonumber(patch) < 29))
 end
 
 function M.revisions(repos, explicit, ref, cultivar)
@@ -136,7 +127,7 @@ function M.revisions(repos, explicit, ref, cultivar)
     local product = M.resolve_cultivar_ref(repo, cultivar, ref)
     local pins = M.locked_components(repo, product)
     for _, component in ipairs(components) do
-        local name = component == "tam-twig" and pins["tam-dock"] and "tam-dock" or component
+        local name = component
         local checkout = component_checkout(repos, name)
         assert(pins[name] and fs.exists(fs.join(checkout, ".git")),
             name .. ": local clone and locked commit required in " .. repos)
@@ -275,10 +266,10 @@ function M.build(repos, work, grow_dir, explicit, ref, selected)
     repos = assert(fs.realpath(repos))
     local repo = M.cultivar_repo_path(repos, explicit)
     local pins = M.revisions(repos, repo, ref, selected)
-    local legacy = M.needs_wlroots(repos, pins)
-    local problems = preflight.build_problems(M.environment, legacy)
+    local problems = preflight.build_problems(M.environment)
     assert(#problems == 0, "missing build prerequisites:\n  " .. table.concat(problems, "\n  "))
     local version = assert(git_text(repo, pins.tamlinux, "VERSION"))
+    manifest.require_supported(version)
     local cultivar = assert(git_text(repo, pins.tamlinux, "CULTIVAR"))
     local changelog = git(repo, "show", pins.tamlinux .. ":CHANGELOG.md")
     local notes = M.render_version_notes(changelog, version)
@@ -353,7 +344,7 @@ function M.build(repos, work, grow_dir, explicit, ref, selected)
         return dest
     end)
 
-    local twig = pins["tam-twig"] and "tam-twig" or "tam-dock"
+    local twig = "tam-twig"
     local specs = {
         { name = "tam-bud", guide = true },
         { name = "tam-edit", opts = { "PKG_CONFIG_PATH=" .. fs.join(library, "lib/pkgconfig") }, desktop = true },
@@ -428,7 +419,7 @@ function M.build(repos, work, grow_dir, explicit, ref, selected)
         end
         local receipt = { version = version, components = pins, files = manifest.inventory(stage) }
         -- Keep older stage digests stable. Their receipts predate this flag.
-        if not legacy then receipt.native_pane = true end
+        receipt.native_pane = true
         local bytes = manifest.encode(receipt)
         local digest = sha256.hex(bytes)
         local ready, stages = fs.join(temporary, "ready"), fs.join(work, "stages")
