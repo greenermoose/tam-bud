@@ -32,23 +32,15 @@ function M.snapshot(repo, revision, target, env)
     assert(fs.makedirs(parent))
     local ok, err = fs.mkdir(target)
     assert(ok, target .. ": " .. fs.strerror(err))
-    local scratch
     local success, detail = pcall(function()
         local root = assert(fs.realpath(target))
-        scratch = assert(fs.mkdtemp(".grow-archive-", parent))
-        local archive = fs.join(scratch, "source.tar")
-        checked({ "/usr/bin/git", "-C", repo, "archive", "-o", archive, revision }, env)
-        -- bsdtar's default extraction refuses path traversal and refuses
-        -- writing through archive-created symlinks. Check link targets too,
-        -- including dangling links that later build commands might follow.
-        checked({ "/usr/bin/bsdtar", "-xf", archive, "--no-same-owner",
-            "--no-same-permissions", "-C", root }, env)
+        -- Git does not write through symlinks, and the target starts out
+        -- empty. Check link targets too, including dangling links that
+        -- later build commands might follow.
+        checked({ "/usr/bin/git", "-C", repo, "--work-tree=" .. root,
+            "checkout", "-f", revision, "--", "." }, env)
         check_links(root, root, env)
     end)
-    if scratch then
-        local removed, cleanup_error = fs.rmtree(scratch)
-        if success and not removed then success, detail = false, cleanup_error end
-    end
     if not success then
         fs.rmtree(target)
         error(detail, 0)

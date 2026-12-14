@@ -26,7 +26,6 @@ local build_headers = {
     { "libpipewire-0.3", "pipewire/pipewire.h", "libpipewire" },
     { "libpng", "png.h", "libpng" },
     { "libcpuid", "libcpuid.h", "libcpuid" },
-    { "libarchive", "archive.h", "libarchive" },
     { "ncursesw", "curses.h", "ncurses" },
     { "zlib", "zlib.h", "zlib" },
     { "egl", "EGL/egl.h", "libglvnd" },

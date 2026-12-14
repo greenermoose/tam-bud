@@ -14,7 +14,6 @@ dbus
 libdrm
 systemd-libs
 libcpuid
-libarchive
 ncurses
 zlib
 wayland
