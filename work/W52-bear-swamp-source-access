@@ -32,8 +32,16 @@ FAILED
 
   - Initial `tam_grow.serve` ffi.cdef collided with `struct sockaddr_in`
     from tam.posix; fixed by using a module-local struct name.
+  - First USB pack used `git clone --bare --no-hardlinks`, which copied
+    thousands of tiny loose objects onto FAT32 (slow on USB 2.0 flash);
+    switched `pack-media` to single-file `git bundle create` (21 files,
+    548 MB total packed in 1m 26s).
+  - Arch package epoch colons (e.g. `zlib-1:1.4-1-x86_64.pkg.tar.zst`)
+    failed with `Invalid argument` on FAT32 (`vfat`); fixed by sanitizing
+    `:` to `_` in staged media filenames while preserving GPG verification.
 
 HANDOFF
 
-  - Run live K83 (Internet), K76 (Ethernet SSH), and K84 (disconnected USB
-    media) physical trials on the bare-Arch MacBookPro9,2 target.
+  - Live K83 (Internet), K76 (Ethernet SSH), and K84 (disconnected USB
+    media + fault injection) all passed on the bare-Arch MacBookPro9,2
+    target. Next milestone: 0.8.2 guided installation (TCK39.2).
