@@ -14,12 +14,17 @@
 <nav aria-label="Breadcrumb"><p><a href="index.html">Guide</a> / <a href="tamlinux/index.html">Tamlinux</a> / Installing Tamlinux</p></nav>
 
 
-<p>This page explains what you can do today to prepare a computer for Tamlinux.</p>
-<p>The guide does not yet provide a complete procedure for installing Tamlinux from scratch. Today, <code>tam inspect</code> can read supported information about a computer without changing it. The planned install <a href="glossary/c/command.html">commands</a> are not available yet.</p>
-<p>Tamlinux arrives in layers: a <a href="glossary/r/rootstock.html">rootstock</a> (today Arch <a href="glossary/l/linux.html">Linux</a>) is installed on a <a href="glossary/h/host.html">host</a>, the initial Tamlinux <a href="glossary/b/bud.html">bud</a> is installed on the rootstock, and the bud grows the full Tamlinux <a href="glossary/s/scion.html">scion</a> on top. <a href="tamlinux/developer.html">Fred</a> uses that botanical analogy to separate the base operating system from Tamlinux's own software. Planned rootstock moves (Void, then a smaller microkernel base) are described under <a href="tamlinux/design/distros.html">distributions and rootstocks</a>.</p>
-<h2>Before you begin</h2>
-<ol><li>Review the <a href="tamlinux/components.html">system architecture</a> and its current-versus-planned choices.</li><li>Read the <a href="tam:topics">Topics A to Z</a> catalog for host inspection and the relevant <a href="tam:man">manual pages</a>.</li><li>Use <code>tam inspect</code> to see detected host facts. It does not install or configure the system.</li></ol>
-<p>Do not treat the planned <code>tam install plan</code>, <code>apply</code>, or <code>verify</code> commands as available. For changes to an installed system, begin with <a href="systems/maintenance/index.html">Maintaining</a>; for development, see <a href="tamlinux/development/index.html">Improving</a>.</p>
+<p>Start with a computer running Arch Linux, the current <a href="glossary/r/rootstock.html">rootstock</a>. The small <a href="glossary/b/bud.html">bud</a> provides the essential Guide. Use <code>tam look</code> to inspect the computer when the command is available.</p>
+<h2>What stopped the installation?</h2>
+<ul>
+<li><a href="tamlinux/storage-stall.html">Startup stalls with an internal drive error</a></li>
+<li><a href="tamlinux/no-network.html">No network connection on an older Mac</a></li>
+</ul>
+<p>If the computer cannot start, read <code>docs/install-help.txt</code> in the tam-bud repository on another computer.</p>
+<h2>What is available today?</h2>
+<p>Grow builds Tamlinux from pinned sources. In the tam-bud checkout, <code>make</code> and <code>make install</code> currently build and install the development command and Guide. They do not install the complete desktop.</p>
+<h2>Planned for Bear Swamp</h2>
+<p>The goal is to obtain the bud and its prerequisites over the Internet or from a nearby computer by cable or removable media. The same two commands will guide you through hardware checks, show proposed changes, ask for confirmation and verify the installation.</p>
 <h2>Continue learning</h2><ul><li><a href="help/learning.html">Learning paths</a></li><li><a href="desktop/tasks/index.html">Using the workstation</a></li><li><a href="index.html">Guide</a></li></ul>
 
 <h2>Sources and further reading</h2>

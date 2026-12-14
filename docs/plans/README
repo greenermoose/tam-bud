@@ -1,6 +1,6 @@
 TAM PLAN INDEX
 
-Command 0.53.0 integrates the shared bundle startup barrier. Delivery follows
+Historical note about command 0.53.0 and the shared bundle startup barrier. See
 the public bundle plan
 <https://github.com/greenermoose/tamlinux-tools/blob/dev/docs/plans/tam-bundle.md>.
 
@@ -12,6 +12,11 @@ development.md gives the current contract.
 
 
 CURRENT WORK
+
+Plan: Guided installation from the bud <bear-swamp.md>
+  Status: In progress
+  Disposition: Essential Guide coverage started. Prove the three ways
+    to obtain inputs on Arch next. See TCK39 in CHECKLISTS.md.
 
 Plan: Media sanitisation curriculum <media-sanitization-curriculum.md>
   Status: Completed

@@ -11,7 +11,7 @@ procedure and design.
 ## Rules
 
 - Mint top-level IDs in sequence (`TCK1`, `TCK2`, ...) across all plans; never
-  restart per plan, reuse or renumber an ID. **Next free: TCK39.** Update this
+  restart per plan, reuse or renumber an ID. **Next free: TCK40.** Update this
   counter and add the item to this file in the same change that adds a new
   top-level item.
 - Mint IDs only while holding a `tam-work` claim on this file and the plan
@@ -312,3 +312,10 @@ Owning plan: [media-sanitization-curriculum.md](docs/plans/media-sanitization-cu
 - [x] **TCK38.3 (Media sanitisation bookkeeping and verification):** Corpus
   0.142.0 records; corpus checks, coverage, reader spot checks and
   `make check-repo` pass (repo-map updated for `playpen/`).
+
+## [Bear Swamp installation](docs/plans/bear-swamp.md)
+
+- [ ] **TCK39 (Guided installation)** All three checks pass on the accepted cultivar.
+- [ ] **TCK39.1 (Source access)** Fetch and validate complete inputs on all three paths, including interrupted and offline trials.
+- [ ] **TCK39.2 (Guided growth)** Demonstrate confirmed installation, cancellation, recovery and verification from a minimal Arch base.
+- [ ] **TCK39.3 (Diagnosis)** Match probes to hardware and demonstrate every blocker explanation offline and before boot where needed.

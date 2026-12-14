@@ -1,10 +1,11 @@
 # P1: the bud and its repository
 
-- **Status:** in progress; program version 0.1.0
-- **Goal:** keep a rootstock-agnostic bootstrap that works from two
-  installed paths, in a repository that follows the tam-idol standard.
+- **Status:** In progress. Command 0.82.0, essential Guide 0.162.0.
+- **Goal:** Keep the command and essential help usable before the desktop.
+  The [Bear Swamp plan](../docs/plans/bear-swamp.md) owns the guided
+  installation work and acceptance checks.
 
-## Versions
+## Earlier repository milestones
 
 - **0.1.0 (done):** the standalone tam binary with libtam linked in
   statically, the initial doc subset, and the bare-rootstock lifecycle
@@ -13,10 +14,9 @@
   0.2.0. The build source moves from `tools/` to `src/`; no behaviour
   changes, so VERSION stays 0.1.0. Recorded in
   `work/W1-tam-idol-standard`.
-- **0.3.0 (planned):** refresh the pinned commits and the doc list as
-  libtam, tam and the knowledge corpus move.
-- **1.0.0 (planned):** a Tamlinux release uses the bud. Any move of
-  `main`, tag or release needs Fred's word.
+
+Current work follows the [roadmap](../ROADMAP.md). Keep pins current
+and prove adoption in a recorded delivery.
 
 ## Acceptance
 
@@ -28,9 +28,9 @@
 
 ## Dependencies
 
-The build needs Python 3, GNU Make, a C toolchain, git, and sibling
-checkouts of libtam and tam at the pinned commits. Nothing is installed
-on the target rootstock except the two bud artifacts.
+Use the compiler, Make, LuaJIT and library prerequisites listed in
+[source-build.json](../source-build.json), Git and the pinned libtam
+checkout. Stage only the command and essential Guide with install-bud.
 
 ## Risks
 

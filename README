@@ -6,6 +6,11 @@ The essential Guide includes Welcome, About, Help and First Steps.
 Tam-alot holds Volume 1 and curated reference material. Tamlinux pins
 cultivar versions that tam-bud grows onto a rootstock.
 
+Installation help before boot or without networking: docs/install-help.txt
+The 0.8.x goal is a guided full installation from make and make install.
+Today these are development targets. See docs/plans/bear-swamp.md for
+the current limits, offline requirements and next steps.
+
   make build REPOS=..        build the static bootstrap and Volume 0
   make install               install tam and the Guide to ~/.local (dev build;
                              pass PREFIX=/usr DESTDIR=... for a package build)

@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html><head>
+<title>No network connection on an older Mac</title>
+<meta name="topic" content="no-network">
+<meta name="summary" content="No network connection on an older Mac">
+<meta name="keywords" content="Broadcom, BCM4360, Wi-Fi, Ethernet, offline">
+<meta name="level" content="novice">
+<meta name="track" content="tamlinux">
+<meta name="parent" content="tamlinux/install.html">
+<meta name="kind" content="reference">
+</head><body>
+<nav aria-label="Breadcrumb"><p><a href="index.html">Guide</a> / <a href="tamlinux/index.html">Tamlinux</a> / <a href="tamlinux/install.html">Installing Tamlinux</a> / No network connection on an older Mac</p></nav>
+<h2>What you see</h2>
+<p>On a MacBookAir6,1 and a MacBookPro11,3, the Arch live image detected Broadcom BCM4360 hardware but offered no Wi-Fi connection. Neither computer has a built-in Ethernet port.</p>
+<h2>What it means</h2>
+<p>If the only interface shown is lo, the computer can talk only to itself. The live system may lack a working driver. This observation alone does not establish a broken wireless card.</p>
+<h2>What to do</h2>
+<p>Check whether a network device appears in the connection list. If the bud is available, use tam look to inspect the hardware. Try a compatible USB or Thunderbolt Ethernet adapter and a cable to a nearby computer. Check that the required repositories and packages are reachable before continuing.</p>
+<h2>When to retry</h2>
+<p>Without a working link, a nearby computer can prepare removable media with the public sources, build tools, packages and any required drivers or firmware. Guided offline transfer is planned. Stop if anything is missing. Retry once the complete materials are available or a working connection is verified. Neither workaround has been proved on these two machines.</p>
+</body></html>

@@ -1,0 +1,54 @@
+INSTALLATION HELP
+
+Read this on another computer if the target cannot boot.
+
+STARTUP STALLS WITH AN INTERNAL DRIVE ERROR
+
+What you see
+On one mid-2012 13-inch MacBook Pro (MacBookPro9,2), the startup picker
+showed the USB installer but no internal drive. Arch Linux stopped before
+a command prompt with the message “ata1: reset failed, giving up”.
+
+What it means
+The computer could not communicate reliably with its internal drive. The
+drive or its connecting cable may have failed. The message alone cannot
+identify which part failed. The bud cannot run this early.
+
+What to do
+Compare both symptoms with your screen. Stop before erasing or formatting
+anything. If the drive holds important files, ask for help preserving the
+data first. Several attempts to bypass the problem with startup settings
+failed on this computer.
+
+When to retry
+A technician can check the cable and drive. Repair or isolating the failed
+connection and using an external drive are possible options. Neither has
+been verified on this machine. Retry only when Linux reaches a prompt and
+you can identify the intended storage. There is no verified software
+workaround.
+
+NO NETWORK CONNECTION ON AN OLDER MAC
+
+What you see
+On a MacBookAir6,1 and a MacBookPro11,3, the Arch live image detected
+Broadcom BCM4360 hardware but offered no Wi-Fi connection. Neither
+computer has a built-in Ethernet port.
+
+What it means
+If the only interface shown is lo, the computer can talk only to itself.
+The live system may lack a working driver. This observation alone does not
+establish a broken wireless card.
+
+What to do
+Check whether a network device appears in the connection list. If the bud
+is available, use tam look to inspect the hardware. Try a compatible USB
+or Thunderbolt Ethernet adapter and a cable to a nearby computer. Check
+that the required repositories and packages are reachable before
+continuing.
+
+When to retry
+Without a working link, a nearby computer can prepare removable media with
+the public sources, build tools, packages and any required drivers or
+firmware. Guided offline transfer is planned. Stop if anything is missing.
+Retry once the complete materials are available or a working connection is
+verified. Neither workaround has been proved on these two machines.

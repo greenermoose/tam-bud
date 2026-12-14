@@ -1,0 +1,73 @@
+W51 BEAR SWAMP INSTALLATION
+
+Date: 2026-12-14
+AI harness: Codex 0.177.4
+AI model: gpt-6.3-astra
+Transcript: Retained privately by the author.
+
+GUIDANCE
+
+Fred: "Examine the goals, checklists, plans, and milestones for Tamlinux
+0.8.0 and update them to comply with the following vision:  1) The overall
+aim is to streamline the installation of Tamlinux on all computers. I have
+already installed it on three computers that originally ran Windows. Now I
+am installing it on Apple hardware.  2) The vision is to start with a
+rootstock Linux distro, currently Arch Linux but over time we want to be
+able to install and run Tamlinux on Linux distros that use initd rather
+than systemd (such as Void Linux), install tam-bud on it, and then run make
+and make install to grow Tamlinux from there.  3) A major obstacle to
+overcome is network access. We can assume one of the following is true: a)
+the user is installing over the Internet remotely accessing the Tamlinux
+repos, or b) the user is installing at an install fest where they have
+physical proximal access to an existing computer with all the Tamlinux
+repos on it.  By the end of the Tamlinux 0.8.x series, we want the
+installation process to be smooth. The tam-bud should be a minimal set of
+software that can do hardware probing, network access, provide very clear
+instructions, etc. so that a user can successfully install Tamlinux or
+discover and understand a blocking hardware failure. For every blocking
+hardware failure we discover, we should write up and make it easy to
+understand (without requiring access to any other tools besides what we
+provide in our repos) what it is and what can be done (if anything) to
+circumvent it.  Document all of this in the correct place in [redacted:
+private repository], tamlinux, and tam-bud so that every other agent
+working on this project can easily understand where we are going and where
+we currently are in this project."
+
+Fred: "Keep it as a separate 0.8.x requirement alongside both installation
+routes"
+
+Fred: "Support transfer by removable media as well as a direct local link,
+with all needed sources and dependencies staged nearby"
+
+Fred: "Accept a documented, reproducible stop after your review, and leave
+that machine marked unsupported"
+
+Fred: "Make `make` then `make install` the user-facing path from tam-bud to
+a guided full install, with explicit confirmation before system changes"
+
+Fred: "Include the observed Mac storage stall now, with a plain-text copy
+readable before the bud runs"
+
+Fred: "Implement the plan."
+
+Fred: "Proceed"
+
+DONE
+
+  Aligned the installation plan and handoff with the approved routes,
+  minimal bootstrap, offline troubleshooting and acceptance criteria.
+  Checked against: public product roadmap, delivery and rootstock
+  definitions, tam-bud Makefile, command source and bootstrap builder.
+  Volume 0 passed corpus-check (64 pages). Combined corpus-and-test
+  passed (2,270 pages), including tooling tests and check-repo.
+
+FAILED
+
+  Initial claims conflicted with concurrent recovery work. Retried
+  after release and applied the changes against the updated files.
+
+HANDOFF
+
+  Prove source access from a bare Arch console over the Internet,
+  a direct local link and removable media with networking disabled.
+  Implementation and physical trials remain open.

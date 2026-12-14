@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html><head>
+<title>Startup stalls with an internal drive error</title>
+<meta name="topic" content="storage-stall">
+<meta name="summary" content="Startup stalls with an internal drive error">
+<meta name="keywords" content="SATA, ata1, drive, boot, MacBookPro9,2">
+<meta name="level" content="novice">
+<meta name="track" content="tamlinux">
+<meta name="parent" content="tamlinux/install.html">
+<meta name="kind" content="reference">
+</head><body>
+<nav aria-label="Breadcrumb"><p><a href="index.html">Guide</a> / <a href="tamlinux/index.html">Tamlinux</a> / <a href="tamlinux/install.html">Installing Tamlinux</a> / Startup stalls with an internal drive error</p></nav>
+<h2>What you see</h2>
+<p>On one mid-2012 13-inch MacBook Pro (MacBookPro9,2), the startup picker showed the USB installer but no internal drive. Arch Linux stopped before a command prompt with the message “ata1: reset failed, giving up”.</p>
+<h2>What it means</h2>
+<p>The computer could not communicate reliably with its internal drive. The drive or its connecting cable may have failed. The message alone cannot identify which part failed. The bud cannot run this early.</p>
+<h2>What to do</h2>
+<p>Compare both symptoms with your screen. Stop before erasing or formatting anything. If the drive holds important files, ask for help preserving the data first. Several attempts to bypass the problem with startup settings failed on this computer.</p>
+<h2>When to retry</h2>
+<p>A technician can check the cable and drive. Repair or isolating the failed connection and using an external drive are possible options. Neither has been verified on this machine. Retry only when Linux reaches a prompt and you can identify the intended storage. There is no verified software workaround.</p>
+</body></html>

@@ -1,14 +1,14 @@
 # tam development plan
 
 **Plan status:** Active
-**Reviewed:** 2026-12-12
-**Scope:** Living integration contract for command 0.82.0 and corpus 0.161.2.
+**Reviewed:** 2026-12-14
+**Scope:** Living integration contract for command 0.82.0 and corpus 0.162.0.
 **Authority:** The developer's current decisions; [roadmap](../../ROADMAP.md),
 [plan index](README), [corpus 0.31.0 work plan](knowledge-system-0.31.0.md),
 the [upgrade/stage-switching plan](upgrade.md), [corpus build plan](corpus-build.md),
 [developer loop plan](dev-loop.md), [pager quick keys plan](pager-quick-keys.md) and
 [learning levels plan](learning-levels.md) and [external-links plan](external-links.md).
-**Next action:** Continue concept-first explanations and glossary expansion. Pilot and learner review remain unverified; record the remaining external-links acceptance details when available.
+**Next action:** Follow the [installation plan](bear-swamp.md) for source access. Continue concept-first explanations and glossary expansion. Pilot and learner review remain unverified; record the remaining external-links acceptance details when available.
 See the [learning levels plan](learning-levels.md). Package Test/Run/Release remain
 developer-directed stages.
 Disposable acceptance builds and live metadata checks have standing developer
@@ -453,6 +453,9 @@ record remains explicit in that plan and the index; it is not silently closed.
 
 ## Decision record
 
+- **2026-12-14** — Corpus 0.162.0 adds offline storage and connectivity
+  help. The [installation plan](bear-swamp.md) owns the future guided
+  Make workflow. Current command and development install behavior remain unchanged.
 - **2026-12-14** — Command 0.82.0 retains the 0.7.27 recovery anchor and rejects older installations.
 - **2026-12-13** — Command 0.81.0 (minor). Add HTML template system
   (`src/template.c`, top-level `templates/*.html`) for generated Guide views
