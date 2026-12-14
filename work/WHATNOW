@@ -1,6 +1,6 @@
 WHATNOW
 
-Updated: 2026-12-14, with W53
+Updated: 2026-12-14, with W54
 
 STATE
 
@@ -13,7 +13,10 @@ STATE
   installer and desktop paths. Grow, command and Guide tests passed.
   Rehearsed rollback with two retained releases in an isolated root.
 
-  Command 0.84.4 and corpus 0.163.1 on dev.
+  Command 0.84.5 and corpus 0.163.1 on dev.
+
+  W54 carries P35 phase 1 in tam-bud: step 1 dropped json-c from Grow
+  preflight and arch-packages. Steps 2 and 6 follow in this repository.
 
   W53 implements TCK39.2 guided installation (`tam grow guide`, bare-rootstock
   static `make` with staged `libtam` LuaJIT modules, plain `make install`

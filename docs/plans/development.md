@@ -2,7 +2,7 @@
 
 **Plan status:** Active
 **Reviewed:** 2026-12-14
-**Scope:** Living integration contract for command 0.84.4 and corpus 0.163.1.
+**Scope:** Living integration contract for command 0.84.5 and corpus 0.163.1.
 **Authority:** The developer's current decisions; [roadmap](../../ROADMAP.md),
 [plan index](README), [corpus 0.31.0 work plan](knowledge-system-0.31.0.md),
 the [upgrade/stage-switching plan](upgrade.md), [corpus build plan](corpus-build.md),
@@ -453,6 +453,9 @@ record remains explicit in that plan and the index; it is not silently closed.
 
 ## Decision record
 
+- **2026-12-14** — Command 0.84.5 (patch). P35 step 1: remove `json-c` from
+  Grow preflight (`grow/lua/tam_grow/preflight.lua`) and `grow/arch-packages`;
+  no Tamlinux code uses it.
 - **2026-12-14** — Command 0.84.4 (patch). Add `usr/share/tamlinux/lua` to
   `grow/lua/tam_grow/manifest.lua` allowed placements and add cultivar-relative
   `share/tamlinux/lua/?.lua` to `grow/main.lua`.

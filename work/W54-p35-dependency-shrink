@@ -1,0 +1,22 @@
+W54 — P35 dependency shrink, tam-bud steps (2026-12-14)
+Date: 2026-12-14
+Tool: muse 1.4.28 (muse-ember-1.1)
+
+DEVELOPER PROMPTS
+
+  "Carry out phase 1 of ~/Code/tamlinux/tamlinux/plans/P35-dependency-shrink.md,
+  steps 1 to 6 in order. Commit each step separately in its owning repo, on
+  dev, and update P35's status line as each one lands. Stop after step 6 and
+  report."
+
+SUMMARY
+
+P35 phase 1 in tam-bud; companion commits land in tamlinux (dependencies.json
+and the P35 status line), libtam, tam-pane, tam-hide and tam-twig for their
+steps. Each step is a separate commit in its owning repository.
+
+Step 1 (command 0.84.5): drop json-c.
+
+- Removed json-c from grow/arch-packages and from Grow preflight
+  (build_headers and runtime_files in grow/lua/tam_grow/preflight.lua).
+  No code links or includes json-c; tam-twig has dock-json.c.

@@ -36,7 +36,6 @@ local build_headers = {
     { "wayland-client", "wayland-client-core.h", "wayland" },
     { "wayland-protocols", false, "wayland-protocols" },
     { "xkbcommon", "xkbcommon/xkbcommon.h", "libxkbcommon" },
-    { "json-c", "json-c/json.h", "json-c" },
     { "gio-unix-2.0", "gio/gdesktopappinfo.h", "glib2" },
     { false, "magic.h", "file" },
 }
@@ -76,7 +75,6 @@ local runtime_files = {
     { "usr/lib/libinput.so.10", "libinput" },
     { "usr/lib/libwayland-client.so.0", "wayland" },
     { "usr/lib/libxkbcommon.so.0", "libxkbcommon" },
-    { "usr/lib/libjson-c.so.5", "json-c" },
     { "usr/lib/libgio-2.0.so.0", "glib2" },
     { "usr/lib/xdg-desktop-portal", "xdg-desktop-portal" },
     { "usr/lib/xdg-desktop-portal-gtk", "xdg-desktop-portal-gtk" },
