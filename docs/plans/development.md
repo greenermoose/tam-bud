@@ -2,7 +2,7 @@
 
 **Plan status:** Active
 **Reviewed:** 2026-12-14
-**Scope:** Living integration contract for command 0.83.0 and corpus 0.163.0.
+**Scope:** Living integration contract for command 0.84.0 and corpus 0.163.1.
 **Authority:** The developer's current decisions; [roadmap](../../ROADMAP.md),
 [plan index](README), [corpus 0.31.0 work plan](knowledge-system-0.31.0.md),
 the [upgrade/stage-switching plan](upgrade.md), [corpus build plan](corpus-build.md),
@@ -453,6 +453,12 @@ record remains explicit in that plan and the index; it is not silently closed.
 
 ## Decision record
 
+- **2026-12-14** — Command 0.84.0 (minor) and corpus 0.163.1 (patch). Add
+  guided installation (`tam grow guide` via `grow/lua/tam_grow/guide.lua`),
+  bare-rootstock static `make` fallback with staged `libtam` LuaJIT modules,
+  plain `make install` routing to guided install while keeping explicit
+  `PREFIX`/`DESTDIR` noninteractive, optional `--essential-only` build without
+  Volume 1 (TCK39.2), and synchronized Volume 0 / `docs/install-help.txt` docs.
 - **2026-12-14** — Command 0.83.0 and corpus 0.163.0 (minor). Add `tam grow`
   source acquisition (`fetch`), integrity verification (`check-sources`),
   offline media packing (`pack-media`), and transient idol-host serving

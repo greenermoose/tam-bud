@@ -2,11 +2,10 @@
 
 **Plan status:** In progress
 **Reviewed:** 2026-12-14
-**Scope:** Tamlinux 0.8.x on Arch. Command 0.82.0 and essential Guide 0.162.0.
+**Scope:** Tamlinux 0.8.x on Arch. Command 0.84.0 and essential Guide 0.163.1.
 **Authority:** Fred approved this direction on 2026-12-14. See
 [product milestones](https://github.com/greenermoose/tamlinux/blob/dev/plans/P34-bear-swamp.md).
-**Next action:** Prove source access from a bare Arch console over the Internet,
-  a direct local link and removable media with networking disabled.
+**Next action:** Complete `macprosm` pilot Grow and MacBookPro9,2 hardware verification (0.8.2 / M3), then stump-cut repeatability (0.8.3 / M4).
 
 ## User experience
 

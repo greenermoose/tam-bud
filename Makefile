@@ -23,6 +23,9 @@ override CPPFLAGS += -D_GNU_SOURCE
 # Development installs go to the user prefix $(HOME)/.local: ~/.local/bin
 # precedes /usr/bin and needs no root. /usr/local is retired on Tamlinux, and
 # Nix detection no longer applies. Packaging recipes pass PREFIX explicitly.
+# Plain `make install` (neither PREFIX nor DESTDIR supplied) starts guided
+# Tamlinux installation via Grow; explicit PREFIX or DESTDIR stays noninteractive.
+PREFIX_EXPLICIT := $(if $(filter-out undefined,$(origin PREFIX)),yes,)
 ifndef PREFIX
   PREFIX := $(HOME)/.local
 endif
@@ -128,11 +131,19 @@ SESSION = $(if $(wildcard $(CURDIR)/tools/timer.lua),$(LUAJIT) $(CURDIR)/tools/t
 .PHONY: help all command corpus corpus-check corpus-identity dev update preview bench-corpus \
 	check-repo check-clean-tree test test-command corpus-and-test check sanitize \
 	build check-deps install uninstall install-bud uninstall-bud install-corpus install-corpus-dev uninstall-corpus install-full uninstall-full clean \
-	grow-preflight grow-deps grow-build grow-delivery grow-install grow-rollback grow-verify test-grow \
+	grow-guide grow-preflight grow-deps grow-build grow-delivery grow-install grow-rollback grow-verify test-grow \
 	libtam-check FORCE _test _test-full _test-command _command-checks _corpus-and-test _check corpus-tool-tests
 
-# Whole project (default): the command and the corpus index.
+# Whole project (default): the command and the corpus index when libtam is
+# installed; on a bare rootstock without libtam, build the standalone static bud.
+ifeq ($(LIBTAM_ERROR),)
 all: command corpus
+else
+all: build
+	@printf '%s\n' \
+	  'tam-bud built for bare rootstock (static /usr/bin/tam + Volume 0 essential Guide).' \
+	  'Next: run "make install" for guided Tamlinux installation.'
+endif
 
 help:
 	@printf '%s\n' \
@@ -163,7 +174,7 @@ help:
 	  '    preview          Open a corpus page (PAGE=<path-or-topic>)' \
 	  '' \
 	  '  Install / uninstall:' \
-	  '    install            Install full layout to $$(DESTDIR)$$(PREFIX) (default ~/.local; PREFIX=/usr for package)' \
+	  '    install            Guided Tamlinux installation (plain); or noninteractive install when PREFIX/DESTDIR is set' \
 	  '    uninstall          Remove full layout from $$(DESTDIR)$$(PREFIX)' \
 	  '    install-bud        Install static bud payload to $$(DESTDIR)/usr/{bin/tam,share/doc/tamlinux}' \
 	  '    uninstall-bud      Remove static bud payload from $$(DESTDIR)/usr' \
@@ -401,6 +412,9 @@ uninstall-corpus:
 	rm -rf "$(DESTDIR)$(DATADIR)"
 
 # --- Grow engine and rootstock-agnostic bud payload -----------------------
+grow-guide:
+	$(LUAJIT) -E "$(abspath grow/main.lua)" guide --repos "$(REPOS)" --work "$(GROW_WORK)" $(if $(SOURCE),--source "$(SOURCE)") $(if $(MEDIA),--media "$(MEDIA)") $(if $(CULTIVAR),--cultivar "$(CULTIVAR)") $(if $(SOURCE_ROOT),--root "$(SOURCE_ROOT)") $(if $(ESSENTIAL_ONLY),--essential-only) $(if $(DRY_RUN),--dry-run) $(if $(YES),--yes)
+
 grow-preflight:
 	$(LUAJIT) -E "$(abspath grow/main.lua)" preflight --repos "$(REPOS)" --work "$(GROW_WORK)" $(if $(SOURCE_ROOT),--root "$(SOURCE_ROOT)")
 
@@ -472,6 +486,7 @@ define INSTALL_FULL_LAYOUT
 	install -m 644 completions/bash/tam "$(DESTDIR)$(BASHCOMPDIR)/tam"
 endef
 
+ifneq ($(or $(PREFIX_EXPLICIT),$(DESTDIR)),)
 install: command
 	@if [ -z "$(DESTDIR)" ]; then \
 		resolved=$$(realpath -m "$(PREFIX)"); \
@@ -482,6 +497,9 @@ install: command
 	fi
 	$(ASSEMBLE_DEV) --output "$(BUILD)/install-guide"
 	$(INSTALL_FULL_LAYOUT)
+else
+install: grow-guide
+endif
 
 uninstall:
 	@if [ -z "$(DESTDIR)" ]; then \

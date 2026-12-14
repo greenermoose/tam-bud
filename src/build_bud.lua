@@ -64,9 +64,21 @@ local function main()
         env.GIT_CEILING_DIRECTORIES = tmp
 
         -- 1. Stage the static libtam archives in a temporary prefix.
+        local libtam_repo = posix.join(repos, "libtam")
+        if not posix.is_dir(posix.join(libtam_repo, ".git")) then
+            error(string.format(
+                "libtam checkout not found at %s (needed for pinned revision %s from source-build.json).\n"
+                .. "  Obtain libtam next to tam-bud from:\n"
+                .. "    Internet:   git clone https://github.com/greenermoose/libtam.git %s\n"
+                .. "    Local link: git clone git://127.0.0.1:9418/libtam %s\n"
+                .. "    Media:      git clone <media>/repos/libtam.bundle %s",
+                libtam_repo, manifest.libtam_revision:sub(1, 12),
+                libtam_repo, libtam_repo, libtam_repo
+            ), 0)
+        end
         local libtam_src = posix.join(tmp, "libtam-src")
         local libtam_prefix = posix.join(tmp, "libtam-prefix")
-        snapshot_git(posix.join(repos, "libtam"), manifest.libtam_revision, libtam_src, BUILD_ENV)
+        snapshot_git(libtam_repo, manifest.libtam_revision, libtam_src, BUILD_ENV)
         local version = assert(posix.read_file(posix.join(libtam_src, "VERSION")))
         if version:match("^%s*(.-)%s*$") ~= manifest.libtam_version then
             error("libtam source version does not match source-build.json")
@@ -96,6 +108,19 @@ local function main()
             "/usr/bin/luajit", posix.join(ROOT, "tools/assemble-corpus.lua"),
             "--output", posix.join(out, "usr/share/doc/tamlinux"),
         }, { env = env, check = true })
+
+        -- 3. Stage libtam's LuaJIT modules inside the bootstrap build tree so
+        -- Grow runs from the checkout even on a bare rootstock with no installed libtam.
+        local lua_src = posix.join(libtam_src, "lua/tam")
+        if posix.is_dir(lua_src) then
+            local lua_dst = posix.join(out, "lib/lua/tam")
+            assert(posix.makedirs(lua_dst))
+            for _, name in ipairs(assert(posix.listdir(lua_src))) do
+                if name:match("%.lua$") then
+                    assert(posix.copy_file(posix.join(lua_src, name), posix.join(lua_dst, name), true))
+                end
+            end
+        end
     end)
     posix.rmtree(tmp)
     if not ok then

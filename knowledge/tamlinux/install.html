@@ -28,10 +28,9 @@
 <li><strong>Direct local link (install fest):</strong> on a nearby idol computer run <code>tam grow serve start</code> (transient HTTP package mirror on <code>127.0.0.1:8079</code> and Git daemon on <code>127.0.0.1:19418</code>) and connect over key-only SSH with reverse forwards (<code>ExitOnForwardFailure=yes</code>), then verify with <code>--source local</code>.</li>
 <li><strong>Disconnected removable media:</strong> pack the complete kit on an idol computer with <code>tam grow pack-media</code> (repositories, signed packages, <code>install-help.txt</code>, and SHA-256 <code>media-manifest.json</code>). On the offline target, mount read-only and run <code>tam grow fetch --source media</code> and <code>tam grow check-sources --source media</code>; missing or truncated files report the exact item and offline retry step without going online.</li>
 </ul>
-<h2>What is available today?</h2>
-<p>Grow builds Tamlinux from pinned sources and verifies Internet, local-link, and removable-media inputs. In the tam-bud checkout, <code>make</code> and <code>make install</code> currently build and install the development command and Guide. They do not install the complete desktop.</p>
-<h2>Planned for Bear Swamp</h2>
-<p>The goal is to obtain the bud and its prerequisites over the Internet or from a nearby computer by cable or removable media. The same two commands will guide you through hardware checks, show proposed changes, ask for confirmation and verify the installation.</p>
+<h2>Guided installation from tam-bud</h2>
+<p>From a bare Arch Linux console (with no pre-installed <code>libtam</code> or Volume 1), run <code>make</code> inside <code>tam-bud</code> to build the static <code>tam</code> binary, Volume 0 essential Guide, and Grow modules, then run plain <code>make install</code>. Guided installation probes hardware, storage, network interfaces, Mac firmware or thermal notes, and rootstock prerequisites; lets you choose Internet, local link, or removable media; previews proposed changes and the rollback point; leaves the system untouched if cancelled; and shows progress, recovery instructions on failure, and post-install verification (<code>tam grow verify</code>) on success.</p>
+<p>Explicit <code>make install PREFIX=$HOME/.local</code> (development) and <code>make install PREFIX=/usr DESTDIR=...</code> (packaging) installs remain noninteractive.</p>
 <h2>Continue learning</h2><ul><li><a href="help/learning.html">Learning paths</a></li><li><a href="desktop/tasks/index.html">Using the workstation</a></li><li><a href="index.html">Guide</a></li></ul>
 
 <h2>Sources and further reading</h2>

@@ -121,21 +121,29 @@ function M.locked_components(repo, product)
     return pins
 end
 
-function M.revisions(repos, explicit, ref, cultivar)
+function M.revisions(repos, explicit, ref, cultivar, opts)
+    opts = opts or {}
     local repo = M.cultivar_repo_path(repos, explicit)
     assert(fs.exists(fs.join(repo, ".git")), "tamlinux: local cultivar repository required in " .. repo)
     local product = M.resolve_cultivar_ref(repo, cultivar, ref)
     local pins = M.locked_components(repo, product)
+    local skip_alot = opts.essential_only and not fs.exists(fs.join(component_checkout(repos, "tam-alot"), ".git"))
     for _, component in ipairs(components) do
         local name = component
-        local checkout = component_checkout(repos, name)
-        assert(pins[name] and fs.exists(fs.join(checkout, ".git")),
-            name .. ": local clone and locked commit required in " .. repos)
-        local probe = invoke_git(checkout, "cat-file", "-e", pins[name] .. "^{commit}")
-        assert(probe.code == 0, ("%s: fetch locked commit %s into the local clone"):format(name, pins[name]))
+        if not (skip_alot and name == "tam-alot") then
+            local checkout = component_checkout(repos, name)
+            assert(pins[name] and fs.exists(fs.join(checkout, ".git")),
+                name .. ": local clone and locked commit required in " .. repos)
+            local probe = invoke_git(checkout, "cat-file", "-e", pins[name] .. "^{commit}")
+            assert(probe.code == 0, ("%s: fetch locked commit %s into the local clone"):format(name, pins[name]))
+        end
     end
     local bud = json.decode(git(fs.join(repos, "tam-bud"), "show", pins["tam-bud"] .. ":source-build.json"))
-    assert(bud.tam_alot_revision == pins["tam-alot"], "tam-alot lock must match tam-bud/source-build.json")
+    if not skip_alot then
+        assert(bud.tam_alot_revision == pins["tam-alot"], "tam-alot lock must match tam-bud/source-build.json")
+    else
+        pins["tam-alot"] = nil
+    end
     pins.tamlinux = product
     return pins
 end
@@ -261,11 +269,12 @@ local function move_desktop(destination, name)
     end
 end
 
-function M.build(repos, work, grow_dir, explicit, ref, selected)
+function M.build(repos, work, grow_dir, explicit, ref, selected, opts)
+    opts = opts or {}
     assert(C.geteuid() ~= 0, "run build as your regular user")
     repos = assert(fs.realpath(repos))
     local repo = M.cultivar_repo_path(repos, explicit)
-    local pins = M.revisions(repos, repo, ref, selected)
+    local pins = M.revisions(repos, repo, ref, selected, opts)
     local problems = preflight.build_problems(M.environment)
     assert(#problems == 0, "missing build prerequisites:\n  " .. table.concat(problems, "\n  "))
     local version = assert(git_text(repo, pins.tamlinux, "VERSION"))
@@ -371,18 +380,26 @@ function M.build(repos, work, grow_dir, explicit, ref, selected)
             dependencies[#dependencies + 1] = layout_hash
             dependencies[#dependencies + 1] = settings_hash
         end
-        if spec.guide then dependencies[#dependencies + 1] = pins["tam-alot"] end
+        if spec.guide then
+            dependencies[#dependencies + 1] = pins["tam-alot"] or "essential-only"
+        end
         dependencies[#dependencies + 1] = arch
         dependencies[#dependencies + 1] = payload
         local key = M.cache_key(unpack(dependencies))
         trees[#trees + 1] = record(name, key, function(temporary)
             local src, dest = from_source(name, temporary), fs.join(temporary, "dest")
             if spec.guide then
-                local guide = fs.join(temporary, "tam-alot")
-                source.snapshot(fs.join(repos, "tam-alot"), pins["tam-alot"], guide, M.environment)
-                run_make(src, temporary, library, "install-full", prefix, "DESTDIR=" .. dest, link,
-                    "TAM_ALOT_SRC=" .. guide, "CULTIVAR_ROOT=/" .. payload,
-                    "DATADIR=/" .. payload .. "/share/doc/knowledge", "DOCDIR=/" .. payload .. "/share/doc")
+                if pins["tam-alot"] then
+                    local guide = fs.join(temporary, "tam-alot")
+                    source.snapshot(fs.join(repos, "tam-alot"), pins["tam-alot"], guide, M.environment)
+                    run_make(src, temporary, library, "install-full", prefix, "DESTDIR=" .. dest, link,
+                        "TAM_ALOT_SRC=" .. guide, "CULTIVAR_ROOT=/" .. payload,
+                        "DATADIR=/" .. payload .. "/share/doc/knowledge", "DOCDIR=/" .. payload .. "/share/doc")
+                else
+                    run_make(src, temporary, library, "install", prefix, "DESTDIR=" .. dest, link,
+                        "AUTO_ALOT_SRC=", "CULTIVAR_ROOT=/" .. payload,
+                        "DATADIR=/" .. payload .. "/share/doc/knowledge", "DOCDIR=/" .. payload .. "/share/doc")
+                end
             else
                 local opts = spec.atom and { link, atom_prefix } or spec.opts or {}
                 run_make(src, temporary, library, "install", prefix, "DESTDIR=" .. dest, unpack(opts))

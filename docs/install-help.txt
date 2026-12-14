@@ -91,3 +91,25 @@ three independent source paths:
    If any file is missing, truncated, or fails signature verification, Grow
    stops without going online and names the exact item, source, and retry
    step. Re-copy the kit on the idol host and retry.
+
+GUIDED INSTALLATION FROM TAM-BUD
+
+From a bare Arch Linux console (no installed libtam or Volume 1 required):
+1. Place the libtam checkout next to tam-bud (or pass REPOS=<dir>), then run:
+     make
+   This builds the static /usr/bin/tam binary, Volume 0 essential Guide, and
+   Grow's LuaJIT modules inside build/bootstrap/.
+2. Start guided installation:
+     make install
+   Plain `make install` (without PREFIX or DESTDIR) runs `tam grow guide`:
+   - Probes and explains hardware, storage, network interfaces, Mac firmware
+     and thermal notes (such as mbpfan on Apple SMC), and Arch prerequisites.
+   - Offers available sources (local SSH tunnel, removable media, Internet).
+   - Shows the target cultivar, missing packages, proposed changes, and
+     recovery/rollback point before asking for confirmation.
+   - Answering n (or Ctrl-C / EOF) cancels cleanly with zero system changes.
+   - Confirming with y runs 5 numbered steps (fetch & verify, install missing
+     Arch packages, build & stage, apply scion transaction, verify) and prints
+     exact retry or rollback instructions if any step stops.
+3. Explicit development (`make install PREFIX=$HOME/.local`) and packaging
+   (`make install PREFIX=/usr DESTDIR=<stage>`) paths remain noninteractive.

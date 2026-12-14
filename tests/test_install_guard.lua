@@ -246,6 +246,22 @@ S.test("test_install_honors_prefix_and_uninstalls_cleanly", function()
     end)
 end)
 
+S.test("test_plain_make_install_routes_to_guided_install", function()
+    T.with_tempdir(function(tmp)
+        local root = tmp .. "/root"
+        assert(posix.makedirs(root .. "/usr/lib"))
+        assert(posix.write_file(root .. "/usr/lib/os-release", 'ID=arch\nPRETTY_NAME="Arch Linux"\n'))
+        local res = proc.run(
+            { "make", "--no-print-directory", "-C", REPO, "install",
+              "SOURCE=local", "SOURCE_ROOT=" .. root, "DRY_RUN=1" },
+            { capture = true, check = true, stdin = "" }
+        )
+        T.contains(res.stdout, "Tamlinux Guided Installation: System & Hardware Probes")
+        T.contains(res.stdout, "Proposed Installation Plan")
+        T.contains(res.stdout, "Dry run complete. No changes were made to the system.")
+    end)
+end)
+
 if arg and arg[0] and arg[0]:match("test_install_guard%.lua$") then
     os.exit(S.run() and 0 or 1)
 end

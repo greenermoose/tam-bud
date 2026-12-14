@@ -6,6 +6,7 @@ local proc = require("tam.proc")
 local build = require("tam_grow.build")
 local chop = require("tam_grow.chop")
 local files = require("tam_grow.files")
+local guide = require("tam_grow.guide")
 local manifest = require("tam_grow.manifest")
 local preflight = require("tam_grow.preflight")
 local serve = require("tam_grow.serve")
@@ -19,7 +20,8 @@ local C = ffi.C
 
 local options = {
     flags = { apply = true, self = true, ["archive-user-config"] = true, ["no-snapshot"] = true, json = true,
-        ["live-recovery"] = true, help = true, ["allow-missing-pkgs"] = true, ["skip-sigs"] = true },
+        ["live-recovery"] = true, help = true, ["allow-missing-pkgs"] = true, ["skip-sigs"] = true,
+        yes = true, ["dry-run"] = true, ["essential-only"] = true, ["skip-fetch"] = true },
     options = { work = true, repos = true, ["cultivar-repo"] = true, ["cultivar-ref"] = true, cultivar = true,
         root = true, stage = true, digest = true, baseline = true, ["snapshot-db"] = true, ["user-home"] = true,
         plan = true, session = true, source = true, media = true, ["base-url"] = true, ["git-url"] = true,
@@ -211,9 +213,10 @@ local function help(transaction_mode)
         print("usage: transaction {install,preview,status,resume,rollback,uninstall} --root DIR [--stage DIR --digest HASH]")
         print("       transaction install --plan FILE")
     else
-        print("usage: tam grow [grow|check|deps|build|delivery|apply|rollback|uninstall|verify|status|fetch|check-sources|pack-media|serve] [OPTIONS]")
+        print("usage: tam grow [grow|guide|check|deps|build|delivery|apply|rollback|uninstall|verify|status|fetch|check-sources|pack-media|serve] [OPTIONS]")
         print("  --cultivar NAME|VERSION   --repos DIR   --work DIR   --root DIR")
         print("  --source internet|local|media   --media DIR   --git-url URL   --pkg-url URL")
+        print("  --yes   --dry-run   --essential-only   --skip-fetch")
     end
 end
 
@@ -309,6 +312,27 @@ function M.run(argv, grow_dir, script)
                 print("Tamlinux scion verification passed.")
             end
         end
+    elseif action == "guide" then
+        guide.run({
+            root = settings.root,
+            repos = settings.repos,
+            work = settings.work,
+            cultivar = settings.cultivar,
+            cultivar_repo = settings.cultivar_repo,
+            cultivar_ref = settings.cultivar_ref,
+            source = parsed.source,
+            media = parsed.media and fs.abspath(parsed.media),
+            base_url = parsed["base-url"],
+            git_url = parsed["git-url"],
+            pkg_url = parsed["pkg-url"],
+            arch_packages = settings.arch_packages,
+            grow_dir = grow_dir,
+            script = script,
+            yes = parsed.yes,
+            dry_run = parsed["dry-run"],
+            essential_only = parsed["essential-only"],
+            skip_fetch = parsed["skip-fetch"],
+        })
     elseif action == "preflight" then do_preflight(settings)
     elseif action == "deps" then do_deps(settings)
     elseif action == "status" then do_status(settings.root)

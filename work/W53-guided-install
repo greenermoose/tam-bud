@@ -1,0 +1,36 @@
+W53 — Guided installation from tam-bud (TCK39.2 / Tamlinux 0.8.2)
+Date: 2026-12-14
+Tool: agy 1.5.30 (Gemini 4 Neon)
+
+DEVELOPER PROMPTS
+
+  "/plan Do Tamlinux 0.8.2"
+  "/plan 1 bump to 0.8.2
+  2 reuse the key-only root SSH
+
+  Update the plan"
+  "[Approved] implementation_plan.md"
+
+SUMMARY
+
+Implemented TCK39.2 guided installation from a tam-bud checkout (command 0.84.0 /
+corpus 0.163.1):
+
+- Added `grow/lua/tam_grow/guide.lua` and `tam grow guide` action in
+  `grow/lua/tam_grow/main.lua`: hardware/storage/network/Apple SMC & Broadcom
+  probes via `tam look` and sysfs, rootstock preflight checks, source detection
+  (`local`, `media`, `internet`), change preview with rollback point, safe
+  cancellation leaving the system untouched, 5-step progress execution with
+  step-specific recovery guidance on failure, and post-install `tam grow verify`.
+- Updated `src/build_bud.lua` to stage `libtam` LuaJIT modules into
+  `build/bootstrap/lib/lua/tam/` and report clear remediation when `libtam` is
+  absent, and added that path to `grow/main.lua` so Grow runs from the checkout
+  on a bare rootstock without installed `libtam`.
+- Updated `Makefile` so plain `make` builds the static bud when `libtam` is not
+  installed, plain `make install` invokes guided installation (`grow-guide`),
+  and explicit `PREFIX=...` or `DESTDIR=...` stays noninteractive.
+- Added optional `--essential-only` support in `grow/lua/tam_grow/build.lua` so
+  guided growth and verification can run without Volume 1 (`tam-alot`).
+- Added unit and integration coverage in `tests/grow/test_guide.lua` and
+  `tests/test_install_guard.lua`, and updated `knowledge/tamlinux/install.html`
+  and `docs/install-help.txt` in sync.
