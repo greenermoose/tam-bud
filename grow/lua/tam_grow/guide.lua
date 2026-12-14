@@ -181,12 +181,22 @@ function M.probe_system(opts)
     local look = probe_tam_look(opts)
 
     local dmi_dir = sys_path(sysfs_root, "sys/class/dmi/id")
+    local hw = look and look.hardware or nil
     local vendor = (look and look.system and look.system.vendor)
+        or (hw and hw.dmi and hw.dmi.board_vendor)
         or read_line(fs.join(dmi_dir, "sys_vendor")) or "unknown"
     local product = (look and look.system and look.system.product)
+        or (hw and hw.dmi and hw.dmi.product_name)
         or read_line(fs.join(dmi_dir, "product_name")) or "unknown"
-    local cpu = (look and look.cpu and (look.cpu.brand or look.cpu.vendor)) or "unknown"
-    local arch = (look and look.os and look.os.machine) or ffi.arch
+    local cpu = trim(
+        (look and look.cpu and (look.cpu.brand or look.cpu.vendor))
+        or (hw and hw.cpu and (hw.cpu.brand or hw.cpu.vendor))
+        or "unknown"
+    )
+    local arch = (look and look.os and look.os.machine)
+        or (hw and hw.architecture)
+        or (look and look.host and look.host.architecture)
+        or ffi.arch
     local os_pretty = read_line(fs.join(root, "usr/lib/os-release"))
     local os_name = "Arch Linux"
     if fs.is_file(fs.join(root, "usr/lib/os-release")) then
@@ -708,8 +718,6 @@ function M.run_confirmed(plan, hooks, io_out)
         local ok, err = pcall(step.fn)
         if not ok then
             local guidance = M.recovery_guidance(i, step.name, err, plan)
-            io_out:write(guidance)
-            io_out:flush()
             error(guidance, 0)
         end
     end

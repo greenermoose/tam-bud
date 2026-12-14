@@ -302,7 +302,10 @@ function M.build(repos, work, grow_dir, explicit, ref, selected, opts)
         env.HOME = fs.join(build_root, "home")
         env.GIT_CEILING_DIRECTORIES = build_root
         assert(fs.makedirs(env.HOME))
-        if library then env.PKG_CONFIG_PATH = fs.join(library, "lib/pkgconfig") end
+        if library then
+            env.PKG_CONFIG_PATH = fs.join(library, "lib/pkgconfig")
+            env.LUA_PATH = fs.join(library, "share/tamlinux/lua/?.lua") .. ";;"
+        end
         local argv = { "/usr/bin/make", "-C", src, jobs }
         for _, item in ipairs({ ... }) do argv[#argv + 1] = item end
         proc.run(argv, { env = env, check = true })

@@ -4,17 +4,17 @@
 standalone `/usr/bin/tam` and `/usr/share/doc/tamlinux/` on a bare
 rootstock.
 
-- **Current version:** `0.84.0` (branch `dev`)
+- **Current version:** `0.84.1` (branch `dev`)
 - **Progress:** 1 phase in progress (PH01: bootstrap and Guide split)
 - **Versioning:** `VERSION` tracks the program, not repository layout or
   documentation changes. `test` and `main` move only on Fred's word.
 
-**Current Command Version:** `0.84.0`.
+**Current Command Version:** `0.84.1`.
 **Current Corpus Version:** `0.163.1`.
 
 | Branch | Command / corpus |
 | --- | --- |
-| `dev` | 0.84.0 / 0.163.1 |
+| `dev` | 0.84.1 / 0.163.1 |
 
 ## Bear Swamp installation
 
@@ -52,6 +52,7 @@ tests public Internet sources, direct transfer and removable media.
 | **0.74.0 command** | Command and bootstrap move to tam-bud | In progress |
 | **0.74.1 command** | Report Release as unavailable before tam-bud has a Run branch | Done |
 | **0.75.0 command** | Migrate scion grow engine, layout builder, and rootstock tools into tam-bud behind `tam grow` / `tam install` | Done |
+| **0.84.1 command** | Export `LUA_PATH` from cached `libtam` in Grow `build.lua` for bare-rootstock builds, fix `tam look --json` CPU field parsing and error deduplication in `guide.lua` | Develop |
 | **0.84.0 command** | Add guided Make installation (`tam grow guide`, bare-rootstock `make`/`make install`, static LuaJIT module staging, and Volume 0-only essential Grow option) (TCK39.2) | Develop |
 | **0.83.0 command** | Add Grow source acquisition, verification, offline media packing, and transient local idol serving (TCK39.1) | Develop |
 | **0.82.0 command** | Protect the 0.7.27 recovery anchor across upgrades | Develop |
