@@ -433,6 +433,11 @@ function M.build(repos, work, grow_dir, explicit, ref, selected, opts)
         for _, tree in ipairs(trees) do M.clone_tree(tree, stage) end
         layout.adopt_component_units(stage)
         layout.finish_session_units(stage)
+        local libtam_lua = fs.join(library, "share/tamlinux/lua")
+        if fs.is_dir(libtam_lua) then
+            M.clone_tree(libtam_lua, fs.join(stage, "usr/share/tamlinux/lua"))
+            M.clone_tree(libtam_lua, fs.join(stage, payload, "share/tamlinux/lua"))
+        end
         local man = fs.join(stage, payload, "share/man")
         if fs.is_dir(man) then
             M.clone_tree(man, fs.join(stage, "usr/share/man"))
