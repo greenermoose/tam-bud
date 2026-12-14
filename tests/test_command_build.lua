@@ -47,7 +47,6 @@ local function with_fixture(fn)
             "LIBTAM_CFLAGS=", "LIBTAM_LIBS=", "LIBTAM_ARCHIVE=",
             "LIBTAM_RENDER_LIBS=", "LIBTAM_RENDER_ARCHIVE=",
             "TERMINFO_CFLAGS=", "TERMINFO_LIBS=",
-            "CPUID_CFLAGS=", "CPUID_LIBS=",
             "LDLIBS=",
         }
 

@@ -3,12 +3,15 @@
 #include "look.h"
 
 #include <ctype.h>
+#include <dirent.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/utsname.h>
 
-#include <libcpuid.h>
+#if defined(__i386__) || defined(__x86_64__)
+#include <cpuid.h>
+#endif
 #include <tam.h>
 #include <tam_parse.h>
 
@@ -182,62 +185,275 @@ static int load_cpu_fixture(struct tam_hardware_report *r, const char *path)
     return 0;
 }
 
-static int probe_cpu_live(struct tam_hardware_report *r)
+static void add_feature(struct tam_hardware_report *r, const char *name)
 {
-    struct cpu_raw_data_t raw;
-    struct cpu_id_t id;
-    int feat;
+    if (!name || !*name || r->feature_count >= TAM_HARDWARE_FEATURE_MAX)
+        return;
+    snprintf(r->features[r->feature_count], TAM_HARDWARE_STR, "%s", name);
+    r->feature_count++;
+}
 
-    if (!cpuid_present()) {
-        unavailable_add(r, "cpuid");
+static void add_features(struct tam_hardware_report *r, uint32_t value,
+                         const char *const *names, size_t count)
+{
+    size_t i;
+
+    for (i = 0; i < count; i++) {
+        if ((value & (1u << i)) && names[i])
+            add_feature(r, names[i]);
+    }
+}
+
+static int parse_cache_size_kb(const char *s)
+{
+    char *end = NULL;
+    long v;
+
+    if (!s || !*s)
         return -1;
-    }
-    if (cpuid_get_raw_data(&raw) < 0 || cpu_identify(&raw, &id) < 0) {
-        unavailable_add(r, "cpuid");
+    v = strtol(s, &end, 10);
+    if (end == s || v < 0)
         return -1;
-    }
-    r->cpu_ok = 1;
-    snprintf(r->vendor, sizeof(r->vendor), "%s", id.vendor_str);
-    snprintf(r->brand, sizeof(r->brand), "%s", id.brand_str);
-    snprintf(r->codename, sizeof(r->codename), "%s", id.cpu_codename);
-    r->family = id.x86.ext_family ? id.x86.ext_family : id.x86.family;
-    r->model = id.x86.ext_model ? id.x86.ext_model : id.x86.model;
-    r->stepping = id.x86.stepping;
-    r->cores = id.num_cores;
-    r->logical_cpus = id.total_logical_cpus > 0 ? id.total_logical_cpus
-                                                : id.num_logical_cpus;
-    for (feat = 0; feat < NUM_CPU_FEATURES; feat++) {
-        const char *name;
+    if (*end == 'M' || *end == 'm')
+        v *= 1024;
+    return (int)v;
+}
 
-        if (!id.flags[feat])
-            continue;
-        name = cpu_feature_str((cpu_feature_t)feat);
-        if (!name || !*name)
-            continue;
-        if (r->feature_count >= TAM_HARDWARE_FEATURE_MAX)
-            break;
-        snprintf(r->features[r->feature_count], TAM_HARDWARE_STR, "%s", name);
-        {
-            char *p = r->features[r->feature_count];
-            for (; *p; p++)
-                *p = (char)tolower((unsigned char)*p);
-        }
-        r->feature_count++;
-    }
-    if (r->feature_count > 1)
-        qsort(r->features, r->feature_count, TAM_HARDWARE_STR, feature_cmp);
+static void probe_caches_sysfs(struct tam_hardware_report *r)
+{
+    char dirpath[512];
+    const char *root = tam_hardware_sysfs_root();
+    DIR *dir;
+    struct dirent *entry;
 
-    r->l1d_kb = id.l1_data_cache;
-    r->l1i_kb = id.l1_instruction_cache;
-    r->l2_kb = id.l2_cache;
-    r->l3_kb = id.l3_cache;
+    if (root[0])
+        snprintf(dirpath, sizeof(dirpath),
+                 "%s/sys/devices/system/cpu/cpu0/cache", root);
+    else
+        snprintf(dirpath, sizeof(dirpath),
+                 "/sys/devices/system/cpu/cpu0/cache");
+    dir = opendir(dirpath);
+    if (!dir) {
+        unavailable_add(r, "caches");
+        return;
+    }
+    while ((entry = readdir(dir)) != NULL) {
+        char path[1024];
+        char level_s[TAM_HARDWARE_STR];
+        char type_s[TAM_HARDWARE_STR];
+        char size_s[TAM_HARDWARE_STR];
+        int level;
+        int kb;
+
+        if (strncmp(entry->d_name, "index", 5) != 0)
+            continue;
+        snprintf(path, sizeof(path), "%s/%s/level", dirpath, entry->d_name);
+        if (read_sysfs_file(path, level_s, sizeof(level_s)) != 0)
+            continue;
+        snprintf(path, sizeof(path), "%s/%s/type", dirpath, entry->d_name);
+        if (read_sysfs_file(path, type_s, sizeof(type_s)) != 0)
+            continue;
+        snprintf(path, sizeof(path), "%s/%s/size", dirpath, entry->d_name);
+        if (read_sysfs_file(path, size_s, sizeof(size_s)) != 0)
+            continue;
+        level = (int)num_or(level_s, -1);
+        kb = parse_cache_size_kb(size_s);
+        if (kb < 0)
+            continue;
+        if (level == 1 && strcmp(type_s, "Data") == 0)
+            r->l1d_kb = kb;
+        else if (level == 1 && strcmp(type_s, "Instruction") == 0)
+            r->l1i_kb = kb;
+        else if (level == 2)
+            r->l2_kb = kb;
+        else if (level == 3)
+            r->l3_kb = kb;
+    }
+    closedir(dir);
     if (r->l1d_kb >= 0 || r->l1i_kb >= 0 || r->l2_kb >= 0 || r->l3_kb >= 0)
         r->caches_ok = 1;
     else
         unavailable_add(r, "caches");
-    return 0;
 }
 
+static void probe_cores_proc(struct tam_hardware_report *r)
+{
+    FILE *f;
+    char line[512];
+    char seen[1024][16];
+    size_t seen_count = 0;
+    int logical = 0;
+    char physical[TAM_HARDWARE_STR] = "";
+    int have_physical = 0;
+
+    f = fopen("/proc/cpuinfo", "r");
+    if (!f)
+        return;
+    while (fgets(line, sizeof(line), f)) {
+        char *colon = strchr(line, ':');
+
+        if (!colon)
+            continue;
+        *colon = '\0';
+        trim_inplace(line);
+        trim_inplace(colon + 1);
+        if (strcmp(line, "processor") == 0) {
+            logical++;
+        } else if (strcmp(line, "physical id") == 0) {
+            snprintf(physical, sizeof(physical), "%s", colon + 1);
+            have_physical = 1;
+        } else if (strcmp(line, "core id") == 0) {
+            char key[16];
+            size_t i;
+            int dup = 0;
+
+            snprintf(key, sizeof(key), "%s:%s",
+                     have_physical ? physical : "0", colon + 1);
+            for (i = 0; i < seen_count; i++) {
+                if (strcmp(seen[i], key) == 0) {
+                    dup = 1;
+                    break;
+                }
+            }
+            if (!dup && seen_count < sizeof(seen) / sizeof(seen[0])) {
+                snprintf(seen[seen_count], sizeof(seen[0]), "%s", key);
+                seen_count++;
+            }
+        }
+    }
+    fclose(f);
+    if (logical > 0)
+        r->logical_cpus = logical;
+    if (seen_count > 0)
+        r->cores = (int)seen_count;
+    else if (logical > 0)
+        r->cores = logical;
+}
+
+#if defined(__i386__) || defined(__x86_64__)
+static const char *const leaf1_ecx_features[32] = {
+    "sse3", "pclmulqdq", NULL, "monitor", "ds-cpl", "vmx", "smx", "est",
+    "tm2", "ssse3", "cnxt-id", "sdbg", "fma3", "cx16", "xtpr", "pdcm",
+    NULL, "pcid", "dca", "sse4_1", "sse4_2", "x2apic", "movbe", "popcnt",
+    "tsc_deadline", "aes", "xsave", "osxsave", "avx", "f16c", "rdrand",
+    "hypervisor",
+};
+
+static const char *const leaf1_edx_features[32] = {
+    "fpu", "vme", "de", "pse", "tsc", "msr", "pae", "mce",
+    "cx8", "apic", NULL, "sep", "mtrr", "pge", "mca", "cmov",
+    "pat", "pse36", "psn", "clflush", "ds", "acpi", NULL, "mmx",
+    "fxsr", "sse", "sse2", "ss", "htt", "tm", NULL, "pbe",
+};
+
+static const char *const leaf7_ebx_features[32] = {
+    "fsgsbase", "sgx", NULL, "bmi1", NULL, "avx2", NULL, "smep",
+    "bmi2", "erms", "invpcid", NULL, NULL, NULL, "mpx", NULL,
+    "avx512f", "avx512dq", "rdseed", "adx", "smap", "avx512ifma", NULL, "clflushopt",
+    NULL, NULL, NULL, NULL, "avx512cd", "sha", "avx512bw", "avx512vl",
+};
+
+static const char *const leaf7_ecx_features[32] = {
+    NULL, "avx512vbmi", "umip", "pku", NULL, NULL, "avx512_vbmi2", NULL,
+    "gfni", "vaes", "vpclmulqdq", NULL, "avx512_bitalg", NULL, "avx512_vpopcntdq", NULL,
+};
+
+static const char *const leaf7_edx_features[32] = {
+    NULL, NULL, "avx512_4vnniw", "avx512_4fmaps", "fsrm", "uintr", NULL, NULL,
+};
+
+static const char *const ext_ecx_features[32] = {
+    "lahfsahf", NULL, NULL, NULL, NULL, "lzcnt", "sse4a", NULL,
+    "prefetchw", NULL, NULL, NULL, NULL, NULL, NULL, NULL,
+    "fma4", NULL, NULL, NULL, "xop", NULL, NULL, "tbm",
+};
+
+static const char *const ext_edx_features[32] = {
+    NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL,
+    NULL, NULL, NULL, "syscall", NULL, NULL, NULL, NULL,
+    NULL, NULL, NULL, NULL, "nx", NULL, "mmxext", NULL,
+    NULL, "fxsr", "fxsr_opt", "pdpegb", "rdtscp", NULL, "lm", "3dnowext",
+};
+
+static int probe_cpu_live(struct tam_hardware_report *r)
+{
+    uint32_t max_leaf;
+    uint32_t max_ext;
+    uint32_t eax, ebx, ecx, edx;
+    uint32_t vendor_regs[3];
+    char brand_raw[49];
+    unsigned family, model, ext_family, ext_model;
+
+    max_leaf = __get_cpuid_max(0, NULL);
+    if (max_leaf < 1) {
+        unavailable_add(r, "cpuid");
+        return -1;
+    }
+    __cpuid(0, eax, vendor_regs[0], vendor_regs[2], vendor_regs[1]);
+    __cpuid(1, eax, ebx, ecx, edx);
+
+    family = (eax >> 8) & 0xf;
+    model = (eax >> 4) & 0xf;
+    ext_family = (eax >> 20) & 0xff;
+    ext_model = (eax >> 16) & 0xf;
+    r->stepping = (int)(eax & 0xf);
+    r->family = (int)(family == 0xf ? family + ext_family : family);
+    r->model = (int)((family == 6 || family == 0xf)
+                         ? model + (ext_model << 4)
+                         : model);
+
+    memset(brand_raw, 0, sizeof(brand_raw));
+    max_ext = __get_cpuid_max(0x80000000, NULL);
+    if (max_ext >= 0x80000004) {
+        uint32_t *brand_words = (uint32_t *)brand_raw;
+        uint32_t leaf;
+
+        for (leaf = 0x80000002; leaf <= 0x80000004; leaf++)
+            __cpuid(leaf, brand_words[(leaf - 0x80000002) * 4],
+                    brand_words[(leaf - 0x80000002) * 4 + 1],
+                    brand_words[(leaf - 0x80000002) * 4 + 2],
+                    brand_words[(leaf - 0x80000002) * 4 + 3]);
+        brand_raw[48] = '\0';
+        trim_inplace(brand_raw);
+    }
+
+    r->cpu_ok = 1;
+    memcpy(r->vendor, vendor_regs, sizeof(vendor_regs) < sizeof(r->vendor)
+                                        ? sizeof(vendor_regs)
+                                        : sizeof(r->vendor) - 1);
+    r->vendor[sizeof(vendor_regs)] = '\0';
+    snprintf(r->brand, sizeof(r->brand), "%s", brand_raw);
+    /* No codename table: the brand string takes the codename slot. */
+    snprintf(r->codename, sizeof(r->codename), "%s", brand_raw);
+
+    add_features(r, ecx, leaf1_ecx_features, 32);
+    add_features(r, edx, leaf1_edx_features, 32);
+    if (max_leaf >= 7) {
+        __cpuid_count(7, 0, eax, ebx, ecx, edx);
+        add_features(r, ebx, leaf7_ebx_features, 32);
+        add_features(r, ecx, leaf7_ecx_features, 32);
+        add_features(r, edx, leaf7_edx_features, 8);
+    }
+    if (max_ext >= 0x80000001) {
+        __cpuid(0x80000001, eax, ebx, ecx, edx);
+        add_features(r, ecx, ext_ecx_features, 32);
+        add_features(r, edx, ext_edx_features, 32);
+    }
+    if (r->feature_count > 1)
+        qsort(r->features, r->feature_count, TAM_HARDWARE_STR, feature_cmp);
+
+    probe_cores_proc(r);
+    probe_caches_sysfs(r);
+    return 0;
+}
+#else
+static int probe_cpu_live(struct tam_hardware_report *r)
+{
+    (void)r;
+    unavailable_add(r, "cpuid");
+    return -1;
+}
+#endif
 int tam_hardware_probe(struct tam_hardware_report *out)
 {
     struct utsname uts;

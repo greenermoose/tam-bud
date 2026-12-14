@@ -2,7 +2,7 @@
 
 **Plan status:** Active
 **Reviewed:** 2026-12-14
-**Scope:** Living integration contract for command 0.84.9 and corpus 0.163.1.
+**Scope:** Living integration contract for command 0.84.10 and corpus 0.163.1.
 **Authority:** The developer's current decisions; [roadmap](../../ROADMAP.md),
 [plan index](README), [corpus 0.31.0 work plan](knowledge-system-0.31.0.md),
 the [upgrade/stage-switching plan](upgrade.md), [corpus build plan](corpus-build.md),
@@ -453,6 +453,11 @@ record remains explicit in that plan and the index; it is not silently closed.
 
 ## Decision record
 
+- **2026-12-14** — Command 0.84.10 (patch). P35 step 6: rewrite `look_hw.c`
+  CPU probing with GCC `<cpuid.h>` (vendor, brand, family, model, stepping,
+  flags), sysfs `/sys/devices/system/cpu/cpu0/cache/index*/size` and core
+  counts from `/proc/cpuinfo`; drop `libcpuid`. Version note: the codename
+  field now carries the brand string, so `tam look` output changes there.
 - **2026-12-14** — Command 0.84.9 (patch). P35 step 5: remove `libxkbcommon`
   from Grow preflight and `arch-packages`.
 - **2026-12-14** — Command 0.84.8 (patch). P35 step 4: remove

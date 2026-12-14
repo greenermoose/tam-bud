@@ -68,12 +68,6 @@ endif
 ifeq ($(origin TERMINFO_LIBS),undefined)
   TERMINFO_LIBS := $(shell $(PKG_CONFIG) --libs ncursesw 2>/dev/null || echo -ltinfo)
 endif
-ifeq ($(origin CPUID_CFLAGS),undefined)
-  CPUID_CFLAGS := $(shell $(PKG_CONFIG) --cflags libcpuid 2>/dev/null)
-endif
-ifeq ($(origin CPUID_LIBS),undefined)
-  CPUID_LIBS := $(shell $(PKG_CONFIG) --libs libcpuid 2>/dev/null || echo -lcpuid)
-endif
 
 LUAJIT ?= luajit
 BUILD ?= build
@@ -115,8 +109,8 @@ endif
 override CPPFLAGS += -DTAM_CULTIVAR_ROOT=\"$(CULTIVAR_ROOT)\" -DTAM_DOCDIR=\"$(DOCDIR)\"
 override CPPFLAGS += -DTAM_DATADIR=\"$(DATADIR)\"
 IDENTITY_FLAGS = -DTAM_BUILD=\"$(TAM_BUILD_ID)\" -DTAM_SOURCE_REVISION=\"$(TAM_SOURCE_REVISION)\" -DTAM_SOURCE_DIRTY=$(TAM_SOURCE_DIRTY)
-COMPILE_CONFIG = $(CC) $(CPPFLAGS) $(CFLAGS) $(TERMINFO_CFLAGS) $(CPUID_CFLAGS) $(LIBTAM_CFLAGS)
-LINK_CONFIG = $(CC) $(LDFLAGS) $(COMMAND_LIBTAM_LIBS) $(CPUID_LIBS) $(LDLIBS) $(TERMINFO_LIBS)
+COMPILE_CONFIG = $(CC) $(CPPFLAGS) $(CFLAGS) $(TERMINFO_CFLAGS) $(LIBTAM_CFLAGS)
+LINK_CONFIG = $(CC) $(LDFLAGS) $(COMMAND_LIBTAM_LIBS) $(LDLIBS) $(TERMINFO_LIBS)
 ifeq ($(origin LIBTAM_ARCHIVE),undefined)
   LIBTAM_ARCHIVE := $(or $(filter %.a,$(LIBTAM_LIBS)),$(wildcard $(if $(LIBTAM_PREFIX),$(LIBTAM_PREFIX)/lib,$(shell $(PKG_CONFIG) --variable=libdir libtam 2>/dev/null))/libtam.a))
 endif
@@ -210,27 +204,27 @@ command: $(TAM)
 
 $(BUILD)/%.o: src/%.c $(BUILD)/compile-config | $(BUILD)/.directory libtam-check
 	@mkdir -p $(dir $@)
-	$(CC) $(CPPFLAGS) $(CFLAGS) $(TERMINFO_CFLAGS) $(CPUID_CFLAGS) $(LIBTAM_CFLAGS) -MMD -MP -c $< -o $@
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(TERMINFO_CFLAGS) $(LIBTAM_CFLAGS) -MMD -MP -c $< -o $@
 
 # Only these objects consume changing checkout identity, keeping other objects warm.
 $(BUILD)/tam.o $(BUILD)/upgrade.o: private CPPFLAGS += $(IDENTITY_FLAGS)
 $(BUILD)/tam.o $(BUILD)/upgrade.o: $(BUILD)/identity-config
 
 $(TAM): $(OBJS) $(LIBTAM_ARCHIVE) $(LIBTAM_RENDER_ARCHIVE) $(BUILD)/link-config | $(BUILD)/.directory
-	$(CC) $(OBJS) $(LDFLAGS) $(COMMAND_LIBTAM_LIBS) $(CPUID_LIBS) $(LDLIBS) $(TERMINFO_LIBS) -o $@
+	$(CC) $(OBJS) $(LDFLAGS) $(COMMAND_LIBTAM_LIBS) $(LDLIBS) $(TERMINFO_LIBS) -o $@
 
 # Exercise per-user identity independently of the host's active cultivar.
 $(BUILD)/identity-test.o: src/identity.c $(BUILD)/compile-config | $(BUILD)/.directory libtam-check
-	$(CC) $(CPPFLAGS) $(CFLAGS) $(TERMINFO_CFLAGS) $(CPUID_CFLAGS) $(LIBTAM_CFLAGS) -DTAM_ACTIVE_CULTIVAR_ROOT=\"\" -MMD -MP -c $< -o $@
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(TERMINFO_CFLAGS) $(LIBTAM_CFLAGS) -DTAM_ACTIVE_CULTIVAR_ROOT=\"\" -MMD -MP -c $< -o $@
 
 $(BUILD)/tam-test: $(TEST_OBJS) $(LIBTAM_ARCHIVE) $(LIBTAM_RENDER_ARCHIVE) $(BUILD)/link-config | $(BUILD)/.directory
-	$(CC) $(TEST_OBJS) $(LDFLAGS) $(COMMAND_LIBTAM_LIBS) $(CPUID_LIBS) $(LDLIBS) $(TERMINFO_LIBS) -o $@
+	$(CC) $(TEST_OBJS) $(LDFLAGS) $(COMMAND_LIBTAM_LIBS) $(LDLIBS) $(TERMINFO_LIBS) -o $@
 
 $(BUILD)/test_wipe: tests/test_wipe.c $(BUILD)/wipe.o $(LIBTAM_ARCHIVE) $(BUILD)/compile-config $(BUILD)/link-config | $(BUILD)/.directory libtam-check
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(LIBTAM_CFLAGS) -MMD -MP -MF $(BUILD)/test_wipe.d tests/test_wipe.c $(BUILD)/wipe.o $(LDFLAGS) $(LIBTAM_LIBS) $(LDLIBS) -o $@
 
 $(BUILD)/test_look: tests/test_look.c $(BUILD)/look_hw.o $(LIBTAM_ARCHIVE) $(BUILD)/compile-config $(BUILD)/link-config | $(BUILD)/.directory libtam-check
-	$(CC) $(CPPFLAGS) $(CFLAGS) $(CPUID_CFLAGS) $(LIBTAM_CFLAGS) -MMD -MP -MF $(BUILD)/test_look.d tests/test_look.c $(BUILD)/look_hw.o $(LDFLAGS) $(LIBTAM_LIBS) $(CPUID_LIBS) $(LDLIBS) -o $@
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(LIBTAM_CFLAGS) -MMD -MP -MF $(BUILD)/test_look.d tests/test_look.c $(BUILD)/look_hw.o $(LDFLAGS) $(LIBTAM_LIBS) $(LDLIBS) -o $@
 
 $(BUILD)/test_start: tests/test_start.c $(BUILD)/start/frame.o $(BUILD)/start/menu.o $(BUILD)/start/screen.o $(BUILD)/start/util.o $(LIBTAM_ARCHIVE) $(BUILD)/compile-config $(BUILD)/link-config | $(BUILD)/.directory libtam-check
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(LIBTAM_CFLAGS) -MMD -MP -MF $(BUILD)/test_start.d tests/test_start.c $(BUILD)/start/frame.o $(BUILD)/start/menu.o $(BUILD)/start/screen.o $(BUILD)/start/util.o $(LDFLAGS) $(LIBTAM_LIBS) $(LDLIBS) -o $@

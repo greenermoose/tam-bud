@@ -51,3 +51,18 @@ Step 5 (command 0.84.9): drop libxkbcommon.
   file from preflight.lua, and libxkbcommon from grow/arch-packages.
   tam-hide (0.3.5) now uses libtam-keymap. tam-pane test code still
   links xkbcommon; that use retires with D308 per P35.
+
+Step 6 (command 0.84.10): drop libcpuid.
+
+- look_hw.c probe_cpu_live now uses GCC <cpuid.h> on x86: vendor from
+  leaf 0, family/model/stepping from leaf 1 EAX, feature names from
+  leaf 1 ECX/EDX, leaf 7 EBX/ECX/EDX and leaf 0x80000001 ECX/EDX, and
+  the brand string from leaves 0x80000002-4. The brand string replaces
+  the codename (there is no codename table), so tam look output
+  changes in the codename field; the fixture loader still accepts a
+  codename= line.
+- Cache sizes come from sysfs cpu0 cache index level/type/size files
+  (honouring TAM_HARDWARE_SYSFS_ROOT), and core counts from
+  /proc/cpuinfo processor and core id lines.
+- Removed CPUID_CFLAGS/CPUID_LIBS from the Makefile and libcpuid from
+  Grow preflight and grow/arch-packages.

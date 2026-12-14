@@ -4,17 +4,17 @@
 standalone `/usr/bin/tam` and `/usr/share/doc/tamlinux/` on a bare
 rootstock.
 
-- **Current version:** `0.84.9` (branch `dev`)
+- **Current version:** `0.84.10` (branch `dev`)
 - **Progress:** 1 phase in progress (PH01: bootstrap and Guide split)
 - **Versioning:** `VERSION` tracks the program, not repository layout or
   documentation changes. `test` and `main` move only on Fred's word.
 
-**Current Command Version:** `0.84.9`.
+**Current Command Version:** `0.84.10`.
 **Current Corpus Version:** `0.163.1`.
 
 | Branch | Command / corpus |
 | --- | --- |
-| `dev` | 0.84.9 / 0.163.1 |
+| `dev` | 0.84.10 / 0.163.1 |
 
 ## Bear Swamp installation
 
@@ -52,6 +52,7 @@ tests public Internet sources, direct transfer and removable media.
 | **0.74.0 command** | Command and bootstrap move to tam-bud | In progress |
 | **0.74.1 command** | Report Release as unavailable before tam-bud has a Run branch | Done |
 | **0.75.0 command** | Migrate scion grow engine, layout builder, and rootstock tools into tam-bud behind `tam grow` / `tam install` | Done |
+| **0.84.10 command** | P35 step 6: `tam look` CPU probing rewritten with GCC `<cpuid.h>`, sysfs cache sizes and `/proc/cpuinfo` core counts; drop `libcpuid`. The codename field now carries the brand string, so `tam look` output changes there | Develop |
 | **0.84.9 command** | P35 step 5: drop `libxkbcommon` from Grow preflight and `arch-packages`; tam-hide now uses libtam-keymap (tam-pane test use retires with D308) | Develop |
 | **0.84.8 command** | P35 step 4: drop `wayland-protocols` from Grow preflight and `arch-packages`; tam-hide, tam-twig and tam-pane vendor their protocol XMLs | Develop |
 | **0.84.7 command** | P35 step 3: drop `libdrm` from Grow preflight and `arch-packages`; libtam and tam-pane now use the linux-api-headers `<drm/...>` headers | Develop |

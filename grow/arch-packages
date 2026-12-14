@@ -12,7 +12,6 @@ make
 pkgconf
 dbus
 systemd-libs
-libcpuid
 ncurses
 zlib
 wayland
