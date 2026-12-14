@@ -36,3 +36,11 @@ Step 3 (command 0.84.7): drop libdrm.
   in preflight.lua, and libdrm from grow/arch-packages. libtam (0.30.1)
   and tam-pane (0.8.31) now include <drm/drm.h>, <drm/drm_mode.h> and
   <drm/drm_fourcc.h> from linux-api-headers and call no libdrm code.
+
+Step 4 (command 0.84.8): drop wayland-protocols.
+
+- Removed the wayland-protocols probe from preflight.lua and the package
+  from grow/arch-packages. tam-hide (0.3.4) vendors ext-session-lock-v1
+  and ext-idle-notify-v1, tam-twig (0.4.18) vendors ext-data-control-v1,
+  and tam-pane (0.8.32) vendors xdg-shell, viewporter and
+  fractional-scale-v1 beside its existing 27 XMLs.

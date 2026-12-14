@@ -2,7 +2,7 @@
 
 **Plan status:** Active
 **Reviewed:** 2026-12-14
-**Scope:** Living integration contract for command 0.84.7 and corpus 0.163.1.
+**Scope:** Living integration contract for command 0.84.8 and corpus 0.163.1.
 **Authority:** The developer's current decisions; [roadmap](../../ROADMAP.md),
 [plan index](README), [corpus 0.31.0 work plan](knowledge-system-0.31.0.md),
 the [upgrade/stage-switching plan](upgrade.md), [corpus build plan](corpus-build.md),
@@ -453,6 +453,8 @@ record remains explicit in that plan and the index; it is not silently closed.
 
 ## Decision record
 
+- **2026-12-14** — Command 0.84.8 (patch). P35 step 4: remove
+  `wayland-protocols` from Grow preflight and `arch-packages`.
 - **2026-12-14** — Command 0.84.7 (patch). P35 step 3: remove `libdrm` from
   Grow preflight and `arch-packages` (headers now come from linux-api-headers).
 - **2026-12-14** — Command 0.84.6 (patch). P35 step 2: `source_snapshot.lua`

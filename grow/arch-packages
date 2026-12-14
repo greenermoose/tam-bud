@@ -16,7 +16,6 @@ libcpuid
 ncurses
 zlib
 wayland
-wayland-protocols
 mesa
 libglvnd
 libinput

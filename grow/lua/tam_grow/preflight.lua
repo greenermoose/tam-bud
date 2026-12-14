@@ -31,7 +31,6 @@ local build_headers = {
     { "gbm", "gbm.h", "mesa" },
     { "libinput", "libinput.h", "libinput" },
     { "wayland-client", "wayland-client-core.h", "wayland" },
-    { "wayland-protocols", false, "wayland-protocols" },
     { "xkbcommon", "xkbcommon/xkbcommon.h", "libxkbcommon" },
     { "gio-unix-2.0", "gio/gdesktopappinfo.h", "glib2" },
     { false, "magic.h", "file" },
