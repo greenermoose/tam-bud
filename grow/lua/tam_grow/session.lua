@@ -1,10 +1,10 @@
 -- Publish defaults for an installed source session without replacing settings.
 local bit = require("bit")
 local ffi = require("ffi")
-local fs = require("posix")
-local json = require("json")
-local proc = require("proc")
-local sha256 = require("sha256")
+local fs = require("tam.posix")
+local json = require("tam.json")
+local proc = require("tam.proc")
+local sha256 = require("tam.sha256")
 local files = require("tam_grow.files")
 
 local M = {}

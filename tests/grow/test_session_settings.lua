@@ -1,9 +1,9 @@
 local T = require("tam_test")
 local P = require("tam_test.process")
-package.path = "grow/lua/?.lua;tools/lib/?.lua;" .. package.path
-local fs = require("posix")
-local json = require("json")
-local sha256 = require("sha256")
+package.path = "grow/lua/?.lua;tools/lib/?.lua;../libtam/lua/?.lua;" .. (os.getenv("HOME") and (os.getenv("HOME") .. "/.local/share/tamlinux/lua/?.lua;") or "") .. "/usr/share/tamlinux/lua/?.lua;" .. package.path
+local fs = require("tam.posix")
+local json = require("tam.json")
+local sha256 = require("tam.sha256")
 local build = require("tam_grow.build")
 local files = require("tam_grow.files")
 local main = require("tam_grow.main")
@@ -77,9 +77,9 @@ local function install(base, root, stage)
     run({ "cp", "Makefile", bud .. "/Makefile" })
     run({ "cp", "grow/main.lua", bud .. "/grow" })
     run({ "cp", "-R", "grow/lua", bud .. "/grow/lua" })
-    run({ "mkdir", "-p", bud .. "/grow/lua/lib" })
+    run({ "mkdir", "-p", bud .. "/grow/lua/tam" })
     for _, name in ipairs({ "cli", "json", "posix", "proc", "sha256" }) do
-        run({ "cp", "tools/lib/" .. name .. ".lua", bud .. "/grow/lua/lib" })
+        run({ "cp", "../libtam/lua/tam/" .. name .. ".lua", bud .. "/grow/lua/tam" })
     end
     local function commit(dir)
         local function git(...)

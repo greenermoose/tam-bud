@@ -4,9 +4,9 @@
 
 local here = (debug.getinfo(1, "S").source:match("^@?(.*)/[^/]+$") or ".")
 local root = here .. "/.."
-package.path = root .. "/tools/lib/?.lua;" .. here .. "/?.lua;" .. here .. "/run_parts/?.lua;" .. package.path
+package.path = root .. "/tools/lib/?.lua;" .. root .. "/../libtam/lua/?.lua;" .. (os.getenv("HOME") and (os.getenv("HOME") .. "/.local/share/tamlinux/lua/?.lua;") or "") .. "/usr/share/tamlinux/lua/?.lua;" .. here .. "/?.lua;" .. here .. "/run_parts/?.lua;" .. package.path
 
-local posix = require("posix")
+local posix = require("tam.posix")
 local helpers = require("helpers")
 
 root = posix.realpath(root) or posix.abspath(root)

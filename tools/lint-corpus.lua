@@ -27,16 +27,17 @@ end
 
 local DIR = script_dir()
 local LIB_PATH = DIR .. "/lib/?.lua"
+local TAM_PATHS = DIR .. "/../../libtam/lua/?.lua;" .. (os.getenv("HOME") and (os.getenv("HOME") .. "/.local/share/tamlinux/lua/?.lua;") or "") .. "/usr/share/tamlinux/lua/?.lua"
 if not package.path:find(LIB_PATH, 1, true) then
-    package.path = LIB_PATH .. ";" .. package.path
+    package.path = LIB_PATH .. ";" .. TAM_PATHS .. ";" .. package.path
 end
 
-local posix = require("posix")
-local re = require("re")
+local posix = require("tam.posix")
+local re = require("tam.re")
 local html = require("html")
-local cli = require("cli")
-local json = require("json")
-local proc = require("proc")
+local cli = require("tam.cli")
+local json = require("tam.json")
+local proc = require("tam.proc")
 
 local M = {}
 

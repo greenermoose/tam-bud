@@ -2,7 +2,7 @@
 -- May require: posix, dev.util, dev.context, dev.exec, dev.repo, dev.claim,
 -- dev.collect, dev.versions, dev.build, dev.publish.
 
-local posix = require("posix")
+local posix = require("tam.posix")
 local util = require("dev.util")
 local context = require("dev.context")
 local exec = require("dev.exec")

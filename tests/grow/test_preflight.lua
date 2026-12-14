@@ -1,8 +1,8 @@
 local T = require("tam_test")
 local P = require("tam_test.process")
-package.path = "grow/lua/?.lua;tools/lib/?.lua;" .. package.path
-local json = require("json")
-local sha256 = require("sha256")
+package.path = "grow/lua/?.lua;tools/lib/?.lua;../libtam/lua/?.lua;" .. (os.getenv("HOME") and (os.getenv("HOME") .. "/.local/share/tamlinux/lua/?.lua;") or "") .. "/usr/share/tamlinux/lua/?.lua;" .. package.path
+local json = require("tam.json")
+local sha256 = require("tam.sha256")
 local build = require("tam_grow.build")
 local chop = require("tam_grow.chop")
 local files = require("tam_grow.files")
@@ -275,9 +275,9 @@ S.test("read-only preview validates retained rollback and Make installation", fu
         cmd({ "cp", "Makefile", operator .. "/Makefile" })
         cmd({ "cp", "grow/main.lua", operator .. "/grow" })
         cmd({ "cp", "-R", "grow/lua", operator .. "/grow/lua" })
-        cmd({ "mkdir", "-p", operator .. "/grow/lua/lib" })
+        cmd({ "mkdir", "-p", operator .. "/grow/lua/tam" })
         for _, name in ipairs({ "cli", "json", "posix", "proc", "sha256" }) do
-            cmd({ "cp", "tools/lib/" .. name .. ".lua", operator .. "/grow/lua/lib" })
+            cmd({ "cp", "../libtam/lua/tam/" .. name .. ".lua", operator .. "/grow/lua/tam" })
         end
         local plan_file = operator .. "/plan.json"
         local function stage(version, text)

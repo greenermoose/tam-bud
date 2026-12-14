@@ -1,7 +1,7 @@
 local T = require("tam_test")
 local P = require("tam_test.process")
-package.path = "grow/lua/?.lua;tools/lib/?.lua;" .. package.path
-local fs = require("posix")
+package.path = "grow/lua/?.lua;tools/lib/?.lua;../libtam/lua/?.lua;" .. (os.getenv("HOME") and (os.getenv("HOME") .. "/.local/share/tamlinux/lua/?.lua;") or "") .. "/usr/share/tamlinux/lua/?.lua;" .. package.path
+local fs = require("tam.posix")
 local layout = require("tam_grow.layout")
 local manifest = require("tam_grow.manifest")
 local verify = require("tam_grow.verify")

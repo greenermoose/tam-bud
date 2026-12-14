@@ -4,9 +4,9 @@
 local src = debug.getinfo(1, "S").source:match("^@(.*)$") or arg[0]
 local tests_dir = src:match("^(.*)/[^/]+$") or "."
 local REPO = tests_dir == "." and ".." or (tests_dir:match("^(.*)/[^/]+$") or ".")
-package.path = REPO .. "/tools/lib/?.lua;" .. REPO .. "/tools/?.lua;" .. package.path
+package.path = REPO .. "/tools/lib/?.lua;" .. REPO .. "/tools/?.lua;" .. REPO .. "/../libtam/lua/?.lua;" .. (os.getenv("HOME") and (os.getenv("HOME") .. "/.local/share/tamlinux/lua/?.lua;") or "") .. "/usr/share/tamlinux/lua/?.lua;" .. package.path
 
-local posix = require("posix")
+local posix = require("tam.posix")
 local T = require("test")
 local lint_mod = dofile(posix.join(REPO, "tools/lint-corpus.lua"))
 

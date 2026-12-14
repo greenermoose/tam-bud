@@ -1,9 +1,9 @@
 -- Build a cultivar from committed local Git revisions.
 local ffi = require("ffi")
-local fs = require("posix")
-local json = require("json")
-local proc = require("proc")
-local sha256 = require("sha256")
+local fs = require("tam.posix")
+local json = require("tam.json")
+local proc = require("tam.proc")
+local sha256 = require("tam.sha256")
 local files = require("tam_grow.files")
 local layout = require("tam_grow.layout")
 local manifest = require("tam_grow.manifest")

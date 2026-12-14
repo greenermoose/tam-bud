@@ -1,9 +1,9 @@
 -- Read pinned Arch prerequisites and inspect the target without changing it.
 local bit = require("bit")
 local ffi = require("ffi")
-local fs = require("posix")
-local json = require("json")
-local proc = require("proc")
+local fs = require("tam.posix")
+local json = require("tam.json")
+local proc = require("tam.proc")
 local M = {}
 
 local build_commands = {

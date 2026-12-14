@@ -1,7 +1,7 @@
 -- tests/run_parts/helpers.lua: Shared helpers for tests/run.lua integration suite.
-local posix = require("posix")
-local proc = require("proc")
-local re = require("re")
+local posix = require("tam.posix")
+local proc = require("tam.proc")
+local re = require("tam.re")
 
 local M = {}
 

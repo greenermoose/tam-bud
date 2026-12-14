@@ -1,6 +1,6 @@
 -- Verify an installed source cultivar as the regular user.
 local bit = require("bit")
-local fs = require("posix")
+local fs = require("tam.posix")
 local files = require("tam_grow.files")
 local manifest = require("tam_grow.manifest")
 local preflight = require("tam_grow.preflight")

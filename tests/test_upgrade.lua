@@ -1,13 +1,13 @@
 -- Unit and fixture tests for bin/tam-upgrade.lua.
 local script_path = debug.getinfo(1, "S").source:match("^@(.*)$") or (arg and arg[0]) or ""
 local script_dir = script_path:match("^(.*)/[^/]+$") or "."
-package.path = script_dir .. "/../tools/lib/?.lua;" .. package.path
+package.path = script_dir .. "/../tools/lib/?.lua;" .. script_dir .. "/../../libtam/lua/?.lua;" .. (os.getenv("HOME") and (os.getenv("HOME") .. "/.local/share/tamlinux/lua/?.lua;") or "") .. "/usr/share/tamlinux/lua/?.lua;" .. package.path
 
 local ffi = require("ffi")
 local bit = require("bit")
-local posix = require("posix")
-local proc = require("proc")
-local json = require("json")
+local posix = require("tam.posix")
+local proc = require("tam.proc")
+local json = require("tam.json")
 local T = require("test")
 
 local C = posix.C

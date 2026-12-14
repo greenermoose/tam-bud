@@ -16,16 +16,17 @@ end
 local DIR = script_dir()
 local LIB_PATH = DIR .. "/lib/?.lua"
 local TOOLS_PATH = DIR .. "/?.lua"
+local TAM_PATHS = DIR .. "/../../libtam/lua/?.lua;" .. (os.getenv("HOME") and (os.getenv("HOME") .. "/.local/share/tamlinux/lua/?.lua;") or "") .. "/usr/share/tamlinux/lua/?.lua"
 if not package.path:find(LIB_PATH, 1, true) then
-    package.path = LIB_PATH .. ";" .. package.path
+    package.path = LIB_PATH .. ";" .. TAM_PATHS .. ";" .. package.path
 end
 if not package.path:find(TOOLS_PATH, 1, true) then
     package.path = TOOLS_PATH .. ";" .. package.path
 end
 
-local posix = require("posix")
-local proc = require("proc")
-local cli = require("cli")
+local posix = require("tam.posix")
+local proc = require("tam.proc")
+local cli = require("tam.cli")
 
 local M = {}
 

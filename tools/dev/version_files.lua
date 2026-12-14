@@ -2,8 +2,8 @@
 -- May require: posix, re, dev.util, dev.context, dev.exec, dev.edit.
 -- Uses staged `texts` maps from dev.edit so multi-file bumps are atomic.
 
-local posix = require("posix")
-local re = require("re")
+local posix = require("tam.posix")
+local re = require("tam.re")
 local util = require("dev.util")
 local context = require("dev.context")
 local exec = require("dev.exec")

@@ -4,12 +4,12 @@
 local src = debug.getinfo(1, "S").source:match("^@(.*)$") or arg[0]
 local tests_dir = src:match("^(.*)/[^/]+$") or "."
 local REPO = tests_dir == "." and ".." or (tests_dir:match("^(.*)/[^/]+$") or ".")
-package.path = REPO .. "/tools/lib/?.lua;" .. REPO .. "/tools/?.lua;" .. package.path
+package.path = REPO .. "/tools/lib/?.lua;" .. REPO .. "/tools/?.lua;" .. REPO .. "/../libtam/lua/?.lua;" .. (os.getenv("HOME") and (os.getenv("HOME") .. "/.local/share/tamlinux/lua/?.lua;") or "") .. "/usr/share/tamlinux/lua/?.lua;" .. package.path
 
 local ffi = require("ffi")
-local posix = require("posix")
-local json = require("json")
-local proc = require("proc")
+local posix = require("tam.posix")
+local json = require("tam.json")
+local proc = require("tam.proc")
 local T = require("test")
 local pipeline = require("corpus_pipeline")
 
@@ -99,6 +99,10 @@ local function with_fixture(fn)
             posix.copytree(posix.join(REPO, "tools"), posix.join(root, "tools"), function(name)
                 return name == "__pycache__"
             end)
+            local libtam_tam = posix.join(posix.dirname(posix.abspath(REPO)), "libtam/lua/tam")
+            if posix.is_dir(libtam_tam) then
+                posix.copytree(libtam_tam, posix.join(root, "tools/lib/tam"))
+            end
             posix.makedirs(posix.join(root, "src"))
             posix.write_file(posix.join(root, "src/html_entities.inc"),
                 [[static const html_entity_t html_entities[] = {

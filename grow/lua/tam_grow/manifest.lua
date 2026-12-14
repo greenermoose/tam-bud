@@ -1,8 +1,8 @@
 -- The on-disk staging manifest shared by builders and transactions.
 local bit = require("bit")
-local fs = require("posix")
-local json = require("json")
-local sha256 = require("sha256")
+local fs = require("tam.posix")
+local json = require("tam.json")
+local sha256 = require("tam.sha256")
 
 local M = {}
 M.payload_current = "usr/lib/tamlinux/current"

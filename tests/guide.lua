@@ -4,12 +4,12 @@
 
 local here = (debug.getinfo(1, "S").source:match("^@?(.*)/[^/]+$") or ".")
 local root = posix_root or (here .. "/..")
-package.path = root .. "/tools/?.lua;" .. root .. "/tools/lib/?.lua;" .. package.path
+package.path = root .. "/tools/?.lua;" .. root .. "/tools/lib/?.lua;" .. root .. "/../libtam/lua/?.lua;" .. (os.getenv("HOME") and (os.getenv("HOME") .. "/.local/share/tamlinux/lua/?.lua;") or "") .. "/usr/share/tamlinux/lua/?.lua;" .. package.path
 
 local bit = require("bit")
-local posix = require("posix")
-local re = require("re")
-local proc = require("proc")
+local posix = require("tam.posix")
+local re = require("tam.re")
+local proc = require("tam.proc")
 
 root = posix.realpath(root) or posix.abspath(root)
 local knowledge = posix.join(root, "knowledge")

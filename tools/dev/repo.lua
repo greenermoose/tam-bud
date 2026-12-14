@@ -4,9 +4,9 @@
 --   { paths, untracked = { [path] = true }, corpus, command, other,
 --     excluded = { { path, claim_row }, ... } }.
 
-local posix = require("posix")
-local proc = require("proc")
-local json = require("json")
+local posix = require("tam.posix")
+local proc = require("tam.proc")
+local json = require("tam.json")
 local util = require("dev.util")
 local context = require("dev.context")
 local exec = require("dev.exec")

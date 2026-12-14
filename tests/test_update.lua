@@ -1,9 +1,9 @@
 -- Focused tests for tools/update.lua (non-interactive make update).
 local script_path = debug.getinfo(1, "S").source:match("^@(.*)$") or (arg and arg[0]) or ""
 local script_dir = script_path:match("^(.*)/[^/]+$") or "."
-package.path = script_dir .. "/../tools/lib/?.lua;" .. script_dir .. "/../tools/?.lua;" .. package.path
+package.path = script_dir .. "/../tools/lib/?.lua;" .. script_dir .. "/../tools/?.lua;" .. script_dir .. "/../../libtam/lua/?.lua;" .. (os.getenv("HOME") and (os.getenv("HOME") .. "/.local/share/tamlinux/lua/?.lua;") or "") .. "/usr/share/tamlinux/lua/?.lua;" .. package.path
 
-local posix = require("posix")
+local posix = require("tam.posix")
 local T = require("test")
 local dev_mod = require("dev")
 local update_mod = require("update")

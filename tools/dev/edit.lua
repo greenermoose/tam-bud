@@ -3,8 +3,8 @@
 -- Contract: `texts` maps absolute file paths to pending content; nothing reaches
 -- disk until write_staged(texts) is called.
 
-local posix = require("posix")
-local re = require("re")
+local posix = require("tam.posix")
+local re = require("tam.re")
 local context = require("dev.context")
 
 local M = {}

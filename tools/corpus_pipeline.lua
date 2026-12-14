@@ -2,16 +2,16 @@
 -- corpus_pipeline.lua: Incremental corpus build/check/preview with a disposable content-addressed cache.
 
 local script_dir = (debug.getinfo(1, "S").source:match("^@?(.*)/[^/]+$") or ".")
-package.path = script_dir .. "/?.lua;" .. script_dir .. "/lib/?.lua;" .. package.path
+package.path = script_dir .. "/?.lua;" .. script_dir .. "/lib/?.lua;" .. script_dir .. "/../../libtam/lua/?.lua;" .. (os.getenv("HOME") and (os.getenv("HOME") .. "/.local/share/tamlinux/lua/?.lua;") or "") .. "/usr/share/tamlinux/lua/?.lua;" .. package.path
 
 local bit = require("bit")
-local posix = require("posix")
-local re = require("re")
-local json = require("json")
-local sha256 = require("sha256")
+local posix = require("tam.posix")
+local re = require("tam.re")
+local json = require("tam.json")
+local sha256 = require("tam.sha256")
 local html = require("html")
-local proc = require("proc")
-local cli = require("cli")
+local proc = require("tam.proc")
+local cli = require("tam.cli")
 
 local M = {}
 
@@ -49,7 +49,7 @@ function M.load_module(name)
 end
 
 function M.atomic_write(path, content)
-    assert(posix.atomic_write(path, content))
+    assert(posix.atomic_write(path, content, nil, { skip_identical = true }))
 end
 
 local function progress(msg)

@@ -1,8 +1,8 @@
 -- tests/run_parts/part1_cli.lua: CLI basics, --help/--version, welcome/isolation,
 -- tam:topics/hubs/paths, show & browse (lines 42-486 of run.sh).
 
-local posix = require("posix")
-local re = require("re")
+local posix = require("tam.posix")
+local re = require("tam.re")
 
 local ANSI_RE = re.compile([[\x1b(?:\[[0-9;?]*[ -/]*[@-~]|\([A-Z0-9])]])
 

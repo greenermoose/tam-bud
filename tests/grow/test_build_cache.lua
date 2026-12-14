@@ -1,6 +1,6 @@
 local T = require("tam_test")
 local P = require("tam_test.process")
-package.path = "grow/lua/?.lua;tools/lib/?.lua;" .. package.path
+package.path = "grow/lua/?.lua;tools/lib/?.lua;../libtam/lua/?.lua;" .. (os.getenv("HOME") and (os.getenv("HOME") .. "/.local/share/tamlinux/lua/?.lua;") or "") .. "/usr/share/tamlinux/lua/?.lua;" .. package.path
 local build = require("tam_grow.build")
 local S = T.suite("Grow build cache")
 

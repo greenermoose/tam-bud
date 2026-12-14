@@ -3,8 +3,8 @@
 -- Contract: claim_state = { owner, session, active }. release_claim is idempotent
 -- and safe to call from cleanup paths.
 
-local posix = require("posix")
-local proc = require("proc")
+local posix = require("tam.posix")
+local proc = require("tam.proc")
 local util = require("dev.util")
 local context = require("dev.context")
 

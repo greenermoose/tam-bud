@@ -8,7 +8,11 @@ local canonical = assert(ffi.C.realpath(arg[0], nil), "cannot resolve the Grow e
 local script = ffi.string(canonical)
 ffi.C.free(canonical)
 local directory = assert(script:match("^(.+)/[^/]+$"))
-package.path = directory .. "/lua/?.lua;" .. directory .. "/lua/lib/?.lua;" .. directory .. "/../tools/lib/?.lua"
+local home = os.getenv("HOME") or ""
+package.path = directory .. "/lua/?.lua;"
+    .. directory .. "/../../libtam/lua/?.lua;"
+    .. (home ~= "" and (home .. "/.local/share/tamlinux/lua/?.lua;") or "")
+    .. "/usr/share/tamlinux/lua/?.lua"
 package.cpath = ""
 
 local main = require("tam_grow.main")

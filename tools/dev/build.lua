@@ -2,8 +2,8 @@
 -- May require: re, dev.util, dev.context, dev.exec.
 -- Also exports is_corpus_only_change for dev.publish.
 
-local posix = require("posix")
-local re = require("re")
+local posix = require("tam.posix")
+local re = require("tam.re")
 local util = require("dev.util")
 local context = require("dev.context")
 local exec = require("dev.exec")

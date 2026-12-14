@@ -1,9 +1,9 @@
 local T = require("tam_test")
 local P = require("tam_test.process")
-package.path = "grow/lua/?.lua;tools/lib/?.lua;" .. package.path
-local fs = require("posix")
-local json = require("json")
-local sha256 = require("sha256")
+package.path = "grow/lua/?.lua;tools/lib/?.lua;../libtam/lua/?.lua;" .. (os.getenv("HOME") and (os.getenv("HOME") .. "/.local/share/tamlinux/lua/?.lua;") or "") .. "/usr/share/tamlinux/lua/?.lua;" .. package.path
+local fs = require("tam.posix")
+local json = require("tam.json")
+local sha256 = require("tam.sha256")
 local chop = require("tam_grow.chop")
 local files = require("tam_grow.files")
 local manifest = require("tam_grow.manifest")

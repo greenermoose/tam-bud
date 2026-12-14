@@ -3,8 +3,8 @@
 -- Contract: `committed` is a list of { short_sha, subject } pairs appended by
 -- step_commit and step_index_followup, read by step_finish and format_commit_status.
 
-local posix = require("posix")
-local proc = require("proc")
+local posix = require("tam.posix")
+local proc = require("tam.proc")
 local util = require("dev.util")
 local context = require("dev.context")
 local exec = require("dev.exec")

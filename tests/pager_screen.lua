@@ -3,12 +3,12 @@
 
 local here = (debug.getinfo(1, "S").source:match("^@?(.*)/[^/]+$") or ".")
 local root = here .. "/.."
-package.path = root .. "/tools/lib/?.lua;" .. here .. "/?.lua;" .. package.path
+package.path = root .. "/tools/lib/?.lua;" .. root .. "/../libtam/lua/?.lua;" .. (os.getenv("HOME") and (os.getenv("HOME") .. "/.local/share/tamlinux/lua/?.lua;") or "") .. "/usr/share/tamlinux/lua/?.lua;" .. here .. "/?.lua;" .. package.path
 
 local bit = require("bit")
-local posix = require("posix")
-local proc = require("proc")
-local re = require("re")
+local posix = require("tam.posix")
+local proc = require("tam.proc")
+local re = require("tam.re")
 
 local M = {}
 

@@ -4,12 +4,12 @@
 local src = debug.getinfo(1, "S").source:match("^@(.*)$") or arg[0]
 local tests_dir = src:match("^(.*)/[^/]+$") or "."
 local REPO = tests_dir == "." and ".." or (tests_dir:match("^(.*)/[^/]+$") or ".")
-package.path = REPO .. "/tools/lib/?.lua;" .. REPO .. "/tools/?.lua;" .. package.path
+package.path = REPO .. "/tools/lib/?.lua;" .. REPO .. "/tools/?.lua;" .. REPO .. "/../libtam/lua/?.lua;" .. (os.getenv("HOME") and (os.getenv("HOME") .. "/.local/share/tamlinux/lua/?.lua;") or "") .. "/usr/share/tamlinux/lua/?.lua;" .. package.path
 
 local ffi = require("ffi")
-local posix = require("posix")
-local json = require("json")
-local proc = require("proc")
+local posix = require("tam.posix")
+local json = require("tam.json")
+local proc = require("tam.proc")
 local T = require("test")
 
 local build_index_mod = dofile(posix.join(REPO, "tools/build-index.lua"))
@@ -260,6 +260,10 @@ local function with_make_fixture(fn)
     }, function(root)
         posix.makedirs(posix.join(root, "tools"))
         posix.copytree(posix.join(REPO, "tools/lib"), posix.join(root, "tools/lib"))
+        local libtam_tam = posix.join(posix.dirname(posix.abspath(REPO)), "libtam/lua/tam")
+        if posix.is_dir(libtam_tam) then
+            posix.copytree(libtam_tam, posix.join(root, "tools/lib/tam"))
+        end
         posix.copytree(posix.join(REPO, "tests/vendor/tam_test"), posix.join(root, "tests/vendor/tam_test"))
         for _, name in ipairs({
             "build-index.lua", "search_tokens.lua", "corpus_pipeline.lua",
@@ -965,7 +969,7 @@ S.test("corpus-and-test regenerates before checks", function()
                 "        self.assertTrue(Path('knowledge/index.json').is_file())\n")
             posix.write_file(posix.join(root, "tests", base .. ".lua"),
                 "package.path = 'tools/lib/?.lua;' .. package.path\n" ..
-                "local T = require('test')\nlocal posix = require('posix')\n" ..
+                "local T = require('test')\nlocal posix = require('tam.posix')\n" ..
                 "local S = T.suite('" .. base .. "')\n" ..
                 "S.test('generated index exists', function() T.ok(posix.is_file('knowledge/index.json')) end)\n" ..
                 "return S\n")

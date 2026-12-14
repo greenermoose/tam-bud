@@ -1,9 +1,9 @@
 -- glossary_index.lua: Generate glossary index pages and check/fix misplaced glossary term pages.
 local bit = require("bit")
-local posix = require("posix")
-local re = require("re")
+local posix = require("tam.posix")
+local re = require("tam.re")
 local html = require("html")
-local proc = require("proc")
+local proc = require("tam.proc")
 
 local M = {}
 
@@ -21,7 +21,7 @@ local PARENT_META_RE = re.compile([=[(<meta\s+name=(["'])parent\2\s+content=(["'
 local GLOSSARY_CRUMB_RE = re.compile([=[(<a\s+href=(["'])glossary/index\.html\2>[^<]*</a>\s*/\s*)]=], re.I)
 
 function M.atomic_write(path, content)
-    assert(posix.atomic_write(path, content))
+    assert(posix.atomic_write(path, content, nil, { skip_identical = true }))
 end
 
 local function meta_map(text)

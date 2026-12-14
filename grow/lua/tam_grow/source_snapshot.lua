@@ -1,6 +1,6 @@
 -- Extract a pinned local Git tree into a new source directory.
-local fs = require("posix")
-local proc = require("proc")
+local fs = require("tam.posix")
+local proc = require("tam.proc")
 
 local M = {}
 

@@ -1,8 +1,8 @@
 -- The Grow command and its internal source transaction entry point.
 local ffi = require("ffi")
-local cli = require("cli")
-local fs = require("posix")
-local proc = require("proc")
+local cli = require("tam.cli")
+local fs = require("tam.posix")
+local proc = require("tam.proc")
 local build = require("tam_grow.build")
 local chop = require("tam_grow.chop")
 local files = require("tam_grow.files")

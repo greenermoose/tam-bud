@@ -1,8 +1,8 @@
 -- Plan and execute a stump cut back to a bare Arch rootstock.
 local ffi = require("ffi")
-local fs = require("posix")
-local json = require("json")
-local proc = require("proc")
+local fs = require("tam.posix")
+local json = require("tam.json")
+local proc = require("tam.proc")
 local files = require("tam_grow.files")
 local preflight = require("tam_grow.preflight")
 local transaction = require("tam_grow.transaction")

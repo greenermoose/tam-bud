@@ -3,7 +3,7 @@
 -- Contract: returns `version_info` = { corpus_version, command_version, summary }
 -- (fields nil when unchanged) and appends edited version files to `changes`.
 
-local posix = require("posix")
+local posix = require("tam.posix")
 local util = require("dev.util")
 local context = require("dev.context")
 local claim = require("dev.claim")

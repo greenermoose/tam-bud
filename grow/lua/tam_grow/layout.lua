@@ -1,10 +1,10 @@
 -- Arrange a staged cultivar into the unified source-install layout.
 local bit = require("bit")
-local fs = require("posix")
+local fs = require("tam.posix")
 local ffi = require("ffi")
-local json = require("json")
-local proc = require("proc")
-local sha256 = require("sha256")
+local json = require("tam.json")
+local proc = require("tam.proc")
+local sha256 = require("tam.sha256")
 
 local M = {}
 M.current = "/usr/lib/tamlinux/current"

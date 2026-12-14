@@ -2,7 +2,7 @@
 -- May require: posix.
 -- No workflow state; all functions are stateless helpers.
 
-local posix = require("posix")
+local posix = require("tam.posix")
 
 local C = posix.C
 

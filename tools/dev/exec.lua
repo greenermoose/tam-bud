@@ -5,8 +5,8 @@
 
 local ffi = require("ffi")
 local bit = require("bit")
-local posix = require("posix")
-local proc = require("proc")
+local posix = require("tam.posix")
+local proc = require("tam.proc")
 local util = require("dev.util")
 local context = require("dev.context")
 

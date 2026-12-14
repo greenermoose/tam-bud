@@ -1,8 +1,8 @@
 -- Durable file publication for the Grow transaction and session state.
 local bit = require("bit")
 local ffi = require("ffi")
-local fs = require("posix")
-local json = require("json")
+local fs = require("tam.posix")
+local json = require("tam.json")
 local manifest = require("tam_grow.manifest")
 
 ffi.cdef[[

@@ -11,10 +11,10 @@
 -- the QUIZ-STYLE rule; `make lint` runs the same check over the whole corpus.
 
 local script_dir = (debug.getinfo(1, "S").source:match("^@?(.*)/[^/]+$") or ".")
-package.path = script_dir .. "/?.lua;" .. script_dir .. "/lib/?.lua;" .. package.path
+package.path = script_dir .. "/?.lua;" .. script_dir .. "/lib/?.lua;" .. script_dir .. "/../../libtam/lua/?.lua;" .. (os.getenv("HOME") and (os.getenv("HOME") .. "/.local/share/tamlinux/lua/?.lua;") or "") .. "/usr/share/tamlinux/lua/?.lua;" .. package.path
 
-local posix = require("posix")
-local cli = require("cli")
+local posix = require("tam.posix")
+local cli = require("tam.cli")
 
 local lint = dofile(script_dir .. "/lint-corpus.lua")
 

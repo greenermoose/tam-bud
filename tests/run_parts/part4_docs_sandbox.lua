@@ -6,8 +6,8 @@
 
 local ffi = require("ffi")
 local bit = require("bit")
-local posix = require("posix")
-local re = require("re")
+local posix = require("tam.posix")
+local re = require("tam.re")
 
 local function tcp_probe(host, port, timeout_sec)
     local ok, res = pcall(posix.tcp_probe, host, port, timeout_sec)

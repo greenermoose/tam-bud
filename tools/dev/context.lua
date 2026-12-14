@@ -2,7 +2,7 @@
 -- May require: posix.
 -- Owns the single mutable timer state (WORK_SECONDS, NETWORK_SECONDS, PROMPT_SECONDS).
 
-local posix = require("posix")
+local posix = require("tam.posix")
 
 local M = {}
 

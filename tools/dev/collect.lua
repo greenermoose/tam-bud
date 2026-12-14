@@ -2,7 +2,7 @@
 -- May require: proc, dev.util, dev.context, dev.exec, dev.repo.
 -- Consumes `changes` from dev.repo.scan_working_tree and `claim_state` from dev.claim.
 
-local proc = require("proc")
+local proc = require("tam.proc")
 local util = require("dev.util")
 local context = require("dev.context")
 local exec = require("dev.exec")

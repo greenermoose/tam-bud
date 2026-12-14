@@ -2,10 +2,10 @@
 -- guide-essential.lua: Minimal smoke checks for the essential tam-bud corpus.
 local here = (debug.getinfo(1, "S").source:match("^@?(.*)/[^/]+$") or ".")
 local root = here .. "/.."
-package.path = root .. "/tools/lib/?.lua;" .. package.path
+package.path = root .. "/tools/lib/?.lua;" .. root .. "/../libtam/lua/?.lua;" .. (os.getenv("HOME") and (os.getenv("HOME") .. "/.local/share/tamlinux/lua/?.lua;") or "") .. "/usr/share/tamlinux/lua/?.lua;" .. package.path
 
-local posix = require("posix")
-local proc = require("proc")
+local posix = require("tam.posix")
+local proc = require("tam.proc")
 
 local reader = arg[1]
 if not reader then

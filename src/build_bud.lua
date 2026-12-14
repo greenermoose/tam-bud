@@ -2,12 +2,12 @@
 -- build_bud.lua: Build the rootstock-agnostic tam-bud payload: /usr/bin/tam + /usr/share/doc/tamlinux/.
 local src_dir = arg[0]:match("^(.*)/[^/]+$") or "."
 local root_guess = src_dir .. "/.."
-package.path = root_guess .. "/tools/lib/?.lua;" .. package.path
+package.path = root_guess .. "/tools/lib/?.lua;" .. root_guess .. "/../libtam/lua/?.lua;" .. (os.getenv("HOME") and (os.getenv("HOME") .. "/.local/share/tamlinux/lua/?.lua;") or "") .. "/usr/share/tamlinux/lua/?.lua;" .. package.path
 
-local posix = require("posix")
-local proc = require("proc")
-local cli = require("cli")
-local json = require("json")
+local posix = require("tam.posix")
+local proc = require("tam.proc")
+local cli = require("tam.cli")
+local json = require("tam.json")
 
 local ROOT = posix.realpath(root_guess) or posix.abspath(root_guess)
 

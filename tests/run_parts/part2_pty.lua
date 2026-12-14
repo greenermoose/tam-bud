@@ -1,9 +1,9 @@
 -- tests/run_parts/part2_pty.lua: Interactive PTY pager tests (ported from run.sh lines 490-2640).
 local ffi = require("ffi")
 local bit = require("bit")
-local posix = require("posix")
-local proc = require("proc")
-local re = require("re")
+local posix = require("tam.posix")
+local proc = require("tam.proc")
+local re = require("tam.re")
 
 local C = posix.C
 

@@ -5,10 +5,10 @@
 
 local ffi = require("ffi")
 local bit = require("bit")
-local posix = require("posix")
-local proc = require("proc")
-local re = require("re")
-local json = require("json")
+local posix = require("tam.posix")
+local proc = require("tam.proc")
+local re = require("tam.re")
+local json = require("tam.json")
 local gzip = require("gzip")
 
 pcall(ffi.cdef, "uid_t getuid(void);")

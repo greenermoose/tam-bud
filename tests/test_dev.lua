@@ -1,12 +1,12 @@
 -- Behavioral and fixture tests for tools/dev.lua (TCK11).
 local script_path = debug.getinfo(1, "S").source:match("^@(.*)$") or (arg and arg[0]) or ""
 local script_dir = script_path:match("^(.*)/[^/]+$") or "."
-package.path = script_dir .. "/../tools/lib/?.lua;" .. script_dir .. "/../tools/?.lua;" .. package.path
+package.path = script_dir .. "/../tools/lib/?.lua;" .. script_dir .. "/../tools/?.lua;" .. script_dir .. "/../../libtam/lua/?.lua;" .. (os.getenv("HOME") and (os.getenv("HOME") .. "/.local/share/tamlinux/lua/?.lua;") or "") .. "/usr/share/tamlinux/lua/?.lua;" .. package.path
 
 local ffi = require("ffi")
-local posix = require("posix")
-local proc = require("proc")
-local json = require("json")
+local posix = require("tam.posix")
+local proc = require("tam.proc")
+local json = require("tam.json")
 local T = require("test")
 local dev_mod = require("dev")
 local dev_context = require("dev.context")
