@@ -125,7 +125,7 @@ end)
 S.test("tam-pane package transition preserves other clients", function()
     local current = preflight.declared_packages("grow/arch-packages")
     T.not_contains(current, "wlroots0.20")
-    for _, name in ipairs({ "mesa", "libglvnd", "libinput", "libdrm",
+    for _, name in ipairs({ "mesa", "libglvnd", "libinput",
         "wayland", "wayland-protocols", "libxkbcommon" }) do
         T.contains(current, name)
     end

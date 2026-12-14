@@ -29,3 +29,10 @@ Step 2 (command 0.84.6): drop libarchive.
   on the extracted tree and still rejects links leaving it.
 - Removed libarchive from Grow preflight build_headers and from
   grow/arch-packages.
+
+Step 3 (command 0.84.7): drop libdrm.
+
+- Removed the libdrm build-header entries and libdrm from pane_packages
+  in preflight.lua, and libdrm from grow/arch-packages. libtam (0.30.1)
+  and tam-pane (0.8.31) now include <drm/drm.h>, <drm/drm_mode.h> and
+  <drm/drm_fourcc.h> from linux-api-headers and call no libdrm code.

@@ -20,8 +20,6 @@ local build_commands = {
 
 local build_headers = {
     { "dbus-1", "dbus/dbus.h", "dbus" },
-    { "libdrm", "drm_mode.h", "libdrm" },
-    { "libdrm", "drm_fourcc.h", "libdrm" },
     { "libsystemd", "systemd/sd-device.h", "systemd-libs" },
     { "libpipewire-0.3", "pipewire/pipewire.h", "libpipewire" },
     { "libpng", "png.h", "libpng" },
@@ -185,7 +183,7 @@ function M.pane_packages(packages)
     for _, spec in ipairs(packages) do
         if spec ~= "wlroots0.20" then result[#result + 1] = spec end
     end
-    for _, spec in ipairs({ "libdrm", "libglvnd", "mesa", "libinput" }) do
+    for _, spec in ipairs({ "libglvnd", "mesa", "libinput" }) do
         if not contains(result, spec) then result[#result + 1] = spec end
     end
     return result
