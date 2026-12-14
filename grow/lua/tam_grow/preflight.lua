@@ -14,8 +14,6 @@ local build_commands = {
     { "luajit", "luajit" },
     { "make", "make" },
     { "pkg-config", "pkgconf" },
-    -- Bridge: needed by tam-stem/tam-twig/tam-pane scripts; remove when ported (W40).
-    { "python3", "python" },
     { "tic", "ncurses" },
     { "wayland-scanner", "wayland" },
 }
@@ -47,8 +45,6 @@ local runtime_commands = {
     { "sh", "bash" },
     { "bash", "bash" },
     { "env", "coreutils" },
-    -- Bridge: needed by tam-stem/tam-twig/tam-pane session scripts; remove when ported (W40).
-    { "python3", "python>=3.12" },
     { "dbus-update-activation-environment", "dbus" },
     { "jq", "jq" },
     { "nft", "nftables" },

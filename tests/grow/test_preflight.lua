@@ -370,7 +370,7 @@ S.test("package list covers build and native runtime providers", function()
     end
     for _, name in ipairs({
         "hyprland", "hyprland-plugin-hyprbars", "hypridle", "quickshell",
-        "python-fonttools", "foot", "efl", "wl-clipboard", "ffmpeg",
+        "python", "python-fonttools", "foot", "efl", "wl-clipboard", "ffmpeg",
         "xdg-terminal-exec", "gum", "ttf-jetbrains-mono-nerd",
     }) do
         T.eq(declared[name], nil)

@@ -247,20 +247,6 @@ S.test("apply_defaults dispatches luajit and executable scripts by shebang", fun
     end)
 end)
 
-S.test("apply_defaults preserves python3 bridge for non-executable stem helper", function()
-    if not fs.is_file("/usr/bin/python3") then T.skip("requires /usr/bin/python3") end
-    T.with_tempdir(function(base)
-        local home = base .. "/home"
-        run({ "mkdir", home })
-        local settings = session.new({ HOME = home })
-        local marker = base .. "/marker"
-        local py_helper = base .. "/apply.py"
-        file(py_helper, ('#!/usr/bin/env python3\nopen(%q, "w").write("python3")\n'):format(marker), "644")
-        settings.dependencies.apply_defaults(py_helper)
-        T.eq(P.read(marker), "python3")
-    end)
-end)
-
 S.test("CLI accepts the optional session flag", function()
     local orig_new, orig_ready = session.new, session.ready
     local calls = 0

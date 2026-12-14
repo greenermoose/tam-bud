@@ -120,10 +120,6 @@ local function default_dependencies()
             handle:close()
             if shebang == "#!/usr/bin/env luajit" or shebang == "#!/usr/bin/luajit" then
                 run_checked({ "/usr/bin/luajit", "-E", path })
-            elseif shebang == "#!/usr/bin/env python3" then
-                -- Bridge: tam-stem still ships user-defaults/apply in Python (mode 0644).
-                -- Remove when tam-stem ports it; see work/W40-grow-python-removal.
-                run_checked({ "/usr/bin/python3", "-I", path })
             else
                 run_checked({ path })
             end
