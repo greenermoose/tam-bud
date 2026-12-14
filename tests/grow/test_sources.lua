@@ -79,8 +79,8 @@ local function make_fixture(root)
     P.write(sync_db .. "/extra.db", "extra-db-fixture\n")
     P.write(pkg_cache .. "/git-2.49.0-1-x86_64.pkg.tar.zst", "fake-git-pkg-bytes\n")
     P.write(pkg_cache .. "/git-2.49.0-1-x86_64.pkg.tar.zst.sig", "fake-git-sig\n")
-    P.write(pkg_cache .. "/make-4.4.1-2-x86_64.pkg.tar.zst", "fake-make-pkg-bytes\n")
-    P.write(pkg_cache .. "/make-4.4.1-2-x86_64.pkg.tar.zst.sig", "fake-make-sig\n")
+    P.write(pkg_cache .. "/make-1:4.4.1-2-x86_64.pkg.tar.zst", "fake-make-pkg-bytes\n")
+    P.write(pkg_cache .. "/make-1:4.4.1-2-x86_64.pkg.tar.zst.sig", "fake-make-sig\n")
 
     return {
         src_repos = src_repos,
@@ -144,8 +144,8 @@ S.test("rejects interrupted or truncated copy on media with retry guidance", fun
         local target_repos = root .. "/empty-cache-repos"
         sources.fetch({ source = "media", media = media, repos = target_repos })
 
-        -- Simulate an interrupted copy by truncating a staged package
-        P.write(media .. "/pkg/make-4.4.1-2-x86_64.pkg.tar.zst", "trunc")
+        -- Simulate an interrupted copy by truncating a staged package (epoch ':' sanitized to '_')
+        P.write(media .. "/pkg/make-1_4.4.1-2-x86_64.pkg.tar.zst", "trunc")
         local ok, err = pcall(sources.check_sources, {
             source = "media",
             media = media,
@@ -154,7 +154,7 @@ S.test("rejects interrupted or truncated copy on media with retry guidance", fun
             sig_verifier = function() return true end,
         })
         T.eq(ok, false)
-        T.contains(err, "pkg/make-4.4.1-2-x86_64.pkg.tar.zst")
+        T.contains(err, "pkg/make-1_4.4.1-2-x86_64.pkg.tar.zst")
         T.contains(err, "size mismatch")
         T.contains(err, "Source: media")
         T.contains(err, "Next action:")
@@ -172,14 +172,14 @@ S.test("rejects missing component repository on media without remote fallback", 
             sync_db = fx.sync_db,
             pack_packages = { "git", "make" },
         })
-        run({ "rm", "-rf", media .. "/repos/tam-math.git", media .. "/media-manifest.json" })
+        run({ "rm", "-rf", media .. "/repos/tam-math.bundle", media .. "/media-manifest.json" })
         local ok, err = pcall(sources.fetch, {
             source = "media",
             media = media,
             repos = root .. "/empty-cache-repos",
         })
         T.eq(ok, false)
-        T.contains(err, "repos/tam-math.git")
+        T.contains(err, "repos/tam-math.bundle")
         T.contains(err, "Source: media")
         T.contains(err, "Next action:")
     end)

@@ -113,12 +113,14 @@ end
 local function repo_url(source, name, opts)
     if source == "media" then
         local media = assert(opts.media, "--media DIR is required when --source media")
+        local bundle = fs.join(media, "repos/" .. name .. ".bundle")
+        if fs.is_file(bundle) then return bundle end
         local bare = fs.join(media, "repos/" .. name .. ".git")
         if fs.is_dir(bare) then return bare end
         local plain = fs.join(media, "repos/" .. name)
         if fs.is_dir(plain) then return plain end
-        source_error("repos/" .. name .. ".git", source_label(source, opts), retry_hint(source, opts),
-            "repository is absent from removable media")
+        source_error("repos/" .. name .. ".bundle", source_label(source, opts), retry_hint(source, opts),
+            "repository bundle is absent from removable media")
     elseif source == "local" then
         local base = (opts.git_url or M.default_git_url):gsub("/+$", "")
         return base .. "/" .. name
@@ -250,6 +252,10 @@ local function installed_version(pkg_name)
     return ver
 end
 
+local function media_safe_name(filename)
+    return (filename:gsub(":", "_"))
+end
+
 local function find_cached_package(pkg_cache, pkg_name)
     if not fs.is_dir(pkg_cache) then return nil end
     local ver = installed_version(pkg_name)
@@ -257,8 +263,10 @@ local function find_cached_package(pkg_cache, pkg_name)
     table.sort(entries)
     if ver then
         local exact_prefix = pkg_name .. "-" .. ver .. "-"
+        local safe_prefix = media_safe_name(exact_prefix)
         for _, name in ipairs(entries) do
-            if name:sub(1, #exact_prefix) == exact_prefix and name:sub(-4) ~= ".sig" and name:find("%.pkg%.tar") then
+            if (name:sub(1, #exact_prefix) == exact_prefix or name:sub(1, #safe_prefix) == safe_prefix)
+                and name:sub(-4) ~= ".sig" and name:find("%.pkg%.tar") then
                 return name
             end
         end
@@ -509,12 +517,14 @@ function M.pack_media(opts)
     for _, name in ipairs(build.components) do repo_names[#repo_names + 1] = name end
     for _, name in ipairs(repo_names) do
         local src = name == "tamlinux" and tamlinux_dir or fs.join(repos_dir, name)
-        local dst = fs.join(media_dir, "repos/" .. name .. ".git")
-        if fs.lexists(dst) then assert(fs.rmtree(dst)) end
-        local res = run_git({ "clone", "--bare", "--no-hardlinks", "--", src, dst })
-        assert(res.code == 0, ("bare clone failed for %s: %s"):format(name, trim(res.stderr)))
+        local dst = fs.join(media_dir, "repos/" .. name .. ".bundle")
+        if fs.lexists(dst) then assert(fs.unlink(dst)) end
         local expected = pins[name]
-        assert(has_commit(dst, expected), ("packed bare repo %s is missing commit %s"):format(name, expected))
+        local res = run_git({ "-C", src, "bundle", "create", dst, "--all" })
+        assert(res.code == 0, ("git bundle create failed for %s: %s"):format(name, trim(res.stderr)))
+        local verify_res = run_git({ "-C", src, "bundle", "verify", dst })
+        assert(verify_res.code == 0, ("git bundle verify failed for %s: %s"):format(name, trim(verify_res.stderr)))
+        assert(has_commit(src, expected), ("source repo %s is missing commit %s"):format(name, expected))
     end
 
     if fs.is_dir(sync_db) then
@@ -543,8 +553,9 @@ function M.pack_media(opts)
         if not found then
             missing_pkgs[#missing_pkgs + 1] = pkg_name
         else
+            local safe_name = media_safe_name(found)
             local src_pkg = fs.join(pkg_cache, found)
-            local dst_pkg = fs.join(media_dir, "pkg/" .. found)
+            local dst_pkg = fs.join(media_dir, "pkg/" .. safe_name)
             copy_file(src_pkg, dst_pkg)
             local src_sig = src_pkg .. ".sig"
             if fs.is_file(src_sig) then
@@ -552,7 +563,7 @@ function M.pack_media(opts)
             elseif opts.require_sigs ~= false then
                 missing_pkgs[#missing_pkgs + 1] = found .. ".sig"
             end
-            packed_pkgs[#packed_pkgs + 1] = found
+            packed_pkgs[#packed_pkgs + 1] = safe_name
         end
     end
     if #missing_pkgs > 0 and opts.allow_missing_pkgs ~= true then
