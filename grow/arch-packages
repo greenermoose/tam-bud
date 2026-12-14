@@ -19,7 +19,6 @@ wayland
 mesa
 libglvnd
 libinput
-libxkbcommon
 # tam-hide (screen locker): drawing, passcode hashing and PAM
 cairo
 pango

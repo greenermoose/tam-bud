@@ -44,3 +44,10 @@ Step 4 (command 0.84.8): drop wayland-protocols.
   and ext-idle-notify-v1, tam-twig (0.4.18) vendors ext-data-control-v1,
   and tam-pane (0.8.32) vendors xdg-shell, viewporter and
   fractional-scale-v1 beside its existing 27 XMLs.
+
+Step 5 (command 0.84.9): drop libxkbcommon.
+
+- Removed the xkbcommon header probe and the libxkbcommon.so.0 runtime
+  file from preflight.lua, and libxkbcommon from grow/arch-packages.
+  tam-hide (0.3.5) now uses libtam-keymap. tam-pane test code still
+  links xkbcommon; that use retires with D308 per P35.

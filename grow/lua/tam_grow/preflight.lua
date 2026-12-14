@@ -31,7 +31,6 @@ local build_headers = {
     { "gbm", "gbm.h", "mesa" },
     { "libinput", "libinput.h", "libinput" },
     { "wayland-client", "wayland-client-core.h", "wayland" },
-    { "xkbcommon", "xkbcommon/xkbcommon.h", "libxkbcommon" },
     { "gio-unix-2.0", "gio/gdesktopappinfo.h", "glib2" },
     { false, "magic.h", "file" },
 }
@@ -70,7 +69,6 @@ local runtime_files = {
     { "usr/lib/libgbm.so.1", "mesa" },
     { "usr/lib/libinput.so.10", "libinput" },
     { "usr/lib/libwayland-client.so.0", "wayland" },
-    { "usr/lib/libxkbcommon.so.0", "libxkbcommon" },
     { "usr/lib/libgio-2.0.so.0", "glib2" },
     { "usr/lib/xdg-desktop-portal", "xdg-desktop-portal" },
     { "usr/lib/xdg-desktop-portal-gtk", "xdg-desktop-portal-gtk" },
