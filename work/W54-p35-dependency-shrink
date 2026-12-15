@@ -66,3 +66,25 @@ Step 6 (command 0.84.10): drop libcpuid.
   /proc/cpuinfo processor and core id lines.
 - Removed CPUID_CFLAGS/CPUID_LIBS from the Makefile and libcpuid from
   Grow preflight and grow/arch-packages.
+
+Review fixes (command 0.84.12, Claude Code 2.1.347, claude-opus-5-5).
+
+  Developer prompt: "Check the work that muse did based on your planning
+  for reducing dependencies." Then: "Go ahead and fix all three."
+
+- Step 2 rewrote the source clone's index: git checkout <rev> -- . with
+  --work-tree still updates the repository's own index, so a Grow build
+  from the shared ~/Code/tamlinux clones left staged reversions (MM) in
+  each one. source_snapshot.lua now gives the checkout a private
+  GIT_INDEX_FILE in a temporary directory beside the target and removes
+  it afterwards. New test: the clone's index bytes and git status are
+  unchanged, and files staged or committed after the pin stay out of the
+  snapshot. It fails against the 0.84.6 code.
+- Step 6 feature tables were misaligned (leaf 1 EDX ds/acpi, leaf 7 EBX
+  sgx, 0x80000001 ECX xop/tbm and EDX from bit 25 on), so tam look missed
+  lm, rdtscp and pdpe1gb and reported tbm for perfctr_core. The tables
+  now use the bit positions and /proc/cpuinfo names of Linux 6.18
+  cpufeatures.h, checked entry by entry; on bosgame every reported flag
+  except osxsave appears in /proc/cpuinfo. Hosts without CPUID now still
+  report cores and caches.
+- source-build.json no longer lists libcpuid.

@@ -32,15 +32,26 @@ function M.snapshot(repo, revision, target, env)
     assert(fs.makedirs(parent))
     local ok, err = fs.mkdir(target)
     assert(ok, target .. ": " .. fs.strerror(err))
+    local scratch
     local success, detail = pcall(function()
         local root = assert(fs.realpath(target))
+        -- A private index keeps the checkout from rewriting the source
+        -- clone's own index, which other work in that clone relies on.
+        scratch = assert(fs.mkdtemp(".grow-index-", parent))
+        local git_env = {}
+        for name, value in pairs(env or fs.environ()) do git_env[name] = value end
+        git_env.GIT_INDEX_FILE = fs.join(scratch, "index")
         -- Git does not write through symlinks, and the target starts out
         -- empty. Check link targets too, including dangling links that
         -- later build commands might follow.
         checked({ "/usr/bin/git", "-C", repo, "--work-tree=" .. root,
-            "checkout", "-f", revision, "--", "." }, env)
+            "checkout", "-f", revision, "--", "." }, git_env)
         check_links(root, root, env)
     end)
+    if scratch then
+        local removed, cleanup_error = fs.rmtree(scratch)
+        if success and not removed then success, detail = false, cleanup_error end
+    end
     if not success then
         fs.rmtree(target)
         error(detail, 0)

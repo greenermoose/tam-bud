@@ -2,7 +2,7 @@
 
 **Plan status:** Active
 **Reviewed:** 2026-12-14
-**Scope:** Living integration contract for command 0.84.10 and corpus 0.163.1.
+**Scope:** Living integration contract for command 0.84.12 and corpus 0.163.1.
 **Authority:** The developer's current decisions; [roadmap](../../ROADMAP.md),
 [plan index](README), [corpus 0.31.0 work plan](knowledge-system-0.31.0.md),
 the [upgrade/stage-switching plan](upgrade.md), [corpus build plan](corpus-build.md),
@@ -453,6 +453,16 @@ record remains explicit in that plan and the index; it is not silently closed.
 
 ## Decision record
 
+- **2026-12-14** — Command 0.84.12 (patch). P35 review fixes.
+  `source_snapshot.lua` runs its `git checkout` with a private
+  `GIT_INDEX_FILE`; the 0.84.6 version rewrote the index of every source
+  clone it built from, leaving staged reversions in the shared checkouts.
+  `look_hw.c` CPUID feature tables now match the bit positions and names
+  in Linux `cpufeatures.h` (0.84.10 dropped `lm`, `rdtscp` and `pdpe1gb`
+  and reported `tbm` for `perfctr_core`). Version note: feature names now
+  follow `/proc/cpuinfo` (`pni`, `fma`, `sha_ni`, `lahf_lm`, `abm`). Hosts
+  without CPUID still report cores and caches. `source-build.json` no
+  longer lists `libcpuid`.
 - **2026-12-14** — Command 0.84.11 (patch). Harden `tam chop` (`grow/lua/tam_grow/chop.lua`,
   `grow/arch-rootstock`) for Mac connectivity and hardware preservation (`b43-firmware`,
   `broadcom-wl`, `broadcom-wl-dkms`, `dkms`, `linux-headers`, `linux-lts-headers`,

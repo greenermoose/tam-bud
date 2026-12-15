@@ -185,25 +185,6 @@ static int load_cpu_fixture(struct tam_hardware_report *r, const char *path)
     return 0;
 }
 
-static void add_feature(struct tam_hardware_report *r, const char *name)
-{
-    if (!name || !*name || r->feature_count >= TAM_HARDWARE_FEATURE_MAX)
-        return;
-    snprintf(r->features[r->feature_count], TAM_HARDWARE_STR, "%s", name);
-    r->feature_count++;
-}
-
-static void add_features(struct tam_hardware_report *r, uint32_t value,
-                         const char *const *names, size_t count)
-{
-    size_t i;
-
-    for (i = 0; i < count; i++) {
-        if ((value & (1u << i)) && names[i])
-            add_feature(r, names[i]);
-    }
-}
-
 static int parse_cache_size_kb(const char *s)
 {
     char *end = NULL;
@@ -331,48 +312,108 @@ static void probe_cores_proc(struct tam_hardware_report *r)
 }
 
 #if defined(__i386__) || defined(__x86_64__)
+static void add_feature(struct tam_hardware_report *r, const char *name)
+{
+    if (!name || !*name || r->feature_count >= TAM_HARDWARE_FEATURE_MAX)
+        return;
+    snprintf(r->features[r->feature_count], TAM_HARDWARE_STR, "%s", name);
+    r->feature_count++;
+}
+
+static void add_features(struct tam_hardware_report *r, uint32_t value,
+                         const char *const *names, size_t count)
+{
+    size_t i;
+
+    for (i = 0; i < count; i++) {
+        if ((value & (1u << i)) && names[i])
+            add_feature(r, names[i]);
+    }
+}
+
+/* Feature bit tables, indexed by bit number. Names follow the Linux
+ * kernel's /proc/cpuinfo flags so `tam look` can be checked against it.
+ * Leaves 1 and 7 are from the Intel SDM, leaf 0x80000001 from the AMD
+ * APM. NULL marks reserved bits, bits the kernel does not show (checked
+ * against Linux 6.18 cpufeatures.h) and the AMD duplicates of leaf 1
+ * EDX. */
 static const char *const leaf1_ecx_features[32] = {
-    "sse3", "pclmulqdq", NULL, "monitor", "ds-cpl", "vmx", "smx", "est",
-    "tm2", "ssse3", "cnxt-id", "sdbg", "fma3", "cx16", "xtpr", "pdcm",
-    NULL, "pcid", "dca", "sse4_1", "sse4_2", "x2apic", "movbe", "popcnt",
-    "tsc_deadline", "aes", "xsave", "osxsave", "avx", "f16c", "rdrand",
-    "hypervisor",
+    "pni", "pclmulqdq", "dtes64", "monitor",             /*  0- 3 */
+    "ds_cpl", "vmx", "smx", "est",                       /*  4- 7 */
+    "tm2", "ssse3", "cid", "sdbg",                       /*  8-11 */
+    "fma", "cx16", "xtpr", "pdcm",                       /* 12-15 */
+    NULL, "pcid", "dca", "sse4_1",                       /* 16-19 */
+    "sse4_2", "x2apic", "movbe", "popcnt",               /* 20-23 */
+    "tsc_deadline_timer", "aes", "xsave", "osxsave",     /* 24-27 */
+    "avx", "f16c", "rdrand", "hypervisor",               /* 28-31 */
 };
 
 static const char *const leaf1_edx_features[32] = {
-    "fpu", "vme", "de", "pse", "tsc", "msr", "pae", "mce",
-    "cx8", "apic", NULL, "sep", "mtrr", "pge", "mca", "cmov",
-    "pat", "pse36", "psn", "clflush", "ds", "acpi", NULL, "mmx",
-    "fxsr", "sse", "sse2", "ss", "htt", "tm", NULL, "pbe",
+    "fpu", "vme", "de", "pse",                           /*  0- 3 */
+    "tsc", "msr", "pae", "mce",                          /*  4- 7 */
+    "cx8", "apic", NULL, "sep",                          /*  8-11 */
+    "mtrr", "pge", "mca", "cmov",                        /* 12-15 */
+    "pat", "pse36", "pn", "clflush",                     /* 16-19 */
+    NULL, "dts", "acpi", "mmx",                          /* 20-23 */
+    "fxsr", "sse", "sse2", "ss",                         /* 24-27 */
+    "ht", "tm", "ia64", "pbe",                           /* 28-31 */
 };
 
 static const char *const leaf7_ebx_features[32] = {
-    "fsgsbase", "sgx", NULL, "bmi1", NULL, "avx2", NULL, "smep",
-    "bmi2", "erms", "invpcid", NULL, NULL, NULL, "mpx", NULL,
-    "avx512f", "avx512dq", "rdseed", "adx", "smap", "avx512ifma", NULL, "clflushopt",
-    NULL, NULL, NULL, NULL, "avx512cd", "sha", "avx512bw", "avx512vl",
+    "fsgsbase", "tsc_adjust", "sgx", "bmi1",             /*  0- 3 */
+    "hle", "avx2", "fdp_excptn_only", "smep",            /*  4- 7 */
+    "bmi2", "erms", "invpcid", "rtm",                    /*  8-11 */
+    "cqm", "zero_fcs_fds", "mpx", "rdt_a",               /* 12-15 */
+    "avx512f", "avx512dq", "rdseed", "adx",              /* 16-19 */
+    "smap", "avx512ifma", NULL, "clflushopt",            /* 20-23 */
+    "clwb", "intel_pt", "avx512pf", "avx512er",          /* 24-27 */
+    "avx512cd", "sha_ni", "avx512bw", "avx512vl",        /* 28-31 */
 };
 
 static const char *const leaf7_ecx_features[32] = {
-    NULL, "avx512vbmi", "umip", "pku", NULL, NULL, "avx512_vbmi2", NULL,
-    "gfni", "vaes", "vpclmulqdq", NULL, "avx512_bitalg", NULL, "avx512_vpopcntdq", NULL,
+    NULL, "avx512vbmi", "umip", "pku",                   /*  0- 3 */
+    "ospke", "waitpkg", "avx512_vbmi2", "shstk",         /*  4- 7 */
+    "gfni", "vaes", "vpclmulqdq", "avx512_vnni",         /*  8-11 */
+    "avx512_bitalg", "tme", "avx512_vpopcntdq", NULL,    /* 12-15 */
+    "la57", NULL, NULL, NULL,                            /* 16-19 */
+    NULL, NULL, "rdpid", NULL,                           /* 20-23 */
+    "bus_lock_detect", "cldemote", NULL, "movdiri",      /* 24-27 */
+    "movdir64b", "enqcmd", "sgx_lc", NULL,               /* 28-31 */
 };
 
 static const char *const leaf7_edx_features[32] = {
-    NULL, NULL, "avx512_4vnniw", "avx512_4fmaps", "fsrm", "uintr", NULL, NULL,
+    NULL, NULL, "avx512_4vnniw", "avx512_4fmaps",        /*  0- 3 */
+    "fsrm", NULL, NULL, NULL,                            /*  4- 7 */
+    "avx512_vp2intersect", "srbds_ctrl", "md_clear",     /*  8-10 */
+    "rtm_always_abort",                                  /* 11 */
+    NULL, "tsx_force_abort", "serialize", "hybrid_cpu",  /* 12-15 */
+    "tsxldtrk", NULL, "pconfig", "arch_lbr",             /* 16-19 */
+    "ibt", NULL, "amx_bf16", "avx512_fp16",              /* 20-23 */
+    "amx_tile", "amx_int8", "spec_ctrl", "intel_stibp",  /* 24-27 */
+    "flush_l1d", "arch_capabilities", "core_capabilities", /* 28-30 */
+    "spec_ctrl_ssbd",                                    /* 31 */
 };
 
 static const char *const ext_ecx_features[32] = {
-    "lahfsahf", NULL, NULL, NULL, NULL, "lzcnt", "sse4a", NULL,
-    "prefetchw", NULL, NULL, NULL, NULL, NULL, NULL, NULL,
-    "fma4", NULL, NULL, NULL, "xop", NULL, NULL, "tbm",
+    "lahf_lm", "cmp_legacy", "svm", "extapic",           /*  0- 3 */
+    "cr8_legacy", "abm", "sse4a", "misalignsse",         /*  4- 7 */
+    "3dnowprefetch", "osvw", "ibs", "xop",               /*  8-11 */
+    "skinit", "wdt", NULL, "lwp",                        /* 12-15 */
+    "fma4", "tce", NULL, "nodeid_msr",                   /* 16-19 */
+    NULL, "tbm", "topoext", "perfctr_core",              /* 20-23 */
+    "perfctr_nb", NULL, "bpext", "ptsc",                 /* 24-27 */
+    "perfctr_llc", "mwaitx", NULL, NULL,                 /* 28-31 */
 };
 
 static const char *const ext_edx_features[32] = {
-    NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL,
-    NULL, NULL, NULL, "syscall", NULL, NULL, NULL, NULL,
-    NULL, NULL, NULL, NULL, "nx", NULL, "mmxext", NULL,
-    NULL, "fxsr", "fxsr_opt", "pdpegb", "rdtscp", NULL, "lm", "3dnowext",
+    NULL, NULL, NULL, NULL,                              /*  0- 3 */
+    NULL, NULL, NULL, NULL,                              /*  4- 7 */
+    NULL, NULL, NULL, "syscall",                         /*  8-11 */
+    NULL, NULL, NULL, NULL,                              /* 12-15 */
+    NULL, NULL, NULL, "mp",                              /* 16-19 */
+    "nx", NULL, "mmxext", NULL,                          /* 20-23 */
+    NULL, "fxsr_opt", "pdpe1gb", "rdtscp",               /* 24-27 */
+    NULL, "lm", "3dnowext", "3dnow",                     /* 28-31 */
 };
 
 static int probe_cpu_live(struct tam_hardware_report *r)
@@ -432,7 +473,7 @@ static int probe_cpu_live(struct tam_hardware_report *r)
         __cpuid_count(7, 0, eax, ebx, ecx, edx);
         add_features(r, ebx, leaf7_ebx_features, 32);
         add_features(r, ecx, leaf7_ecx_features, 32);
-        add_features(r, edx, leaf7_edx_features, 8);
+        add_features(r, edx, leaf7_edx_features, 32);
     }
     if (max_ext >= 0x80000001) {
         __cpuid(0x80000001, eax, ebx, ecx, edx);
@@ -449,11 +490,14 @@ static int probe_cpu_live(struct tam_hardware_report *r)
 #else
 static int probe_cpu_live(struct tam_hardware_report *r)
 {
-    (void)r;
+    /* No CPUID here, but core counts and caches come from the kernel. */
     unavailable_add(r, "cpuid");
+    probe_cores_proc(r);
+    probe_caches_sysfs(r);
     return -1;
 }
 #endif
+
 int tam_hardware_probe(struct tam_hardware_report *out)
 {
     struct utsname uts;
