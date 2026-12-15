@@ -13,6 +13,16 @@ development.md gives the current contract.
 
 CURRENT WORK
 
+Plan: Tam Guide template list loops and the Learning Paths index <tam-paths-template-loops.md>
+  Status: Completed
+  Disposition: Delivered 2026-12-14 at command 0.85.0. The engine gained
+    {{#each}} loops and tam:paths became a compact category-first index
+    (283 lines, 51 link stops at width 80, was 751 lines and 88+ stops).
+    Other views still use pre-rendered blobs; migrating them, dropping
+    the deprecated blob variables, and a possible time_short field are
+    separate developer-directed changes. See TCK40 in CHECKLISTS.md
+    and the W55 work record.
+
 Plan: Guided installation from the bud <bear-swamp.md>
   Status: In progress
   Disposition: Essential Guide coverage started. Prove the three ways

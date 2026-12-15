@@ -11,7 +11,7 @@ procedure and design.
 ## Rules
 
 - Mint top-level IDs in sequence (`TCK1`, `TCK2`, ...) across all plans; never
-  restart per plan, reuse or renumber an ID. **Next free: TCK40.** Update this
+  restart per plan, reuse or renumber an ID. **Next free: TCK41.** Update this
   counter and add the item to this file in the same change that adds a new
   top-level item.
 - Mint IDs only while holding a `tam-work` claim on this file and the plan
@@ -319,3 +319,18 @@ Owning plan: [media-sanitization-curriculum.md](docs/plans/media-sanitization-cu
 - [ ] **TCK39.1 (Source access)** Fetch and validate complete inputs on all three paths, including interrupted and offline trials.
 - [ ] **TCK39.2 (Guided growth)** Demonstrate confirmed installation, cancellation, recovery and verification from a minimal Arch base.
 - [ ] **TCK39.3 (Diagnosis)** Match probes to hardware and demonstrate every blocker explanation offline and before boot where needed.
+
+## [Tam Guide template list loops](docs/plans/tam-paths-template-loops.md)
+
+- [x] **TCK40 (Template list loops and compact paths index)** All three
+  checks pass: engine tests green under sanitizers, the built page
+  verified against the corpus index, and corpus checks pass.
+- [x] **TCK40.1 (Engine tests first):** `tests/test_template.c` covers nested
+  loops, scope fallback/shadowing, pseudo-variables, escaping, malformed
+  blocks, and wrapper compatibility; red before TCK40.2, green after.
+- [x] **TCK40.2 (Engine):** `{{#each}}` with `{{else}}` in `src/template.c/.h`
+  via a recursive range renderer; `tam_template_render` unchanged in
+  behaviour for existing templates.
+- [x] **TCK40.3 (Paths page):** `tam:paths` renders each path once as a
+  title link under its category (51 link stops, 283 lines at width 80);
+  deprecated blob variables and the no-template fallback keep working.

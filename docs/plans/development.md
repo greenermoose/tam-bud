@@ -463,6 +463,16 @@ record remains explicit in that plan and the index; it is not silently closed.
   follow `/proc/cpuinfo` (`pni`, `fma`, `sha_ni`, `lahf_lm`, `abm`). Hosts
   without CPUID still report cores and caches. `source-build.json` no
   longer lists `libcpuid`.
+- **2026-12-14** — Command 0.85.0 (minor). Add `{{#each}}` list loops to the
+  Guide template engine (`src/template.c/.h`): recursive range renderer,
+  scope-stack lookup, `@index/@count/@first/@last`, no expressions or
+  filters; `tam_template_render` remains as a wrapper. Rewrite `tam:paths`
+  (`templates/paths.html`, `src/views.c`) as a compact category-first
+  index with structured `categories[]`/`paths[]` data; the pre-rendered
+  blob variables stay bound (deprecated) and the no-template fallback
+  uses the same layout. Levels now ride on index path links and the
+  `anchor` field fixes the raw-vs-encoded id mismatch. See
+  `tam-paths-template-loops.md` (TCK40) and W55.
 - **2026-12-14** — Command 0.84.13 (patch). Restore preserved `tam.*` LuaJIT
   modules into `usr/lib/tamlinux/grow/lua` in `chop.lua` (`preserve_bud`) so
   `tam grow` works after `tam chop` without leaving unmanaged files under

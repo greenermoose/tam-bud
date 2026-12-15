@@ -524,6 +524,25 @@ static const char *PATHS_INTRO =
     "checkpoints and a final task. Choose the outcome you want; the Guide "
     "keeps your place when a page belongs to more than one path.";
 
+/* Group g (0..known_cats-1) is that category; g == known_cats is the
+ * catch-all "other" group for paths with a missing/unknown category. */
+static int path_in_category(const tam_path_def_t *p, size_t g,
+                            const char *const *categories, size_t known_cats)
+{
+    int is_known = 0;
+    if (p->category != NULL && p->category[0] != '\0') {
+        for (size_t k = 0; k < known_cats; k++) {
+            if (strcmp(p->category, categories[k]) == 0) {
+                is_known = 1;
+                break;
+            }
+        }
+    }
+    return g < known_cats
+        ? (p->category != NULL && strcmp(p->category, categories[g]) == 0)
+        : !is_known;
+}
+
 static tam_str_t append_path_card(tam_str_t html, const tam_path_def_t *p)
 {
     char *enc_id = url_encode(p->id);
@@ -554,6 +573,128 @@ static tam_str_t append_path_card(tam_str_t html, const tam_path_def_t *p)
         p->num_steps == 1 ? "" : "s");
     free(enc_id);
     return html;
+}
+
+/* Structured context for the paths index: categories[] (non-empty
+ * only, fixed order, other last) each with a nested paths[] list, plus
+ * a flat paths[] list in the same page order. Field strings borrow
+ * from the index except id_encoded/anchor/href/step_count, which are
+ * owned here and freed by free_paths_context. The caller must render
+ * before freeing the index. */
+typedef struct {
+    char *id_encoded;
+    char *anchor;
+    char *href;
+    char step_count[32];
+    tam_tmpl_var_t vars[12];
+} path_ctx_t;
+
+typedef struct {
+    char count[32];
+    tam_tmpl_var_t vars[4];
+    tam_tmpl_item_t item;
+    tam_tmpl_list_t paths_list;
+} cat_ctx_t;
+
+typedef struct {
+    path_ctx_t     *paths;   /* page order */
+    tam_tmpl_item_t *items;  /* same order */
+    cat_ctx_t      *cats;    /* non-empty categories, in order */
+    tam_tmpl_item_t *cat_items; /* one item per entry in cats */
+    size_t          ncats;
+    tam_tmpl_list_t categories_list;
+    tam_tmpl_list_t paths_list;
+} paths_ctx_t;
+
+static void build_paths_context(paths_ctx_t *ctx, const tam_index_t *idx,
+                                unsigned level,
+                                const char *const *categories,
+                                const char *const *titles,
+                                const char *const *anchors,
+                                size_t known_cats, size_t total_cats)
+{
+    memset(ctx, 0, sizeof(*ctx));
+    size_t n = idx->num_paths;
+    ctx->paths = calloc(n ? n : 1, sizeof(*ctx->paths));
+    ctx->items = calloc(n ? n : 1, sizeof(*ctx->items));
+    ctx->cats = calloc(total_cats, sizeof(*ctx->cats));
+    ctx->cat_items = calloc(total_cats, sizeof(*ctx->cat_items));
+    if (ctx->paths == NULL || ctx->items == NULL || ctx->cats == NULL ||
+        ctx->cat_items == NULL) {
+        return;
+    }
+
+    size_t pos = 0;
+    for (size_t g = 0; g < total_cats; g++) {
+        size_t slice_start = pos;
+        for (size_t i = 0; i < n; i++) {
+            const tam_path_def_t *p = &idx->paths[i];
+            if (!path_in_category(p, g, categories, known_cats)) continue;
+            path_ctx_t *pc = &ctx->paths[pos];
+            const char *pid = p->id ? p->id : "";
+            pc->id_encoded = url_encode(pid);
+            const char *enc = pc->id_encoded ? pc->id_encoded : pid;
+            pc->anchor = tam_str_cat_printf(tam_str_new("path-"), "%s", enc);
+            pc->href = tam_str_cat_printf(tam_str_new("tam:path?id="), "%s", enc);
+            if (level != 0 && tam_level_name(level) != NULL) {
+                pc->href = tam_str_cat_printf(pc->href, "&level=%s",
+                                              tam_level_name(level));
+            }
+            snprintf(pc->step_count, sizeof(pc->step_count), "%zu", p->num_steps);
+            tam_tmpl_var_t *v = pc->vars;
+            v[0] = (tam_tmpl_var_t){ "id", pid, TAM_TMPL_TEXT };
+            v[1] = (tam_tmpl_var_t){ "id_encoded", enc, TAM_TMPL_TEXT };
+            v[2] = (tam_tmpl_var_t){ "anchor", pc->anchor ? pc->anchor : "", TAM_TMPL_TEXT };
+            v[3] = (tam_tmpl_var_t){ "href", pc->href ? pc->href : "", TAM_TMPL_TEXT };
+            v[4] = (tam_tmpl_var_t){ "title", p->title ? p->title : "", TAM_TMPL_TEXT };
+            v[5] = (tam_tmpl_var_t){ "summary", p->summary ? p->summary : "", TAM_TMPL_TEXT };
+            v[6] = (tam_tmpl_var_t){ "outcome", p->outcome ? p->outcome : "", TAM_TMPL_TEXT };
+            v[7] = (tam_tmpl_var_t){ "prerequisites", p->prerequisites ? p->prerequisites : "", TAM_TMPL_HTML };
+            v[8] = (tam_tmpl_var_t){ "time", p->time ? p->time : "", TAM_TMPL_TEXT };
+            v[9] = (tam_tmpl_var_t){ "category", p->category ? p->category : "", TAM_TMPL_TEXT };
+            v[10] = (tam_tmpl_var_t){ "step_count", pc->step_count, TAM_TMPL_TEXT };
+            v[11] = (tam_tmpl_var_t){ "step_word", p->num_steps == 1 ? "step" : "steps", TAM_TMPL_TEXT };
+            ctx->items[pos].vars = pc->vars;
+            ctx->items[pos].nvars = 12;
+            ctx->items[pos].lists = NULL;
+            ctx->items[pos].nlists = 0;
+            pos++;
+        }
+        size_t in_cat = pos - slice_start;
+        if (in_cat == 0) continue;
+        cat_ctx_t *cc = &ctx->cats[ctx->ncats++];
+        snprintf(cc->count, sizeof(cc->count), "%zu", in_cat);
+        tam_tmpl_var_t *cv = cc->vars;
+        cv[0] = (tam_tmpl_var_t){ "category_id", g < known_cats ? categories[g] : "other", TAM_TMPL_TEXT };
+        cv[1] = (tam_tmpl_var_t){ "category_title", titles[g], TAM_TMPL_TEXT };
+        cv[2] = (tam_tmpl_var_t){ "category_anchor", anchors[g], TAM_TMPL_TEXT };
+        cv[3] = (tam_tmpl_var_t){ "category_path_count", cc->count, TAM_TMPL_TEXT };
+        cc->paths_list = (tam_tmpl_list_t){ "paths", &ctx->items[slice_start], in_cat };
+        cc->item.vars = cc->vars;
+        cc->item.nvars = 4;
+        cc->item.lists = &cc->paths_list;
+        cc->item.nlists = 1;
+        ctx->cat_items[ctx->ncats - 1] = cc->item;
+    }
+    ctx->paths_list = (tam_tmpl_list_t){ "paths", ctx->items, n };
+    ctx->categories_list = (tam_tmpl_list_t){ "categories", ctx->cat_items, ctx->ncats };
+}
+
+static void free_paths_context(paths_ctx_t *ctx)
+{
+    if (ctx->paths != NULL) {
+        /* Path count is the ctx->paths_list length. */
+        for (size_t i = 0; i < ctx->paths_list.nitems; i++) {
+            free(ctx->paths[i].id_encoded);
+            tam_str_free(ctx->paths[i].anchor);
+            tam_str_free(ctx->paths[i].href);
+        }
+    }
+    free(ctx->paths);
+    free(ctx->items);
+    free(ctx->cats);
+    free(ctx->cat_items);
+    memset(ctx, 0, sizeof(*ctx));
 }
 
 tam_document_t *tam_paths_document(const char *root, const char *path_id,
@@ -698,6 +839,11 @@ tam_document_t *tam_paths_document(const char *root, const char *path_id,
         "Connect", "Stay safe", "Write software", "Improve work",
         "Other paths"
     };
+    static const char *cat_anchors[] = {
+        "category-start-here", "category-understand-computer",
+        "category-keep-running", "category-connect", "category-stay-safe",
+        "category-write-software", "category-improve-work", "category-other"
+    };
     enum { KNOWN_CATS = 7, TOTAL_CATS = 8 };
 
     tam_str_t jump_links = tam_str_new("");
@@ -720,19 +866,7 @@ tam_document_t *tam_paths_document(const char *root, const char *path_id,
         for (size_t g = 0; g < TOTAL_CATS; g++) {
             for (size_t i = 0; i < idx->num_paths; i++) {
                 const tam_path_def_t *p = &idx->paths[i];
-                int is_known = 0;
-                if (p->category != NULL && p->category[0] != '\0') {
-                    for (size_t k = 0; k < KNOWN_CATS; k++) {
-                        if (strcmp(p->category, categories[k]) == 0) {
-                            is_known = 1;
-                            break;
-                        }
-                    }
-                }
-                int match = g < KNOWN_CATS
-                    ? (p->category != NULL && strcmp(p->category, categories[g]) == 0)
-                    : !is_known;
-                if (!match) continue;
+                if (!path_in_category(p, g, categories, KNOWN_CATS)) continue;
                 cat_html[g] = append_path_card(cat_html[g], p);
             }
             if (cat_html[g] != NULL && cat_html[g][0] != '\0') {
@@ -746,7 +880,13 @@ tam_document_t *tam_paths_document(const char *root, const char *path_id,
     }
 
     size_t num_paths = idx->num_paths;
-    tam_index_free(idx);
+
+    /* Structured context borrows index strings; render before freeing
+     * the index. The pre-rendered blobs above stay bound (deprecated)
+     * for custom templates written against them. */
+    paths_ctx_t pctx;
+    build_paths_context(&pctx, idx, level, categories, titles, cat_anchors,
+                        KNOWN_CATS, TOTAL_CATS);
 
     char *tmpl = tam_template_load(root, "paths");
     if (tmpl != NULL) {
@@ -778,29 +918,72 @@ tam_document_t *tam_paths_document(const char *root, const char *path_id,
             { "paths_improve_work",        cat_html[6] ? cat_html[6] : "",       TAM_TMPL_HTML },
             { "paths_other",               cat_html[7] ? cat_html[7] : "",       TAM_TMPL_HTML },
         };
-        tam_str_t html = tam_template_render(tmpl, vars, sizeof(vars) / sizeof(vars[0]));
+        const tam_tmpl_list_t root_lists[] = {
+            pctx.categories_list,
+            pctx.paths_list,
+        };
+        tam_tmpl_item_t root_item = { vars, sizeof(vars) / sizeof(vars[0]),
+                                      root_lists, 2 };
+        tam_str_t html = tam_template_render_context(tmpl, &root_item);
         free(tmpl);
         tam_str_free(nav);
         free(lb);
         tam_str_free(jump_links);
         for (size_t g = 0; g < TOTAL_CATS; g++) tam_str_free(cat_html[g]);
         tam_str_free(all_paths);
+        free_paths_context(&pctx);
+        tam_index_free(idx);
         return render_full_html(html, width);
     }
 
     for (size_t g = 0; g < TOTAL_CATS; g++) tam_str_free(cat_html[g]);
+    tam_str_free(jump_links);
+    tam_str_free(all_paths);
+    /* No-template fallback: the same compact category-first index as
+     * templates/paths.html, built from the structured context. */
     tam_str_t html = tam_page_begin("Learning Paths", NULL, crumbs, 2);
     if (lb != NULL) { html = tam_str_cat(html, lb); free(lb); }
     html = tam_str_cat_printf(html, "<p>%s</p>\n", PATHS_INTRO);
     if (num_paths == 0) {
         html = tam_str_cat(html, "<p>No learning paths are indexed.</p>\n");
     } else {
-        html = tam_str_cat(html, "<p><strong>Jump to a path:</strong> ");
-        html = tam_str_cat(html, jump_links ? jump_links : "");
+        html = tam_str_cat(html, "<p><strong>Jump to:</strong> ");
+        for (size_t c = 0; c < pctx.ncats; c++) {
+            const cat_ctx_t *cc = &pctx.cats[c];
+            if (c > 0) html = tam_str_cat(html, " &middot; ");
+            html = tam_str_cat_printf(html, "<a href=\"#%s\">",
+                                      cc->vars[2].value);
+            html = tam_html_cat(html, cc->vars[1].value);
+            html = tam_str_cat_printf(html, "</a> (%s)", cc->count);
+        }
         html = tam_str_cat(html, "</p>\n");
-        html = tam_str_cat(html, all_paths ? all_paths : "");
+        for (size_t c = 0; c < pctx.ncats; c++) {
+            const cat_ctx_t *cc = &pctx.cats[c];
+            html = tam_str_cat_printf(html, "<h2 id=\"%s\">", cc->vars[2].value);
+            html = tam_html_cat(html, cc->vars[1].value);
+            html = tam_str_cat(html, "</h2>\n<dl>\n");
+            for (size_t i = 0; i < cc->paths_list.nitems; i++) {
+                const path_ctx_t *pc =
+                    &pctx.paths[(size_t)(&cc->paths_list.items[i] - pctx.items)];
+                html = tam_str_cat_printf(html, "<dt id=\"%s\"><a href=\"",
+                                          pc->anchor ? pc->anchor : "");
+                html = tam_html_cat(html, pc->href ? pc->href : "");
+                html = tam_str_cat(html, "\">");
+                html = tam_html_cat(html, pc->vars[4].value);
+                html = tam_str_cat_printf(html, "</a> (%s %s)</dt>\n<dd>",
+                                          pc->step_count, pc->vars[11].value);
+                html = tam_html_cat(html, pc->vars[5].value);
+                if (pc->vars[8].value != NULL && pc->vars[8].value[0] != '\0') {
+                    html = tam_str_cat(html, " <em>");
+                    html = tam_html_cat(html, pc->vars[8].value);
+                    html = tam_str_cat(html, "</em>");
+                }
+                html = tam_str_cat(html, "</dd>\n");
+            }
+            html = tam_str_cat(html, "</dl>\n");
+        }
     }
-    tam_str_free(jump_links);
-    tam_str_free(all_paths);
+    free_paths_context(&pctx);
+    tam_index_free(idx);
     return tam_page_render(html, width);
 }

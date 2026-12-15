@@ -4,17 +4,17 @@
 standalone `/usr/bin/tam` and `/usr/share/doc/tamlinux/` on a bare
 rootstock.
 
-- **Current version:** `0.84.13` (branch `dev`)
+- **Current version:** `0.85.0` (branch `dev`)
 - **Progress:** 1 phase in progress (PH01: bootstrap and Guide split)
 - **Versioning:** `VERSION` tracks the program, not repository layout or
   documentation changes. `test` and `main` move only on Fred's word.
 
-**Current Command Version:** `0.84.13`.
+**Current Command Version:** `0.85.0`.
 **Current Corpus Version:** `0.163.1`.
 
 | Branch | Command / corpus |
 | --- | --- |
-| `dev` | 0.84.13 / 0.163.1 |
+| `dev` | 0.85.0 / 0.163.1 |
 
 ## Bear Swamp installation
 
@@ -52,6 +52,7 @@ tests public Internet sources, direct transfer and removable media.
 | **0.74.0 command** | Command and bootstrap move to tam-bud | In progress |
 | **0.74.1 command** | Report Release as unavailable before tam-bud has a Run branch | Done |
 | **0.75.0 command** | Migrate scion grow engine, layout builder, and rootstock tools into tam-bud behind `tam grow` / `tam install` | Done |
+| **0.85.0 command** | Add `{{#each}}` list loops to the Guide template engine and rewrite `tam:paths` as a compact category-first index (title-as-link, category jump links; outcome/prerequisites stay on each path page). Deprecated blob variables still bound for custom templates | Develop |
 | **0.84.13 command** | Restore preserved `tam.*` LuaJIT modules into `usr/lib/tamlinux/grow/lua` during `tam chop` so re-growing a scion never collides with `usr/share/tamlinux/lua` | Develop |
 | **0.84.12 command** | P35 review fixes: Grow source snapshots check out through a private index, so building no longer rewrites the source clones' own index; `tam look` CPU feature tables corrected to the real CPUID bits (fixes missing `lm`, `rdtscp`, `pdpe1gb` and false `tbm`) and named as in `/proc/cpuinfo`; non-x86 hosts report cores and caches; drop stale `libcpuid` from `source-build.json` | Develop |
 | **0.84.11 command** | Harden `tam chop` for Mac connectivity/hardware preservation (`b43-firmware`, `broadcom-wl*`, `mbpfan*`, `dkms`, headers, `zram-generator`), preserve `luajit` and `usr/share/tamlinux/lua` when keeping `/usr/bin/tam`, and add `brightnessctl`, `pipewire-pulse`, `pipewire-alsa` to `grow/arch-packages` (K78 / 0.8.3) | Develop |

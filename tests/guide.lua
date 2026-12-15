@@ -265,7 +265,7 @@ local ok, err = pcall(function()
     if not has_prereq_link then fail("no prerequisite path links in the projection") end
 
     if not p_list:find("Learning paths are short courses", 1, true) then fail("tam:paths missing friendly intro") end
-    if not p_list:find("Jump to a path:", 1, true) then fail("tam:paths missing in-page path menu") end
+    if not p_list:find("Jump to:", 1, true) then fail("tam:paths missing in-page path menu") end
     for _, heading in ipairs({
         "Start here", "Understand your computer", "Keep it running",
         "Connect", "Stay safe", "Write software", "Improve work",
