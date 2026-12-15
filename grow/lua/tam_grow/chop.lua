@@ -9,7 +9,10 @@ local transaction = require("tam_grow.transaction")
 
 local M = {}
 local C = ffi.C
-local protected = { "base", "bash", "coreutils", "filesystem", "glibc", "openssh", "pacman", "systemd" }
+local protected = {
+    "base", "bash", "coreutils", "filesystem", "glibc", "openssh", "pacman", "systemd",
+    "b43-firmware", "broadcom-wl", "broadcom-wl-dkms",
+}
 local kernels = { "linux", "linux-hardened", "linux-lts", "linux-zen" }
 local archive_paths = {
     ".config/tamlinux", ".config/xdg-terminals.list", ".config/chromium-flags.conf",
@@ -207,6 +210,11 @@ function M.plan(root, options)
         for _, package in ipairs(seeds) do requested[package] = true end
         keep = M.transitive_keep_set(installed, requested)
     end
+    if not options.remove_self and installed["luajit"] then
+        for pkg in pairs(M.transitive_keep_set(installed, { luajit = true })) do
+            keep[pkg] = true
+        end
+    end
     M.check_safety_floor(installed, keep)
     local names, remove = sorted_keys(installed), json.array()
     for _, name in ipairs(names) do if not keep[name] then remove[#remove + 1] = name end end
@@ -215,7 +223,7 @@ function M.plan(root, options)
     local version = digest and (system:manifest(digest).version or "unknown")
     local self_targets = json.array()
     if options.remove_self then
-        for _, relative in ipairs({ "usr/bin/tam", "usr/share/doc/tamlinux" }) do
+        for _, relative in ipairs({ "usr/bin/tam", "usr/share/doc/tamlinux", "usr/share/tamlinux/lua" }) do
             if fs.lexists(fs.join(root, relative)) then self_targets[#self_targets + 1] = relative end
         end
     end
@@ -295,18 +303,24 @@ local function preserve_bud(system)
     local binary = fs.join(system.runtime, "bin/tam")
     if not fs.is_file(binary) then binary = fs.join(root, "usr/bin/tam") end
     local engine = fs.join(system.runtime, "lib/tamlinux/grow")
-    if not fs.is_file(binary) and not fs.is_dir(engine) then
+    local lua_lib = fs.join(system.runtime, "share/tamlinux/lua")
+    if not fs.is_dir(lua_lib) then lua_lib = fs.join(root, "usr/share/tamlinux/lua") end
+    if not fs.is_file(binary) and not fs.is_dir(engine) and not fs.is_dir(lua_lib) then
         system:locked(function() system:uninstall() end)
         return
     end
     files.tempdir(system.state, ".bud-", function(backup)
         local saved_tam = fs.join(backup, "tam")
         local saved_grow = fs.join(backup, "grow")
+        local saved_lua = fs.join(backup, "lua")
         if fs.is_file(binary) then
             files.copy(assert(fs.realpath(binary)), saved_tam, executable)
         end
         if fs.is_dir(engine) then
             command({ "/usr/bin/cp", "-a", "--", engine, saved_grow }, true)
+        end
+        if fs.is_dir(lua_lib) then
+            command({ "/usr/bin/cp", "-a", "--", lua_lib, saved_lua }, true)
         end
         system:locked(function() system:uninstall() end)
         if fs.is_file(saved_tam) then
@@ -318,6 +332,11 @@ local function preserve_bud(system)
             local dest = fs.join(root, "usr/lib/tamlinux/grow")
             assert(fs.makedirs(dest))
             command({ "/usr/bin/cp", "-a", "--", saved_grow .. "/.", dest }, true)
+        end
+        if fs.is_dir(saved_lua) then
+            local dest = fs.join(root, "usr/share/tamlinux/lua")
+            assert(fs.makedirs(dest))
+            command({ "/usr/bin/cp", "-a", "--", saved_lua .. "/.", dest }, true)
         end
     end)
 end
@@ -350,7 +369,7 @@ function M.apply(root, options)
     if options.remove_self then
         local binary = fs.join(root, "usr/bin/tam")
         if fs.is_file(binary) or fs.is_link(binary) then assert(fs.unlink(binary)) end
-        for _, relative in ipairs({ "usr/lib/tamlinux/grow", "usr/share/doc/tamlinux" }) do
+        for _, relative in ipairs({ "usr/lib/tamlinux/grow", "usr/share/doc/tamlinux", "usr/share/tamlinux/lua" }) do
             local directory = fs.join(root, relative)
             if fs.is_dir(directory) then assert(fs.rmtree(directory)) end
         end

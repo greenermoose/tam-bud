@@ -453,6 +453,13 @@ record remains explicit in that plan and the index; it is not silently closed.
 
 ## Decision record
 
+- **2026-12-14** — Command 0.84.11 (patch). Harden `tam chop` (`grow/lua/tam_grow/chop.lua`,
+  `grow/arch-rootstock`) for Mac connectivity and hardware preservation (`b43-firmware`,
+  `broadcom-wl`, `broadcom-wl-dkms`, `dkms`, `linux-headers`, `linux-lts-headers`,
+  `mbpfan`, `mbpfan-git`, `zram-generator`), protect installed Broadcom Wi-Fi packages in
+  the safety floor, preserve `luajit` and `usr/share/tamlinux/lua` when keeping
+  `/usr/bin/tam` (removing them on `--self`), and add `brightnessctl`, `pipewire-pulse`,
+  and `pipewire-alsa` to `grow/arch-packages` (K78 / Bear Swamp 0.8.3).
 - **2026-12-14** — Command 0.84.10 (patch). P35 step 6: rewrite `look_hw.c`
   CPU probing with GCC `<cpuid.h>` (vendor, brand, family, model, stepping,
   flags), sysfs `/sys/devices/system/cpu/cpu0/cache/index*/size` and core

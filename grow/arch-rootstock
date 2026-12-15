@@ -33,6 +33,7 @@ cryptsetup
 dosfstools
 e2fsprogs
 snapper
+zram-generator
 
 # Networking, SSH, and local discovery
 networkmanager
@@ -43,6 +44,16 @@ openssh
 avahi
 nss-mdns
 nftables
+
+# Hardware connectivity and Mac rootstock support (kept only when installed)
+b43-firmware
+broadcom-wl
+broadcom-wl-dkms
+dkms
+linux-headers
+linux-lts-headers
+mbpfan
+mbpfan-git
 
 # Privilege, recovery, and bootstrap
 sudo

@@ -34,7 +34,10 @@ systemd
 nftables
 jq
 man-db
+brightnessctl
 pipewire
+pipewire-pulse
+pipewire-alsa
 wireplumber
 xdg-desktop-portal
 xdg-desktop-portal-gtk
