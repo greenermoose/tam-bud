@@ -463,6 +463,10 @@ record remains explicit in that plan and the index; it is not silently closed.
   follow `/proc/cpuinfo` (`pni`, `fma`, `sha_ni`, `lahf_lm`, `abm`). Hosts
   without CPUID still report cores and caches. `source-build.json` no
   longer lists `libcpuid`.
+- **2026-12-14** — Command 0.84.13 (patch). Restore preserved `tam.*` LuaJIT
+  modules into `usr/lib/tamlinux/grow/lua` in `chop.lua` (`preserve_bud`) so
+  `tam grow` works after `tam chop` without leaving unmanaged files under
+  `/usr/share/tamlinux/lua` that block a subsequent re-grow.
 - **2026-12-14** — Command 0.84.11 (patch). Harden `tam chop` (`grow/lua/tam_grow/chop.lua`,
   `grow/arch-rootstock`) for Mac connectivity and hardware preservation (`b43-firmware`,
   `broadcom-wl`, `broadcom-wl-dkms`, `dkms`, `linux-headers`, `linux-lts-headers`,

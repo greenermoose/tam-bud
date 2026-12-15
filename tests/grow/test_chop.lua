@@ -275,11 +275,16 @@ S.test("default chop preserves luajit and share/tamlinux/lua while --self remove
         T.ok(exists(root .. "/var/lib/pacman/local/luajit-2.1-1/desc"))
         T.ok(exists(root .. "/usr/bin/tam"))
         T.ok(exists(root .. "/usr/lib/tamlinux/grow/main.lua"))
-        T.ok(exists(root .. "/usr/share/tamlinux/lua/tam/posix.lua"))
+        T.ok(exists(root .. "/usr/lib/tamlinux/grow/lua/tam/posix.lua"))
+        T.ok(not exists(root .. "/usr/share/tamlinux/lua/tam/posix.lua"))
+        -- Re-activating a scion after chop must succeed without colliding on /usr/share/tamlinux/lua.
+        local react = activate({ root = root, stage = stage, version = "0.8.3" })
+        T.eq(react.error, nil)
 
         local stripped = apply_chop({ root = root, remove_self = true, user_home = home })
         T.eq(stripped.error, nil)
         T.ok(not exists(root .. "/var/lib/pacman/local/luajit-2.1-1"))
+        T.ok(not exists(root .. "/usr/lib/tamlinux/grow"))
         T.ok(not exists(root .. "/usr/share/tamlinux/lua"))
     end)
 end)

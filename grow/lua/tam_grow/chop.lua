@@ -334,7 +334,7 @@ local function preserve_bud(system)
             command({ "/usr/bin/cp", "-a", "--", saved_grow .. "/.", dest }, true)
         end
         if fs.is_dir(saved_lua) then
-            local dest = fs.join(root, "usr/share/tamlinux/lua")
+            local dest = fs.join(root, "usr/lib/tamlinux/grow/lua")
             assert(fs.makedirs(dest))
             command({ "/usr/bin/cp", "-a", "--", saved_lua .. "/.", dest }, true)
         end
