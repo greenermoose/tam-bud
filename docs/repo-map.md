@@ -40,7 +40,7 @@ Categories:
 - `AGENTS.md` — *you edit*. Concurrency rules, lane scopes, build/test commands and provenance guidance for AI agents.
 - `AI-BLAME.md` — *you edit*. How this repository records AI help; its session table covers the records from before 2026-11-17 and gets no new rows.
 - `UPSTREAM.md` — *you edit*. Third-party code and documentation taken into this repository (`tldr-pages`).
-- `VERSION` — *you edit*. One-line repository version (`tam-idol` standard; matches `TAM_COMMAND_VERSION` in `src/version.h`, while `knowledge/version` remains the corpus lane authority).
+- `VERSION` — *script edits*. One-line repository version (`tam-idol` standard; matches `TAM_COMMAND_VERSION` in `src/version.h`, while `knowledge/version` remains the corpus lane authority).
 - `work/` — *you edit*. `WHATNOW` (read first; revised as a whole at the end of every session) and one plain-text record per AI session, `W<number>-<name>`, added and never rewritten; `README-work` gives the procedure.
 - `CHECKLISTS.md` — *you edit*. Monotonic `TCK<N>` checklist counter and minting rules across plans.
 - `COPYRIGHT` — *you edit*. Repository copyright statement.

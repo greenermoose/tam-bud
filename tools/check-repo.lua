@@ -205,6 +205,18 @@ function M.check_command_version(root)
         }
     end
 
+    -- The top-level VERSION file repeats the command version.
+    local file_lines = M.read_lines(root, "VERSION")
+    local file_ver = file_lines and file_lines[1] and trim(file_lines[1])
+    if file_ver ~= cmd_ver then
+        findings[#findings + 1] = M.format_finding(
+            "VERSION", 1, "Command version",
+            file_ver and string.format("VERSION says '%s'", file_ver) or "missing VERSION",
+            string.format("'%s' (from src/version.h)", cmd_ver),
+            string.format("write %s to VERSION", cmd_ver)
+        )
+    end
+
     -- Copy 1: tests/run.lua (falling back to tests/run.sh) assertion
     local run_rel = resolve_test_runner(root)
     if run_rel == nil then

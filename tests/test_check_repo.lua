@@ -107,6 +107,7 @@ Categories:
 - `Makefile` — *you edit*. Build and test targets.
 - `README` — *you edit*. Overview and command reference.
 - `ROADMAP.md` — *script edits*. Component versions and delivered history.
+- `VERSION` — *script edits*. The command version.
 - `build/` — *generated, never edit*. Compiled binary output.
 - `docs/` — *you edit*. Project documentation.
 - `work/` — *you edit*. Current work records and WHATNOW.
@@ -172,6 +173,7 @@ local function with_clean_fixture(fn)
         assert(posix.write_file(root .. "/AGENTS.md", AGENTS_FIXTURE))
         assert(posix.write_file(root .. "/src/version.h",
             '#ifndef TAM_VERSION_H\n#define TAM_COMMAND_VERSION "0.32.0"\n#endif\n'))
+        assert(posix.write_file(root .. "/VERSION", "0.32.0\n"))
         assert(posix.write_file(root .. "/src/render.h", "#ifndef TAM_RENDER_H\n#endif\n"))
         assert(posix.write_file(root .. "/src/tam.c", "int main(void) { return 0; }\n"))
         assert(posix.write_file(root .. "/src/render.c", "int render(void) { return 0; }\n"))
@@ -232,7 +234,8 @@ S.test("test_command_version_drift_fails", function()
         assert(posix.write_file(root .. "/tests/run.sh",
             '#!/bin/sh\n"$TAM" --version | grep -q \'^tam command 0.33.0\' || exit 1\n'))
         local findings = check_mod.check_repo(root)
-        T.eq(#findings, 4, table.concat(findings, "\n"))
+        T.eq(#findings, 5, table.concat(findings, "\n"))
+        T.ok(any_contains(findings, "VERSION:1: Command version:"))
         T.ok(any_contains(findings, "ROADMAP.md:4: Command version:"))
         T.ok(any_contains(findings, "ROADMAP.md:19: Command version:"))
         T.ok(any_contains(findings, "ROADMAP.md:13: Command version:"))
@@ -358,7 +361,7 @@ S.test("test_repository_map_drift_fails", function()
         assert(posix.makedirs(root .. "/completions"))
         local findings = check_mod.check_repo(root)
         T.eq(#findings, 1, table.concat(findings, "\n"))
-        assert_finding_details(findings[1], "docs/repo-map.md", 24, "Repository map")
+        assert_finding_details(findings[1], "docs/repo-map.md", 25, "Repository map")
         T.contains(findings[1], "completions/")
     end)
 
@@ -368,7 +371,7 @@ S.test("test_repository_map_drift_fails", function()
             REPO_MAP_FIXTURE .. "- `obsolete/` — *you edit*. Removed folder.\n"))
         local findings2 = check_mod.check_repo(root2)
         T.eq(#findings2, 1, table.concat(findings2, "\n"))
-        assert_finding_details(findings2[1], "docs/repo-map.md", 25, "Repository map")
+        assert_finding_details(findings2[1], "docs/repo-map.md", 26, "Repository map")
         T.contains(findings2[1], "obsolete/")
     end)
 end)

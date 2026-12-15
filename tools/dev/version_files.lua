@@ -136,6 +136,14 @@ function M.apply_command_version_edits(root, old_ver, new_ver, bump_kind, summar
         true
     )
 
+    edit.replace_once(
+        texts,
+        posix.join(tostring(root), "VERSION"),
+        "^" .. re.escape(old_ver) .. "$",
+        new_ver,
+        true
+    )
+
     local run_rel = M.command_test_runner(root)
     local run_file = posix.join(tostring(root), run_rel)
     edit.replace_once(
@@ -174,7 +182,7 @@ function M.apply_command_version_edits(root, old_ver, new_ver, bump_kind, summar
     if owned then
         edit.write_staged(texts)
     end
-    return { "src/version.h", run_rel, "ROADMAP.md", "docs/plans/development.md" }
+    return { "src/version.h", "VERSION", run_rel, "ROADMAP.md", "docs/plans/development.md" }
 end
 
 return M

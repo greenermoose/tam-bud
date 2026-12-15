@@ -87,7 +87,8 @@ steps for adding a page. Corpus audits follow `docs/corpus-audit.md`.
 
 ## Versions
 
-- **Command:** `TAM_COMMAND_VERSION` in `src/version.h`, the matching
+- **Command:** `TAM_COMMAND_VERSION` in `src/version.h`, the same number in
+  the top-level `VERSION`, the matching
   `--version` assertion in `tests/run.lua`, a line in the decision record of
   `docs/plans/development.md`, and in `ROADMAP.md`: the
   `**Current Command Version:**` header, the `dev` row in section 3, and a
