@@ -1,11 +1,11 @@
 # Guided installation from the bud
 
 **Plan status:** In progress
-**Reviewed:** 2026-12-14
-**Scope:** Tamlinux 0.8.x on Arch. Command 0.84.0 and essential Guide 0.163.1.
+**Reviewed:** 2026-12-15
+**Scope:** Tamlinux 0.8.x on Arch. Command 0.85.0 (pinning `libtam 0.30.2` in `source-build.json`) and essential Guide 0.163.1.
 **Authority:** Fred approved this direction on 2026-12-14. See
 [product milestones](https://github.com/greenermoose/tamlinux/blob/dev/plans/P34-bear-swamp.md).
-**Next action:** Complete `macprosm` pilot Grow and MacBookPro9,2 hardware verification (0.8.2 / M3), then stump-cut repeatability (0.8.3 / M4).
+**Next action:** Complete `0.8.4` (M5) pin refresh & hardware breadth on the refreshed `components.lock` heads (`libtam 0.30.2`, `tam-stem 0.3.5`, `tam-twig 0.4.21`, `tam-pane 0.8.40`, `tam-bud` `f4969bf`, `tam-hide 0.3.6`, `tam-last 0.3.13`), verify `tam-pane 0.8.40` on physical displays (B51/B52), and exercise existing PCs, `MacBookAir6,1`, and `MacBookPro11,3` (`0.8.1` M2, `0.8.2` M3, and `0.8.3` M4 are proved on `dev`).
 
 ## User experience
 
@@ -92,7 +92,13 @@ Container isolation remains a separate product requirement.
 
 ## Current boundary
 
-Bear Swamp 0.8.0 established cultivar selection and inventory. The first
-help pages are in Develop. Guided Make targets, transfer automation and
-hardware-specific detection remain open. Never infer support from a boot
-or a successful build alone.
+Bear Swamp `0.8.0` is in Run. On `dev`, `0.8.1` (source access over Internet,
+wired Ethernet SSH, and disconnected USB media), `0.8.2` (guided `make` /
+`make install` and `MacBookPro9,2` pilot), and `0.8.3` (stump-cut safety and
+repeatable installs) are proved, P35 Phase 1 dependency removal and D308
+wlroots test retirement are complete, and `source-build.json` pins
+`libtam 0.30.2` (`a5b61e1`). `0.8.4` hardware breadth (including `tam-pane 0.8.40`
+live display checks, USB-Ethernet transport, `MacBookAir6,1`, and
+`MacBookPro11,3`), `0.8.5` hardware-specific diagnostics, and `0.8.6`
+container trials remain open. Never infer support from a boot or a successful
+build alone.

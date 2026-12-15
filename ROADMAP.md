@@ -18,8 +18,11 @@ rootstock.
 
 ## Bear Swamp installation
 
-Tamlinux 0.8.0 completed baseline checks. The next product milestone
-tests public Internet sources, direct transfer and removable media.
+Tamlinux `0.8.0` is in Run; `0.8.1` (source access), `0.8.2` (guided
+installation), and `0.8.3` (stump-cut safety and repeatability) are proved on
+`dev`. `source-build.json` now pins `libtam 0.30.2` (`a5b61e1`), and `0.8.4`
+(M5) refreshes `components.lock` to the post-P35/D308 `dev` heads before
+exercising PC and remaining Intel Mac hardware breadth.
 [Guided installation](docs/plans/bear-swamp.md) owns the work through
 0.8.x. Command and Guide versions advance independently.
 
@@ -52,7 +55,7 @@ tests public Internet sources, direct transfer and removable media.
 | **0.74.0 command** | Command and bootstrap move to tam-bud | In progress |
 | **0.74.1 command** | Report Release as unavailable before tam-bud has a Run branch | Done |
 | **0.75.0 command** | Migrate scion grow engine, layout builder, and rootstock tools into tam-bud behind `tam grow` / `tam install` | Done |
-| **0.85.0 command** | Add `{{#each}}` list loops to the Guide template engine and rewrite `tam:paths` as a compact category-first index (title-as-link, category jump links; outcome/prerequisites stay on each path page). Deprecated blob variables still bound for custom templates | Develop |
+| **0.85.0 command** | Add `{{#each}}` list loops to the Guide template engine and rewrite `tam:paths` as a compact category-first index (title-as-link, category jump links; outcome/prerequisites stay on each path page). Deprecated blob variables still bound for custom templates; `source-build.json` pins `libtam 0.30.2` (`a5b61e1`, `f4969bf`) | Develop |
 | **0.84.13 command** | Restore preserved `tam.*` LuaJIT modules into `usr/lib/tamlinux/grow/lua` during `tam chop` so re-growing a scion never collides with `usr/share/tamlinux/lua` | Develop |
 | **0.84.12 command** | P35 review fixes: Grow source snapshots check out through a private index, so building no longer rewrites the source clones' own index; `tam look` CPU feature tables corrected to the real CPUID bits (fixes missing `lm`, `rdtscp`, `pdpe1gb` and false `tbm`) and named as in `/proc/cpuinfo`; non-x86 hosts report cores and caches; drop stale `libcpuid` from `source-build.json` | Develop |
 | **0.84.11 command** | Harden `tam chop` for Mac connectivity/hardware preservation (`b43-firmware`, `broadcom-wl*`, `mbpfan*`, `dkms`, headers, `zram-generator`), preserve `luajit` and `usr/share/tamlinux/lua` when keeping `/usr/bin/tam`, and add `brightnessctl`, `pipewire-pulse`, `pipewire-alsa` to `grow/arch-packages` (K78 / 0.8.3) | Develop |
