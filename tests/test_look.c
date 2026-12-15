@@ -23,7 +23,7 @@ int main(void)
     char *dir = mkdtemp(tmpl);
     assert(dir != NULL);
 
-    char cmd[512];
+    char cmd[2048];
     snprintf(cmd, sizeof(cmd), "mkdir -p '%s/sys/class/dmi/id'", dir);
     assert(system(cmd) == 0);
 
@@ -85,6 +85,108 @@ int main(void)
     assert(strstr(buf, "board_serial") == NULL);
 
     snprintf(cmd, sizeof(cmd), "rm -rf '%s'", dir);
+    assert(system(cmd) == 0);
+
+    /* Fixture 2: MacBookPro11,3 dual-GPU + BCM4360 + nouveau atomic=0 + applesmc + hid_apple */
+    char tmpl2[] = "/tmp/tam-look-mac11-XXXXXX";
+    char *mac = mkdtemp(tmpl2);
+    assert(mac != NULL);
+    snprintf(cmd, sizeof(cmd),
+             "mkdir -p '%s/sys/class/dmi/id' '%s/sys/block/sda' '%s/sys/class/net/lo' "
+             "'%s/sys/class/drm/card0' '%s/sys/class/drm/card0-eDP-1' "
+             "'%s/sys/class/drm/card1' '%s/sys/class/drm/card1-eDP-2' "
+             "'%s/sys/module/nouveau/parameters' '%s/sys/module/hid_apple/parameters' "
+             "'%s/sys/class/hwmon/hwmon1' '%s/sys/class/leds/smc::kbd_backlight' "
+             "'%s/sys/class/backlight/gmux_backlight' "
+             "'%s/sys/bus/pci/devices/0000:03:00.0' '%s/proc'",
+             mac, mac, mac, mac, mac, mac, mac, mac, mac, mac, mac, mac, mac, mac);
+    assert(system(cmd) == 0);
+
+    snprintf(p, sizeof(p), "%s/sys/class/dmi/id/sys_vendor", mac);
+    write_str(p, "Apple Inc.\n");
+    snprintf(p, sizeof(p), "%s/sys/class/dmi/id/product_name", mac);
+    write_str(p, "MacBookPro11,3\n");
+    snprintf(p, sizeof(p), "%s/sys/block/sda/removable", mac);
+    write_str(p, "0\n");
+    snprintf(p, sizeof(p), "%s/sys/class/drm/card0/driver", mac);
+    write_str(p, "nouveau\n");
+    snprintf(p, sizeof(p), "%s/sys/class/drm/card0-eDP-1/status", mac);
+    write_str(p, "connected\n");
+    snprintf(p, sizeof(p), "%s/sys/class/drm/card1/driver", mac);
+    write_str(p, "i915\n");
+    snprintf(p, sizeof(p), "%s/sys/class/drm/card1-eDP-2/status", mac);
+    write_str(p, "disconnected\n");
+    snprintf(p, sizeof(p), "%s/sys/module/nouveau/parameters/atomic", mac);
+    write_str(p, "0\n");
+    snprintf(p, sizeof(p), "%s/sys/module/hid_apple/parameters/fnmode", mac);
+    write_str(p, "2\n");
+    snprintf(p, sizeof(p), "%s/sys/class/hwmon/hwmon1/name", mac);
+    write_str(p, "applesmc\n");
+    snprintf(p, sizeof(p), "%s/sys/bus/pci/devices/0000:03:00.0/vendor", mac);
+    write_str(p, "0x14e4\n");
+    snprintf(p, sizeof(p), "%s/sys/bus/pci/devices/0000:03:00.0/device", mac);
+    write_str(p, "0x43a0\n");
+    snprintf(p, sizeof(p), "%s/proc/meminfo", mac);
+    write_str(p, "MemTotal:       16384000 kB\nSwapTotal:             0 kB\n");
+
+    setenv("TAM_HARDWARE_SYSFS_ROOT", mac, 1);
+    struct tam_hardware_report mr;
+    assert(tam_hardware_probe(&mr) == 0);
+    assert(mr.is_apple == 1);
+    assert(mr.has_applesmc == 1);
+    assert(mr.has_mbpfan == 0);
+    assert(mr.has_hid_apple == 1);
+    assert(mr.hid_apple_fnmode == 2);
+    assert(mr.has_kbd_backlight == 1);
+    assert(strcmp(mr.display_backlight, "gmux_backlight") == 0);
+    assert(mr.has_bcm4360 == 1);
+    assert(mr.net_count == 0);
+    assert(mr.gpu_count == 2);
+    assert(strcmp(mr.gpus[0].card, "card0") == 0 && mr.gpus[0].connected == 1);
+    assert(strcmp(mr.gpus[1].card, "card1") == 0 && mr.gpus[1].connected == 0);
+    assert(mr.has_nouveau == 1 && mr.nouveau_atomic == 0);
+
+    snprintf(cmd, sizeof(cmd), "rm -rf '%s'", mac);
+    assert(system(cmd) == 0);
+
+    /* Fixture 3: MacBook5,1 (macpeggy) 2 GiB RAM, USB-only, BCM4322, forcedeth, GeForce 9400M */
+    char tmpl3[] = "/tmp/tam-look-mac51-XXXXXX";
+    char *m51 = mkdtemp(tmpl3);
+    assert(m51 != NULL);
+    snprintf(cmd, sizeof(cmd),
+             "mkdir -p '%s/sys/class/dmi/id' '%s/sys/block/sdb' '%s/sys/class/net/enp0s10' "
+             "'%s/sys/bus/pci/devices/0000:02:00.0' '%s/sys/bus/pci/devices/0000:03:00.0' '%s/proc'",
+             m51, m51, m51, m51, m51, m51);
+    assert(system(cmd) == 0);
+
+    snprintf(p, sizeof(p), "%s/sys/class/dmi/id/product_name", m51);
+    write_str(p, "MacBook5,1\n");
+    snprintf(p, sizeof(p), "%s/sys/block/sdb/removable", m51);
+    write_str(p, "1\n");
+    snprintf(p, sizeof(p), "%s/sys/class/net/enp0s10/driver", m51);
+    write_str(p, "forcedeth\n");
+    snprintf(p, sizeof(p), "%s/sys/bus/pci/devices/0000:02:00.0/vendor", m51);
+    write_str(p, "0x10de\n");
+    snprintf(p, sizeof(p), "%s/sys/bus/pci/devices/0000:02:00.0/device", m51);
+    write_str(p, "0x0863\n");
+    snprintf(p, sizeof(p), "%s/sys/bus/pci/devices/0000:03:00.0/vendor", m51);
+    write_str(p, "0x14e4\n");
+    snprintf(p, sizeof(p), "%s/sys/bus/pci/devices/0000:03:00.0/device", m51);
+    write_str(p, "0x432b\n");
+    snprintf(p, sizeof(p), "%s/proc/meminfo", m51);
+    write_str(p, "MemTotal:        2048000 kB\nSwapTotal:             0 kB\n");
+
+    setenv("TAM_HARDWARE_SYSFS_ROOT", m51, 1);
+    struct tam_hardware_report m51r;
+    assert(tam_hardware_probe(&m51r) == 0);
+    assert(m51r.is_apple == 1);
+    assert(m51r.storage_internal_count == 0 && m51r.storage_removable_count == 1);
+    assert(m51r.has_forcedeth == 1);
+    assert(m51r.has_nv50_9400m == 1);
+    assert(m51r.has_bcm4322 == 1);
+    assert(m51r.mem_total_mib == 2000 && m51r.swap_total_mib == 0);
+
+    snprintf(cmd, sizeof(cmd), "rm -rf '%s'", m51);
     assert(system(cmd) == 0);
     puts("test_look: all tests passed");
     return 0;

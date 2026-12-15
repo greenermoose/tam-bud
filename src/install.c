@@ -22,7 +22,7 @@
 #define TAM_EXIT_USAGE 2
 #define TAM_EXIT_FAILURE 1
 
-#define NUM_CHECKS 9
+#define NUM_CHECKS 14
 
 typedef enum {
     SEV_INFO = 0,
@@ -438,7 +438,8 @@ static void get_profiles(const os_release_t *info, char *supported, size_t s_len
 static void collect_checks(check_item_t *checks, size_t max_checks,
                            const os_release_t *os, const struct utsname *uts,
                            const char *pkg_tools, const char *priv_tools,
-                           const char *root_fs, const char *gpu_dev)
+                           const char *root_fs, const char *gpu_dev,
+                           const struct tam_hardware_report *hw)
 {
     (void)os;
     (void)priv_tools;
@@ -737,6 +738,255 @@ static void collect_checks(check_item_t *checks, size_t max_checks,
     free(version);
     free(user);
     free(vpath);
+
+    /* Check 9: storage_devices */
+    snprintf(checks[9].task_id, sizeof(checks[9].task_id), "storage_devices");
+    snprintf(checks[9].name, sizeof(checks[9].name), "Storage device availability");
+    snprintf(checks[9].help_ref, sizeof(checks[9].help_ref), "tamlinux/storage-stall.html");
+    if (hw != NULL && hw->storage_count == 0) {
+        snprintf(checks[9].status, sizeof(checks[9].status), "fail");
+        checks[9].pass = false;
+        checks[9].fail = true;
+        checks[9].severity = SEV_WARN;
+        snprintf(checks[9].summary, sizeof(checks[9].summary),
+                 "no non-virtual storage devices detected (check SATA/NVMe cable or USB drive)");
+        snprintf(checks[9].evidence_text, sizeof(checks[9].evidence_text),
+                 "0 disks in /sys/block");
+        snprintf(checks[9].evidence_json, sizeof(checks[9].evidence_json),
+                 "\"count\": 0, \"internal\": 0, \"removable\": 0");
+    } else if (hw != NULL && hw->storage_internal_count == 0 && hw->storage_removable_count > 0) {
+        snprintf(checks[9].status, sizeof(checks[9].status), "pass");
+        checks[9].pass = true;
+        checks[9].fail = false;
+        checks[9].severity = SEV_WARN;
+        snprintf(checks[9].summary, sizeof(checks[9].summary),
+                 "only removable storage detected (%d removable, 0 internal); USB install or missing internal drive",
+                 hw->storage_removable_count);
+        snprintf(checks[9].evidence_text, sizeof(checks[9].evidence_text),
+                 "%d disk(s), 0 internal, %d removable",
+                 hw->storage_count, hw->storage_removable_count);
+        snprintf(checks[9].evidence_json, sizeof(checks[9].evidence_json),
+                 "\"count\": %d, \"internal\": 0, \"removable\": %d",
+                 hw->storage_count, hw->storage_removable_count);
+    } else {
+        int sc = hw != NULL ? hw->storage_count : 0;
+        int si = hw != NULL ? hw->storage_internal_count : 0;
+        int sr = hw != NULL ? hw->storage_removable_count : 0;
+        snprintf(checks[9].status, sizeof(checks[9].status), "pass");
+        checks[9].pass = true;
+        checks[9].fail = false;
+        checks[9].severity = SEV_INFO;
+        snprintf(checks[9].summary, sizeof(checks[9].summary),
+                 "storage devices detected");
+        snprintf(checks[9].evidence_text, sizeof(checks[9].evidence_text),
+                 "%d disk(s) (%d internal, %d removable)", sc, si, sr);
+        snprintf(checks[9].evidence_json, sizeof(checks[9].evidence_json),
+                 "\"count\": %d, \"internal\": %d, \"removable\": %d", sc, si, sr);
+    }
+
+    /* Check 10: network_interfaces */
+    snprintf(checks[10].task_id, sizeof(checks[10].task_id), "network_interfaces");
+    snprintf(checks[10].name, sizeof(checks[10].name), "Network interfaces and Mac/Broadcom drivers");
+    snprintf(checks[10].help_ref, sizeof(checks[10].help_ref), "tamlinux/no-network.html");
+    if (hw != NULL && hw->net_count == 0) {
+        snprintf(checks[10].status, sizeof(checks[10].status), "fail");
+        checks[10].pass = false;
+        checks[10].fail = true;
+        checks[10].severity = SEV_WARN;
+        if (hw->has_bcm4360) {
+            snprintf(checks[10].summary, sizeof(checks[10].summary),
+                     "no network interface; Broadcom BCM4360 needs offline broadcom-wl-dkms");
+        } else if (hw->has_bcm4322 || hw->has_bcm4331) {
+            snprintf(checks[10].summary, sizeof(checks[10].summary),
+                     "no network interface; Broadcom Wi-Fi needs b43-fwcutter and b43-firmware");
+        } else {
+            snprintf(checks[10].summary, sizeof(checks[10].summary),
+                     "only loopback (lo) detected; use offline removable media or USB-Ethernet");
+        }
+        snprintf(checks[10].evidence_text, sizeof(checks[10].evidence_text),
+                 "0 non-loopback interfaces (bcm4360=%d, bcm4331=%d, bcm4322=%d)",
+                 hw->has_bcm4360, hw->has_bcm4331, hw->has_bcm4322);
+        snprintf(checks[10].evidence_json, sizeof(checks[10].evidence_json),
+                 "\"count\": 0, \"bcm4360\": %s, \"bcm4331\": %s, \"bcm4322\": %s",
+                 hw->has_bcm4360 ? "true" : "false",
+                 hw->has_bcm4331 ? "true" : "false",
+                 hw->has_bcm4322 ? "true" : "false");
+    } else if (hw != NULL && hw->has_forcedeth) {
+        snprintf(checks[10].status, sizeof(checks[10].status), "pass");
+        checks[10].pass = true;
+        checks[10].fail = false;
+        checks[10].severity = SEV_WARN;
+        snprintf(checks[10].summary, sizeof(checks[10].summary),
+                 "NVIDIA forcedeth Ethernet detected; pass forcedeth.msi=0 forcedeth.msix=0 to avoid lockups");
+        snprintf(checks[10].evidence_text, sizeof(checks[10].evidence_text),
+                 "%d interface(s), forcedeth=true", hw->net_count);
+        snprintf(checks[10].evidence_json, sizeof(checks[10].evidence_json),
+                 "\"count\": %d, \"forcedeth\": true", hw->net_count);
+    } else if (hw != NULL && (hw->has_bcm4360 || hw->has_bcm4322 || hw->has_bcm4331) && hw->net_wifi_count == 0) {
+        snprintf(checks[10].status, sizeof(checks[10].status), "pass");
+        checks[10].pass = true;
+        checks[10].fail = false;
+        checks[10].severity = SEV_WARN;
+        snprintf(checks[10].summary, sizeof(checks[10].summary),
+                 "Broadcom Wi-Fi PCI card present without wireless interface (install %s)",
+                 hw->has_bcm4360 ? "broadcom-wl-dkms" : "b43-firmware");
+        snprintf(checks[10].evidence_text, sizeof(checks[10].evidence_text),
+                 "%d ethernet, 0 wifi", hw->net_eth_count);
+        snprintf(checks[10].evidence_json, sizeof(checks[10].evidence_json),
+                 "\"ethernet\": %d, \"wifi\": 0, \"broadcom_missing_wifi\": true",
+                 hw->net_eth_count);
+    } else {
+        int nc = hw != NULL ? hw->net_count : 0;
+        int ne = hw != NULL ? hw->net_eth_count : 0;
+        int nw = hw != NULL ? hw->net_wifi_count : 0;
+        snprintf(checks[10].status, sizeof(checks[10].status), "pass");
+        checks[10].pass = true;
+        checks[10].fail = false;
+        checks[10].severity = SEV_INFO;
+        snprintf(checks[10].summary, sizeof(checks[10].summary),
+                 "network interfaces detected");
+        snprintf(checks[10].evidence_text, sizeof(checks[10].evidence_text),
+                 "%d interface(s) (%d ethernet, %d wifi)", nc, ne, nw);
+        snprintf(checks[10].evidence_json, sizeof(checks[10].evidence_json),
+                 "\"count\": %d, \"ethernet\": %d, \"wifi\": %d", nc, ne, nw);
+    }
+
+    /* Check 11: memory_headroom */
+    snprintf(checks[11].task_id, sizeof(checks[11].task_id), "memory_headroom");
+    snprintf(checks[11].name, sizeof(checks[11].name), "Memory and swap headroom for installation");
+    snprintf(checks[11].help_ref, sizeof(checks[11].help_ref), "tamlinux/install-blockers.html");
+    if (hw != NULL && hw->mem_total_mib > 0 && hw->mem_total_mib <= 2560 && hw->swap_total_mib < 1024) {
+        snprintf(checks[11].status, sizeof(checks[11].status), "fail");
+        checks[11].pass = false;
+        checks[11].fail = true;
+        checks[11].severity = SEV_WARN;
+        snprintf(checks[11].summary, sizeof(checks[11].summary),
+                 "low memory (%ld MiB RAM, %ld MiB swap); enable a 4 GiB swap partition before pacstrap or builds",
+                 hw->mem_total_mib, hw->swap_total_mib >= 0 ? hw->swap_total_mib : 0L);
+        snprintf(checks[11].evidence_text, sizeof(checks[11].evidence_text),
+                 "RAM=%ld MiB, swap=%ld MiB",
+                 hw->mem_total_mib, hw->swap_total_mib >= 0 ? hw->swap_total_mib : 0L);
+        snprintf(checks[11].evidence_json, sizeof(checks[11].evidence_json),
+                 "\"ram_mib\": %ld, \"swap_mib\": %ld, \"low_memory\": true",
+                 hw->mem_total_mib, hw->swap_total_mib >= 0 ? hw->swap_total_mib : 0L);
+    } else {
+        long ram = (hw != NULL && hw->mem_total_mib >= 0) ? hw->mem_total_mib : 0;
+        long swp = (hw != NULL && hw->swap_total_mib >= 0) ? hw->swap_total_mib : 0;
+        snprintf(checks[11].status, sizeof(checks[11].status), "pass");
+        checks[11].pass = true;
+        checks[11].fail = false;
+        checks[11].severity = SEV_INFO;
+        snprintf(checks[11].summary, sizeof(checks[11].summary),
+                 "memory headroom sufficient for installation");
+        snprintf(checks[11].evidence_text, sizeof(checks[11].evidence_text),
+                 "RAM=%ld MiB, swap=%ld MiB", ram, swp);
+        snprintf(checks[11].evidence_json, sizeof(checks[11].evidence_json),
+                 "\"ram_mib\": %ld, \"swap_mib\": %ld, \"low_memory\": false", ram, swp);
+    }
+
+    /* Check 12: graphics_setup */
+    snprintf(checks[12].task_id, sizeof(checks[12].task_id), "graphics_setup");
+    snprintf(checks[12].name, sizeof(checks[12].name), "Dual-GPU and NVIDIA KMS readiness");
+    snprintf(checks[12].help_ref, sizeof(checks[12].help_ref), "tamlinux/graphics-blockers.html");
+    if (hw != NULL && hw->has_nouveau && hw->nouveau_atomic == 0) {
+        snprintf(checks[12].status, sizeof(checks[12].status), "fail");
+        checks[12].pass = false;
+        checks[12].fail = true;
+        checks[12].severity = SEV_WARN;
+        snprintf(checks[12].summary, sizeof(checks[12].summary),
+                 "nouveau atomic modesetting is off; enable nouveau.atomic=1 (and run mkinitcpio -P if loaded early)");
+        snprintf(checks[12].evidence_text, sizeof(checks[12].evidence_text),
+                 "nouveau.atomic=0, gpu_count=%zu", hw->gpu_count);
+        snprintf(checks[12].evidence_json, sizeof(checks[12].evidence_json),
+                 "\"gpu_count\": %zu, \"nouveau_atomic\": 0", hw->gpu_count);
+    } else if (hw != NULL && hw->has_nv50_9400m) {
+        snprintf(checks[12].status, sizeof(checks[12].status), "pass");
+        checks[12].pass = true;
+        checks[12].fail = false;
+        checks[12].severity = SEV_WARN;
+        snprintf(checks[12].summary, sizeof(checks[12].summary),
+                 "GeForce 9400M (NVAC) detected; use Mesa software rendering (llvmpipe) if 3D faults blank the screen");
+        snprintf(checks[12].evidence_text, sizeof(checks[12].evidence_text),
+                 "geforce_9400m=true, gpu_count=%zu", hw->gpu_count);
+        snprintf(checks[12].evidence_json, sizeof(checks[12].evidence_json),
+                 "\"gpu_count\": %zu, \"geforce_9400m\": true", hw->gpu_count);
+    } else if (hw != NULL && hw->gpu_count > 1) {
+        const char *conn_card = "none";
+        for (size_t gi = 0; gi < hw->gpu_count; gi++) {
+            if (hw->gpus[gi].connected > 0) {
+                conn_card = hw->gpus[gi].card;
+                break;
+            }
+        }
+        snprintf(checks[12].status, sizeof(checks[12].status), "pass");
+        checks[12].pass = true;
+        checks[12].fail = false;
+        checks[12].severity = SEV_INFO;
+        snprintf(checks[12].summary, sizeof(checks[12].summary),
+                 "dual-GPU host detected (%zu DRM cards); tam-pane 0.8.41+ selects connected GPU (%s)",
+                 hw->gpu_count, conn_card);
+        snprintf(checks[12].evidence_text, sizeof(checks[12].evidence_text),
+                 "%zu cards, primary connected=%s", hw->gpu_count, conn_card);
+        snprintf(checks[12].evidence_json, sizeof(checks[12].evidence_json),
+                 "\"gpu_count\": %zu, \"dual_gpu\": true, \"connected_card\": \"%s\"",
+                 hw->gpu_count, conn_card);
+    } else {
+        size_t gc = hw != NULL ? hw->gpu_count : 0;
+        snprintf(checks[12].status, sizeof(checks[12].status), "pass");
+        checks[12].pass = true;
+        checks[12].fail = false;
+        checks[12].severity = SEV_INFO;
+        snprintf(checks[12].summary, sizeof(checks[12].summary),
+                 "single-GPU graphics configuration");
+        snprintf(checks[12].evidence_text, sizeof(checks[12].evidence_text),
+                 "%zu DRM card(s)", gc);
+        snprintf(checks[12].evidence_json, sizeof(checks[12].evidence_json),
+                 "\"gpu_count\": %zu, \"dual_gpu\": false", gc);
+    }
+
+    /* Check 13: apple_hardware */
+    snprintf(checks[13].task_id, sizeof(checks[13].task_id), "apple_hardware");
+    snprintf(checks[13].name, sizeof(checks[13].name), "Apple hardware cooling, keyboard, and firmware");
+    snprintf(checks[13].help_ref, sizeof(checks[13].help_ref), "tamlinux/install.html");
+    if (hw != NULL && hw->is_apple) {
+        if (hw->has_applesmc && !hw->has_mbpfan) {
+            snprintf(checks[13].status, sizeof(checks[13].status), "fail");
+            checks[13].pass = false;
+            checks[13].fail = true;
+            checks[13].severity = SEV_WARN;
+            snprintf(checks[13].summary, sizeof(checks[13].summary),
+                     "Apple SMC detected without mbpfan; install and enable mbpfan before source builds");
+        } else {
+            snprintf(checks[13].status, sizeof(checks[13].status), "pass");
+            checks[13].pass = true;
+            checks[13].fail = false;
+            checks[13].severity = SEV_INFO;
+            snprintf(checks[13].summary, sizeof(checks[13].summary),
+                     "Apple hardware checks recorded (applesmc=%s, mbpfan=%s, hid_apple=%s)",
+                     hw->has_applesmc ? "yes" : "no",
+                     hw->has_mbpfan ? "yes" : "no",
+                     hw->has_hid_apple ? "yes" : "no");
+        }
+        snprintf(checks[13].evidence_text, sizeof(checks[13].evidence_text),
+                 "applesmc=%d, mbpfan=%d, hid_apple=%d (fnmode=%d), kbd_bl=%d",
+                 hw->has_applesmc, hw->has_mbpfan, hw->has_hid_apple,
+                 hw->hid_apple_fnmode, hw->has_kbd_backlight);
+        snprintf(checks[13].evidence_json, sizeof(checks[13].evidence_json),
+                 "\"apple\": true, \"applesmc\": %s, \"mbpfan\": %s, \"hid_apple\": %s, \"fnmode\": %d",
+                 hw->has_applesmc ? "true" : "false",
+                 hw->has_mbpfan ? "true" : "false",
+                 hw->has_hid_apple ? "true" : "false",
+                 hw->hid_apple_fnmode);
+    } else {
+        snprintf(checks[13].status, sizeof(checks[13].status), "pass");
+        checks[13].pass = true;
+        checks[13].fail = false;
+        checks[13].severity = SEV_INFO;
+        snprintf(checks[13].summary, sizeof(checks[13].summary),
+                 "non-Apple hardware (no Mac-specific workarounds required)");
+        snprintf(checks[13].evidence_text, sizeof(checks[13].evidence_text), "apple=false");
+        snprintf(checks[13].evidence_json, sizeof(checks[13].evidence_json), "\"apple\": false");
+    }
 }
 
 /* A JSON string with quotes, backslashes and control characters escaped, or
@@ -835,8 +1085,12 @@ static int do_run_single_check(const char *task_id, bool terse_mode, const char 
     char gpu[128];
     get_graphics_device(gpu, sizeof(gpu));
 
+    struct tam_hardware_report hw;
+    bool have_hw = (tam_hardware_probe(&hw) == 0);
+
     check_item_t checks[NUM_CHECKS];
-    collect_checks(checks, NUM_CHECKS, &os, &uts, pkg_tools, priv_tools, root_fs, gpu);
+    collect_checks(checks, NUM_CHECKS, &os, &uts, pkg_tools, priv_tools, root_fs, gpu,
+                   have_hw ? &hw : NULL);
 
     for (size_t i = 0; i < NUM_CHECKS; i++) {
         if (strcmp(checks[i].task_id, task_id) == 0) {
@@ -875,8 +1129,12 @@ static int do_check_list(bool json_mode, bool terse_mode, const char *source)
     char gpu[128];
     get_graphics_device(gpu, sizeof(gpu));
 
+    struct tam_hardware_report hw;
+    bool have_hw = (tam_hardware_probe(&hw) == 0);
+
     check_item_t checks[NUM_CHECKS];
-    collect_checks(checks, NUM_CHECKS, &os, &uts, pkg_tools, priv_tools, root_fs, gpu);
+    collect_checks(checks, NUM_CHECKS, &os, &uts, pkg_tools, priv_tools, root_fs, gpu,
+                   have_hw ? &hw : NULL);
 
     if (terse_mode) {
         for (size_t i = 0; i < NUM_CHECKS; i++) {
@@ -973,7 +1231,8 @@ static int do_inspect(bool json_mode, const char *source_name)
     get_profiles(&os, supported, sizeof(supported), target_base, sizeof(target_base));
 
     check_item_t checks[NUM_CHECKS];
-    collect_checks(checks, NUM_CHECKS, &os, &uts, pkg_tools, priv_tools, root_fs, gpu);
+    collect_checks(checks, NUM_CHECKS, &os, &uts, pkg_tools, priv_tools, root_fs, gpu,
+                   have_hw ? &hw : NULL);
 
     if (json_mode) {
         printf("{\n");

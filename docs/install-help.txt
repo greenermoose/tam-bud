@@ -1,57 +1,150 @@
 INSTALLATION HELP
 
 Read this on another computer if the target cannot boot.
+This plain-text guide mirrors the Volume 0 essential Guide pages under
+tamlinux/install.html.
 
-STARTUP STALLS WITH AN INTERNAL DRIVE ERROR
-
-What you see
-On one mid-2012 13-inch MacBook Pro (MacBookPro9,2), the startup picker
-showed the USB installer but no internal drive. Arch Linux stopped before
-a command prompt with the message “ata1: reset failed, giving up”.
-
-What it means
-The computer could not communicate reliably with its internal drive. The
-drive or its connecting cable may have failed. The message alone cannot
-identify which part failed. The bud cannot run this early.
-
-What to do
-Compare both symptoms with your screen. Stop before erasing or formatting
-anything. If the drive holds important files, ask for help preserving the
-data first. Several attempts to bypass the problem with startup settings
-failed on this computer.
-
-When to retry
-A technician can check the cable and drive. Repair or isolating the failed
-connection and using an external drive are possible options. Neither has
-been verified on this machine. Retry only when Linux reaches a prompt and
-you can identify the intended storage. There is no verified software
-workaround.
-
-NO NETWORK CONNECTION ON AN OLDER MAC
+1. STARTUP STALLS WITH AN INTERNAL DRIVE ERROR (storage-stall.html)
 
 What you see
-On a MacBookAir6,1 and a MacBookPro11,3, the Arch live image detected
-Broadcom BCM4360 hardware but offered no Wi-Fi connection. Neither
-computer has a built-in Ethernet port.
+On a Late 2008 13-inch MacBook (MacBook5,1), the startup picker showed the
+USB installer but no internal drive. Arch Linux stopped before a command
+prompt with the message "ata1: reset failed, giving up".
 
 What it means
-If the only interface shown is lo, the computer can talk only to itself.
-The live system may lack a working driver. This observation alone does not
-establish a broken wireless card.
+The computer could not communicate reliably with its internal SATA drive.
+Either the drive or its SATA ribbon cable failed. The message alone cannot
+identify which part failed, and the bud cannot run until Linux reaches a
+shell prompt.
 
 What to do
-Check whether a network device appears in the connection list. If the bud
-is available, use tam look to inspect the hardware. Try a compatible USB
-or Thunderbolt Ethernet adapter and a cable to a nearby computer. Check
-that the required repositories and packages are reachable before
-continuing.
+Compare both symptoms with your screen and stop before erasing or formatting
+anything. If the internal drive holds important files, preserve the data
+first. Kernel boot parameters did not bypass the stall on this machine.
+Physically removing or unplugging the failing internal SATA drive ended the
+boot stall immediately, allowing Arch Linux and Tamlinux to install and boot
+persistently from an external USB drive (using
+`bootctl install --esp-path=/boot --no-variables` so Apple NVRAM is
+untouched).
 
 When to retry
-Without a working link, a nearby computer can prepare removable media with
-the public sources, build tools, packages and any required drivers or
-firmware. Guided offline transfer is planned. Stop if anything is missing.
-Retry once the complete materials are available or a working connection is
-verified. Neither workaround has been proved on these two machines.
+Retry once the failing drive or cable is repaired or disconnected and Linux
+reaches a prompt showing your intended target storage (internal or external
+USB). Run `tam look` to confirm visible disks before growing Tamlinux. There
+is no verified software workaround while a failing SATA drive stays connected.
+
+2. NO NETWORK CONNECTION ON AN OLDER MAC (no-network.html)
+
+What you see
+- Broadcom BCM4360 (MacBookAir6,1, MacBookPro11,3): the Arch live image
+  detects PCI device 14e4:43a0, but offers no Wi-Fi interface and neither
+  computer has built-in Ethernet.
+- Broadcom BCM4322 (MacBook5,1): the in-tree b43 driver detects PCI device
+  14e4:432b, but Wi-Fi fails because firmware is missing.
+- NVIDIA MCP79 Ethernet (MacBook5,1): the forcedeth driver logs
+  "NETDEV WATCHDOG: transmit queue 0 timed out" and hangs the machine.
+
+What it means
+If `ip link` shows only `lo`, the live system lacks a working driver or
+firmware for the wireless card; this does not mean the hardware is broken.
+On MCP79 Ethernet, MSI/MSI-X interrupts trigger driver lockups unless
+disabled.
+
+What to do
+- BCM4360: build and pack `broadcom-wl-dkms` into an offline local repository
+  on a nearby computer, making sure `linux` and `linux-headers` are at the
+  exact same version. Install the offline packages onto the target, reboot
+  into the installed system, and connect over Wi-Fi. (A compatible USB or
+  Thunderbolt Ethernet adapter is an untested alternative on these two Macs.)
+- BCM4322: install `b43-fwcutter` and AUR package `b43-firmware`, then reload
+  the driver (`modprobe -r b43 && modprobe b43`).
+- MCP79 forcedeth: boot with kernel parameters `forcedeth.msi=0
+  forcedeth.msix=0`, add `options forcedeth msi=0 msix=0` in
+  `/etc/modprobe.d/forcedeth.conf`, and keep both parameters on the installed
+  bootloader options line.
+
+When to retry
+Run `tam look` or `tam grow preflight` to confirm a working network interface
+or verify a complete offline removable-media kit with
+`tam grow check-sources --source media`. Stop if any required driver or
+firmware package is missing and re-copy from the idol computer before retrying.
+
+3. GRAPHICS AND DISPLAY BLOCKERS (graphics-blockers.html)
+
+What you see
+- Dual-GPU laptop (MacBookPro11,3): older tam-pane releases refused to start
+  when /dev/dri exposed both the discrete NVIDIA GT 750M (card0) and
+  integrated Intel Iris Pro (card1).
+- Kepler and older NVIDIA cards (MacBookPro11,3, MacBook5,1): tam-pane exits
+  during startup with DRM_CLIENT_CAP_ATOMIC errno=95 (EOPNOTSUPP).
+- GeForce 9400M (MacBook5,1, NVAC): tam-pane opens to a blank screen while
+  the kernel logs `gr: TRAP_CCACHE [FAULT]` and
+  `nouveau: kernel rejected pushbuf: Invalid argument`.
+
+What it means
+tam-pane drives one KMS GPU per session and requires atomic modesetting.
+The nouveau kernel driver disables atomic modesetting by default on Kepler
+and older GPUs, and pre-Kepler nv50/NVAC 3D engines can fault under GLES2
+compositing.
+
+What to do
+- Dual-GPU hosts: tam-pane 0.8.41+ (Tamlinux 0.8.5+) inspects
+  `/sys/class/drm/card*-*/status` and selects the GPU with the connected
+  display automatically. Set `TAM_PANE_DRM_DEVICE=/dev/dri/card0` to force a
+  specific card, or use a one-shot boot entry with `modprobe.blacklist=i915`
+  as a fallback on MacBookPro11,3.
+- nouveau atomic KMS: Tamlinux 0.8.5 ships
+  `/usr/lib/modprobe.d/50-tamlinux-nouveau.conf` with
+  `options nouveau atomic=1`. On a fresh install where nouveau loads in the
+  initramfs, run `mkinitcpio -P` or add `nouveau.atomic=1` to the bootloader
+  kernel command line so the setting applies early.
+- GeForce 9400M 3D faults: force Mesa software rendering over nouveau KMS by
+  exporting in `~/.bash_profile`:
+    export MESA_LOADER_DRIVER_OVERRIDE=kms_swrast
+    export LIBGL_ALWAYS_SOFTWARE=1
+    export GALLIUM_DRIVER=llvmpipe
+  Terminals and the desktop work reliably; Chromium remains unsupported on
+  this GPU.
+
+When to retry
+Run `tam look` to confirm DRM cards, connected displays, and `nouveau.atomic`
+status, then launch `tam-desktop` and run `tam-desktop-test`.
+
+4. MEMORY, OFFLINE MEDIA, AND LOGIN BLOCKERS (install-blockers.html)
+
+What you see
+- 2 GiB RAM hosts (MacBook5,1): `pacstrap` or source builds stall or get
+  OOM-killed, especially after booting the live ISO with `copytoram=y`.
+- Offline local repository on Arch: `pacman` 7 fails to read a `file://`
+  repository with a sandbox or permission error.
+- Offline `pacstrap` staging: a repository extracted under `/mnt/tmp/`
+  disappears when `pacstrap` runs.
+- Clean install lock-out: after rebooting and removing temporary bootstrap
+  root SSH, console login rejects every password.
+
+What it means
+A 2 GiB machine running `copytoram=y` has only ~340 MiB of free RAM left.
+In `pacman` 7, the Landlock download sandbox blocks local `file://` paths
+unless disabled in the temporary config. `pacstrap` mounts a fresh `tmpfs`
+over `/mnt/tmp` before invoking `pacman`, hiding files placed there. A fresh
+`pacstrap` root has locked passwords until set explicitly.
+
+What to do
+- Low memory: create and activate a 4 GiB swap partition (`mkswap` and
+  `swapon`) on the target drive before running `pacstrap`, and enable
+  `zram-generator` on the installed system.
+- pacman 7 local repo: add `DisableSandbox` under `[options]` in the
+  temporary offline `pacman.conf` used during bootstrap.
+- pacstrap staging directory: extract the offline repository to
+  `/mnt/var/mac-repo` (under `/mnt/var/`) instead of `/mnt/tmp/`.
+- Clean-install passwords: inside `arch-chroot /mnt` (or before running
+  `root-ssh-off.sh`), run `passwd` for root and `passwd <user>` for your
+  regular account, and verify local login before removing bootstrap root SSH.
+
+When to retry
+Confirm active swap with `tam look` or `free -m`, verify the offline
+repository path under `/mnt/var/` and `DisableSandbox` in the temporary
+`pacman.conf`, and confirm user login works before locking down bootstrap SSH.
 
 GETTING THE BUD AND VERIFYING INSTALLATION MATERIALS
 
@@ -103,7 +196,8 @@ From a bare Arch Linux console (no installed libtam or Volume 1 required):
      make install
    Plain `make install` (without PREFIX or DESTDIR) runs `tam grow guide`:
    - Probes and explains hardware, storage, network interfaces, Mac firmware
-     and thermal notes (such as mbpfan on Apple SMC), and Arch prerequisites.
+     and thermal notes (such as mbpfan on Apple SMC), dual-GPU/nouveau state,
+     and Arch prerequisites.
    - Offers available sources (local SSH tunnel, removable media, Internet).
    - Shows the target cultivar, missing packages, proposed changes, and
      recovery/rollback point before asking for confirmation.

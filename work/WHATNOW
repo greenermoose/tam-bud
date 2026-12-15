@@ -1,8 +1,14 @@
 WHATNOW
 
-Updated: 2026-12-15, with W56
+Updated: 2026-12-15, with W57
 
 STATE
+
+  W57. Command 0.87.0 and corpus 0.165.0 land Bear Swamp 0.8.5 (K80 /
+  TCK39.3): hardware diagnostics in `tam look` and `tam grow preflight` /
+  `guide`, plus Volume 0 (`storage-stall.html`, `no-network.html`,
+  `graphics-blockers.html`, `install-blockers.html`) and synchronized
+  `docs/install-help.txt` covering all 11 blockers observed through 0.8.4.
 
   W56. Command 0.86.0 and corpus 0.164.0 add searchable Go, task help,
   Welcome and an interactive tour.

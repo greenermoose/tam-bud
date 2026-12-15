@@ -374,4 +374,264 @@ function M.ownership_problems(root, destinations)
     return problems
 end
 
+local function sys_path(sysfs_root, rel)
+    if sysfs_root and sysfs_root ~= "" then
+        return fs.join(sysfs_root, rel)
+    end
+    return "/" .. rel
+end
+
+local function read_first_line(path)
+    if not fs.is_file(path) then return nil end
+    local ok, data = pcall(fs.read_file, path)
+    if not ok or not data then return nil end
+    local first = trim(data:match("^([^\r\n]*)") or "")
+    return first ~= "" and first or nil
+end
+
+local function list_sorted(dir)
+    if not fs.is_dir(dir) then return {} end
+    local ok, items = pcall(fs.listdir, dir)
+    if not ok or not items then return {} end
+    table.sort(items)
+    return items
+end
+
+local function read_driver(base)
+    local link = fs.join(base, "device/driver")
+    if fs.is_link(link) then
+        local ok, target = pcall(fs.readlink, link)
+        if ok and target then return fs.basename(target) end
+    end
+    return read_first_line(fs.join(base, "driver")) or "unknown"
+end
+
+function M.hardware_diagnostics(opts)
+    opts = opts or {}
+    local sysfs_root = opts.sysfs_root or ""
+    local root = opts.root or "/"
+    local findings = {}
+    local function add(id, severity, summary, action, help_ref)
+        findings[#findings + 1] = {
+            id = id,
+            severity = severity,
+            summary = summary,
+            action = action,
+            help_ref = help_ref,
+        }
+    end
+
+    -- Storage (/sys/block)
+    local storage = {}
+    local internal_disks, removable_disks = 0, 0
+    local block_dir = sys_path(sysfs_root, "sys/block")
+    for _, name in ipairs(list_sorted(block_dir)) do
+        if not name:match("^loop") and not name:match("^ram")
+            and not name:match("^zram") and not name:match("^dm%-")
+            and not name:match("^sr") then
+            local base = fs.join(block_dir, name)
+            local removable = read_first_line(fs.join(base, "removable")) == "1"
+            if removable then removable_disks = removable_disks + 1
+            else internal_disks = internal_disks + 1 end
+            storage[#storage + 1] = { name = name, removable = removable }
+        end
+    end
+    if #storage == 0 then
+        add("storage", "warn", "No non-virtual storage devices detected.",
+            "Check SATA/NVMe cable or external USB drive before installing.",
+            "tamlinux/storage-stall.html")
+    elseif internal_disks == 0 and removable_disks > 0 then
+        add("storage", "info",
+            ("Only removable storage detected (%d USB/removable disk(s), 0 internal)."):format(removable_disks),
+            "If an internal SATA drive stalled boot (ata1: reset failed), installing to external USB is supported.",
+            "tamlinux/storage-stall.html")
+    end
+
+    -- Network (/sys/class/net)
+    local interfaces, wifi_count, has_forcedeth = {}, 0, false
+    local net_dir = sys_path(sysfs_root, "sys/class/net")
+    for _, name in ipairs(list_sorted(net_dir)) do
+        if name ~= "lo" then
+            local base = fs.join(net_dir, name)
+            local wireless = fs.is_dir(fs.join(base, "wireless"))
+            local driver = read_driver(base)
+            if wireless then wifi_count = wifi_count + 1 end
+            if driver == "forcedeth" then has_forcedeth = true end
+            interfaces[#interfaces + 1] = { name = name, wireless = wireless, driver = driver }
+        end
+    end
+
+    -- PCI scan for Broadcom Wi-Fi and older NVIDIA devices
+    local bcm4360, bcm4331, bcm4322, nv50_9400m = false, false, false, false
+    local pci_dir = sys_path(sysfs_root, "sys/bus/pci/devices")
+    for _, dev in ipairs(list_sorted(pci_dir)) do
+        local vend = read_first_line(fs.join(pci_dir, dev, "vendor"))
+        local prod = read_first_line(fs.join(pci_dir, dev, "device"))
+        if vend == "0x14e4" then
+            if prod == "0x43a0" then bcm4360 = true
+            elseif prod == "0x4331" then bcm4331 = true
+            elseif prod == "0x432b" then bcm4322 = true end
+        elseif vend == "0x10de" then
+            if prod == "0x0863" or prod == "0x0861" then nv50_9400m = true
+            elseif prod == "0x0ab0" or prod == "0x0d7d" then has_forcedeth = true end
+        end
+    end
+
+    if #interfaces == 0 then
+        local action = "Use offline removable media or a USB/Thunderbolt Ethernet adapter."
+        if bcm4360 then
+            action = "Broadcom BCM4360 detected: install broadcom-wl-dkms from offline media with matched linux and linux-headers."
+        elseif bcm4322 or bcm4331 then
+            action = "Broadcom Wi-Fi detected: install b43-fwcutter and b43-firmware, then reload b43."
+        end
+        add("network", "warn", "No network interfaces detected (loopback lo only).",
+            action, "tamlinux/no-network.html")
+    elseif (bcm4360 or bcm4331 or bcm4322) and wifi_count == 0 then
+        local pkg = bcm4360 and "broadcom-wl-dkms (with matched linux/linux-headers)"
+            or "b43-fwcutter and b43-firmware"
+        add("broadcom_wifi", "warn", "Broadcom Wi-Fi PCI hardware detected with no active wireless interface.",
+            "Install " .. pkg .. " for Wi-Fi support.", "tamlinux/no-network.html")
+    end
+    if has_forcedeth then
+        add("forcedeth", "warn", "NVIDIA MCP79/MCP89 forcedeth Ethernet detected.",
+            "Pass forcedeth.msi=0 forcedeth.msix=0 on the kernel command line and in /etc/modprobe.d/forcedeth.conf to avoid lockups.",
+            "tamlinux/no-network.html")
+    end
+
+    -- Memory (/proc/meminfo)
+    local mem_mib, swap_mib = nil, 0
+    local meminfo_path = sys_path(sysfs_root, "proc/meminfo")
+    if fs.is_file(meminfo_path) then
+        local ok, raw = pcall(fs.read_file, meminfo_path)
+        if ok and raw then
+            local mt = raw:match("MemTotal:%s+(%d+)%s+kB")
+            local st = raw:match("SwapTotal:%s+(%d+)%s+kB")
+            if mt then mem_mib = math.floor(tonumber(mt) / 1024) end
+            if st then swap_mib = math.floor(tonumber(st) / 1024) end
+        end
+    end
+    if mem_mib and mem_mib <= 2560 and swap_mib < 1024 then
+        add("memory", "warn",
+            ("Low memory detected (%d MiB RAM, %d MiB swap)."):format(mem_mib, swap_mib),
+            "Enable a 4 GiB swap partition before pacstrap or source builds and configure zram-generator.",
+            "tamlinux/install-blockers.html")
+    end
+
+    -- DRM GPUs & nouveau
+    local gpus, has_nouveau = {}, false
+    local drm_dir = sys_path(sysfs_root, "sys/class/drm")
+    local drm_entries = list_sorted(drm_dir)
+    for _, name in ipairs(drm_entries) do
+        if name:match("^card%d+$") then
+            local driver = read_driver(fs.join(drm_dir, name))
+            if driver == "nouveau" then has_nouveau = true end
+            local connected = 0
+            local prefix = name .. "-"
+            for _, conn in ipairs(drm_entries) do
+                if conn:sub(1, #prefix) == prefix then
+                    if read_first_line(fs.join(drm_dir, conn, "status")) == "connected" then
+                        connected = connected + 1
+                    end
+                end
+            end
+            gpus[#gpus + 1] = { card = name, driver = driver, connected = connected }
+        end
+    end
+    if #gpus > 1 then
+        local parts = {}
+        for _, g in ipairs(gpus) do
+            parts[#parts + 1] = ("%s(%s, %d connected)"):format(g.card, g.driver, g.connected)
+        end
+        add("dual_gpu", "info",
+            ("Dual-GPU system detected (%d DRM cards: %s)."):format(#gpus, table.concat(parts, ", ")),
+            "tam-pane 0.8.41+ automatically selects the GPU with connected display(s); set TAM_PANE_DRM_DEVICE to override.",
+            "tamlinux/graphics-blockers.html")
+    end
+    local atomic_val = read_first_line(sys_path(sysfs_root, "sys/module/nouveau/parameters/atomic"))
+    if atomic_val then
+        has_nouveau = true
+        if atomic_val == "0" or atomic_val == "N" or atomic_val == "n" then
+            add("nouveau_atomic", "warn", "nouveau atomic modesetting is disabled (atomic=0).",
+                "Tamlinux 0.8.5 ships /usr/lib/modprobe.d/50-tamlinux-nouveau.conf (nouveau.atomic=1); run mkinitcpio -P or add nouveau.atomic=1 to the kernel command line if nouveau loads in initramfs.",
+                "tamlinux/graphics-blockers.html")
+        end
+    end
+    if nv50_9400m then
+        add("geforce_9400m", "warn", "NVIDIA GeForce 9400M (NVAC) detected.",
+            "If 3D faults blank the screen, force Mesa software rendering (llvmpipe) in ~/.bash_profile.",
+            "tamlinux/graphics-blockers.html")
+    end
+
+    -- Apple hardware (DMI, applesmc/mbpfan, hid_apple)
+    local dmi_dir = sys_path(sysfs_root, "sys/class/dmi/id")
+    local vendor = read_first_line(fs.join(dmi_dir, "sys_vendor"))
+        or read_first_line(fs.join(dmi_dir, "board_vendor")) or ""
+    local product = read_first_line(fs.join(dmi_dir, "product_name")) or ""
+    local is_apple = vendor:lower():find("apple", 1, true) ~= nil
+        or product:lower():find("mac", 1, true) ~= nil
+    local applesmc = false
+    local hwmon_dir = sys_path(sysfs_root, "sys/class/hwmon")
+    for _, entry in ipairs(list_sorted(hwmon_dir)) do
+        if read_first_line(fs.join(hwmon_dir, entry, "name")) == "applesmc" then
+            applesmc = true
+            is_apple = true
+            break
+        end
+    end
+    local hid_apple = fs.is_dir(sys_path(sysfs_root, "sys/module/hid_apple"))
+    local fnmode = hid_apple and read_first_line(sys_path(sysfs_root, "sys/module/hid_apple/parameters/fnmode")) or nil
+    local mbpfan_bin = sysfs_root ~= "" and fs.join(sysfs_root, "usr/bin/mbpfan") or fs.join(root, "usr/bin/mbpfan")
+    local has_mbpfan = fs.is_file(mbpfan_bin)
+    if is_apple then
+        if applesmc and not has_mbpfan then
+            add("applesmc", "warn", "Apple SMC detected without mbpfan installed.",
+                "Install and enable mbpfan before running heavy source builds to prevent thermal throttling.",
+                "tamlinux/install.html")
+        elseif applesmc then
+            add("applesmc", "info", "Apple SMC detected with mbpfan available.",
+                "Ensure mbpfan.service is active during source builds.",
+                "tamlinux/install.html")
+        end
+        if hid_apple then
+            add("hid_apple", "info",
+                ("Apple keyboard module hid_apple loaded (fnmode=%s)."):format(fnmode or "unknown"),
+                "Verify F1/F2 display and F5/F6 keyboard backlight keys after desktop login.",
+                "tamlinux/install.html")
+        end
+    end
+
+    return {
+        storage = storage,
+        network = interfaces,
+        mem_mib = mem_mib,
+        swap_mib = swap_mib,
+        gpus = gpus,
+        has_nouveau = has_nouveau,
+        nv50_9400m = nv50_9400m,
+        has_forcedeth = has_forcedeth,
+        is_apple = is_apple,
+        applesmc = applesmc,
+        has_mbpfan = has_mbpfan,
+        hid_apple = hid_apple,
+        fnmode = fnmode,
+        broadcom = { bcm4360 = bcm4360, bcm4331 = bcm4331, bcm4322 = bcm4322 },
+        findings = findings,
+    }
+end
+
+function M.format_hardware_diagnostics(diag)
+    if not diag or #diag.findings == 0 then return nil end
+    local out = { "Hardware diagnostics:" }
+    for _, f in ipairs(diag.findings) do
+        out[#out + 1] = ("  [%s] %s: %s"):format(f.severity, f.id, f.summary)
+        if f.action and f.action ~= "" then
+            out[#out + 1] = "    Action: " .. f.action
+        end
+        if f.help_ref and f.help_ref ~= "" then
+            out[#out + 1] = "    Help:   " .. f.help_ref
+        end
+    end
+    return table.concat(out, "\n")
+end
+
 return M

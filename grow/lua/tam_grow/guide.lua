@@ -154,9 +154,11 @@ local function probe_apple_hardware(sysfs_root, vendor, product)
     for _, dev in ipairs(list_sorted(pci_dir)) do
         local vend = read_line(fs.join(pci_dir, dev, "vendor"))
         local prod = read_line(fs.join(pci_dir, dev, "device"))
-        if vend == "0x14e4" and (prod == "0x4331" or prod == "0x43a0") then
-            info.broadcom_pci[#info.broadcom_pci + 1] = prod == "0x4331" and "BCM4331 (14e4:4331, b43-firmware)"
-                or "BCM4360 (14e4:43a0, broadcom-wl-dkms)"
+        if vend == "0x14e4" and (prod == "0x4331" or prod == "0x43a0" or prod == "0x432b") then
+            local label = prod == "0x4331" and "BCM4331 (14e4:4331, b43-firmware)"
+                or (prod == "0x432b" and "BCM4322 (14e4:432b, b43-fwcutter + b43-firmware)"
+                or "BCM4360 (14e4:43a0, broadcom-wl-dkms)")
+            info.broadcom_pci[#info.broadcom_pci + 1] = label
         end
     end
     if is_apple then
@@ -210,6 +212,10 @@ function M.probe_system(opts)
     local storage = probe_storage(sysfs_root)
     local network = probe_network(sysfs_root)
     local apple = probe_apple_hardware(sysfs_root, vendor, product)
+    local diagnostics = preflight.hardware_diagnostics({
+        root = root,
+        sysfs_root = sysfs_root,
+    })
 
     local build_problems = opts.build_problems
     if not build_problems then
@@ -263,6 +269,7 @@ function M.probe_system(opts)
         storage = storage,
         network = network,
         apple = apple,
+        diagnostics = diagnostics,
         build_problems = build_problems,
         runtime_problems = runtime_problems,
         missing_packages = missing_packages,
@@ -303,6 +310,11 @@ function M.format_probes(report)
         for _, note in ipairs(report.apple.notes) do
             lines[#lines + 1] = "    - " .. note
         end
+    end
+
+    if report.diagnostics and #report.diagnostics.findings > 0 then
+        local formatted = preflight.format_hardware_diagnostics(report.diagnostics)
+        if formatted then lines[#lines + 1] = formatted end
     end
 
     if #report.build_problems == 0 then

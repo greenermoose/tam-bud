@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html><head>
+<title>Graphics and display blockers</title>
+<meta name="topic" content="graphics-blockers">
+<meta name="summary" content="Dual-GPU selection, nouveau atomic KMS, and GeForce 9400M software rendering">
+<meta name="keywords" content="GPU, dual-GPU, nouveau, atomic, GeForce 9400M, llvmpipe, tam-pane, MacBookPro11,3">
+<meta name="level" content="novice">
+<meta name="track" content="tamlinux">
+<meta name="parent" content="tamlinux/install.html">
+<meta name="kind" content="reference">
+</head><body>
+<nav aria-label="Breadcrumb"><p><a href="index.html">Guide</a> / <a href="tamlinux/index.html">Tamlinux</a> / <a href="tamlinux/install.html">Installing Tamlinux</a> / Graphics and display blockers</p></nav>
+<h2>What you see</h2>
+<ul>
+<li><strong>Dual-GPU laptop (<code>MacBookPro11,3</code>):</strong> older <code>tam-pane</code> releases refused to start when <code>/dev/dri</code> exposed both the discrete NVIDIA GT 750M (<code>card0</code>) and integrated Intel Iris Pro (<code>card1</code>).</li>
+<li><strong>Kepler and older NVIDIA cards (<code>MacBookPro11,3</code>, <code>MacBook5,1</code>):</strong> <code>tam-pane</code> exits during startup with <code>DRM_CLIENT_CAP_ATOMIC</code> <code>errno=95</code> (<code>EOPNOTSUPP</code>).</li>
+<li><strong>GeForce 9400M (<code>MacBook5,1</code>, <code>NVAC</code>):</strong> <code>tam-pane</code> opens to a blank screen while the kernel logs <code>gr: TRAP_CCACHE [FAULT]</code> and <code>nouveau: kernel rejected pushbuf: Invalid argument</code>.</li>
+</ul>
+<h2>What it means</h2>
+<p><code>tam-pane</code> drives one KMS GPU per session and requires atomic modesetting. The <code>nouveau</code> kernel driver disables atomic modesetting by default on Kepler and older GPUs, and pre-Kepler <code>nv50</code>/<code>NVAC</code> 3D engines can fault under GLES2 compositing.</p>
+<h2>What to do</h2>
+<ul>
+<li><strong>Dual-GPU hosts:</strong> <code>tam-pane</code> 0.8.41+ (Tamlinux 0.8.5+) inspects <code>/sys/class/drm/card*-*/status</code> and selects the GPU with the connected display automatically. Set <code>TAM_PANE_DRM_DEVICE=/dev/dri/card0</code> to force a specific card, or use a one-shot boot entry with <code>modprobe.blacklist=i915</code> as a fallback on <code>MacBookPro11,3</code>.</li>
+<li><strong><code>nouveau</code> atomic KMS:</strong> Tamlinux 0.8.5 ships <code>/usr/lib/modprobe.d/50-tamlinux-nouveau.conf</code> with <code>options nouveau atomic=1</code>. On a fresh install where <code>nouveau</code> loads in the initramfs, run <code>mkinitcpio -P</code> or add <code>nouveau.atomic=1</code> to the bootloader kernel command line so the setting applies early.</li>
+<li><strong>GeForce 9400M 3D faults:</strong> force Mesa software rendering over <code>nouveau</code> KMS by exporting <code>MESA_LOADER_DRIVER_OVERRIDE=kms_swrast</code>, <code>LIBGL_ALWAYS_SOFTWARE=1</code>, and <code>GALLIUM_DRIVER=llvmpipe</code> in <code>~/.bash_profile</code>. Terminals and the desktop work reliably; Chromium remains unsupported on this GPU.</li>
+</ul>
+<h2>When to retry</h2>
+<p>Run <code>tam look</code> to confirm DRM cards, connected displays, and <code>nouveau.atomic</code> status, then launch <code>tam-desktop</code> and run <code>tam-desktop-test</code>. If a machine still faults in hardware 3D, keep it on software rendering or record it as unsupported after review.</p>
+</body></html>

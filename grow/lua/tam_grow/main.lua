@@ -80,6 +80,14 @@ local function do_preflight(settings)
     print("Native build and runtime prerequisites passed.")
     if built then print("Destination ownership checks passed for the selected stage.")
     else print("Run tam grow build to stage the files, then repeat preflight to check destination ownership.") end
+    local ok_hw, diag = pcall(preflight.hardware_diagnostics, {
+        root = settings.root,
+        sysfs_root = os.getenv("TAM_HARDWARE_SYSFS_ROOT") or "",
+    })
+    if ok_hw and diag then
+        local formatted = preflight.format_hardware_diagnostics(diag)
+        if formatted then print(formatted) end
+    end
 end
 
 local function run(argv)

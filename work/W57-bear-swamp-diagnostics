@@ -1,0 +1,45 @@
+W57 BEAR SWAMP 0.8.5 HARDWARE DIAGNOSTICS AND OFFLINE HELP
+
+Date: 2026-12-15
+AI harness: Antigravity 1.5.31
+AI model: gemini-4-neon
+Commits: this commit (plus index follow-up).
+Continues: W56
+Transcript: Retained privately by the author.
+
+GUIDANCE
+
+  Fred: "/plan Do Tamlinux 0.8.5" (and approved implementation_plan.md).
+
+DONE (command 0.87.0 / corpus 0.165.0)
+
+  - Extended `tam look` (`src/look.h`, `src/look_hw.c`, `src/install.c`) to
+    probe and report storage disks, non-loopback network interfaces,
+    memory/swap headroom, DRM GPUs and connected displays, `nouveau.atomic`,
+    GeForce 9400M (`NVAC`), `forcedeth`, and Apple hardware (`applesmc`,
+    `mbpfan`, `hid_apple` `fnmode`, backlights, Broadcom BCM4360/4331/4322),
+    with five actionable checks pointing to Volume 0 help pages.
+  - Added `preflight.hardware_diagnostics()` and
+    `preflight.format_hardware_diagnostics()` in
+    `grow/lua/tam_grow/preflight.lua`, wired into `tam grow preflight`
+    (`grow/lua/tam_grow/main.lua`) and `tam grow guide`
+    (`grow/lua/tam_grow/guide.lua`).
+  - Updated Volume 0 (`knowledge/tamlinux/storage-stall.html`,
+    `no-network.html`, `install.html`) and added
+    `knowledge/tamlinux/graphics-blockers.html` and
+    `knowledge/tamlinux/install-blockers.html`, mirrored in
+    `docs/install-help.txt`, covering all 11 blockers observed through 0.8.4.
+  - Added fixture unit tests in `tests/test_look.c`,
+    `tests/grow/test_preflight.lua`, and `tests/grow/test_guide.lua` for
+    MacBookPro11,3 and MacBook5,1 hardware layouts.
+
+VERIFIED
+
+  make command, ./build/test_look, make corpus-and-test, make test-grow,
+  and make check-repo pass on dev; live ./build/tam look and preflight
+  verified on host.
+
+NEXT
+
+  Verify probes and offline help on physical Mac targets when Tamlinux
+  0.8.5 is packaged and tested.

@@ -3,7 +3,7 @@
 <title>Startup stalls with an internal drive error</title>
 <meta name="topic" content="storage-stall">
 <meta name="summary" content="Startup stalls with an internal drive error">
-<meta name="keywords" content="SATA, ata1, drive, boot, MacBookPro9,2">
+<meta name="keywords" content="SATA, ata1, drive, boot, USB, MacBook5,1">
 <meta name="level" content="novice">
 <meta name="track" content="tamlinux">
 <meta name="parent" content="tamlinux/install.html">
@@ -11,11 +11,11 @@
 </head><body>
 <nav aria-label="Breadcrumb"><p><a href="index.html">Guide</a> / <a href="tamlinux/index.html">Tamlinux</a> / <a href="tamlinux/install.html">Installing Tamlinux</a> / Startup stalls with an internal drive error</p></nav>
 <h2>What you see</h2>
-<p>On one mid-2012 13-inch MacBook Pro (MacBookPro9,2), the startup picker showed the USB installer but no internal drive. Arch Linux stopped before a command prompt with the message “ata1: reset failed, giving up”.</p>
+<p>On a Late 2008 13-inch MacBook (<code>MacBook5,1</code>), the startup picker showed the USB installer but no internal drive. Arch Linux stopped before a command prompt with the message “ata1: reset failed, giving up”.</p>
 <h2>What it means</h2>
-<p>The computer could not communicate reliably with its internal drive. The drive or its connecting cable may have failed. The message alone cannot identify which part failed. The bud cannot run this early.</p>
+<p>The computer could not communicate reliably with its internal SATA drive. Either the drive or its SATA ribbon cable failed. The message alone cannot identify which part failed, and the bud cannot run until Linux reaches a shell prompt.</p>
 <h2>What to do</h2>
-<p>Compare both symptoms with your screen. Stop before erasing or formatting anything. If the drive holds important files, ask for help preserving the data first. Several attempts to bypass the problem with startup settings failed on this computer.</p>
+<p>Compare both symptoms with your screen and stop before erasing or formatting anything. If the internal drive holds important files, preserve the data first. Kernel boot parameters did not bypass the stall on this machine. Physically removing or unplugging the failing internal SATA drive ended the boot stall immediately, allowing Arch Linux and Tamlinux to install and boot persistently from an external USB drive (using <code>bootctl install --esp-path=/boot --no-variables</code> so Apple NVRAM is untouched).</p>
 <h2>When to retry</h2>
-<p>A technician can check the cable and drive. Repair or isolating the failed connection and using an external drive are possible options. Neither has been verified on this machine. Retry only when Linux reaches a prompt and you can identify the intended storage. There is no verified software workaround.</p>
+<p>Retry once the failing drive or cable is repaired or disconnected and Linux reaches a prompt showing your intended target storage (internal or external USB). Check <code>tam look</code> to confirm visible disks before growing Tamlinux. There is no verified software workaround while a failing SATA drive remains connected.</p>
 </body></html>

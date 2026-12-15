@@ -2,8 +2,8 @@
 <html><head>
 <title>No network connection on an older Mac</title>
 <meta name="topic" content="no-network">
-<meta name="summary" content="No network connection on an older Mac">
-<meta name="keywords" content="Broadcom, BCM4360, Wi-Fi, Ethernet, offline">
+<meta name="summary" content="Broadcom Wi-Fi and NVIDIA forcedeth Ethernet obstacles on older Macs">
+<meta name="keywords" content="Broadcom, BCM4360, BCM4322, Wi-Fi, forcedeth, Ethernet, offline">
 <meta name="level" content="novice">
 <meta name="track" content="tamlinux">
 <meta name="parent" content="tamlinux/install.html">
@@ -11,11 +11,19 @@
 </head><body>
 <nav aria-label="Breadcrumb"><p><a href="index.html">Guide</a> / <a href="tamlinux/index.html">Tamlinux</a> / <a href="tamlinux/install.html">Installing Tamlinux</a> / No network connection on an older Mac</p></nav>
 <h2>What you see</h2>
-<p>On a MacBookAir6,1 and a MacBookPro11,3, the Arch live image detected Broadcom BCM4360 hardware but offered no Wi-Fi connection. Neither computer has a built-in Ethernet port.</p>
+<ul>
+<li><strong>Broadcom BCM4360 (<code>MacBookAir6,1</code>, <code>MacBookPro11,3</code>):</strong> the Arch live image detects PCI device <code>14e4:43a0</code>, but offers no Wi-Fi interface and neither computer has built-in Ethernet.</li>
+<li><strong>Broadcom BCM4322 (<code>MacBook5,1</code>):</strong> the in-tree <code>b43</code> driver detects PCI device <code>14e4:432b</code>, but Wi-Fi fails because firmware is missing.</li>
+<li><strong>NVIDIA MCP79 Ethernet (<code>MacBook5,1</code>):</strong> the <code>forcedeth</code> driver logs <code>NETDEV WATCHDOG: transmit queue 0 timed out</code> and hangs the machine under load.</li>
+</ul>
 <h2>What it means</h2>
-<p>If the only interface shown is lo, the computer can talk only to itself. The live system may lack a working driver. This observation alone does not establish a broken wireless card.</p>
+<p>If <code>ip link</code> shows only <code>lo</code>, the live system lacks a working driver or firmware for the wireless card; this does not mean the hardware is broken. On MCP79 Ethernet, MSI/MSI-X interrupts trigger driver lockups unless disabled.</p>
 <h2>What to do</h2>
-<p>Check whether a network device appears in the connection list. If the bud is available, use tam look to inspect the hardware. Try a compatible USB or Thunderbolt Ethernet adapter and a cable to a nearby computer. Check that the required repositories and packages are reachable before continuing.</p>
+<ul>
+<li><strong>BCM4360:</strong> build and pack <code>broadcom-wl-dkms</code> into an offline local repository on a nearby computer, making sure <code>linux</code> and <code>linux-headers</code> are at the exact same version. Install the offline packages onto the target, reboot into the installed system, and connect over Wi-Fi. (A compatible USB or Thunderbolt Ethernet adapter is an untested alternative on these two Macs.)</li>
+<li><strong>BCM4322:</strong> install <code>b43-fwcutter</code> and AUR package <code>b43-firmware</code>, then reload the driver (<code>modprobe -r b43 &amp;&amp; modprobe b43</code>).</li>
+<li><strong>MCP79 <code>forcedeth</code>:</strong> boot with kernel parameters <code>forcedeth.msi=0 forcedeth.msix=0</code>, add <code>options forcedeth msi=0 msix=0</code> in <code>/etc/modprobe.d/forcedeth.conf</code>, and keep both parameters on the installed bootloader options line.</li>
+</ul>
 <h2>When to retry</h2>
-<p>Without a working link, a nearby computer can prepare removable media with the public sources, build tools, packages and any required drivers or firmware. Guided offline transfer is planned. Stop if anything is missing. Retry once the complete materials are available or a working connection is verified. Neither workaround has been proved on these two machines.</p>
+<p>Run <code>tam look</code> or <code>tam grow preflight</code> to confirm a working network interface or verify a complete offline removable-media kit with <code>tam grow check-sources --source media</code>. Stop if any required driver or firmware package is missing and re-copy from the idol computer before retrying.</p>
 </body></html>

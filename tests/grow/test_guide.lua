@@ -258,4 +258,39 @@ S.test("failure mid-install stops with step-specific recovery instructions", fun
     end)
 end)
 
+S.test("guided probes surface dual-GPU and nouveau diagnostics on MacBookPro11,3", function()
+    T.with_tempdir(function(tmp)
+        local sys = tmp .. "/sysfs"
+        write_file(sys .. "/sys/class/dmi/id/sys_vendor", "Apple Inc.\n")
+        write_file(sys .. "/sys/class/dmi/id/product_name", "MacBookPro11,3\n")
+        write_file(sys .. "/sys/block/sda/size", "976773168\n")
+        write_file(sys .. "/sys/block/sda/removable", "0\n")
+        write_file(sys .. "/sys/class/drm/card0/driver", "nouveau\n")
+        write_file(sys .. "/sys/class/drm/card0-eDP-1/status", "connected\n")
+        write_file(sys .. "/sys/class/drm/card1/driver", "i915\n")
+        write_file(sys .. "/sys/class/drm/card1-eDP-2/status", "disconnected\n")
+        write_file(sys .. "/sys/module/nouveau/parameters/atomic", "0\n")
+        local target_root = tmp .. "/root"
+        write_file(target_root .. "/usr/lib/os-release", 'ID=arch\nPRETTY_NAME="Arch Linux"\n')
+
+        local report = guide.probe_system({
+            root = target_root,
+            sysfs_root = sys,
+            look_report = {
+                system = { vendor = "Apple Inc.", product = "MacBookPro11,3" },
+                cpu = { brand = "Intel Core i7-4850HQ" },
+                os = { machine = "x86_64" },
+            },
+            build_problems = {},
+            runtime_problems = {},
+            missing_packages = {},
+        })
+
+        local text = guide.format_probes(report)
+        T.contains(text, "Hardware diagnostics:")
+        T.contains(text, "Dual-GPU system detected")
+        T.contains(text, "nouveau atomic modesetting is disabled")
+    end)
+end)
+
 return S

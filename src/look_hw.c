@@ -7,7 +7,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <sys/utsname.h>
+#include <unistd.h>
 
 #if defined(__i386__) || defined(__x86_64__)
 #include <cpuid.h>
@@ -498,6 +500,329 @@ static int probe_cpu_live(struct tam_hardware_report *r)
 }
 #endif
 
+static int str_contains_ci(const char *haystack, const char *needle)
+{
+    size_t nlen;
+
+    if (!haystack || !needle || !*needle)
+        return 0;
+    nlen = strlen(needle);
+    for (; *haystack; haystack++) {
+        size_t i;
+        for (i = 0; i < nlen; i++) {
+            if (!haystack[i] ||
+                tolower((unsigned char)haystack[i]) != tolower((unsigned char)needle[i]))
+                break;
+        }
+        if (i == nlen)
+            return 1;
+    }
+    return 0;
+}
+
+static void make_sys_path(char *dst, size_t dst_sz, const char *rel)
+{
+    const char *root = tam_hardware_sysfs_root();
+    if (root[0])
+        snprintf(dst, dst_sz, "%s/%s", root, rel);
+    else
+        snprintf(dst, dst_sz, "/%s", rel);
+}
+
+static int path_is_dir(const char *path)
+{
+    struct stat st;
+    return stat(path, &st) == 0 && S_ISDIR(st.st_mode);
+}
+
+static void read_driver_name(const char *base_dir, char *dst, size_t dst_sz)
+{
+    char linkpath[640];
+    char target[512];
+    ssize_t n;
+
+    dst[0] = '\0';
+    snprintf(linkpath, sizeof(linkpath), "%s/device/driver", base_dir);
+    n = readlink(linkpath, target, sizeof(target) - 1);
+    if (n > 0) {
+        char *slash;
+        target[n] = '\0';
+        slash = strrchr(target, '/');
+        snprintf(dst, dst_sz, "%s", slash ? slash + 1 : target);
+        return;
+    }
+    snprintf(linkpath, sizeof(linkpath), "%s/driver", base_dir);
+    (void)read_sysfs_file(linkpath, dst, dst_sz);
+}
+
+static void probe_storage_sysfs(struct tam_hardware_report *r)
+{
+    char dirpath[512];
+    DIR *dir;
+    struct dirent *entry;
+
+    make_sys_path(dirpath, sizeof(dirpath), "sys/block");
+    dir = opendir(dirpath);
+    if (!dir)
+        return;
+    while ((entry = readdir(dir)) != NULL) {
+        const char *name = entry->d_name;
+        char path[640];
+        char rem[16];
+
+        if (name[0] == '.' ||
+            strncmp(name, "loop", 4) == 0 ||
+            strncmp(name, "ram", 3) == 0 ||
+            strncmp(name, "zram", 4) == 0 ||
+            strncmp(name, "dm-", 3) == 0 ||
+            strncmp(name, "sr", 2) == 0)
+            continue;
+        if (r->storage_count < TAM_HARDWARE_DEV_MAX)
+            snprintf(r->storage_devices[r->storage_count],
+                     sizeof(r->storage_devices[0]), "%s", name);
+        r->storage_count++;
+        snprintf(path, sizeof(path), "%s/%s/removable", dirpath, name);
+        if (read_sysfs_file(path, rem, sizeof(rem)) == 0 && strcmp(rem, "1") == 0)
+            r->storage_removable_count++;
+        else
+            r->storage_internal_count++;
+    }
+    closedir(dir);
+}
+
+static void probe_network_sysfs(struct tam_hardware_report *r)
+{
+    char dirpath[512];
+    DIR *dir;
+    struct dirent *entry;
+
+    make_sys_path(dirpath, sizeof(dirpath), "sys/class/net");
+    dir = opendir(dirpath);
+    if (!dir)
+        return;
+    while ((entry = readdir(dir)) != NULL) {
+        const char *name = entry->d_name;
+        char base[640];
+        char wdir[704];
+        char drv[64];
+
+        if (name[0] == '.' || strcmp(name, "lo") == 0)
+            continue;
+        if (r->net_count < TAM_HARDWARE_DEV_MAX)
+            snprintf(r->net_interfaces[r->net_count],
+                     sizeof(r->net_interfaces[0]), "%s", name);
+        r->net_count++;
+        snprintf(base, sizeof(base), "%s/%s", dirpath, name);
+        snprintf(wdir, sizeof(wdir), "%s/wireless", base);
+        if (path_is_dir(wdir))
+            r->net_wifi_count++;
+        else
+            r->net_eth_count++;
+        read_driver_name(base, drv, sizeof(drv));
+        if (strcmp(drv, "forcedeth") == 0)
+            r->has_forcedeth = 1;
+    }
+    closedir(dir);
+}
+
+static void probe_memory_proc(struct tam_hardware_report *r)
+{
+    char path[512];
+    FILE *f;
+    char line[256];
+
+    make_sys_path(path, sizeof(path), "proc/meminfo");
+    f = fopen(path, "r");
+    if (!f)
+        return;
+    while (fgets(line, sizeof(line), f)) {
+        long kb = 0;
+        if (sscanf(line, "MemTotal: %ld kB", &kb) == 1)
+            r->mem_total_mib = kb / 1024;
+        else if (sscanf(line, "SwapTotal: %ld kB", &kb) == 1)
+            r->swap_total_mib = kb / 1024;
+    }
+    fclose(f);
+}
+
+static int is_primary_drm_card(const char *name)
+{
+    if (!name || strncmp(name, "card", 4) != 0 || !name[4])
+        return 0;
+    for (const char *p = name + 4; *p; p++) {
+        if (*p < '0' || *p > '9')
+            return 0;
+    }
+    return 1;
+}
+
+static int gpu_info_cmp(const void *a, const void *b)
+{
+    const struct tam_hw_gpu_info *ga = (const struct tam_hw_gpu_info *)a;
+    const struct tam_hw_gpu_info *gb = (const struct tam_hw_gpu_info *)b;
+    return strcmp(ga->card, gb->card);
+}
+
+static void probe_graphics_and_pci_sysfs(struct tam_hardware_report *r)
+{
+    char dirpath[512];
+    DIR *dir;
+    struct dirent *entry;
+
+    make_sys_path(dirpath, sizeof(dirpath), "sys/class/drm");
+    dir = opendir(dirpath);
+    if (dir) {
+        while ((entry = readdir(dir)) != NULL && r->gpu_count < TAM_HARDWARE_DEV_MAX) {
+            char base[640];
+            if (!is_primary_drm_card(entry->d_name))
+                continue;
+            struct tam_hw_gpu_info *g = &r->gpus[r->gpu_count++];
+            memset(g, 0, sizeof(*g));
+            snprintf(g->card, sizeof(g->card), "%s", entry->d_name);
+            snprintf(base, sizeof(base), "%s/%s", dirpath, entry->d_name);
+            read_driver_name(base, g->driver, sizeof(g->driver));
+            if (strcmp(g->driver, "nouveau") == 0)
+                r->has_nouveau = 1;
+        }
+        closedir(dir);
+
+        if (r->gpu_count > 1)
+            qsort(r->gpus, r->gpu_count, sizeof(r->gpus[0]), gpu_info_cmp);
+
+        /* Count connected connectors per card */
+        dir = opendir(dirpath);
+        if (dir) {
+            while ((entry = readdir(dir)) != NULL) {
+                for (size_t i = 0; i < r->gpu_count; i++) {
+                    size_t clen = strlen(r->gpus[i].card);
+                    if (strncmp(entry->d_name, r->gpus[i].card, clen) == 0 &&
+                        entry->d_name[clen] == '-') {
+                        char spath[704];
+                        char status[32];
+                        snprintf(spath, sizeof(spath), "%s/%s/status",
+                                 dirpath, entry->d_name);
+                        if (read_sysfs_file(spath, status, sizeof(status)) == 0 &&
+                            strcmp(status, "connected") == 0) {
+                            r->gpus[i].connected++;
+                        }
+                    }
+                }
+            }
+            closedir(dir);
+        }
+    }
+
+    /* Check nouveau atomic parameter if present */
+    {
+        char apath[512];
+        char aval[32];
+        make_sys_path(apath, sizeof(apath), "sys/module/nouveau/parameters/atomic");
+        if (read_sysfs_file(apath, aval, sizeof(aval)) == 0) {
+            r->has_nouveau = 1;
+            if (aval[0] == '1' || aval[0] == 'Y' || aval[0] == 'y')
+                r->nouveau_atomic = 1;
+            else if (aval[0] == '0' || aval[0] == 'N' || aval[0] == 'n')
+                r->nouveau_atomic = 0;
+        }
+    }
+
+    /* Scan PCI devices for Broadcom Wi-Fi and older NVIDIA hardware */
+    make_sys_path(dirpath, sizeof(dirpath), "sys/bus/pci/devices");
+    dir = opendir(dirpath);
+    if (dir) {
+        while ((entry = readdir(dir)) != NULL) {
+            char vpath[640];
+            char dpath[640];
+            char vend[32];
+            char dev[32];
+            if (entry->d_name[0] == '.')
+                continue;
+            snprintf(vpath, sizeof(vpath), "%s/%s/vendor", dirpath, entry->d_name);
+            snprintf(dpath, sizeof(dpath), "%s/%s/device", dirpath, entry->d_name);
+            if (read_sysfs_file(vpath, vend, sizeof(vend)) != 0 ||
+                read_sysfs_file(dpath, dev, sizeof(dev)) != 0)
+                continue;
+            if (strcmp(vend, "0x14e4") == 0) {
+                if (strcmp(dev, "0x43a0") == 0)
+                    r->has_bcm4360 = 1;
+                else if (strcmp(dev, "0x4331") == 0)
+                    r->has_bcm4331 = 1;
+                else if (strcmp(dev, "0x432b") == 0)
+                    r->has_bcm4322 = 1;
+            } else if (strcmp(vend, "0x10de") == 0) {
+                if (strcmp(dev, "0x0863") == 0 || strcmp(dev, "0x0861") == 0)
+                    r->has_nv50_9400m = 1;
+                else if (strcmp(dev, "0x0ab0") == 0 || strcmp(dev, "0x0d7d") == 0)
+                    r->has_forcedeth = 1;
+            }
+        }
+        closedir(dir);
+    }
+}
+
+static void probe_apple_sysfs(struct tam_hardware_report *r)
+{
+    char dirpath[512];
+    DIR *dir;
+    struct dirent *entry;
+
+    if (str_contains_ci(r->sys_vendor, "apple") ||
+        str_contains_ci(r->board_vendor, "apple") ||
+        str_contains_ci(r->product_name, "mac")) {
+        r->is_apple = 1;
+    }
+
+    make_sys_path(dirpath, sizeof(dirpath), "sys/class/hwmon");
+    dir = opendir(dirpath);
+    if (dir) {
+        while ((entry = readdir(dir)) != NULL) {
+            char npath[640];
+            char hname[64];
+            if (entry->d_name[0] == '.')
+                continue;
+            snprintf(npath, sizeof(npath), "%s/%s/name", dirpath, entry->d_name);
+            if (read_sysfs_file(npath, hname, sizeof(hname)) == 0 &&
+                strcmp(hname, "applesmc") == 0) {
+                r->has_applesmc = 1;
+                r->is_apple = 1;
+                break;
+            }
+        }
+        closedir(dir);
+    }
+
+    make_sys_path(dirpath, sizeof(dirpath), "sys/module/hid_apple");
+    if (path_is_dir(dirpath)) {
+        char fpath[640];
+        char fval[32];
+        r->has_hid_apple = 1;
+        snprintf(fpath, sizeof(fpath), "%s/parameters/fnmode", dirpath);
+        if (read_sysfs_file(fpath, fval, sizeof(fval)) == 0)
+            r->hid_apple_fnmode = (int)num_or(fval, -1);
+    }
+
+    make_sys_path(dirpath, sizeof(dirpath), "sys/class/leds/smc::kbd_backlight");
+    if (path_is_dir(dirpath))
+        r->has_kbd_backlight = 1;
+
+    make_sys_path(dirpath, sizeof(dirpath), "sys/class/backlight");
+    dir = opendir(dirpath);
+    if (dir) {
+        while ((entry = readdir(dir)) != NULL) {
+            if (entry->d_name[0] == '.')
+                continue;
+            snprintf(r->display_backlight, sizeof(r->display_backlight), "%s",
+                     entry->d_name);
+            break;
+        }
+        closedir(dir);
+    }
+
+    make_sys_path(dirpath, sizeof(dirpath), "usr/bin/mbpfan");
+    if (access(dirpath, X_OK) == 0)
+        r->has_mbpfan = 1;
+}
+
 int tam_hardware_probe(struct tam_hardware_report *out)
 {
     struct utsname uts;
@@ -509,6 +834,10 @@ int tam_hardware_probe(struct tam_hardware_report *out)
     out->family = out->model = out->stepping = -1;
     out->cores = out->logical_cpus = -1;
     out->l1d_kb = out->l1i_kb = out->l2_kb = out->l3_kb = -1;
+    out->mem_total_mib = -1;
+    out->swap_total_mib = -1;
+    out->nouveau_atomic = -1;
+    out->hid_apple_fnmode = -1;
 
     if (uname(&uts) != 0 || !uts.machine[0])
         return -1;
@@ -522,6 +851,8 @@ int tam_hardware_probe(struct tam_hardware_report *out)
         /* already recorded */
     }
 
+    read_dmi_field(out, "sys_vendor", out->sys_vendor, sizeof(out->sys_vendor),
+                   "dmi.sys_vendor");
     read_dmi_field(out, "product_name", out->product_name, sizeof(out->product_name),
                    "dmi.product_name");
     read_dmi_field(out, "product_family", out->product_family,
@@ -534,6 +865,12 @@ int tam_hardware_probe(struct tam_hardware_report *out)
                    "dmi.bios_vendor");
     read_dmi_field(out, "bios_version", out->bios_version, sizeof(out->bios_version),
                    "dmi.bios_version");
+
+    probe_storage_sysfs(out);
+    probe_network_sysfs(out);
+    probe_memory_proc(out);
+    probe_graphics_and_pci_sysfs(out);
+    probe_apple_sysfs(out);
 
     return 0;
 }
@@ -589,6 +926,37 @@ void tam_hardware_format_human(FILE *out, const struct tam_hardware_report *r)
                 r->bios_vendor[0] ? r->bios_vendor : "",
                 r->bios_vendor[0] && r->bios_version[0] ? " " : "",
                 r->bios_version[0] ? r->bios_version : "");
+    if (r->mem_total_mib >= 0) {
+        fprintf(out, "  Memory:            %ld MiB RAM, %ld MiB swap\n",
+                r->mem_total_mib, r->swap_total_mib >= 0 ? r->swap_total_mib : 0L);
+    }
+    if (r->storage_count > 0) {
+        fprintf(out, "  Storage:           %d disk(s) (%d internal, %d removable)\n",
+                r->storage_count, r->storage_internal_count, r->storage_removable_count);
+    }
+    if (r->net_count > 0) {
+        fprintf(out, "  Network:           %d interface(s) (%d ethernet, %d wifi)\n",
+                r->net_count, r->net_eth_count, r->net_wifi_count);
+    }
+    if (r->gpu_count > 0) {
+        fprintf(out, "  GPUs:              %zu DRM card(s)", r->gpu_count);
+        for (size_t i = 0; i < r->gpu_count; i++) {
+            fprintf(out, "%s%s(%s, %d connected)", i == 0 ? " [" : ", ",
+                    r->gpus[i].card,
+                    r->gpus[i].driver[0] ? r->gpus[i].driver : "unknown",
+                    r->gpus[i].connected);
+        }
+        fprintf(out, "]\n");
+    }
+    if (r->is_apple) {
+        fprintf(out, "  Apple hardware:    applesmc=%s, mbpfan=%s, hid_apple=%s",
+                r->has_applesmc ? "yes" : "no",
+                r->has_mbpfan ? "installed" : "missing",
+                r->has_hid_apple ? "loaded" : "not-loaded");
+        if (r->has_hid_apple && r->hid_apple_fnmode >= 0)
+            fprintf(out, "(fnmode=%d)", r->hid_apple_fnmode);
+        fputc('\n', out);
+    }
 }
 
 static void json_null_or_int(tam_str_t *s, const char *key, int value, int first)
@@ -656,13 +1024,55 @@ int tam_hardware_format_json_inline(FILE *out, const struct tam_hardware_report 
     s = tam_str_cat(s, "}");
 
     s = tam_str_cat(s, ",\"dmi\":{");
-    json_str_field(&s, "product_name", r->product_name, 1);
+    json_str_field(&s, "sys_vendor", r->sys_vendor, 1);
+    json_str_field(&s, "product_name", r->product_name, 0);
     json_str_field(&s, "product_family", r->product_family, 0);
     json_str_field(&s, "board_name", r->board_name, 0);
     json_str_field(&s, "board_vendor", r->board_vendor, 0);
     json_str_field(&s, "bios_vendor", r->bios_vendor, 0);
     json_str_field(&s, "bios_version", r->bios_version, 0);
     s = tam_str_cat(s, "}");
+
+    s = tam_str_cat_printf(s, ",\"storage\":{\"count\":%d,\"internal\":%d,\"removable\":%d}",
+                           r->storage_count, r->storage_internal_count,
+                           r->storage_removable_count);
+    s = tam_str_cat_printf(s, ",\"network\":{\"count\":%d,\"ethernet\":%d,\"wifi\":%d,\"forcedeth\":%s}",
+                           r->net_count, r->net_eth_count, r->net_wifi_count,
+                           r->has_forcedeth ? "true" : "false");
+    s = tam_str_cat(s, ",\"memory\":{");
+    json_null_or_int(&s, "total_mib", (int)r->mem_total_mib, 1);
+    json_null_or_int(&s, "swap_mib", (int)r->swap_total_mib, 0);
+    s = tam_str_cat(s, "}");
+
+    s = tam_str_cat_printf(s, ",\"graphics\":{\"gpu_count\":%zu,\"dual_gpu\":%s,\"nouveau\":%s,",
+                           r->gpu_count, r->gpu_count > 1 ? "true" : "false",
+                           r->has_nouveau ? "true" : "false");
+    json_null_or_int(&s, "nouveau_atomic", r->nouveau_atomic, 1);
+    s = tam_str_cat_printf(s, ",\"geforce_9400m\":%s,\"cards\":[",
+                           r->has_nv50_9400m ? "true" : "false");
+    for (i = 0; i < r->gpu_count; i++) {
+        if (i)
+            s = tam_str_cat(s, ",");
+        s = tam_str_cat(s, "{");
+        json_str_field(&s, "card", r->gpus[i].card, 1);
+        json_str_field(&s, "driver", r->gpus[i].driver, 0);
+        s = tam_str_cat_printf(s, ",\"connected\":%d}", r->gpus[i].connected);
+    }
+    s = tam_str_cat(s, "]}");
+
+    s = tam_str_cat_printf(s, ",\"apple\":{\"detected\":%s,\"applesmc\":%s,\"mbpfan\":%s,\"hid_apple\":%s,",
+                           r->is_apple ? "true" : "false",
+                           r->has_applesmc ? "true" : "false",
+                           r->has_mbpfan ? "true" : "false",
+                           r->has_hid_apple ? "true" : "false");
+    json_null_or_int(&s, "hid_apple_fnmode", r->hid_apple_fnmode, 1);
+    s = tam_str_cat_printf(s, ",\"kbd_backlight\":%s",
+                           r->has_kbd_backlight ? "true" : "false");
+    json_str_field(&s, "display_backlight", r->display_backlight, 0);
+    s = tam_str_cat_printf(s, ",\"bcm4360\":%s,\"bcm4331\":%s,\"bcm4322\":%s}",
+                           r->has_bcm4360 ? "true" : "false",
+                           r->has_bcm4331 ? "true" : "false",
+                           r->has_bcm4322 ? "true" : "false");
 
     s = tam_str_cat(s, ",\"unavailable\":[");
     for (i = 0; i < r->unavailable_count; i++) {

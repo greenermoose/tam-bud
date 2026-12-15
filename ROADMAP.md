@@ -4,24 +4,25 @@
 standalone `/usr/bin/tam` and `/usr/share/doc/tamlinux/` on a bare
 rootstock.
 
-- **Current version:** `0.86.0` (branch `dev`)
+- **Current version:** `0.87.0` (branch `dev`)
 - **Progress:** 1 phase in progress (PH01: bootstrap and Guide split)
 - **Versioning:** `VERSION` tracks the program, not repository layout or
   documentation changes. `test` and `main` move only on Fred's word.
 
-**Current Command Version:** `0.86.0`.
-**Current Corpus Version:** `0.164.0`.
+**Current Command Version:** `0.87.0`.
+**Current Corpus Version:** `0.165.0`.
 
 | Branch | Command / corpus |
 | --- | --- |
-| `dev` | 0.86.0 / 0.164.0 |
+| `dev` | 0.87.0 / 0.165.0 |
 
 ## Bear Swamp installation
 
-Tamlinux `0.8.0` is in Run and `0.8.4` is in Test. `0.8.4` carries command
-0.85.0 and Guide 0.163.1 and was verified on six PCs and Macs. Next is `0.8.5`:
-a probe or an offline explanation for every blocker those installs found.
-Command 0.86.0 and Guide 0.164.0 are on `dev` and in no candidate.
+Tamlinux `0.8.4` is in Run and carries command 0.85.0 and Guide 0.163.1,
+verified on six PCs and Macs (plus USB software rendering on a seventh).
+Command 0.87.0 and Guide 0.165.0 are on `dev` for `0.8.5` (K80 / TCK39.3):
+hardware diagnostics in `tam look` and `tam grow preflight`, plus Volume 0 and
+plain-text help for every blocker observed through 0.8.4.
 [Guided installation](docs/plans/bear-swamp.md) owns the work through
 0.8.x. Command and Guide versions advance independently.
 
@@ -54,6 +55,7 @@ Command 0.86.0 and Guide 0.164.0 are on `dev` and in no candidate.
 | **0.74.0 command** | Command and bootstrap move to tam-bud | Done (released in Tamlinux 0.7.27) |
 | **0.74.1 command** | Report Release as unavailable before tam-bud has a Run branch | Done |
 | **0.75.0 command** | Migrate scion grow engine, layout builder, and rootstock tools into tam-bud behind `tam grow` / `tam install` | Done |
+| **0.87.0 command** | Bear Swamp 0.8.5 (K80) hardware diagnostics in `tam look` and `tam grow preflight`/`guide` (storage, network, low RAM, Broadcom Wi-Fi, `forcedeth`, Apple SMC/`mbpfan`, `hid_apple`, dual-GPU, `nouveau.atomic`, GeForce 9400M) | Develop |
 | **0.86.0 command** | Searchable Go menu and topic help | Develop |
 | **0.85.0 command** | Add `{{#each}}` list loops to the Guide template engine and rewrite `tam:paths` as a compact category-first index (title-as-link, category jump links; outcome/prerequisites stay on each path page). Deprecated blob variables still bound for custom templates; `source-build.json` pins `libtam 0.30.2` (`a5b61e1`, `f4969bf`) | Develop |
 | **0.84.13 command** | Restore preserved `tam.*` LuaJIT modules into `usr/lib/tamlinux/grow/lua` during `tam chop` so re-growing a scion never collides with `usr/share/tamlinux/lua` | Develop |
@@ -116,6 +118,7 @@ Command 0.86.0 and Guide 0.164.0 are on `dev` and in no candidate.
 | **0.152.0 corpus** | P02 M1 glossary title expansions and allowlist | Done (2026-12-04) |
 | **0.152.4 corpus** | Point the tam-pane binding source at tam-twig, which owns the graphical session since D303 | Develop |
 | **0.152.3 corpus** | Declare desktop/graphics in volume1-pages.tsv, add level meta lint, and support standalone Volume 1 indexing | Done (2026-12-06) |
+| **0.165.0 corpus** | Volume 0 essential Guide and `docs/install-help.txt` coverage for all 11 Bear Swamp 0.8.5 installation blockers | Develop |
 | **0.164.0 corpus** | Welcome and interactive tour | Develop |
 | **0.163.1 corpus** | Document guided `make` / `make install` workflow in Volume 0 and synchronized `docs/install-help.txt` | Develop |
 | **0.163.0 corpus** | Document bootstrap prerequisites and Internet, local-link, and offline media verification | Develop |
