@@ -107,17 +107,6 @@ char *start_find_data_file(const char *name)
 			return strdup(env);
 	}
 
-	/* Development: file beside sources / cwd share layout */
-	cand = tam_path_join("data/start", name);
-	if (cand && tam_fs_file_exists(cand))
-		return cand;
-	free(cand);
-
-	cand = tam_path_join("share/tamlinux/start", name);
-	if (cand && tam_fs_file_exists(cand))
-		return cand;
-	free(cand);
-
 	n = readlink("/proc/self/exe", link, sizeof(link) - 1);
 	if (n > 0) {
 		char *slash;
@@ -139,31 +128,11 @@ char *start_find_data_file(const char *name)
 					}
 					free(cand);
 				}
-				/* Development tree: data/start/name next to build/ */
-				dir = tam_path_join(exe, "../data/start");
-				if (dir) {
-					cand = tam_path_join(dir, name);
-					free(dir);
-					if (cand && tam_fs_file_exists(cand)) {
-						free(exe);
-						return cand;
-					}
-					free(cand);
-				}
 			}
 			free(exe);
 		}
 	}
 
-	cand = tam_path_join("/usr/lib/tamlinux/current/share/tamlinux/start", name);
-	if (cand && tam_fs_file_exists(cand))
-		return cand;
-	free(cand);
-
-	cand = tam_path_join("/usr/share/tamlinux/start", name);
-	if (cand && tam_fs_file_exists(cand))
-		return cand;
-	free(cand);
 	return NULL;
 }
 
@@ -269,46 +238,10 @@ void start_terminal_size(int *cols, int *rows)
 		if (ws.ws_row > 0)
 			*rows = ws.ws_row;
 	}
-	if (*cols < 40)
-		*cols = 40;
-	if (*rows < 8)
-		*rows = 8;
-}
-
-int start_page_capacity(int rows)
-{
-	int cap = rows - START_CHROME_TOP - START_CHROME_BOTTOM;
-	return cap < 1 ? 1 : cap;
-}
-
-const char *start_sgr_bold(void)
-{
-	return start_use_color() ? "\033[1m" : "";
-}
-
-const char *start_sgr_dim(void)
-{
-	return start_use_color() ? "\033[2m" : "";
-}
-
-const char *start_sgr_cyan(void)
-{
-	return start_use_color() ? "\033[36m" : "";
-}
-
-const char *start_sgr_green(void)
-{
-	return start_use_color() ? "\033[32m" : "";
-}
-
-const char *start_sgr_yellow(void)
-{
-	return start_use_color() ? "\033[33m" : "";
-}
-
-const char *start_sgr_reset(void)
-{
-	return start_use_color() ? "\033[0m" : "";
+	if (*cols > 1000)
+		*cols = 1000;
+	if (*rows > 512)
+		*rows = 512;
 }
 
 const char *start_attention_on(void)

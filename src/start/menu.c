@@ -122,7 +122,7 @@ static int parse_string_array(const char **p, char **argv, int *argc)
 	}
 }
 
-static void activity_clear(start_activity_t *a)
+void start_activity_clear(start_activity_t *a)
 {
 	int i;
 
@@ -131,6 +131,7 @@ static void activity_clear(start_activity_t *a)
 	free(a->label);
 	free(a->check);
 	free(a->description);
+	free(a->keywords);
 	for (i = 0; i < a->argc; i++)
 		free(a->argv[i]);
 	memset(a, 0, sizeof(*a));
@@ -175,6 +176,8 @@ static int parse_activity(const char **p, start_activity_t *a)
 				a->label = val;
 			else if (strcmp(key, "check") == 0)
 				a->check = val;
+			else if (strcmp(key, "keywords") == 0)
+				a->keywords = val;
 			else if (strcmp(key, "description") == 0)
 				a->description = val;
 			else
@@ -197,7 +200,7 @@ static int parse_activity(const char **p, start_activity_t *a)
 		goto fail;
 	return 0;
 fail:
-	activity_clear(a);
+	start_activity_clear(a);
 	return -1;
 }
 
@@ -222,7 +225,7 @@ int start_menu_load_string(start_menu_t *menu, const char *json)
 		if (parse_activity(&p, &act) != 0)
 			goto fail;
 		if (count >= START_MAX_ACTIVITIES) {
-			activity_clear(&act);
+			start_activity_clear(&act);
 			goto fail;
 		}
 		if (count == cap) {
@@ -230,7 +233,7 @@ int start_menu_load_string(start_menu_t *menu, const char *json)
 			start_activity_t *ni =
 				realloc(items, ncap * sizeof(*items));
 			if (!ni) {
-				activity_clear(&act);
+				start_activity_clear(&act);
 				goto fail;
 			}
 			items = ni;
@@ -251,11 +254,10 @@ int start_menu_load_string(start_menu_t *menu, const char *json)
 	}
 	menu->items = items;
 	menu->count = count;
-	start_menu_build_rows(menu);
 	return 0;
 fail:
 	for (size_t i = 0; i < count; i++)
-		activity_clear(&items[i]);
+		start_activity_clear(&items[i]);
 	free(items);
 	memset(menu, 0, sizeof(*menu));
 	return -1;
@@ -282,99 +284,7 @@ void start_menu_free(start_menu_t *menu)
 	if (!menu)
 		return;
 	for (i = 0; i < menu->count; i++)
-		activity_clear(&menu->items[i]);
+		start_activity_clear(&menu->items[i]);
 	free(menu->items);
-	free(menu->rows);
 	memset(menu, 0, sizeof(*menu));
-}
-
-void start_menu_build_rows(start_menu_t *menu)
-{
-	size_t i;
-	size_t n = 0;
-	const char *cur = NULL;
-	start_row_t *rows;
-
-	free(menu->rows);
-	menu->rows = NULL;
-	menu->row_count = 0;
-	/* worst case: header + choice per item */
-	rows = calloc(menu->count * 2, sizeof(*rows));
-	if (!rows)
-		return;
-	for (i = 0; i < menu->count; i++) {
-		if (!cur || strcmp(cur, menu->items[i].category) != 0) {
-			cur = menu->items[i].category;
-			rows[n].kind = START_ROW_HEADER;
-			rows[n].text = cur;
-			n++;
-		}
-		rows[n].kind = START_ROW_CHOICE;
-		rows[n].index = (int)i;
-		rows[n].letter = menu->items[i].letter;
-		rows[n].item = &menu->items[i];
-		n++;
-	}
-	menu->rows = rows;
-	menu->row_count = n;
-}
-
-size_t start_menu_paginate(const start_row_t *rows, size_t row_count,
-			   int capacity, size_t *page_starts, size_t *page_lens)
-{
-	size_t pages = 0;
-	size_t i = 0;
-
-	if (capacity < 1)
-		capacity = 1;
-	if (row_count == 0) {
-		page_starts[0] = 0;
-		page_lens[0] = 0;
-		return 1;
-	}
-	while (i < row_count) {
-		size_t start = i;
-		size_t len = 0;
-
-		while (i < row_count) {
-			if ((int)len >= capacity)
-				break;
-			if (rows[i].kind == START_ROW_HEADER &&
-			    (int)len + 2 > capacity && len > 0)
-				break;
-			i++;
-			len++;
-		}
-		page_starts[pages] = start;
-		page_lens[pages] = len;
-		pages++;
-	}
-	return pages;
-}
-
-size_t start_choice_indices_on_page(const start_row_t *rows, size_t start,
-				    size_t len, int *out_indices, size_t out_cap)
-{
-	size_t n = 0;
-	size_t i;
-
-	for (i = 0; i < len; i++) {
-		if (rows[start + i].kind != START_ROW_CHOICE)
-			continue;
-		if (n < out_cap)
-			out_indices[n] = rows[start + i].index;
-		n++;
-	}
-	return n;
-}
-
-const start_activity_t *start_menu_by_letter(const start_menu_t *menu, char letter)
-{
-	size_t i;
-
-	for (i = 0; i < menu->count; i++) {
-		if (menu->items[i].letter == letter)
-			return &menu->items[i];
-	}
-	return NULL;
 }

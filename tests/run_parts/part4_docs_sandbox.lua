@@ -870,14 +870,16 @@ return function(H)
             if not found then H.fail("Tab did not select tam:start: " .. strip_ansi(out)) end
 
             pty:write("\r")
-            out, found = pty_read_until(pty, "Start graphical desktop shell", 3.0, strip_ansi)
+            out, found = pty_read_until(pty, "Tamlinux Go", 3.0, strip_ansi)
             if not found then H.fail("tam start menu did not render: " .. strip_ansi(out)) end
 
+            pty:write("write")
+            out, found = pty_read_until(pty, "Find: write_", 3.0, strip_ansi)
+            if not found then H.fail("Go filter missing") end
             pty:write("\027")
-            out, found = pty_read_until(pty, "Press any key to return to the guide...", 3.0, strip_ansi)
-            if not found then H.fail("missing return prompt: " .. strip_ansi(out)) end
-
-            pty:write("\r")
+            out, found = pty_read_until(pty, "Quick Launch", 3.0, strip_ansi)
+            if not found then H.fail("Escape did not clear the Go filter") end
+            pty:write("\027")
             out, found = pty_read_until(pty, "back from", 3.0, strip_ansi)
             if not found then H.fail("expected return status, got: " .. strip_ansi(out)) end
 

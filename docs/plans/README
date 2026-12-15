@@ -232,6 +232,8 @@ Plan: Knowledge system, corpus 0.31.0 <knowledge-system-0.31.0.md>
 Plan: Development contract <development.md>
   Status: Active
   Disposition: Living ownership, behavior and integration contract.
+  Command 0.86.0 and corpus 0.164.0 add searchable Go, topic help and
+  a quick tour. See work/W56-terminal-ux and arch/terminal-ux.md.
   Command 0.80.3 records Grow's dependency checks for native tam-pane
   and earlier pinned compositors. See work/W44-native-pane.
 

@@ -239,7 +239,7 @@ static void print_tam_help(int tier)
             "tam - the Tamlinux command\n\n"
             "Usage: tam <subcommand> [arguments] [--options]\n\n"
             "Essential Subcommands:\n"
-            "  tam hi | start                orientation or workstation start menu\n"
+            "  tam hi | go                   orientation or workstation start menu\n"
             "  tam show [PAGE]               open guide or specific page\n"
             "  tam look                      display host and hardware information\n"
             "  tam grow [--cultivar C]       install a Tamlinux scion\n"
@@ -264,8 +264,10 @@ static void print_tam_help(int tier)
             "Guide and knowledge:\n"
             "  tam hi [--pipe]\n"
             "      first-run orientation and welcome guide (aliases: hello, hi)\n"
-            "  tam start [--list|--check]\n"
-            "      open the workstation activities start menu\n"
+            "  tam go | start [--list|--check]\n"
+            "      search activities by task or program and press Enter to open\n"
+            "  tam help [TOPIC]\n"
+            "      show examples, open a topic or search the Guide\n"
             "  tam show [PAGE|-] [--pipe]\n"
             "      open the offline guide, a page or stable topic ID, or render HTML from stdin\n"
             "      a stable ID miss exits 3; use tam search to find related pages\n"
@@ -327,33 +329,21 @@ static void print_tam_help(int tier)
         return;
     }
 
-    /* HELP_STANDARD */
-    printf(
-        "tam - the Tamlinux command\n\n"
-        "Understand, use, maintain, and improve your Tamlinux system.\n"
-        "This is tam version %s%s%s\n\n"
-        "Usage: tam <subcommand> [arguments] [--options]\n\n"
-        "  tam hi                    first-run orientation\n"
-        "  tam start                 open workstation start menu\n\n"
-        "Guide subcommands:\n"
-        "  tam show [PAGE]           open the guide, a page or a stable ID\n"
-        "  tam explain [TOPIC]       browse all topics or show a topic\n"
-        "  tam man [SECTION] PAGE    view hyperlinked manual page\n"
-        "  tam info [MANUAL [NODE]]  browse GNU Info manuals\n"
-        "  tam tldr [COMMAND]        browse or view command example pages\n"
-        "  tam archwiki [PAGE]       browse or view offline Arch Wiki documentation\n"
-        "  tam ask QUESTION          ask a local AI model (if available)\n\n"
-        "System subcommands:\n"
-        "  tam look                  display host and hardware information\n"
-        "  tam check                 check system health\n"
-        "  tam grow [--cultivar C]   install a Tamlinux scion\n"
-        "  tam chop [--apply]        stump-cut back to a bare rootstock\n"
-        "  tam wipe                  purge a drive for a fresh rootstock\n"
-        "  tam where PATH            show a file's cultivar or native package\n"
-        "  tam upgrade / switch      check, build, or recover source stages\n\n"
-        "Options: --help (-h) | --pipe | --version (-v, -V)\n"
-        "Run 'tam --verbose' for a complete list of commands and more detail.\n",
-        TAM_COMMAND_VERSION, dev_buf, k_buf);
+    printf("Tamlinux help     tam %s%s\n%s\n\n"
+           "  hi or hello        Welcome and a quick tour (tam hi)\n"
+           "  go or start        Open the Go menu (tam go)\n"
+           "  command help       Read your shell's own help\n"
+           "  tam show           Browse the offline Guide\n"
+           "  tam help shell     Learn what a shell does\n"
+           "  tam search files   Find pages about files\n"
+           "  tam explain shell  Look up a word\n"
+           "  tam tldr ls        See examples if tldr pages are installed\n"
+           "  tam ask QUESTION   Ask a local model if available\n"
+           "  tam man ls         Read a manual, if installed\n\n"
+           "Without shell shortcuts, use tam hi, tam go and tam help.\n"
+           "In the Guide, press g for guidance or q to quit.\n\n"
+           "Usage: tam <command> [arguments] [options]\n"
+           "Type tam --verbose for all commands and options.\n", TAM_COMMAND_VERSION, dev_buf, k_buf);
     free(k_ver);
     free(k_build);
     free(k_root);
@@ -1113,6 +1103,60 @@ static int cmd_search(int n, char **args)
     return 0;
 }
 
+static int help_topic(int argc, char **argv)
+{
+    if (argc == 3) {
+        static const char *const examples[] = {"go [--list|--check]   Find and launch an activity",
+                                               "start   Open Go",
+                                               "hi   Open Welcome",
+                                               "hello   Open Welcome",
+                                               "welcome   Open Welcome",
+                                               "show [PAGE]   Browse the Guide",
+                                               "help [TOPIC]   Get help",
+                                               "search WORD...   Search the Guide",
+                                               "explain [TOPIC]   Look up a topic",
+                                               "whatis [TOPIC]   Explain a topic",
+                                               "man [SECTION] PAGE   Read a manual",
+                                               "info [MANUAL]   Read Info",
+                                               "tldr [COMMAND]   Find examples",
+                                               "archwiki [PAGE]   Read offline articles",
+                                               "look   Inspect hardware",
+                                               "check   Check system health",
+                                               "inspect   Inspect installation",
+                                               "where PATH   Identify file ownership",
+                                               "ask QUESTION   Ask a local model",
+                                               "grow --help   Installation help",
+                                               "wipe --help   Disk preparation help",
+                                               "chop --help   Removal help",
+                                               "upgrade --help   Upgrade help",
+                                               "switch --help   Stage help",
+                                               "install --help   Installation help",
+                                               "rollback --help   Recovery help",
+                                               "uninstall --help   Removal help",
+                                               "run --help   Run help",
+                                               NULL};
+        for (int i = 0; examples[i]; i++)
+            if (strlen(argv[2]) == strcspn(examples[i], " ") &&
+                !strncmp(argv[2], examples[i], strlen(argv[2]))) {
+                printf("tam %s\n", examples[i]);
+                return 0;
+            }
+        char *root = find_knowledge_root();
+        tam_index_t *idx = root ? tam_index_load(root) : NULL;
+        bool ambiguous = false;
+        const tam_index_entry_t *e =
+            idx ? tam_index_lookup_topic_exact(idx, argv[2], &ambiguous) : NULL;
+        int rc = e && !ambiguous ? view_knowledge_page(root, e->path, 0, NULL) : -1;
+        if (idx)
+            tam_index_free(idx);
+        free(root);
+        if (rc >= 0)
+            return rc;
+    }
+    argv[1] = "--";
+    return cmd_search(argc - 1, argv + 1);
+}
+
 int main(int argc, char **argv)
 {
     /* A failed check is reported as such, not as a pending update. */
@@ -1170,6 +1214,9 @@ int main(int argc, char **argv)
                 return 0;
             }
         }
+        if (!strcmp(arg, "help") && argv[2][0] != '-') {
+            return help_topic(argc, argv);
+        }
         return too_many_arguments();
     }
 
@@ -1200,7 +1247,7 @@ int main(int argc, char **argv)
     if (strcmp(arg, "inspect") == 0) {
         return cmd_inspect(argc - 2, argv + 2);
     }
-    if (strcmp(arg, "start") == 0) {
+    if (strcmp(arg, "start") == 0 || strcmp(arg, "go") == 0) {
         return tam_cmd_start(argc - 2, argv + 2);
     }
     if (strcmp(arg, "where") == 0) {

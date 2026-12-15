@@ -1,0 +1,56 @@
+W56 TERMINAL UX
+
+Date: 2026-12-15
+AI harness: codex 0.177.4
+AI model: gpt-6.3-astra
+
+GUIDANCE
+
+  Fred: "One of my goals for Tamlinux is to provide excellent UX for users
+  in both a text terminal and a graphical desktop. Consider what a new user
+  should see when they type hi or hello at a shell prompt the first time
+  they login. I also want to provide a great menu that allows a user to
+  start using their computer if they type start at a shell prompt. And
+  typing help should provide super helpful guidance. We are using "Go" as
+  the term for the start menu on the graphical shell. This raises the
+  question of what go at a shell prompt should do. Think deeply about all of
+  this and develop our menu system and UI and UX for plain text shell use.
+  I am thinking that the tam command provided by tam-bud would have this all
+  baked in with shell aliases defined for hi, hello, help, start and go. In
+  other words, I'm thinking that hello and hi would be aliases for tam hi
+  and start and go would be aliases for tam go and help would be an alias
+  for tam help.  But you decide what would work best.  Also, do some
+  research and decide where to record it in terms of excellent UI/UX for
+  terminal programs. I think our tam command is already pretty good, but we
+  could do even better, especially in terms of the initial screens presented
+  and for things like menus to launch other programs. That is a weak aspect
+  of the tam command.  I believe a strength is the sheer number of knowledge
+  corpus pages. Our navigation system (linking between pages and having them
+  encoded in HTML) is pretty solid. But the format and wording of pages
+  could always get better.  The overall objective is for every user to come
+  away impressed with the level of care and how well each detail is handled
+  to help them use their computer without wasting time or power."
+
+  Fred: "Implement the plan."
+
+DONE
+
+  Command 0.86.0 and corpus 0.164.0 add searchable Go, task help, Welcome
+  and an interactive tour.
+  Passed make test-command, make check-repo, bootstrap build, 64 essential
+  and 2270 combined page checks. PTYs covered resize, child return, missing
+  apps, launch failure, SSH, graphical menu selection and signal cleanup.
+  Median time to first bytes in 12 trials was 2.30 ms vs 1.87 ms installed.
+  A one second idle sample showed zero CPU tick change. RSS was 2980 vs 2872
+  KiB.
+
+FAILED
+
+  The first edits omitted a worked example and help details. Restored them
+  and reran the tests. Grow required the normal system directory view
+  outside the sandbox.
+
+HANDOFF
+
+  Develop only. Physical console and desktop user trials remain. No
+  installation or stage move.

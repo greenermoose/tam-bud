@@ -201,6 +201,10 @@ bench-corpus:
 
 # --- command lane: the C binary, no corpus regeneration -------------------
 command: $(TAM)
+$(BUILD)/start_cmd.o: private CPPFLAGS += -I$(BUILD)
+$(BUILD)/start_cmd.o: $(BUILD)/go_catalog.h
+$(BUILD)/go_catalog.h: data/start/menu.json | $(BUILD)/.directory
+	@od -An -v -tu1 $< | awk '{ for (i=1; i<=NF; i++) printf "%s,", $$i; print "" }' > $@
 
 $(BUILD)/%.o: src/%.c $(BUILD)/compile-config | $(BUILD)/.directory libtam-check
 	@mkdir -p $(dir $@)

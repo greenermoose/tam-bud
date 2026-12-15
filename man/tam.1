@@ -108,9 +108,19 @@ before legacy per-user identity files.
 Print a concise introduction to the command and exit.
 .TP
 .BR "tam hi" " | " "tam hello" " | " "tam welcome" " [\fB\-\-pipe\fR]"
-Open the first-run Tamlinux welcome orientation. When displayed successfully to completion in an interactive terminal, atomically records state in
-.I $XDG_STATE_HOME/tamlinux/tam/welcome_seen
-to prevent repeated display on subsequent logins.
+Open Welcome, including the quick tour and Guide search. Successful display
+records the time in $XDG_STATE_HOME/tamlinux/tam/welcome_seen.
+.TP
+.BR "tam go" " | " "tam start" " [\-\-list|\-\-check]"
+Find programs by task or command. Type to filter, press Enter to open,
+Ctrl+G for guidance, Escape to go back or Ctrl+Q to quit. Redirected output
+lists activities. Use \-\-check to see availability.
+.TP
+.B tam help TOPIC
+Show command usage, open an exact Guide topic, or search the Guide.
+At a default interactive prompt, hi and hello open Welcome, start and go
+open Go, and help shows examples. Use command help for shell help.
+With arguments go invokes the Go toolchain.
 .TP
 .B tam show \fR[\fIPAGE\fR|\fB\-\fR] [\fB\-\-level\fR \fILEVEL\fR] [\fB\-\-pipe\fR]
 Open the offline user guide in the built-in interactive pager, or stream plain text. Directly view a specific page or index. If

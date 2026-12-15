@@ -9,7 +9,17 @@
 <nav aria-label="Breadcrumb"><p><a href="index.html">Guide</a> / <a href="help/index.html">Navigation Help</a> / Using the tam guide command</p></nav>
 
 
-<p>This page explains how to find and read information in the Tamlinux guide.</p>
+<p>Take a quick tour. You can try all three steps here without changing any files.</p>
+<p>1. Select <a href="glossary/s/shell.html">What is a shell?</a> with <code>Tab</code> and press <code>Enter</code>. Press <code>Left</code> to return here.</p>
+<p>2. Open the practice prompt below. Type <code>echo hello</code> and press <code>Enter</code>. The shell repeats your greeting. Press <code>Escape</code> to leave practice.</p>
+<tam-sandbox title="Try a greeting" prompt="$ " cwd="/tmp" lesson="plain" goal="Print hello">
+  <tam-cmd match="echo hello" goal="true"><out>hello</out></tam-cmd>
+  <tam-init>Try: echo hello</tam-init>
+  <tam-hint after="1">Leave one space between echo and hello.</tam-hint>
+  <tam-fallback>Type echo hello and press Enter.</tam-fallback>
+</tam-sandbox>
+<p>3. Choose <a href="tam:prompt:guide-search">Search the Guide</a>, type <code>shell</code> and press <code>Enter</code>. Use <code>Left</code> to retrace your steps.</p>
+<p>Ready to explore? Open <a href="tam:start">Go</a>, follow <a href="paths/first-steps.html">First steps</a> or press <code>q</code> to leave the Guide.</p>
 <section data-level="novice">
 <h2>What is the tam command for?</h2>
 <p><code>tam</code> is the built-in <a href="glossary/c/command.html">command</a> that opens the Tamlinux offline knowledge system—connecting this Guide, keyword search, the glossary, manual pages, Info manuals, and quick command summaries in one reader.</p>
@@ -36,7 +46,8 @@
   prompt="alex@tamlinux:~ $ " cwd="/home/alex" lesson="plain"
   goal="Check which reader and corpus are installed">
   <tam-cmd match="tam --version" goal="true">
-    <out>tam 0.69.7 (corpus 0.127.0)</out>
+    <out>tam command 0.86.0
+knowledge corpus 0.164.0</out>
   </tam-cmd>
   <tam-init>Try: tam --version</tam-init>
   <tam-hint after="1">The command reports both component versions.</tam-hint>

@@ -107,100 +107,7 @@ static void test_menu_parse(void)
 	expect_eq("desktop argc", menu.items[0].argc, 1);
 	expect_eq("hi argc", menu.items[1].argc, 2);
 	expect_streq("hi argv1", menu.items[1].argv[1], "hi");
-	expect_true("by letter a", start_menu_by_letter(&menu, 'a') == &menu.items[0]);
 	start_menu_free(&menu);
-}
-
-static void test_paginate(void)
-{
-	start_menu_t menu;
-	size_t starts[16];
-	size_t lens[16];
-	size_t pages;
-	size_t i;
-
-	expect_eq("load", start_menu_load_string(&menu, sample_menu), 0);
-	/* rows: header, desktop, header, hi, tam = 5 */
-	expect_eq("row count", (int)menu.row_count, 5);
-	pages = start_menu_paginate(menu.rows, menu.row_count, 2, starts, lens);
-	expect_true("multi page", pages > 1);
-	for (i = 0; i < pages; i++)
-		expect_true("page len <= 2", (int)lens[i] <= 2);
-	expect_eq("page capacity 24", start_page_capacity(24), 24 - 7 - 1);
-	expect_eq("page capacity 8", start_page_capacity(8), 1);
-	start_menu_free(&menu);
-}
-
-static void check_footer_version(const char *semver, int width)
-{
-	char footer[512];
-	char plain[512];
-	char expect[64];
-	char name[96];
-
-	snprintf(expect, sizeof(expect), "v%s", semver);
-	setenv("START_VERSION", semver, 1);
-	/* start_version caches; override via env checked first only before
-	 * first load — reset by exec. Call format which uses start_version. */
-	start_format_footer(footer, sizeof(footer), width);
-	start_strip_ansi(plain, sizeof(plain), footer);
-	snprintf(name, sizeof(name), "footer %s w=%d contains full version", semver, width);
-	expect_true(name, strstr(plain, expect) != NULL);
-	snprintf(name, sizeof(name), "footer %s w=%d ends with version", semver, width);
-	expect_true(name, strlen(plain) >= strlen(expect) &&
-			  strcmp(plain + strlen(plain) - strlen(expect), expect) == 0);
-}
-
-static void test_footer(void)
-{
-	char footer[256];
-	char plain[256];
-	int widths[] = {40, 48, 65, 80, 100};
-	size_t j;
-
-	/* Env override must win before any cached load in this process. */
-	setenv("START_VERSION", "0.2.4", 1);
-	start_format_footer(footer, sizeof(footer), 80);
-	start_strip_ansi(plain, sizeof(plain), footer);
-	expect_true("footer starts with hints",
-		    strstr(plain, "Down/Up Arrow scroll") != NULL);
-	expect_true("footer has Esc quit", strstr(plain, "Esc quit") != NULL);
-	expect_true("footer has v0.2.4", strstr(plain, "v0.2.4") != NULL);
-	expect_eq("footer visible width", (int)start_visible_len(plain), 80);
-
-	/* Width sweep for the in-process cached version (env set above). */
-	for (j = 0; j < sizeof(widths) / sizeof(widths[0]); j++)
-		check_footer_version("0.2.4", widths[j]);
-}
-
-static void test_compose(void)
-{
-	start_menu_t menu;
-	char *lines[24];
-	size_t i;
-	char joined[8192];
-	size_t o = 0;
-
-	setenv("NO_COLOR", "1", 1);
-	expect_eq("load", start_menu_load_string(&menu, sample_menu), 0);
-	start_compose_frame(lines, 24, 80, menu.rows, menu.row_count, 0);
-	joined[0] = '\0';
-	for (i = 0; i < 24; i++) {
-		size_t n = strlen(lines[i]);
-		if (o + n + 2 < sizeof(joined)) {
-			memcpy(joined + o, lines[i], n);
-			o += n;
-			joined[o++] = '\n';
-			joined[o] = '\0';
-		}
-		free(lines[i]);
-	}
-	expect_true("banner", strstr(joined, "Tamlinux Start") != NULL);
-	expect_true("desktop label", strstr(joined, "Start graphical desktop shell") != NULL);
-	expect_true("version footer", strstr(joined, "v") != NULL);
-	expect_true("hints", strstr(joined, "Esc quit") != NULL);
-	start_menu_free(&menu);
-	unsetenv("NO_COLOR");
 }
 
 static void test_screen_diff(void)
@@ -277,27 +184,23 @@ static void test_packaged_menu_file(void)
 		failures++;
 		return;
 	}
-	expect_eq("14 activities", (int)menu.count, 14);
-	expect_streq("desktop first", menu.items[0].id, "desktop");
-	expect_streq("desktop argv", menu.items[0].argv[0], "tam-desktop");
-	expect_true("desktop desc mentions tam-pane",
-		    strstr(menu.items[0].description, "tam-pane") != NULL);
-	expect_true("desktop desc omits Hyprland",
-		    strstr(menu.items[0].description, "Hyprland") == NULL);
-	expect_streq("guide second", menu.items[1].id, "tam-guide");
-	expect_streq("guide argv", menu.items[1].argv[1], "show");
-	expect_streq("glossary argv", menu.items[3].argv[2], "glossary");
-	const char *agents[] = { "claude", "codex", "agy", "opencode", "grok" };
-	for (size_t i = 0; i < 5; i++) {
-		const start_activity_t *a = &menu.items[7 + i];
-		expect_streq("agent category", a->category, "AI Agents");
-		expect_streq("agent check", a->check, agents[i]);
-		expect_eq("agent argc", a->argc, 1);
-		expect_streq("agent argv", a->argv[0], agents[i]);
-	}
-	for (size_t i = 0; i < menu.count; i++)
-		expect_true("retired games removed", strcmp(menu.items[i].category,
-		            "Curated Games & Simulations") != 0);
+	bool ready[START_MAX_ACTIVITIES] = {true,true,true,true,true};
+	go_view v = {0};
+	go_filter(&v,&menu,ready);
+	expect_streq("first activity",v.choices[0].item->id,"files");
+	strcpy(v.query,"WRITE");
+	go_filter(&v,&menu,ready);
+	expect_streq("write keyword",v.choices[0].item->check,"tam-edit");
+	ready[1]=false;
+	go_filter(&v,&menu,ready);
+	expect_true("missing editor",v.choices[0].missing);
+	char *lines[12]={0};
+	go_draw(&v,lines,40,12);
+	expect_true("compact exit",strstr(lines[11],"Esc")!=NULL);
+	for(int i=0;i<12;i++) free(lines[i]);
+	strcpy(v.query,"no results here");
+	go_filter(&v,&menu,ready);
+	expect_eq("no matches",v.count,0);
 	start_menu_free(&menu);
 }
 
@@ -305,9 +208,6 @@ int main(void)
 {
 	printf("test_start\n");
 	test_menu_parse();
-	test_paginate();
-	test_footer();
-	test_compose();
 	test_screen_diff();
 	test_packaged_menu_file();
 	if (failures) {

@@ -47,14 +47,6 @@ int start_read_key(int fd, char *buf, size_t bufsz)
 		snprintf(buf, bufsz, "%s", START_KEY_ENTER);
 		return 0;
 	}
-	if (ch == ' ') {
-		snprintf(buf, bufsz, "%s", START_KEY_SPACE);
-		return 0;
-	}
-	if (ch == '`') {
-		snprintf(buf, bufsz, "%s", START_KEY_BACKTICK);
-		return 0;
-	}
 	if (ch == 0x7f || ch == 0x08) {
 		snprintf(buf, bufsz, "%s", START_KEY_BACKSPACE);
 		return 0;
@@ -84,6 +76,7 @@ int start_read_key(int fd, char *buf, size_t bufsz)
 					break;
 			}
 		}
+		if (slen == 3 && seq[2] == 'D') { snprintf(buf, bufsz, START_KEY_LEFT); return 0; }
 		if ((slen == 3 && seq[1] == '[' && seq[2] == 'A') ||
 		    (slen == 3 && seq[1] == 'O' && seq[2] == 'A')) {
 			snprintf(buf, bufsz, "%s", START_KEY_UP);

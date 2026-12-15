@@ -1,3 +1,4 @@
+#include "documentation.h"
 #include "start.h"
 #include "start/frame.h"
 #include "start/input.h"
@@ -13,26 +14,28 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <termios.h>
 #include <sys/wait.h>
+#include <termios.h>
 #include <unistd.h>
 
 static void start_usage(FILE *out)
 {
-    fputs("Usage: tam start [--list] [--check] [--version|-V] [--help|-h]\n"
-          "First text-login workstation activities menu (D215).\n"
-          "Choose what to start doing; Esc (or Backspace/Delete) returns to the shell.\n"
+    fputs("Usage: tam go [--list|--check]\n"
+          "Usage: tam start [--list] [--check] [--version|-V] [--help|-h]\n"
+          "tam go opens the same searchable menu.\n"
+          "Type to find a task. Enter opens it. Esc goes back or quits.\n"
           "Opening the menu never starts graphics.\n",
           out);
 }
 
+static bool available(const start_activity_t *a);
 static int start_cmd_list(const start_menu_t *menu)
 {
     size_t i;
 
-    printf("%-8s %-16s %-25s %-10s %s\n", "Letter", "ID", "Command", "Installed",
-           "Description");
-    fputs("──────────────────────────────────────────────────────────────────────────────────────────\n",
+    printf("%-8s %-16s %-25s %-10s %s\n", "Letter", "ID", "Command", "Installed", "Description");
+    fputs("────────────────────────────────────────────────────────────────────────────────────────"
+          "──\n",
           stdout);
     for (i = 0; i < menu->count; i++) {
         const start_activity_t *a = &menu->items[i];
@@ -51,8 +54,8 @@ static int start_cmd_list(const start_menu_t *menu)
                 cmd[o] = '\0';
             }
         }
-        printf("%-8c %-16s %-25s %-10s %s\n", a->letter, a->id, cmd,
-               start_command_on_path(a->check) ? "yes" : "no", a->description);
+        printf("%-8c %-16s %-25s %-10s %s\n", a->letter, a->id, cmd, available(a) ? "yes" : "no",
+               a->description);
     }
     return 0;
 }
@@ -64,7 +67,7 @@ static int start_cmd_check(const start_menu_t *menu)
 
     for (i = 0; i < menu->count; i++) {
         const start_activity_t *a = &menu->items[i];
-        int ok = start_command_on_path(a->check);
+        int ok = available(a);
 
         if (ok)
             installed++;
@@ -86,213 +89,197 @@ static void free_frame(char **lines, size_t height)
         free(lines[i]);
 }
 
+static volatile sig_atomic_t stop_go, resized;
+static void go_signal(int sig)
+{
+    if (sig == SIGWINCH)
+        resized = 1;
+    else
+        stop_go = sig;
+}
+
+static bool available(const start_activity_t *a)
+{
+    if (!strcmp(a->id, "tam-info") && !tam_documentation_available("info"))
+        return false;
+    if (!strcmp(a->id, "tam-tldr") && !tam_documentation_available("tldr"))
+        return false;
+    return !strcmp(a->check, "tam") || start_command_on_path(a->check);
+}
+
+static void refresh(start_menu_t *menu, bool ready[])
+{
+    for (size_t i = 0; i < menu->count; i++)
+        ready[i] = available(&menu->items[i]);
+}
+
 static int start_interactive_loop(start_menu_t *menu)
 {
+    if (!isatty(0) || !isatty(1) || (getenv("TERM") && !strcmp(getenv("TERM"), "dumb")))
+        return start_cmd_list(menu);
     struct termios old;
-    struct termios raw;
-    start_screen_t screen;
-    int attention = 0;
-    size_t page_index = 0;
-    int fd = STDIN_FILENO;
-    volatile int restored = 0;
-
-    if (!isatty(STDIN_FILENO) || !isatty(STDOUT_FILENO)) {
-        fputs("tam start: interactive menu requires a terminal\n", stderr);
+    if (tcgetattr(0, &old))
         return 1;
-    }
-    if (tcgetattr(fd, &old) != 0) {
-        perror("tam start: tcgetattr");
-        return 1;
-    }
-    raw = old;
-    raw.c_lflag &= (tcflag_t)~(ICANON | ECHO);
+    struct termios raw = old;
+    raw.c_lflag &= ~(ICANON | ECHO | IEXTEN | ISIG);
+    raw.c_iflag &= ~IXON;
     raw.c_cc[VMIN] = 1;
     raw.c_cc[VTIME] = 0;
-    if (tcsetattr(fd, TCSADRAIN, &raw) != 0) {
-        perror("tam start: tcsetattr");
-        return 1;
-    }
-
+    const int signals[] = {SIGWINCH, SIGINT, SIGTERM, SIGHUP, SIGQUIT};
+    struct sigaction action = {.sa_handler = go_signal}, saved[5];
+    sigemptyset(&action.sa_mask);
+    for (int i = 0; i < 5; i++)
+        sigaction(signals[i], &action, &saved[i]);
+    start_screen_t screen;
     start_screen_init(&screen, NULL, NULL, NULL);
-    start_screen_enter(&screen);
-
-    while (1) {
-        int width;
-        int rows;
-        size_t page_starts[64];
-        size_t page_lens[64];
-        size_t page_count;
-        size_t cap;
-        int on_page[START_MAX_ACTIVITIES];
-        size_t on_n;
-        char **frame;
+    go_view v = {0};
+    bool ready[START_MAX_ACTIVITIES];
+    refresh(menu, ready);
+    int parent = 0, result = 0;
+    while (!stop_go) {
+        if (!screen.entered) {
+            if (tcsetattr(0, TCSADRAIN, &raw)) {
+                result = 1;
+                break;
+            }
+            start_screen_enter(&screen);
+        }
+        resized = 0;
+        int w, h;
+        start_terminal_size(&w, &h);
+        if (w < 20 || h < 6) {
+            result = 1;
+            break;
+        }
+        go_filter(&v, menu, ready);
+        char **lines = calloc((size_t)h, sizeof *lines);
+        if (!lines) {
+            result = 1;
+            break;
+        }
+        go_draw(&v, lines, w, h);
+        int rc = start_screen_update(&screen, lines, (size_t)h, w);
+        free_frame(lines, (size_t)h);
+        free(lines);
+        if (rc < 0) {
+            result = 1;
+            break;
+        }
         char key[32];
-        const start_row_t *page;
-        size_t plen;
-        int run_rc = -1;
-
-        start_terminal_size(&width, &rows);
-        cap = (size_t)start_page_capacity(rows);
-        page_count = start_menu_paginate(menu->rows, menu->row_count, (int)cap,
-                                         page_starts, page_lens);
-        if (page_index >= page_count)
-            page_index = page_count - 1;
-        page = menu->rows + page_starts[page_index];
-        plen = page_lens[page_index];
-        on_n = start_choice_indices_on_page(menu->rows, page_starts[page_index],
-                                            plen, on_page, START_MAX_ACTIVITIES);
-        {
-            int found = 0;
-            size_t k;
-
-            for (k = 0; k < on_n; k++) {
-                if (on_page[k] == attention) {
-                    found = 1;
-                    break;
-                }
-            }
-            if (!found && on_n)
-                attention = on_page[0];
-        }
-
-        frame = calloc((size_t)rows, sizeof(char *));
-        if (!frame)
-            break;
-        start_compose_frame(frame, (size_t)rows, width, page, plen, attention);
-        start_screen_update(&screen, frame, (size_t)rows, width);
-        free_frame(frame, (size_t)rows);
-        free(frame);
-
-        if (start_read_key(fd, key, sizeof(key)) != 0)
-            break;
-
-        if (strcmp(key, START_KEY_ESC) == 0 ||
-            strcmp(key, START_KEY_BACKSPACE) == 0 ||
-            strcmp(key, START_KEY_DELETE) == 0) {
+        if (stop_go || resized)
+            continue;
+        if (start_read_key(0, key, sizeof key)) {
+            if (resized)
+                continue;
             break;
         }
-        if (strcmp(key, START_KEY_UP) == 0) {
-            if (attention > 0) {
-                size_t pi;
-
-                attention--;
-                for (pi = 0; pi < page_count; pi++) {
-                    int idxs[START_MAX_ACTIVITIES];
-                    size_t nn = start_choice_indices_on_page(
-                        menu->rows, page_starts[pi], page_lens[pi],
-                        idxs, START_MAX_ACTIVITIES);
-                    size_t k;
-
-                    for (k = 0; k < nn; k++) {
-                        if (idxs[k] == attention) {
-                            page_index = pi;
-                            break;
-                        }
-                    }
-                }
+        v.status[0] = 0;
+        size_t len = strlen(v.query);
+        if (key[0] == 17 || key[0] == 3 || key[0] == 28)
+            break;
+        if (key[0] == 7) {
+            v.guidance = !v.guidance;
+            continue;
+        }
+        if (v.guidance) {
+            v.guidance = false;
+            continue;
+        }
+        if (!strcmp(key, START_KEY_ESC) || !strcmp(key, START_KEY_LEFT)) {
+            if (len) {
+                v.query[0] = 0;
+                v.focus = 0;
+            } else if (v.group) {
+                v.group = NULL;
+                v.focus = parent;
+            } else
+                break;
+        } else if (!strcmp(key, START_KEY_UP))
+            v.focus--;
+        else if (!strcmp(key, START_KEY_DOWN))
+            v.focus++;
+        else if (!strcmp(key, START_KEY_HOME))
+            v.focus = 0;
+        else if (!strcmp(key, START_KEY_END))
+            v.focus = v.count - 1;
+        else if (!strcmp(key, START_KEY_PGUP))
+            v.focus -= h - 4;
+        else if (!strcmp(key, START_KEY_PGDN))
+            v.focus += h - 4;
+        else if (!strcmp(key, START_KEY_BACKSPACE)) {
+            if (len)
+                v.query[len - 1] = 0;
+            v.focus = 0;
+        } else if (!strcmp(key, START_KEY_ENTER) || !strcmp(key, START_KEY_RIGHT)) {
+            if (!v.count)
+                continue;
+            go_choice c = v.choices[v.focus];
+            if (!c.item) {
+                parent = v.focus;
+                v.focus = 0;
+                v.group = c.label;
+                continue;
             }
-            continue;
-        }
-        if (strcmp(key, START_KEY_DOWN) == 0) {
-            if (attention < (int)menu->count - 1) {
-                size_t pi;
-
-                attention++;
-                for (pi = 0; pi < page_count; pi++) {
-                    int idxs[START_MAX_ACTIVITIES];
-                    size_t nn = start_choice_indices_on_page(
-                        menu->rows, page_starts[pi], page_lens[pi],
-                        idxs, START_MAX_ACTIVITIES);
-                    size_t k;
-
-                    for (k = 0; k < nn; k++) {
-                        if (idxs[k] == attention) {
-                            page_index = pi;
-                            break;
-                        }
-                    }
-                }
-            }
-            continue;
-        }
-        if (strcmp(key, START_KEY_PGDN) == 0 || strcmp(key, START_KEY_SPACE) == 0) {
-            if (page_count > 1 && page_index + 1 < page_count) {
-                int idxs[START_MAX_ACTIVITIES];
-                size_t nn;
-
-                page_index++;
-                nn = start_choice_indices_on_page(
-                    menu->rows, page_starts[page_index],
-                    page_lens[page_index], idxs, START_MAX_ACTIVITIES);
-                if (nn)
-                    attention = idxs[0];
-            }
-            continue;
-        }
-        if (strcmp(key, START_KEY_PGUP) == 0 ||
-            strcmp(key, START_KEY_BACKTICK) == 0) {
-            if (page_count > 1 && page_index > 0) {
-                int idxs[START_MAX_ACTIVITIES];
-                size_t nn;
-
-                page_index--;
-                nn = start_choice_indices_on_page(
-                    menu->rows, page_starts[page_index],
-                    page_lens[page_index], idxs, START_MAX_ACTIVITIES);
-                if (nn)
-                    attention = idxs[0];
-            }
-            continue;
-        }
-        if (strcmp(key, START_KEY_HOME) == 0) {
-            page_index = 0;
-            attention = 0;
-            continue;
-        }
-        if (strcmp(key, START_KEY_END) == 0) {
-            page_index = page_count - 1;
-            attention = (int)menu->count - 1;
-            continue;
-        }
-        if (strcmp(key, START_KEY_ENTER) == 0 ||
-            strcmp(key, START_KEY_RIGHT) == 0 ||
-            (key[0] && !key[1] && key[0] >= 'a' && key[0] <= 'z' &&
-             start_menu_by_letter(menu, key[0]))) {
-            const start_activity_t *item;
-
-            if (strcmp(key, START_KEY_ENTER) == 0 ||
-                strcmp(key, START_KEY_RIGHT) == 0)
-                item = &menu->items[attention];
-            else
-                item = start_menu_by_letter(menu, key[0]);
+            if (c.missing)
+                continue;
             start_screen_leave(&screen);
-            tcsetattr(fd, TCSADRAIN, &old);
-            restored = 1;
-            run_rc = start_run_activity(item);
-            return run_rc;
+            if (tcsetattr(0, TCSADRAIN, &old)) {
+                result = 1;
+                break;
+            }
+            rc = start_run_activity(c.item);
+            if (rc)
+                snprintf(v.status, sizeof v.status, "%s exited (%d). Try Guide.", c.label, rc);
+            refresh(menu, ready);
+        } else if (key[0] >= 32 && key[0] <= 126 && !key[1] && len + 1 < sizeof v.query) {
+            v.query[len] = key[0];
+            v.query[len + 1] = 0;
+            v.focus = 0;
         }
     }
-
     start_screen_leave(&screen);
-    if (!restored)
-        tcsetattr(fd, TCSADRAIN, &old);
-    return 0;
+    tcsetattr(0, TCSADRAIN, &old);
+    for (int i = 0; i < 5; i++)
+        sigaction(signals[i], &saved[i], NULL);
+    if (result)
+        fputs("Cannot display Go. Try tam go --list.\n", stderr);
+    return stop_go ? 128 + stop_go : result;
 }
 
 static int start_load_menu(start_menu_t *menu)
 {
+    static const unsigned char catalog[] = {
+#include "go_catalog.h"
+        0};
     char *path = start_find_data_file("menu.json");
-
-    if (!path) {
-        fputs("tam start: cannot find menu.json\n", stderr);
-        return -1;
-    }
-    if (start_menu_load_file(menu, path) != 0) {
-        fprintf(stderr, "tam start: failed to parse %s\n", path);
-        free(path);
-        return -1;
-    }
+    int rc = path ? start_menu_load_file(menu, path)
+                  : start_menu_load_string(menu, (const char *)catalog);
     free(path);
+    if (rc) {
+        fputs("tam go: invalid menu catalog\n", stderr);
+        return -1;
+    }
+    for (size_t i = 0; i < menu->count; i++) {
+        start_activity_t *a = &menu->items[i];
+        if (strcmp(a->id, "desktop"))
+            continue;
+        if (getenv("SSH_CONNECTION") || getenv("SSH_TTY")) {
+            start_activity_clear(a);
+            memmove(a, a + 1, (menu->count - i - 1) * sizeof *a);
+            menu->count--;
+        } else if (getenv("WAYLAND_DISPLAY") || getenv("DISPLAY")) {
+            free(a->check);
+            free(a->description);
+            for (int j = 0; j < a->argc; j++)
+                free(a->argv[j]);
+            a->check = strdup("tam-menu");
+            a->description = strdup("Open graphical Go");
+            a->argv[0] = strdup("tam-menu");
+            a->argv[1] = strdup("toggle");
+            a->argc = 2;
+        }
+        break;
+    }
     return 0;
 }
 

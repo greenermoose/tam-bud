@@ -120,7 +120,7 @@ int start_screen_update(start_screen_t *sc, char **rows, size_t height, int widt
 		size_t vis;
 
 		if (!full && i < sc->height && sc->rows[i] &&
-		    strcmp(sc->rows[i], rows[i]) == 0)
+		    strcmp(sc->rows[i], rows[i] ? rows[i] : "") == 0)
 			continue;
 		changed++;
 		row = rows[i] ? rows[i] : "";

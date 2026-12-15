@@ -13,8 +13,7 @@
 #define START_KEY_PGDN "pgdn"
 #define START_KEY_HOME "home"
 #define START_KEY_END "end"
-#define START_KEY_SPACE "space"
-#define START_KEY_BACKTICK "backtick"
+#define START_KEY_LEFT "left"
 #define START_KEY_ESC "esc"
 
 /* Read one logical key from a tty fd in cbreak mode into buf (NUL-terminated).

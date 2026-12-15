@@ -228,6 +228,7 @@ static const tam_route_t routes[] = {
     { "archwiki:",    TAM_ADDR_ARCHWIKI, 0, load_archwiki },
     /* Actions - never loaded through the address loader */
     { "tam:help",     TAM_ADDR_ACTION,   0, NULL },
+    { "tam:go",       TAM_ADDR_ACTION,   0, NULL },
     { "tam:start",    TAM_ADDR_ACTION,   0, NULL },
     { "tam:prompt:",  TAM_ADDR_ACTION,   0, NULL },
     { "tam:fold:",    TAM_ADDR_ACTION,   0, NULL },

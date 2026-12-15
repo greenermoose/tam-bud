@@ -1,8 +1,8 @@
 # tam development plan
 
 **Plan status:** Active
-**Reviewed:** 2026-12-14
-**Scope:** Living integration contract for command 0.84.12 and corpus 0.163.1.
+**Reviewed:** 2026-12-15
+**Scope:** Living integration contract for command 0.86.0 and corpus 0.164.0.
 **Authority:** The developer's current decisions; [roadmap](../../ROADMAP.md),
 [plan index](README), [corpus 0.31.0 work plan](knowledge-system-0.31.0.md),
 the [upgrade/stage-switching plan](upgrade.md), [corpus build plan](corpus-build.md),
@@ -110,6 +110,8 @@ identity after the index commit, without repeating content validation.
 | `tam show [PAGE]` | Implemented | Open the local guide in the built-in pager when interactive (e.g. `tam show tam` opens `knowledge/tam.html`); readable text when piped or not a terminal. Explicit addresses and unique strongest exact names open a page. Tied exact names open a ranked topic guide. |
 | `tam welcome` | Implemented | Explicit orientation; record welcome only after successful display. |
 | `tam hello`, `tam hi` | Implemented | Friendly orientation shortcuts; exact aliases for `tam welcome`. |
+| `tam go`, `tam start` | Implemented | Search and launch terminal activities. Opening the menu leaves graphics off. |
+| `tam help TOPIC` | Implemented | Show command usage, open a Guide topic or search. |
 | `tam explain` | Implemented | Open the search entrance, with secondary glossary and alphabetical page lookup (or clean text when piped). |
 | `tam explain <topic>` | Implemented | Always display a dynamic topic guide for `<topic>` in the built-in pager (or clean text when piped), listing all matching pages with each page explained. Never takes you directly to a page. |
 | `tam explain topics` | Implemented | Interactive hyperlinked topic browser in pager (or clean text when piped); supports `--level LEVEL`, `--terse` (slugs only for pipes/scripts), and `--verbose` (exhaustive keywords/summaries). |
@@ -463,6 +465,7 @@ record remains explicit in that plan and the index; it is not silently closed.
   follow `/proc/cpuinfo` (`pni`, `fma`, `sha_ni`, `lahf_lm`, `abm`). Hosts
   without CPUID still report cores and caches. `source-build.json` no
   longer lists `libcpuid`.
+- **2026-12-15** — Command 0.86.0 adds Go and topic help. Corpus 0.164.0 adds the quick tour. See [terminal interactions](../../arch/terminal-ux.md).
 - **2026-12-14** — Command 0.85.0 (minor). Add `{{#each}}` list loops to the
   Guide template engine (`src/template.c/.h`): recursive range renderer,
   scope-stack lookup, `@index/@count/@first/@last`, no expressions or

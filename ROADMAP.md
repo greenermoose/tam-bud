@@ -4,17 +4,17 @@
 standalone `/usr/bin/tam` and `/usr/share/doc/tamlinux/` on a bare
 rootstock.
 
-- **Current version:** `0.85.0` (branch `dev`)
+- **Current version:** `0.86.0` (branch `dev`)
 - **Progress:** 1 phase in progress (PH01: bootstrap and Guide split)
 - **Versioning:** `VERSION` tracks the program, not repository layout or
   documentation changes. `test` and `main` move only on Fred's word.
 
-**Current Command Version:** `0.85.0`.
-**Current Corpus Version:** `0.163.1`.
+**Current Command Version:** `0.86.0`.
+**Current Corpus Version:** `0.164.0`.
 
 | Branch | Command / corpus |
 | --- | --- |
-| `dev` | 0.85.0 / 0.163.1 |
+| `dev` | 0.86.0 / 0.164.0 |
 
 ## Bear Swamp installation
 
@@ -55,6 +55,7 @@ exercising PC and remaining Intel Mac hardware breadth.
 | **0.74.0 command** | Command and bootstrap move to tam-bud | In progress |
 | **0.74.1 command** | Report Release as unavailable before tam-bud has a Run branch | Done |
 | **0.75.0 command** | Migrate scion grow engine, layout builder, and rootstock tools into tam-bud behind `tam grow` / `tam install` | Done |
+| **0.86.0 command** | Searchable Go menu and topic help | Develop |
 | **0.85.0 command** | Add `{{#each}}` list loops to the Guide template engine and rewrite `tam:paths` as a compact category-first index (title-as-link, category jump links; outcome/prerequisites stay on each path page). Deprecated blob variables still bound for custom templates; `source-build.json` pins `libtam 0.30.2` (`a5b61e1`, `f4969bf`) | Develop |
 | **0.84.13 command** | Restore preserved `tam.*` LuaJIT modules into `usr/lib/tamlinux/grow/lua` during `tam chop` so re-growing a scion never collides with `usr/share/tamlinux/lua` | Develop |
 | **0.84.12 command** | P35 review fixes: Grow source snapshots check out through a private index, so building no longer rewrites the source clones' own index; `tam look` CPU feature tables corrected to the real CPUID bits (fixes missing `lm`, `rdtscp`, `pdpe1gb` and false `tbm`) and named as in `/proc/cpuinfo`; non-x86 hosts report cores and caches; drop stale `libcpuid` from `source-build.json` | Develop |
@@ -116,6 +117,7 @@ exercising PC and remaining Intel Mac hardware breadth.
 | **0.152.0 corpus** | P02 M1 glossary title expansions and allowlist | Done (2026-12-04) |
 | **0.152.4 corpus** | Point the tam-pane binding source at tam-twig, which owns the graphical session since D303 | Develop |
 | **0.152.3 corpus** | Declare desktop/graphics in volume1-pages.tsv, add level meta lint, and support standalone Volume 1 indexing | Done (2026-12-06) |
+| **0.164.0 corpus** | Welcome and interactive tour | Develop |
 | **0.163.1 corpus** | Document guided `make` / `make install` workflow in Volume 0 and synchronized `docs/install-help.txt` | Develop |
 | **0.163.0 corpus** | Document bootstrap prerequisites and Internet, local-link, and offline media verification | Develop |
 | **0.162.0 corpus** | Essential offline help for installation blockers | Develop |

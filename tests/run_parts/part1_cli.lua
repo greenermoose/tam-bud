@@ -60,7 +60,7 @@ return function(H)
     H.assert_eq(H.tam({ "-h" }).stdout, help_out, "-h differs from --help")
     H.assert_eq(H.tam({ "help" }).stdout, help_out, "help differs from --help")
     H.assert_eq(H.tam({}).stdout, help_out, "bare tam differs from --help")
-    H.assert_fail(H.tam({ "help", "extra" }), "help with extra args exited 0")
+    H.assert_has(H.assert_ok(H.tam({ "help", "go" })).stdout, "--list", "go help")
 
     local terse = H.assert_ok(H.tam({ "--terse" })).stdout
     H.assert_has(terse, "Essential Subcommands:", "--terse missing Essential Subcommands")
