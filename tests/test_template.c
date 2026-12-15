@@ -83,6 +83,158 @@ static void test_conditionals_and_nesting(void)
         vars, 3, "done");
 }
 
+static void assert_render_ctx(const char *tmpl,
+                              const tam_tmpl_item_t *root,
+                              const char *expected)
+{
+    tam_str_t got = tam_template_render_context(tmpl, root);
+    assert(got != NULL);
+    if (strcmp(got, expected) != 0) {
+        fprintf(stderr, "FAIL render_ctx:\n  tmpl:     [%s]\n  got:      [%s]\n  expected: [%s]\n",
+                tmpl, got, expected);
+        tam_str_free(got);
+        exit(1);
+    }
+    tam_str_free(got);
+}
+
+static void test_each_flat_and_pseudo(void)
+{
+    const tam_tmpl_var_t path_vars_a[] = {
+        { "title", "First steps", TAM_TMPL_TEXT },
+        { "count_note", "", TAM_TMPL_TEXT },
+    };
+    const tam_tmpl_var_t path_vars_b[] = {
+        { "title", "Rescue", TAM_TMPL_TEXT },
+    };
+    const tam_tmpl_item_t items[] = {
+        { path_vars_a, 2, NULL, 0 },
+        { path_vars_b, 1, NULL, 0 },
+    };
+    const tam_tmpl_list_t lists[] = {
+        { "paths", items, 2 },
+    };
+    const tam_tmpl_var_t root_vars[] = {
+        { "marker", "!", TAM_TMPL_TEXT },
+    };
+    const tam_tmpl_item_t root = { root_vars, 1, lists, 1 };
+
+    /* Flat loop; scope fallback to a root field inside the loop. */
+    assert_render_ctx("{{#each paths}}[{{ title }}{{ marker }}]{{/each}}",
+                      &root, "[First steps!][Rescue!]");
+    /* Separator idiom via @first. */
+    assert_render_ctx("{{#each paths}}{{#if @first}}{{else}} + {{/if}}{{ title }}{{/each}}",
+                      &root, "First steps + Rescue");
+    /* @index is 1-based; @count is the list length; @last in #if. */
+    assert_render_ctx("{{#each paths}}{{ @index }}/{{ @count }}:{{ title }}{{#if @last}}.{{else}};{{/if}}{{/each}}",
+                      &root, "1/2:First steps;2/2:Rescue.");
+    /* Unknown variable inside a loop stays literal. */
+    assert_render_ctx("{{#each paths}}{{ typo }}{{/each}}",
+                      &root, "{{ typo }}{{ typo }}");
+    /* #if inside #each on present vs absent field. */
+    assert_render_ctx("{{#each paths}}{{ title }}{{#if count_note}}*{{else}}-{{/if}}{{/each}}",
+                      &root, "First steps-Rescue-");
+}
+
+static void test_each_nested_shadowing_and_else(void)
+{
+    const tam_tmpl_var_t p1[] = {
+        { "title", "Cat A path", TAM_TMPL_TEXT },
+        { "outcome", "", TAM_TMPL_TEXT },
+    };
+    const tam_tmpl_var_t p2[] = {
+        { "title", "Cat B path", TAM_TMPL_TEXT },
+        { "outcome", "Can rescue.", TAM_TMPL_TEXT },
+    };
+    const tam_tmpl_item_t cat_a_items[] = { { p1, 2, NULL, 0 } };
+    const tam_tmpl_item_t cat_b_items[] = { { p2, 2, NULL, 0 } };
+    const tam_tmpl_list_t cat_a_lists[] = { { "paths", cat_a_items, 1 } };
+    const tam_tmpl_list_t cat_b_lists[] = { { "paths", cat_b_items, 1 } };
+    const tam_tmpl_var_t cat_a_vars[] = {
+        { "category_title", "Start here", TAM_TMPL_TEXT },
+        { "title", "Outer title", TAM_TMPL_TEXT },
+    };
+    const tam_tmpl_var_t cat_b_vars[] = {
+        { "category_title", "Stay safe", TAM_TMPL_TEXT },
+        { "title", "Outer title", TAM_TMPL_TEXT },
+    };
+    const tam_tmpl_item_t cats[] = {
+        { cat_a_vars, 2, cat_a_lists, 1 },
+        { cat_b_vars, 2, cat_b_lists, 1 },
+    };
+    const tam_tmpl_list_t root_lists[] = { { "categories", cats, 2 } };
+    const tam_tmpl_item_t root = { NULL, 0, root_lists, 1 };
+
+    /* Nested loops: prefixed parent field stays visible in the inner
+       loop, while the inner item field shadows the outer one. */
+    assert_render_ctx("{{#each categories}}<{{ category_title }}:{{#each paths}} {{ title }}{{/each}}>{{/each}}",
+                      &root, "<Start here: Cat A path><Stay safe: Cat B path>");
+    /* #if tests the inner item's field, not the outer field. */
+    assert_render_ctx("{{#each categories}}{{#each paths}}{{#if outcome}}({{ outcome }}){{else}}(no outcome){{/if}}{{/each}}{{/each}}",
+                      &root, "(no outcome)(Can rescue.)");
+}
+
+static void test_each_empty_missing_escaping(void)
+{
+    const tam_tmpl_item_t no_items[] = { { NULL, 0, NULL, 0 } };
+    const tam_tmpl_list_t lists[] = { { "empty_list", no_items, 0 } };
+    const tam_tmpl_var_t root_vars[] = {
+        { "raw_html", "<b>bold</b>", TAM_TMPL_HTML },
+    };
+    const tam_tmpl_var_t item_vars[] = {
+        { "title", "A <B>", TAM_TMPL_TEXT },
+        { "body", "<p>Raw</p>", TAM_TMPL_HTML },
+    };
+    const tam_tmpl_item_t items[] = { { item_vars, 2, NULL, 0 } };
+    const tam_tmpl_list_t lists2[] = {
+        { "empty_list", no_items, 0 },
+        { "things", items, 1 },
+    };
+    const tam_tmpl_item_t root_empty = { root_vars, 1, lists, 1 };
+    const tam_tmpl_item_t root_things = { root_vars, 1, lists2, 2 };
+
+    /* Empty list: else branch renders; without else, nothing. */
+    assert_render_ctx("{{#each empty_list}}X{{else}}none{{/each}}", &root_empty, "none");
+    assert_render_ctx("a{{#each empty_list}}X{{/each}}b", &root_empty, "ab");
+    /* Missing list: same rule, never a crash. */
+    assert_render_ctx("{{#each nope}}X{{else}}missing{{/each}}", &root_empty, "missing");
+    assert_render_ctx("a{{#each nope}}X{{/each}}b", &root_empty, "ab");
+    /* Escaping is per-field inside loops, as outside. */
+    assert_render_ctx("{{#each things}}{{ title }}|{{ body }}{{/each}}",
+                      &root_things, "A &lt;B&gt;|<p>Raw</p>");
+    /* Root HTML field still verbatim inside a loop. */
+    assert_render_ctx("{{#each things}}{{ raw_html }}{{/each}}", &root_things, "<b>bold</b>");
+}
+
+static void test_each_malformed_no_crash(void)
+{
+    const tam_tmpl_var_t item_vars[] = {
+        { "title", "One", TAM_TMPL_TEXT },
+    };
+    const tam_tmpl_item_t items[] = { { item_vars, 1, NULL, 0 } };
+    const tam_tmpl_list_t lists[] = { { "things", items, 1 } };
+    const tam_tmpl_item_t root = { NULL, 0, lists, 1 };
+
+    /* Unclosed #each: body renders to end of template. */
+    assert_render_ctx("{{#each things}}<{{ title }}", &root, "<One");
+    /* Stray close and stray else are consumed, not emitted. */
+    assert_render_ctx("a{{/each}}b{{else}}c{{/if}}d", &root, "abcd");
+    /* Nesting past the depth limit terminates with bounded output. */
+    char deep[4096];
+    size_t off = 0;
+    for (int i = 0; i < 64; i++)
+        off += (size_t)snprintf(deep + off, sizeof(deep) - off, "{{#if x}}");
+    off += (size_t)snprintf(deep + off, sizeof(deep) - off, "deep");
+    for (int i = 0; i < 64; i++)
+        off += (size_t)snprintf(deep + off, sizeof(deep) - off, "{{/if}}");
+    const tam_tmpl_var_t x_vars[] = { { "x", "1", TAM_TMPL_TEXT } };
+    const tam_tmpl_item_t x_root = { x_vars, 1, NULL, 0 };
+    tam_str_t got = tam_template_render_context(deep, &x_root);
+    assert(got != NULL);
+    assert(strlen(got) < 64);
+    tam_str_free(got);
+}
+
 static void write_text(const char *path, const char *text)
 {
     FILE *f = fopen(path, "wb");
@@ -161,6 +313,10 @@ int main(void)
     test_unknown_and_unclosed();
     test_comments();
     test_conditionals_and_nesting();
+    test_each_flat_and_pseudo();
+    test_each_nested_shadowing_and_else();
+    test_each_empty_missing_escaping();
+    test_each_malformed_no_crash();
     test_template_load_precedence_and_safety();
     printf("test_template: all tests passed.\n");
     return 0;
