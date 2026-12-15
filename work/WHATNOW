@@ -1,6 +1,6 @@
 WHATNOW
 
-Updated: 2026-12-14, with W54
+Updated: 2026-12-14, with W55
 
 STATE
 
@@ -13,7 +13,14 @@ STATE
   installer and desktop paths. Grow, command and Guide tests passed.
   Rehearsed rollback with two retained releases in an isolated root.
 
-  Command 0.84.12 and corpus 0.163.1 on dev.
+  Command 0.85.0 and corpus 0.163.1 on dev.
+
+  W55 adds {{#each}} list loops to the Guide template engine and
+  rewrites tam:paths as a compact category-first index (TCK40):
+  283 lines and 51 link stops at width 80, was 751 lines and 88+.
+  Deprecated blob variables stay bound for custom templates; the
+  no-template fallback uses the same layout. Other views still use
+  pre-rendered blobs.
 
   W54 carries P35 phase 1 in tam-bud: step 1 dropped json-c, step 2
   made Grow source snapshots use git checkout and dropped libarchive,
@@ -45,6 +52,10 @@ NEXT
      components previously reported by tools/report-component-coverage.lua.
   4. Optionally adopt the same template engine for external-doc views
      (tam:man, tam:tldr, tam:archwiki, info:dir) if desired.
+  5. Optionally migrate the remaining blob views to {{#each}} loops
+     (single path, catalog, topics, hubs, topic guide), then drop the
+     deprecated paths blob variables. See
+     docs/plans/tam-paths-template-loops.md.
 
 WAITING FOR FRED
 
@@ -60,3 +71,9 @@ WATCH OUT
   Templates live in top-level templates/, not knowledge/, so corpus page
   walkers do not lint or index them; assemble-corpus.lua copies them into
   the output tree after pipeline.run() completes.
+  A plain `make corpus` without TAM_ALOT_SRC reassembles build/guide as
+  the 64-page bud-only corpus; set TAM_ALOT_SRC=../tam-alot for the full
+  2270-page corpus. --pipe renders at fixed width 80.
+  `make test-command` currently fails on bosgame at "install status"
+  (unsafe system directory: /usr) on a clean tree; run template and
+  guide checks directly as W55 did.

@@ -1,0 +1,82 @@
+W55 TAM TEMPLATE LOOPS AND COMPACT PATHS INDEX
+
+Date: 2026-12-14
+AI harness: Muse Code 1.4.28
+AI model: muse-ember-1.1
+Commits: 1f5415e, 9c8d6ac
+
+GUIDANCE
+
+  Fred supplied a written plan and copy-paste prompt for this work:
+  "Improve the way the tam command displays page tam:paths" by giving
+  the template the links instead of pre-rendered blobs, then said
+  "go" to the researched plan (TCK40, command 0.85.0). The plan file
+  is docs/plans/tam-paths-template-loops.md. Its three Fred defaults
+  were adopted: compact index (outcome/prerequisites move to the path
+  page), deprecated blob variables kept for now, selected level
+  preserved in index path links.
+
+DONE
+
+  - Engine checkpoint (1f5415e): {{#each}}...{{else}}...{{/each}} with
+    scope-stack lookup and @index/@count/@first/@last in
+    src/template.c/.h as tam_template_render_context over borrowed
+    item/list structs; recursive range renderer under the existing
+    depth limit; tam_template_render kept as a wrapper. Tests written
+    first in tests/test_template.c (red on the missing API, then
+    green, including under ASan/UBSan).
+  - Paths page (9c8d6ac): tam_paths_document builds categories[] and
+    paths[] structured context, rendered before the index is freed;
+    hrefs carry &level=; one anchor field serves id and fragment.
+    templates/paths.html is a category-first <dl> index; the
+    no-template fallback renders the same layout; blob variables
+    (path_jump_links, learning_paths, paths_<category>) stay bound
+    deprecated. Version 0.84.13 -> 0.85.0 across version.h,
+    tests/run.lua, ROADMAP.md, docs/plans/development.md; plan,
+    index, and CHECKLISTS TCK40 updated. tests/guide.lua now expects
+    "Jump to:" instead of "Jump to a path:".
+  - Measured at pipe width 80 against the full assembled corpus
+    (44 paths): 751 lines and 88+ link stops before, 283 lines and
+    51 link stops after (7 category jumps + 44 path links +
+    breadcrumb). Every path appears once in category then index
+    order (checked against index.paths.tsv); no duplicate corpus
+    ids; no {{ left in output. Sanitized binary clean across all
+    templated views, fallback, and level variants. make
+    corpus-check passes (2270 pages, guide tests included).
+  - Fixture indexes verified: 0 paths, 1 path with an id needing
+    url-encoding (anchor and href agree), unknown category landing
+    in Other paths last, markup in prerequisites preserved as a
+    link, and an old-style custom template using path_jump_links
+    and paths_start_here still rendering.
+
+FAILED
+
+  - make test-command fails on this host before and after the change
+    at the same pre-existing point: "install status failed" with
+    "tam grow: unsafe system directory: /usr" (clean-tree baseline,
+    unrelated to templates). The template-relevant checks were run
+    directly instead: test_template, the run.lua custom-template
+    semantics by hand, guide tests via make corpus-check, and the
+    sanitized binary.
+  - Widths 60/120 have no --pipe mode (--pipe fixes width 80 in
+    src/tam.c), so they were verified by PTY first-screen capture
+    only; full-line counts are width-80 numbers.
+  - <dt id> anchor jumping in the pager was not PTY-verified. Code
+    reading (libtam render_html.c) registers an anchor for any
+    element id; nothing on the new page links to path anchors, so
+    a miss would be latent. Category h2 anchors keep the existing,
+    previously working mechanism.
+  - Text output cannot show HTML escaping (entities render back to
+    characters); escaping in loops is covered by the unit tests.
+  - A plain `make corpus` without TAM_ALOT_SRC reassembles
+    build/guide as the 64-page bud-only corpus. Rebuild the full
+    corpus with TAM_ALOT_SRC=../tam-alot.
+
+HANDOFF
+
+  - Command 0.85.0 on dev: template loops exist for any view to
+    adopt. Migrating steps/catalog/topics/hubs/topic-guide,
+    dropping the deprecated blobs, and a time_short field are
+    separate developer-directed changes (see the plan file).
+  - Nothing is installed or packaged by this session; Test, Run,
+    and Release still need Fred's word for an exact candidate.
