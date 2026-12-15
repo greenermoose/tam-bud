@@ -8,7 +8,7 @@
 the [upgrade/stage-switching plan](upgrade.md), [corpus build plan](corpus-build.md),
 [developer loop plan](dev-loop.md), [pager quick keys plan](pager-quick-keys.md) and
 [learning levels plan](learning-levels.md) and [external-links plan](external-links.md).
-**Next action:** Follow the [installation plan](bear-swamp.md) for source access. Continue concept-first explanations and glossary expansion. Pilot and learner review remain unverified; record the remaining external-links acceptance details when available.
+**Next action:** Follow the [installation plan](bear-swamp.md) for the 0.8.5 diagnostics and offline help. Continue concept-first explanations and glossary expansion. Pilot and learner review remain unverified; record the remaining external-links acceptance details when available.
 See the [learning levels plan](learning-levels.md). Package Test/Run/Release remain
 developer-directed stages.
 Disposable acceptance builds and live metadata checks have standing developer

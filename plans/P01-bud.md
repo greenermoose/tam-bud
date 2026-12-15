@@ -1,6 +1,7 @@
 # P1: the bud and its repository
 
-- **Status:** In progress. Command 0.82.0, essential Guide 0.162.0.
+- **Status:** In progress. Command 0.86.0, Guide 0.164.0 on `dev`.
+  Tamlinux 0.7.27 was the first release grown with tam-bud.
 - **Goal:** Keep the command and essential help usable before the desktop.
   The [Bear Swamp plan](../docs/plans/bear-swamp.md) owns the guided
   installation work and acceptance checks.

@@ -7,10 +7,9 @@ STATE
   W56. Command 0.86.0 and corpus 0.164.0 add searchable Go, task help,
   Welcome and an interactive tour.
 
-  Tamlinux 0.8.0 baseline and four-Mac inventory complete. Three Macs
-  are active, one deferred after a storage stall. Document each new
-  blocker in Volume 0 and docs/install-help.txt in tam-bud. The guided
-  Make workflow is planned for 0.8.x.
+  Tamlinux 0.8.4 is in Test with command 0.85.0 and was verified on six
+  computers. Document each new blocker in Volume 0 and
+  docs/install-help.txt.
 
   Grow protects the 0.7.27 anchor across upgrades. Removed obsolete
   installer and desktop paths. Grow, command and Guide tests passed.
@@ -45,8 +44,8 @@ STATE
 
 NEXT
 
-  1. Complete `macprosm` pilot Grow and MacBookPro9,2 hardware verification
-     (0.8.2 / M3), then stump-cut safety and repeatable installs (0.8.3 / M4).
+  1. Tamlinux 0.8.5: probes and offline help for every blocker listed in
+     the product plan P34. See docs/plans/bear-swamp.md (TCK39.3).
   2. Check Grow with native tam-pane in the next separately approved
      candidate, including the desktop and retained-stage rollback.
   3. Address or exempt the 113 uncovered tam-stem and tam-twig

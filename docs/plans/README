@@ -4,7 +4,7 @@ Historical note about command 0.53.0 and the shared bundle startup barrier. See
 the public bundle plan
 <https://github.com/greenermoose/tamlinux-tools/blob/dev/docs/plans/tam-bundle.md>.
 
-Reviewed 2026-10-27 (current work and branch handoff) under the plan
+Reviewed 2026-12-15 (current work; closed plans were not reread) under the plan
 maintenance procedure <../plan-maintenance.md>. This is the complete inventory
 of plans and corpus notes in this directory. Read status/disposition before a
 historical body. A closed plan is not a task queue. ROADMAP.md gives priority;
@@ -25,8 +25,9 @@ Plan: Tam Guide template list loops and the Learning Paths index <tam-paths-temp
 
 Plan: Guided installation from the bud <bear-swamp.md>
   Status: In progress
-  Disposition: Essential Guide coverage started. Prove the three ways
-    to obtain inputs on Arch next. See TCK39 in CHECKLISTS.md.
+  Disposition: The three ways to obtain inputs, guided growth and repeat
+    installs are proved through Tamlinux 0.8.4. Next is TCK39.3: probes
+    and offline help for every blocker. See TCK39 in CHECKLISTS.md.
 
 Plan: Media sanitisation curriculum <media-sanitization-curriculum.md>
   Status: Completed

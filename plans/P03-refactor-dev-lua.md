@@ -1,5 +1,9 @@
 # Refactor plan: split `tools/dev.lua` into maintainable modules
 
+**Status:** Done. `tools/dev.lua` is 130 lines and the twelve modules are in
+`tools/dev/`. The optional phase 2 at the end has not been requested. The
+text below describes the file before the split.
+
 Basis: `dev.lua`, 1,712 lines, SHA-256 beginning `e868bf39a732`.
 This is the current tam-bud version: corpus (`knowledge/`) and command (`src/`)
 lanes, ten workflow steps, `--root` fixture support, and a public `M` table

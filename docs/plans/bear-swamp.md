@@ -2,10 +2,13 @@
 
 **Plan status:** In progress
 **Reviewed:** 2026-12-15
-**Scope:** Tamlinux 0.8.x on Arch. Command 0.85.0 (pinning `libtam 0.30.2` in `source-build.json`) and essential Guide 0.163.1.
+**Scope:** Tamlinux 0.8.x on Arch. Tamlinux 0.8.4 carries command 0.85.0 and Guide 0.163.1.
 **Authority:** Fred approved this direction on 2026-12-14. See
 [product milestones](https://github.com/greenermoose/tamlinux/blob/dev/plans/P34-bear-swamp.md).
-**Next action:** Complete `0.8.4` (M5) pin refresh & hardware breadth on the refreshed `components.lock` heads (`libtam 0.30.2`, `tam-stem 0.3.5`, `tam-twig 0.4.21`, `tam-pane 0.8.40`, `tam-bud` `f4969bf`, `tam-hide 0.3.6`, `tam-last 0.3.13`), verify `tam-pane 0.8.40` on physical displays (B51/B52), and exercise existing PCs, `MacBookAir6,1`, and `MacBookPro11,3` (`0.8.1` M2, `0.8.2` M3, and `0.8.3` M4 are proved on `dev`).
+**Next action:** TCK39.3 for Tamlinux `0.8.5` (M6): give every entry in the
+[blocker list](https://github.com/greenermoose/tamlinux/blob/dev/plans/P34-bear-swamp.md#blockers-to-cover-in-085)
+a probe in `tam look` or `tam grow preflight`, or an explanation in Volume 0 and
+the plain text. `0.8.1` to `0.8.4` are proved.
 
 ## User experience
 
@@ -17,7 +20,7 @@ confirmation before changing the system. This is the 0.8.x goal. Today
 plain `make install` in tam-bud installs a development command and Guide.
 
 The first three installations were on computers that previously ran Windows.
-Four older Intel Macs are the next test of the same process. Stock media
+Four older Intel Macs followed in 0.8.2 to 0.8.4. Stock media
 and initial Linux setup belong to the distribution. Help must still cover
 problems that prevent the bud from starting.
 
@@ -81,7 +84,8 @@ it passes installation and operational checks. Missing materials, software
 defects and untested routes remain open. Each route needs a successful
 installation on working hardware.
 
-Initial entries cover the early SATA stall on one MacBookPro9,2 and
+Initial entries cover the early SATA stall on one Mac (first recorded as a
+MacBookPro9,2, later identified as a Late 2008 MacBook5,1) and
 missing BCM4360 networking on MacBookAir6,1 and MacBookPro11,3.
 [Plain text](../install-help.txt) mirrors the two Volume 0 pages.
 Check both representations together whenever either changes. Add fixture
@@ -92,13 +96,12 @@ Container isolation remains a separate product requirement.
 
 ## Current boundary
 
-Bear Swamp `0.8.0` is in Run. On `dev`, `0.8.1` (source access over Internet,
-wired Ethernet SSH, and disconnected USB media), `0.8.2` (guided `make` /
-`make install` and `MacBookPro9,2` pilot), and `0.8.3` (stump-cut safety and
-repeatable installs) are proved, P35 Phase 1 dependency removal and D308
-wlroots test retirement are complete, and `source-build.json` pins
-`libtam 0.30.2` (`a5b61e1`). `0.8.4` hardware breadth (including `tam-pane 0.8.40`
-live display checks, USB-Ethernet transport, `MacBookAir6,1`, and
-`MacBookPro11,3`), `0.8.5` hardware-specific diagnostics, and `0.8.6`
+Bear Swamp `0.8.0` is in Run and `0.8.4` is in Test. Source access over all
+three paths, guided `make` / `make install`, stump-cut safety and repeat
+installs are proved. `0.8.4` was verified on three PCs, a `MacBookPro9,2`, a
+`MacBookAir6,1` and a `MacBookPro11,3`, and runs with software rendering on a
+`MacBook5,1`. The wired USB-Ethernet link to the Macs without Ethernet is
+unproved. Grow now allows vendor files under `usr/lib/modprobe.d`, used by the
+`nouveau.atomic=1` default on `dev`. `0.8.5` diagnostics and `0.8.6`
 container trials remain open. Never infer support from a boot or a successful
 build alone.

@@ -18,11 +18,10 @@ rootstock.
 
 ## Bear Swamp installation
 
-Tamlinux `0.8.0` is in Run; `0.8.1` (source access), `0.8.2` (guided
-installation), and `0.8.3` (stump-cut safety and repeatability) are proved on
-`dev`. `source-build.json` now pins `libtam 0.30.2` (`a5b61e1`), and `0.8.4`
-(M5) refreshes `components.lock` to the post-P35/D308 `dev` heads before
-exercising PC and remaining Intel Mac hardware breadth.
+Tamlinux `0.8.0` is in Run and `0.8.4` is in Test. `0.8.4` carries command
+0.85.0 and Guide 0.163.1 and was verified on six PCs and Macs. Next is `0.8.5`:
+a probe or an offline explanation for every blocker those installs found.
+Command 0.86.0 and Guide 0.164.0 are on `dev` and in no candidate.
 [Guided installation](docs/plans/bear-swamp.md) owns the work through
 0.8.x. Command and Guide versions advance independently.
 
@@ -50,9 +49,9 @@ exercising PC and remaining Intel Mac hardware breadth.
 | **0.1.0** | Standalone `/usr/bin/tam` with static `libtam.a`, initial docs subset, and bare-rootstock lifecycle test (grow, upgrade, rollback, uninstall) | Done |
 | **0.2.0** | Repository follows `tam-idol` standard (layout/docs only; program `VERSION` stays `0.1.0`) | Done (2026-11-20) |
 | **0.3.0** | Refresh `source-build.json` pins and `bud-docs.list` as `libtam`, `tam`, and the corpus evolve | Planned |
-| **1.0.0** | A Tamlinux release uses `tam-bud` (moving `main`, tagging, and releasing require Fred's word) | Planned |
+| **1.0.0** | A Tamlinux release uses `tam-bud` (moving `main`, tagging, and releasing require Fred's word) | First met by Tamlinux 0.7.27 (2026-12-13); the 1.0.0 number waits for Fred |
 
-| **0.74.0 command** | Command and bootstrap move to tam-bud | In progress |
+| **0.74.0 command** | Command and bootstrap move to tam-bud | Done (released in Tamlinux 0.7.27) |
 | **0.74.1 command** | Report Release as unavailable before tam-bud has a Run branch | Done |
 | **0.75.0 command** | Migrate scion grow engine, layout builder, and rootstock tools into tam-bud behind `tam grow` / `tam install` | Done |
 | **0.86.0 command** | Searchable Go menu and topic help | Develop |
@@ -102,7 +101,7 @@ exercising PC and remaining Intel Mac hardware breadth.
 | **0.76.1 command** | Drop Hyprland build-delivery prerequisites for Northern Torch | Done |
 | **0.76.0 command** | Consolidate `tam wipe` (C rewrite), `tam grow` (default install + `--cultivar`), `tam look` (`tam-hardware` + `tam inspect`), `tam hi`, and `tam start` into `tam` and remove standalone binaries | Done |
 | **0.147.2 corpus** | Native dock layout lesson replaces the legacy plugin exercise | Develop |
-| **0.147.1 corpus** | Volume 0 and the full Guide build from separate sources | In progress |
+| **0.147.1 corpus** | Volume 0 and the full Guide build from separate sources | Done (released in Tamlinux 0.7.27) |
 | **0.147.3 corpus** | Finish glossary audit fixes: title expansions and first-mention checks | Done (2026-12-02) | Finish glossary audit fixes: title expansions and first-mention checks |
 | **0.147.4 corpus** | Name tam-pane as Tamlinux's Wayland compositor and declare cross-volume links | Done (2026-12-03) | Name tam-pane as Tamlinux's Wayland compositor and declare cross-volume links |
 | **0.148.8 corpus** | Update Guide and tooling | Done (2026-12-04) | Update Guide and tooling |
