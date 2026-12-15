@@ -20,7 +20,7 @@ end
 M.payload_current = "usr/lib/tamlinux/current"
 
 local placements = {
-    "etc/profile.d", "usr/lib/issue.d", "usr/lib/environment.d",
+    "etc/profile.d", "usr/lib/issue.d", "usr/lib/environment.d", "usr/lib/modprobe.d",
     "usr/lib/NetworkManager/conf.d", "usr/lib/sysctl.d", "usr/lib/systemd",
     "usr/lib/tmpfiles.d", "usr/share/applications/tamlinux",
     "usr/share/fontconfig", "usr/share/fonts/tamlinux", "usr/share/libalpm/hooks",

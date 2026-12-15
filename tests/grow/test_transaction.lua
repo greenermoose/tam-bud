@@ -308,4 +308,10 @@ S.test("Lua Grow binds live activation and recovers through the isolated loader"
     end)
 end)
 
+S.test("manifest allows vendor modprobe.d drop-ins such as nouveau atomic KMS", function()
+    local manifest = require("tam_grow.manifest")
+    T.eq(manifest.allowed("usr/lib/modprobe.d/50-tamlinux-nouveau.conf"), true)
+    T.eq(manifest.allowed("etc/modprobe.d/50-tamlinux-nouveau.conf"), false)
+end)
+
 return S
