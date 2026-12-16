@@ -81,9 +81,9 @@ link order or wording.
 The corpus 0.31.0 knowledge-system plan also needs command support; claim the
 affected paths in both lanes for those slices and keep the versions independent.
 
-Before you write or change a corpus page, read `docs/corpus-authoring.md`:
+Before you write or change a corpus page, read `../tam-alot/docs/corpus-authoring.md`:
 the sourcing rule, where each kind of fact lives, the public boundary and the
-steps for adding a page. Corpus audits follow `docs/corpus-audit.md`.
+steps for adding a page. Corpus audits follow `../tam-alot/docs/corpus-audit.md`.
 
 ## Versions
 

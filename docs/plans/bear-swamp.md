@@ -6,8 +6,9 @@
 with runit at 0.8.9. Tamlinux 0.8.4 carries command 0.85.0 and Guide 0.163.1.
 **Authority:** Fred approved this direction on 2026-12-14. See
 [product milestones](https://github.com/greenermoose/tamlinux/blob/dev/plans/P34-bear-swamp.md).
-**Next action:** TCK39.4 for Tamlinux `0.8.6` (M7): let the guided install
-finish in a container. TCK39.3 is built and in Test with Tamlinux `0.8.5`.
+**Next action:** the [next slice](#next-slice-write-and-rehearse-the-instructions)
+of TCK39.4 for Tamlinux `0.8.6` (M7): write the container instructions and
+rehearse them. TCK39.3 is in Test with Tamlinux `0.8.5`.
 
 ## User experience
 
@@ -99,15 +100,113 @@ A person on macOS or Windows follows one set of instructions and ends with
 Tamlinux's command-line programs working in a container. The desktop is out
 of scope.
 
-**Where it stands (2026-12-16).** Steps 1 and 2 are done in command 0.89.0.
-In a fresh, unprivileged Podman container from the official Arch image,
-`make install BUILD_USER=builder CULTIVAR=origin/dev YES=1` completed all
-five guided steps without `pkexec` or separate commands, passed all six core
-command checks as the ordinary user, showed zero container-inapplicable
-warnings in `tam look`, and uninstalled cleanly. Step 3 (container recipe) is
-next.
+**Where it stands (2026-12-16).** The code is done in command 0.89.1. The
+command sequence below ran from public sources in a fresh, unprivileged
+container on `bosgame`, limited to 4 GB of memory and 8 threads. It took
+3m15s, peaked at 3.4 GB with file cache, and passed all six checks. The
+instructions for a person are not written. Nothing has run on macOS or
+Windows.
 
-**Proposed design.** Start the guide as root and name an ordinary user for
+### Next slice: write and rehearse the instructions
+
+One agent can finish this on `bosgame` without Fred. It changes
+documentation only.
+
+**Write** a new Volume 0 page, `knowledge/tamlinux/container.html`, linked
+from `install.html`, and the same content as a new section of
+`docs/install-help.txt`. Use `install-blockers.html` as the model for page
+metadata and read `../tam-alot/docs/corpus-authoring.md` first. Cover, in order:
+
+1. What this gives you: command-line programs in a container, with no
+   desktop.
+2. Installing Podman on macOS and on Windows. Link to Podman's own pages.
+   Say that Windows needs WSL 2, administrator approval and perhaps a
+   restart. Mark both as untested until the host trials. Say the Podman
+   machine needs at least 4 GB of memory, and how to check it; its default
+   may be lower.
+3. The build and install commands below.
+4. The six checks below.
+5. Removing the container and image, then the Podman machine if it was
+   created only for this.
+6. What to do when a step fails: too little memory, no network, an ARM
+   computer without x86_64 emulation, and a missing `BUILD_USER`.
+
+**Commands that worked.** Keep each on one line with no shell variables, so
+the same text works in PowerShell, zsh and Bash:
+
+```
+podman run -d --name tamlinux-trial --hostname tamlinux-trial --platform linux/amd64 docker.io/library/archlinux@sha256:02487d5634a88ef78f93874fa4008dfd60c20cd785cb7dccb0757b130cf49662 sleep infinity
+podman exec tamlinux-trial pacman -Syu --noconfirm --needed base-devel git luajit pkgconf ncurses zlib
+podman exec tamlinux-trial useradd -m builder
+podman exec -u builder -w /home/builder tamlinux-trial git clone https://github.com/greenermoose/libtam.git
+podman exec -u builder -w /home/builder/libtam tamlinux-trial git checkout a5b61e1ebabe180b2d49117ef938ad6b55825788
+podman exec -u builder -w /home/builder tamlinux-trial git clone https://github.com/greenermoose/tam-bud.git
+podman exec -u builder -w /home/builder/tam-bud tamlinux-trial git checkout b433a6a0f77a8115b5f42f7a05e5f7df5a26fbfe
+podman exec -u builder -w /home/builder/tam-bud tamlinux-trial make
+podman exec -it -w /home/builder/tam-bud tamlinux-trial make install BUILD_USER=builder CULTIVAR=14beb9484a95585d1d3a4814b1e545e95372d259
+```
+
+The last command asks for the source and for confirmation; the rehearsal
+added `YES=1` to skip both. Run each check as the build user in a login
+shell:
+
+```
+podman exec -u builder -w /home/builder tamlinux-trial bash -lc "tam --version"
+```
+
+Repeat it with `tam grow verify`, `tam look --pipe`,
+`tam show tamlinux/install.html --pipe`, `tam-clam -c 'echo hello'` and
+`tam-edit --version`. Remove everything with `podman rm -f tamlinux-trial`
+and `podman rmi` followed by the image name.
+
+**What the pins mean.**
+
+| Pin | Value | Why |
+| --- | --- | --- |
+| Arch image | the digest above, `linux/amd64` | Fixes the starting image only. `pacman -Syu` then installs that day's Arch packages, so record the date of each run. |
+| `tam-bud` | `b433a6a` (0.89.1) | The first version whose container install reads the cultivar's package list. A page cannot name its own commit, so name this one or a later code commit. |
+| `libtam` | `a5b61e1` (0.30.2) | Matches `source-build.json` at that `tam-bud` commit. |
+| Cultivar | `14beb94` (0.8.5) | The recorded delivery. It changes to 0.8.6 after Fred asks for that candidate. |
+
+**Traps already found.**
+
+- `tam-clam` and `tam-edit` are in `/usr/bin/tamlinux`, which only a login
+  shell has on its `PATH`. Without `bash -l` they exit 127.
+- Run `make` as the build user. As root it leaves files the build user cannot
+  write, and the install stops.
+- The 0.8.5 cultivar installs `tam` 0.87.0. Inside the container its
+  `tam look` still shows the host's hardware and four warnings (`pkexec`,
+  Btrfs, `systemd`, graphics), and its `tam grow uninstall` fails because no
+  login service runs. Say the warnings do not matter here, and undo by
+  removing the container. Both are fixed in 0.8.6, not here.
+- Do not change `components.lock` or `VERSION` in `tamlinux`. While `VERSION`
+  is 0.8.5, Grow refuses a lock that differs from the recorded 0.8.5
+  delivery. Pinning 0.8.6 waits for Fred's Package request.
+- Keep `--memory` and `--cpus` out of the instructions. They are rehearsal
+  limits, and Podman refuses more CPUs than the machine has.
+
+**Rehearse.** Commit and push the pages to `dev`. Then start over in a fresh
+container using only the text in `docs/install-help.txt`, adding
+`--memory 4g --memory-swap 4g --cpus 8` to the first command. If you must do
+anything the text does not say, fix the text and start over. Remove the
+container and image, and leave the other Podman images alone.
+
+**Done when:**
+
+- The page and the plain text agree and contain the same commands.
+- The fresh rehearsal finishes from the text alone and all six checks exit 0.
+- The corpus version takes a minor bump in every place `AGENTS.md` lists, and
+  `make corpus-and-test` and `make check-repo` pass.
+- TCK39.4, `work/WHATNOW` and a new `work/` record say what happened, with the
+  time, peak memory and date.
+
+**Then stop.** Tell Fred the instructions are ready. The next moves are his:
+asking for the 0.8.6 candidate, then the macOS and Windows trials in
+Plan 72, step 6.
+
+### Design and finished steps
+
+**Design, built in 0.89.0.** Start the guide as root and name an ordinary user for
 the parts that must not run as root:
 
 | Guide step | Runs as |
@@ -119,8 +218,8 @@ the parts that must not run as root:
 | 5. Verify | the build user |
 
 - Add `--build-user NAME` to `tam grow guide` and `BUILD_USER=` to
-  `make install`. Without it, root should stop **before step 1** and explain
-  the choice. Today it stops at step 3, after installing packages.
+  `make install`. Without it, root stops **before step 1** and explains the
+  choice.
 - Run steps 1, 3 and 5 through the existing `fetch`, `check-sources`, `build`
   and `verify` actions with `/usr/bin/runuser -u NAME --`. `util-linux`
   supplies it, and it needs no setuid program in the container.
@@ -129,6 +228,9 @@ the parts that must not run as root:
 - Root must not trust the build user's stage blindly. Keep the existing
   digest check and the copy into a root-owned directory before installing;
   `install_live_stage` in `main.lua` already does both.
+- Read the cultivar's package list as the build user too. Git refuses to let
+  root read that user's clones, and trusting them would let their Git
+  configuration run commands as root.
 - Leave the `pkexec` route unchanged for ordinary computers.
 
 Rejected: passwordless `sudo` in the container, which adds a setuid
@@ -151,20 +253,19 @@ weakens a deliberate rule everywhere.
      probes and marking `pkexec`, Btrfs, `systemd`, DRM, and host hardware
      checks as not applicable in a container. Tested with Podman, Docker,
      and `$container` fixtures plus a real Podman container.
-3. Add the container recipe. Pin the Arch image by digest, give it a fixed
-   host name because the install plan records one, and name an exact cultivar
-   version. Without one, Grow takes `tamlinux` `main`, which was 0.8.4.
-4. Write the instructions in Volume 0 and `docs/install-help.txt` together:
-   install the container program, build, check, remove, and what to do when a
-   step fails.
-5. Repeat the whole install in a fresh container from the published
-   instructions only, then hand over for the macOS and Windows trials.
+3. **Done (command 0.89.1).** Found the pinned command sequence and fixed
+   step 2 of the guide, which silently used the bud's built-in package list
+   instead of the cultivar's.
+4. Write the instructions, then rehearse them: the next slice above.
+5. After Fred's Package request for 0.8.6, change the cultivar pin, and the
+   `tam-bud` and `libtam` pins if needed, and rehearse once more. Drop the
+   notes about `tam look` warnings and `tam grow uninstall` if the new
+   cultivar fixes them.
+6. Hand over for the macOS and Windows trials.
 
 **Done when** a fresh container, with no host folders, devices or added
-privileges, completes `make install` from the instructions alone, and these
-exit 0 as the ordinary user: `tam --version`, `tam grow verify`,
-`tam look --pipe`, `tam show` on an offline page, `tam-clam -c`, and
-`tam-edit --version`.
+privileges, completes `make install` from the instructions alone with the
+0.8.6 cultivar, and all six checks exit 0 as the ordinary user.
 
 **Watch out.** Test in a real container, not only with fixtures. The first
 login-check fix passed its unit test and failed in a container, because Arch
@@ -173,12 +274,12 @@ M1 Mac and must emulate x86_64, which is still unproved.
 
 ## Current boundary
 
-Bear Swamp `0.8.0` is in Run and `0.8.4` is in Test. Source access over all
+Bear Swamp `0.8.4` is in Run and `0.8.5` is in Test. Source access over all
 three paths, guided `make` / `make install`, stump-cut safety and repeat
 installs are proved. `0.8.4` was verified on three PCs, a `MacBookPro9,2`, a
 `MacBookAir6,1` and a `MacBookPro11,3`, and runs with software rendering on a
 `MacBook5,1`. The wired USB-Ethernet link to the Macs without Ethernet is
 unproved. Grow now allows vendor files under `usr/lib/modprobe.d`, used by the
-`nouveau.atomic=1` default on `dev`. `0.8.5` diagnostics and `0.8.6`
-container trials remain open. Never infer support from a boot or a successful
+`nouveau.atomic=1` default in `0.8.5`. The `0.8.6` container trials remain
+open. Never infer support from a boot or a successful
 build alone.

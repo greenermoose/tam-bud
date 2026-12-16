@@ -1,8 +1,14 @@
 WHATNOW
 
-Updated: 2026-12-16, with W61
+Updated: 2026-12-16, with W62
 
 STATE
+
+  W62. Command 0.89.1 makes a container install read the cultivar's
+  package list as the build user. Before, Git refused root and Grow
+  silently used the bud's built-in list. The whole container install ran
+  from public sources in a fresh container limited to 4 GB, and all six
+  checks passed. TCK39.4 now holds the next slice in full.
 
   W61. Command 0.89.0 completes TCK39.4 steps 1 and 2: guided Grow now
   accepts --build-user (BUILD_USER= in make install) so root runs fetch,
@@ -36,8 +42,8 @@ STATE
   W56. Command 0.86.0 and corpus 0.164.0 add searchable Go, task help,
   Welcome and an interactive tour.
 
-  Tamlinux 0.8.4 is in Test with command 0.85.0 and was verified on six
-  computers. Document each new blocker in Volume 0 and
+  Tamlinux 0.8.4 (command 0.85.0) is in Run and 0.8.5 (command 0.87.0) is
+  in Test. Document each new blocker in Volume 0 and
   docs/install-help.txt.
 
   Grow protects the 0.7.27 anchor across upgrades. Removed obsolete
@@ -73,17 +79,19 @@ STATE
 
 NEXT
 
-  0. K87: add XBPS package resolution and ownership checks, then make
-     guided Grow and desktop verification run under runit and elogind.
-  0a. Tamlinux 0.8.6 containers: TCK39.4 in docs/plans/bear-swamp.md has
-     steps 1 and 2 done (0.89.0). Next is step 3: add the container recipe
-     with pinned Arch digest, fixed hostname, and exact cultivar version.
-  0b. Backlog, not scheduled: bugs/B8 on what Grow should do while the
+  1. Tamlinux 0.8.6 containers: write the container instructions in the
+     Guide and docs/install-help.txt, then rehearse them in a fresh
+     container. Follow "Next slice" under TCK39.4 in
+     docs/plans/bear-swamp.md. It gives the tested commands, pins, traps
+     and finish line. Documentation only; needs nothing from Fred. Stop
+     when it is done.
+  1a. K87, for 0.8.9: add XBPS package resolution and ownership checks,
+     then make guided Grow and desktop verification run under runit and
+     elogind. Not part of 0.8.6.
+  1b. bugs/B9: tam look and preflight skip the nouveau atomic warning
+     without root. Open, and not part of the container work.
+  1c. Backlog, not scheduled: bugs/B8 on what Grow should do while the
      desktop is running.
-  0c. bugs/B9: tam look and preflight skip the nouveau atomic warning
-     without root. Fix after 0.8.5.
-  1. Tamlinux 0.8.5: probes and offline help for every blocker listed in
-     the product plan P34. See docs/plans/bear-swamp.md (TCK39.3).
   2. Check Grow with native tam-pane in the next separately approved
      candidate, including the desktop and retained-stage rollback.
   3. Address or exempt the 113 uncovered tam-stem and tam-twig
@@ -115,6 +123,4 @@ WATCH OUT
   A plain `make corpus` without TAM_ALOT_SRC reassembles build/guide as
   the 64-page bud-only corpus; set TAM_ALOT_SRC=../tam-alot for the full
   2270-page corpus. --pipe renders at fixed width 80.
-  `make test-command` currently fails on bosgame at "install status"
-  (unsafe system directory: /usr) on a clean tree; run template and
-  guide checks directly as W55 did.
+  The full `make test` passes on bosgame as of W62.

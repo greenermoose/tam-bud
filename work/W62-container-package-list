@@ -1,0 +1,42 @@
+W62 CONTAINER PACKAGE LIST AND THE NEXT SLICE (TCK39.4)
+
+Date: 2026-12-16
+AI harness: Claude Code
+AI model: claude-opus-5-5
+Continues: W61
+
+GUIDANCE
+
+  Fred: "We are working on Tamlinux 0.8.6. Review what we've done so far,
+  correct any bugs, and make sure the WHATNOW identifies a clear next work
+  slice another AI agent can tackle. If the WHATNOW and plans are not
+  clear, clarify them so I can tell another AI agent to do the next work
+  slice for Tamlinux 0.8.6 and it can succeed."
+
+DONE
+
+  - Reviewed 0.88.1, 0.88.2 and 0.89.0, then followed the documented route
+    in a fresh unprivileged Podman container.
+  - Fixed one bug (b433a6a, 0.89.1). With --build-user, root asked Git
+    about the build user's clones, Git refused, and step 2 silently used
+    the bud's built-in package list. The two lists are the same today, so
+    nothing was missed yet. With a test cultivar declaring one more
+    package, 0.89.0 skipped it and 0.89.1 installed it.
+  - make test, make test-grow and make check-repo pass. Installed to
+    ~/.local.
+  - Ran the pinned command sequence from public sources with 4 GB of
+    memory, no swap and 8 threads: 3m15s, 3.4 GB peak with file cache, no
+    memory kills, 2.9 GB of disk, six checks at 0.
+  - Rewrote TCK39.4 around one slice, with tested commands, pins and traps.
+  - Pointed AGENTS.md at the corpus guides, which live in tam-alot.
+  - Removed the containers and the Arch image.
+
+FAILED
+
+  - tam grow uninstall from the installed 0.8.5 cultivar fails in a
+    container. It carries 0.87.0, from before the login check fix. The
+    bud's own copy uninstalls correctly. The 0.8.6 pin fixes it.
+
+HANDOFF
+
+  - See WHATNOW, item 1.
