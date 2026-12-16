@@ -2,6 +2,7 @@
 local ffi = require("ffi")
 local cli = require("tam.cli")
 local fs = require("tam.posix")
+local json = require("tam.json")
 local proc = require("tam.proc")
 local build = require("tam_grow.build")
 local chop = require("tam_grow.chop")
@@ -105,7 +106,10 @@ local function do_deps(settings)
     local required, packages = package_requirements(settings)
     assert(#required == 0, table.concat(required, "; "))
     local missing = preflight.missing_pacman_packages(settings.root, settings.arch_packages, packages)
-    if #missing == 0 then
+    if settings.json_output then
+        assert(not settings.apply, "--json only lists packages; omit --apply")
+        io.write(manifest.encode({ missing = json.array(missing) }))
+    elseif #missing == 0 then
         print("All declared rootstock ecosystem packages are installed.")
     elseif settings.apply then
         assert(settings.root == "/", "--apply only installs packages on the live root /")

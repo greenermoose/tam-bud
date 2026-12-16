@@ -406,6 +406,9 @@ S.test("root with --build-user runs steps 1, 3, 5 via runuser with HOME and step
         local calls = {}
         local function fake_run(argv, run_opts)
             calls[#calls + 1] = { argv = argv, env = run_opts and run_opts.env or nil }
+            if table.concat(argv, " "):find("main.lua deps ", 1, true) then
+                return { code = 0, stdout = '{"missing": ["cairo"]}\n', stderr = "" }
+            end
             return { code = 0, stdout = "", stderr = "" }
         end
 
@@ -442,8 +445,8 @@ S.test("root with --build-user runs steps 1, 3, 5 via runuser with HOME and step
         })
 
         T.eq(apply_seen, true)
-        -- Expect 5 commands: fetch, check-sources, pacman, build, verify
-        T.eq(#calls, 5)
+        -- Expect 6 commands: fetch, check-sources, deps, pacman, build, verify
+        T.eq(#calls, 6)
         local function joined(c) return table.concat(c.argv, " ") end
 
         -- Step 1a: fetch as builder with HOME=/home/builder
@@ -455,23 +458,64 @@ S.test("root with --build-user runs steps 1, 3, 5 via runuser with HOME and step
         T.contains(joined(calls[2]), "/usr/bin/runuser -u builder -- /usr/bin/env HOME=/home/builder")
         T.contains(joined(calls[2]), "/usr/bin/luajit -E /tmp/grow/main.lua check-sources")
 
-        -- Step 2: pacman directly as root (no pkexec, no runuser)
-        T.eq(calls[3].argv[1], "/usr/bin/pacman")
-        T.contains(joined(calls[3]), "mesa")
+        -- Step 2a: the package list comes from the build user, because Git
+        -- refuses to let root read that user's clones
+        T.contains(joined(calls[3]), "/usr/bin/runuser -u builder -- /usr/bin/env HOME=/home/builder")
+        T.contains(joined(calls[3]), "main.lua deps --json")
+        T.contains(joined(calls[3]), "--cultivar-ref origin/dev")
+
+        -- Step 2b: pacman directly as root (no pkexec, no runuser)
+        T.eq(calls[4].argv[1], "/usr/bin/pacman")
+        T.contains(joined(calls[4]), "cairo")
+        T.eq(joined(calls[4]):find("mesa", 1, true), nil)
 
         -- Step 3: build as builder with --essential-only
-        T.contains(joined(calls[4]), "/usr/bin/runuser -u builder -- /usr/bin/env HOME=/home/builder")
-        T.contains(joined(calls[4]), "/usr/bin/luajit -E /tmp/grow/main.lua build")
-        T.contains(joined(calls[4]), "--essential-only")
+        T.contains(joined(calls[5]), "/usr/bin/runuser -u builder -- /usr/bin/env HOME=/home/builder")
+        T.contains(joined(calls[5]), "/usr/bin/luajit -E /tmp/grow/main.lua build")
+        T.contains(joined(calls[5]), "--essential-only")
 
         -- Step 5: verify as builder with HOME=/home/builder
-        T.contains(joined(calls[5]), "/usr/bin/runuser -u builder -- /usr/bin/env HOME=/home/builder")
-        T.contains(joined(calls[5]), "/usr/bin/luajit -E /tmp/grow/main.lua verify --root /")
-        T.eq(calls[5].env.HOME, "/home/builder")
+        T.contains(joined(calls[6]), "/usr/bin/runuser -u builder -- /usr/bin/env HOME=/home/builder")
+        T.contains(joined(calls[6]), "/usr/bin/luajit -E /tmp/grow/main.lua verify --root /")
+        T.eq(calls[6].env.HOME, "/home/builder")
 
         -- Container completion text omits desktop session test
         T.contains(io_out.text(), "/usr/bin/tam look --pipe")
         T.eq(io_out.text():find("tam-desktop-test", 1, true), nil)
+    end)
+end)
+
+S.test("build-user package list failures stop at step 2 instead of falling back", function()
+    T.with_tempdir(function(tmp)
+        local cases = {
+            { result = { code = 1, stdout = "", stderr = "Invalid cultivar revision" }, want = "Invalid cultivar revision" },
+            { result = { code = 0, stdout = "not json", stderr = "" }, want = "could not read the cultivar's package list" },
+            { result = { code = 0, stdout = '{"missing": ["--root=/mnt"]}', stderr = "" }, want = "invalid package name" },
+        }
+        for _, case in ipairs(cases) do
+            local pacman_ran = false
+            local _, io_out = make_io({})
+            local ok, err = pcall(guide.run_confirmed, {
+                source = "internet", repos = tmp, work = tmp, root = "/",
+                cultivar = "Bear Swamp", cultivar_ref = "HEAD",
+                script = "/tmp/grow/main.lua", build_user = "builder",
+                missing_packages = { "mesa" },
+            }, { fetch = function() end }, io_out, {
+                euid = 0,
+                lookup_user = function()
+                    return { name = "builder", uid = 1000, gid = 1000, home = "/home/builder" }
+                end,
+                check_writable = function() return true end,
+                run_cmd = function(argv)
+                    if argv[1] == "/usr/bin/pacman" then pacman_ran = true end
+                    return case.result
+                end,
+            })
+            T.eq(ok, false)
+            T.contains(tostring(err), "step [2/5]")
+            T.contains(tostring(err), case.want)
+            T.eq(pacman_ran, false)
+        end
     end)
 end)
 

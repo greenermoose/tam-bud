@@ -673,7 +673,7 @@ function M.validate_build_user(plan, opts)
     return nil
 end
 
-local function run_as_build_user(user, plan, grow_args, opts)
+local function run_as_build_user(user, plan, grow_args, opts, capture)
     local script = assert(plan.script, "Grow script path is required to run as build user")
     local argv = {
         "/usr/bin/runuser", "-u", user.name, "--",
@@ -694,8 +694,35 @@ local function run_as_build_user(user, plan, grow_args, opts)
         LOGNAME = user.name,
     }
     local runner = (opts and opts.run_cmd) or proc.run
-    local res = runner(argv, { env = env })
-    assert(res.code == 0, ("command as build user '%s' exited with status %d"):format(user.name, res.code))
+    local res = runner(argv, { env = env, capture = capture })
+    if res.code ~= 0 then
+        local detail = capture and trim(res.stderr) or ""
+        error(("command as build user '%s' exited with status %d%s"):format(
+            user.name, res.code, detail ~= "" and ": " .. detail or ""), 0)
+    end
+    return res
+end
+
+-- Git refuses to let root read the build user's clones. Trusting them with
+-- safe.directory would let their Git configuration run commands as root, so
+-- ask for the package list as the build user and check every name.
+local function missing_packages_as_build_user(user, plan, opts)
+    local args = {
+        "deps", "--json", "--repos", fs.abspath(plan.repos),
+        "--cultivar", plan.cultivar, "--cultivar-ref", plan.cultivar_ref,
+    }
+    if plan.cultivar_repo then args[#args + 1] = "--cultivar-repo"; args[#args + 1] = plan.cultivar_repo end
+    local res = run_as_build_user(user, plan, args, opts, true)
+    local ok, data = pcall(json.decode, res.stdout)
+    if not ok or type(data) ~= "table" or type(data.missing) ~= "table" then
+        error("could not read the cultivar's package list", 0)
+    end
+    for _, name in ipairs(data.missing) do
+        if type(name) ~= "string" or not name:match("^[%w@_+][%w@._+-]*$") then
+            error("invalid package name in the cultivar's package list: " .. tostring(name), 0)
+        end
+    end
+    return data.missing
 end
 
 local function install_missing_packages(plan, io_out, opts)
@@ -825,7 +852,9 @@ function M.run_confirmed(plan, hooks, io_out, opts)
                     return
                 end
                 -- Re-check missing packages after fetch so cultivar dependencies.json is used.
-                if plan.root == "/" then
+                if build_user and plan.root == "/" then
+                    plan.missing_packages = missing_packages_as_build_user(build_user, plan, opts)
+                elseif plan.root == "/" then
                     local checkout = build.cultivar_repo_path(plan.repos, plan.cultivar_repo)
                     if fs.exists(fs.join(checkout, ".git")) then
                         local ok_ref, product = pcall(build.resolve_cultivar_ref, checkout, plan.cultivar, plan.cultivar_ref)
