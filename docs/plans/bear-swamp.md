@@ -182,8 +182,8 @@ and `podman rmi` followed by the image name.
 - Do not change `components.lock` or `VERSION` in `tamlinux`. While `VERSION`
   is 0.8.5, Grow refuses a lock that differs from the recorded 0.8.5
   delivery. Pinning 0.8.6 waits for Fred's Package request.
-- Keep `--memory` and `--cpus` out of the instructions. They are rehearsal
-  limits, and Podman refuses more CPUs than the machine has.
+- Keep `--memory` and `--cpus` out of the instructions. They only imitate the
+  Windows laptop during the rehearsal.
 
 **Rehearse.** Commit and push the pages to `dev`. Then start over in a fresh
 container using only the text in `docs/install-help.txt`, adding
