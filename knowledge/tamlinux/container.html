@@ -20,7 +20,7 @@
 <p>On Linux with Podman already running, skip machine setup and use Bash.</p>
 <h2>Build and install</h2>
 <p>Run one line at a time on your computer. Stop if a command fails. Use a fresh name if tamlinux-trial already exists, changing it everywhere. The image fixes the starting files. Arch updates its packages during setup, so record the date.</p>
-<p>The builder account compiles the programs. Only the container’s root account installs them. The final line selects Tamlinux 0.8.5. Choose Public Internet (1), review the changes and enter y to proceed.</p>
+<p>The builder account compiles the programs. Only the container’s root account installs them. The final line selects Tamlinux 0.8.5. Type internet at the source prompt, review the changes and enter y to proceed.</p>
 <pre data-risk="system">podman run -d --name tamlinux-trial --hostname tamlinux-trial --platform linux/amd64 docker.io/library/archlinux@sha256:02487d5634a88ef78f93874fa4008dfd60c20cd785cb7dccb0757b130cf49662 sleep infinity
 podman exec tamlinux-trial pacman -Syu --noconfirm --needed base-devel git luajit pkgconf ncurses zlib
 podman exec tamlinux-trial useradd -m -d /build builder

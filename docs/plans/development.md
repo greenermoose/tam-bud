@@ -2,13 +2,13 @@
 
 **Plan status:** Active
 **Reviewed:** 2026-12-16
-**Scope:** Living integration contract for command 0.89.1 and corpus 0.166.0.
+**Scope:** Living integration contract for command 0.89.1 and corpus 0.166.1.
 **Authority:** The developer's current decisions; [roadmap](../../ROADMAP.md),
 [plan index](README), [corpus 0.31.0 work plan](knowledge-system-0.31.0.md),
 the [upgrade/stage-switching plan](upgrade.md), [corpus build plan](corpus-build.md),
 [developer loop plan](dev-loop.md), [pager quick keys plan](pager-quick-keys.md) and
 [learning levels plan](learning-levels.md) and [external-links plan](external-links.md).
-**Next action:** Follow the [installation plan](bear-swamp.md) for the 0.8.6 container trials using Guide 0.166.0 and docs/install-help.txt. Continue concept-first explanations and glossary expansion. Pilot and learner review remain unverified; record the remaining external-links acceptance details when available.
+**Next action:** Follow the [installation plan](bear-swamp.md) for the 0.8.6 container trials using Guide 0.166.1 and docs/install-help.txt. Continue concept-first explanations and glossary expansion. Pilot and learner review remain unverified; record the remaining external-links acceptance details when available.
 See the [learning levels plan](learning-levels.md). Package Test/Run/Release remain
 developer-directed stages.
 Disposable acceptance builds and live metadata checks have standing developer

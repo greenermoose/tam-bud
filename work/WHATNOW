@@ -4,7 +4,7 @@ Updated: 2026-12-16, with W63
 
 STATE
 
-  W63. Guide 0.166.0 and docs/install-help.txt cover the Podman trial.
+  W63. Guide 0.166.1 and docs/install-help.txt cover the Podman trial.
   The installer uses command 0.89.1. The recorded 0.8.5 delivery installs
   command 0.87.0. Neither macOS nor Windows has been tested.
 

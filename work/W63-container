@@ -12,7 +12,7 @@ GUIDANCE
 
 DONE
 
-  Guide 0.166.0 and docs/install-help.txt give the same Podman trial.
+  Guide 0.166.1 and docs/install-help.txt give the same Podman trial.
   Checked against: TCK39.4, grow/lua/tam_grow/guide.lua, Makefile,
   Podman Desktop installation guides for macOS and Windows.
 
@@ -20,6 +20,8 @@ FAILED
 
   The Guide rejects account paths under /home. The trial now creates
   builder with /build as its home.
+  The first rehearsal stopped at the menu. Option 1 was local. Use
+  the source name internet to avoid relying on the menu order.
 
 HANDOFF
 

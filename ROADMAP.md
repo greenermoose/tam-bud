@@ -10,11 +10,11 @@ rootstock.
   documentation changes. `test` and `main` move only on Fred's word.
 
 **Current Command Version:** `0.89.1`.
-**Current Corpus Version:** `0.166.0`.
+**Current Corpus Version:** `0.166.1`.
 
 | Branch | Command / corpus |
 | --- | --- |
-| `dev` | 0.89.1 / 0.166.0 |
+| `dev` | 0.89.1 / 0.166.1 |
 
 ## Bear Swamp installation
 
@@ -123,6 +123,7 @@ plain-text help for every blocker observed through 0.8.4.
 | **0.152.0 corpus** | P02 M1 glossary title expansions and allowlist | Done (2026-12-04) |
 | **0.152.4 corpus** | Point the tam-pane binding source at tam-twig, which owns the graphical session since D303 | Develop |
 | **0.152.3 corpus** | Declare desktop/graphics in volume1-pages.tsv, add level meta lint, and support standalone Volume 1 indexing | Done (2026-12-06) |
+| **0.166.1 corpus** | Select the internet source by name in the container trial | Develop |
 | **0.166.0 corpus** | Try Tamlinux in a Podman container from Volume 0 or plain text (TCK39.4) | Develop |
 | **0.165.1 corpus** | Document the verified Void glibc bootstrap and the current Grow readiness check | Develop |
 | **0.165.0 corpus** | Volume 0 essential Guide and `docs/install-help.txt` coverage for all 11 Bear Swamp 0.8.5 installation blockers | Develop |
