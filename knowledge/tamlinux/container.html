@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html><head>
+<title>Try Tamlinux in a container</title>
+<meta name="topic" content="container">
+<meta name="summary" content="Build, check and remove the Tamlinux command-line tools in an Arch Linux container with Podman.">
+<meta name="keywords" content="Podman, Windows, WSL 2, macOS, container, trial, ARM">
+<meta name="level" content="novice">
+<meta name="track" content="tamlinux">
+<meta name="parent" content="tamlinux/install.html">
+<meta name="kind" content="reference">
+</head><body>
+<nav aria-label="Breadcrumb"><p><a href="index.html">Guide</a> / <a href="tamlinux/index.html">Tamlinux</a> / <a href="tamlinux/install.html">Installing Tamlinux</a> / Try Tamlinux in a container</p></nav>
+<p>Try the Tamlinux command-line programs without replacing your operating system. They run in a separate Linux environment called a container, with no desktop.</p>
+<h2>Set up Podman</h2>
+<p><strong>macOS (untested).</strong> Open the Podman Desktop disk image, drag the app to Applications and launch it. Use Terminal for the commands. Follow Podman’s setup guide at <a href="https://podman-desktop.io/docs/installation/macos-install">https://podman-desktop.io/docs/installation/macos-install</a></p>
+<p><strong>Windows (untested).</strong> Run the Podman Desktop installer and open the app. This procedure uses Windows Subsystem for Linux (WSL 2). Enabling it needs administrator approval and may require a restart. Use PowerShell for the commands. Follow Podman’s setup guide at <a href="https://podman-desktop.io/docs/installation/windows-install">https://podman-desktop.io/docs/installation/windows-install</a></p>
+<p>Finish setup in Podman Desktop. Install Podman when prompted and start a Podman machine, the virtual computer that runs Linux. Record which resources you create. The machine needs at least 4 GB of memory. The default can be lower. Check the memory Linux sees in bytes.</p>
+<pre data-risk="read-only">podman info --format '{{.Host.MemTotal}}'</pre>
+<p>Look for at least 4000000000 bytes. For unwrapped commands, copy from docs/install-help.txt in the tam-bud repository.</p>
+<p>On Linux with Podman already running, skip machine setup and use Bash.</p>
+<h2>Build and install</h2>
+<p>Run one line at a time on your computer. Stop if a command fails. Use a fresh name if tamlinux-trial already exists, changing it everywhere. The image fixes the starting files. Arch updates its packages during setup, so record the date.</p>
+<p>The builder account compiles the programs. Only the container’s root account installs them. The final line selects Tamlinux 0.8.5. Choose Public Internet (1), review the changes and enter y to proceed.</p>
+<pre data-risk="system">podman run -d --name tamlinux-trial --hostname tamlinux-trial --platform linux/amd64 docker.io/library/archlinux@sha256:02487d5634a88ef78f93874fa4008dfd60c20cd785cb7dccb0757b130cf49662 sleep infinity
+podman exec tamlinux-trial pacman -Syu --noconfirm --needed base-devel git luajit pkgconf ncurses zlib
+podman exec tamlinux-trial useradd -m -d /build builder
+podman exec -u builder -w /build tamlinux-trial git clone https://github.com/greenermoose/libtam.git
+podman exec -u builder -w /build/libtam tamlinux-trial git checkout a5b61e1ebabe180b2d49117ef938ad6b55825788
+podman exec -u builder -w /build tamlinux-trial git clone https://github.com/greenermoose/tam-bud.git
+podman exec -u builder -w /build/tam-bud tamlinux-trial git checkout b433a6a0f77a8115b5f42f7a05e5f7df5a26fbfe
+podman exec -u builder -w /build/tam-bud tamlinux-trial make
+podman exec -it -w /build/tam-bud tamlinux-trial make install BUILD_USER=builder CULTIVAR=14beb9484a95585d1d3a4814b1e545e95372d259</pre>
+<h2>Check the installation</h2>
+<p>Run all six commands. Each should finish without an error. The login shell loads the search path for tam-clam and tam-edit.</p>
+<pre data-risk="read-only">podman exec -u builder -w /build tamlinux-trial bash -lc "tam --version"
+podman exec -u builder -w /build tamlinux-trial bash -lc "tam grow verify"
+podman exec -u builder -w /build tamlinux-trial bash -lc "tam look --pipe"
+podman exec -u builder -w /build tamlinux-trial bash -lc "tam show tamlinux/install.html --pipe"
+podman exec -u builder -w /build tamlinux-trial bash -lc "tam-clam -c 'echo hello'"
+podman exec -u builder -w /build tamlinux-trial bash -lc "tam-edit --version"</pre>
+<p>Look for tam 0.87.0, successful verification, a system report, the offline installation page, hello and the editor version. In 0.8.5, tam look can show host hardware. Its warnings about pkexec, Btrfs, systemd and graphics do not affect this trial.</p>
+<h2>Remove the trial</h2>
+<p>Save any files you want to keep first. Removing the container deletes its contents. Use this instead of tam grow uninstall because 0.8.5 expects a login service.</p>
+<pre data-risk="user">podman rm -f tamlinux-trial</pre>
+<p>Remove the image only if this trial downloaded it and nothing else needs it.</p>
+<pre data-risk="user">podman rmi docker.io/library/archlinux@sha256:02487d5634a88ef78f93874fa4008dfd60c20cd785cb7dccb0757b130cf49662</pre>
+<p>If you created a machine just for this trial, stop and delete that machine in Podman Desktop under Settings, Resources. This deletes its other containers and images too. Keep shared machines. If you installed Podman and Podman Desktop solely for the trial, follow the platform removal instructions to uninstall them.</p>
+<h2>If a step fails</h2>
+<p>Build killed or memory below 4 GB? Increase the machine memory in Resources or raise the WSL 2 memory limit on Windows. Restart the machine and check again.</p>
+<p>Download failed? Check that Podman can reach Docker Hub, Arch mirrors and GitHub. Restore the connection before retrying.</p>
+<p>Exec format error on ARM? This image requires x86_64 emulation. Enable it in the virtual machine or use an x86_64 computer.</p>
+<p>Asked to build as a regular user? Run make as builder and repeat the final install line with BUILD_USER=builder. If you ran make as root, remove the trial container and start again.</p>
+</body></html>

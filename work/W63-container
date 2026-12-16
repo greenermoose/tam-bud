@@ -1,0 +1,26 @@
+W63 CONTAINER INSTRUCTIONS
+
+Date: 2026-12-16
+AI harness: Codex 0.178.0
+AI model: gpt-6.3-astra
+Commits: See Git history for this record
+Continues: W62
+
+GUIDANCE
+
+  Fred: "Do the next work slice of Tamlinux 0.8.6."
+
+DONE
+
+  Guide 0.166.0 and docs/install-help.txt give the same Podman trial.
+  Checked against: TCK39.4, grow/lua/tam_grow/guide.lua, Makefile,
+  Podman Desktop installation guides for macOS and Windows.
+
+FAILED
+
+  The Guide rejects account paths under /home. The trial now creates
+  builder with /build as its home.
+
+HANDOFF
+
+  Rehearse the published text on Linux. Both target hosts are untested.

@@ -26,8 +26,8 @@ Plan: Tam Guide template list loops and the Learning Paths index <tam-paths-temp
 Plan: Guided installation from the bud <bear-swamp.md>
   Status: In progress
   Disposition: The three ways to obtain inputs, guided growth and repeat
-    installs are proved through Tamlinux 0.8.4. Next is TCK39.3: probes
-    and offline help for every blocker. See TCK39 in CHECKLISTS.md.
+    installs are proved through Tamlinux 0.8.4. TCK39.3 is in Test. TCK39.4 covers
+    the container instructions and trials. See TCK39 in CHECKLISTS.md.
 
 Plan: Media sanitisation curriculum <media-sanitization-curriculum.md>
   Status: Completed

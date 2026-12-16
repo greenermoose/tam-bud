@@ -1,46 +1,12 @@
 WHATNOW
 
-Updated: 2026-12-16, with W62
+Updated: 2026-12-16, with W63
 
 STATE
 
-  W62. Command 0.89.1 makes a container install read the cultivar's
-  package list as the build user. Before, Git refused root and Grow
-  silently used the bud's built-in list. The whole container install ran
-  from public sources in a fresh container limited to 4 GB, and all six
-  checks passed. TCK39.4 now holds the next slice in full.
-
-  W61. Command 0.89.0 completes TCK39.4 steps 1 and 2: guided Grow now
-  accepts --build-user (BUILD_USER= in make install) so root runs fetch,
-  build, and verify as an ordinary user via runuser (with HOME set) and
-  keeps pkexec unchanged for non-root hosts. Container detection
-  (/run/.containerenv, /.dockerenv, $container) in tam look and Grow
-  guide treats operstate=unknown as undecided, suggests removing the
-  container instead of Snapper, and marks host hardware, pkexec, Btrfs,
-  systemd, and DRM checks as not applicable. Verified with unit tests
-  and a fresh unprivileged Podman container install/verify/uninstall.
-
-  W60. Command 0.88.2 lets Grow install in a plain container, where no
-  login service runs. The loginctl check still applies under systemd or
-  elogind. Tamlinux 0.8.6 container work needs it.
-
-  W59. Command 0.88.1 detects Void before the Arch package workflow.
-  Guide 0.165.1 describes the bootstrap tools verified on Void glibc.
-  The pinned 0.8.5 bud and libtam built in a private Void root.
-
-  W58. Command 0.88.0 adds verbosity levels 0..3 (-q/--quiet, default 1,
-  -v/--verbose, -vv, --verbosity 0..3) to `tam grow apply` with flushed
-  phase milestones, periodic copy/verify progress counts, phase timings,
-  integration file diffs, and per-file tracing.
-
-  W57. Command 0.87.0 and corpus 0.165.0 land Bear Swamp 0.8.5 (K80 /
-  TCK39.3): hardware diagnostics in `tam look` and `tam grow preflight` /
-  `guide`, plus Volume 0 (`storage-stall.html`, `no-network.html`,
-  `graphics-blockers.html`, `install-blockers.html`) and synchronized
-  `docs/install-help.txt` covering all 11 blockers observed through 0.8.4.
-
-  W56. Command 0.86.0 and corpus 0.164.0 add searchable Go, task help,
-  Welcome and an interactive tour.
+  W63. Guide 0.166.0 and docs/install-help.txt cover the Podman trial.
+  The installer uses command 0.89.1. The recorded 0.8.5 delivery installs
+  command 0.87.0. Neither macOS nor Windows has been tested.
 
   Tamlinux 0.8.4 (command 0.85.0) is in Run and 0.8.5 (command 0.87.0) is
   in Test. Document each new blocker in Volume 0 and
@@ -50,41 +16,9 @@ STATE
   installer and desktop paths. Grow, command and Guide tests passed.
   Rehearsed rollback with two retained releases in an isolated root.
 
-  W55 adds {{#each}} list loops to the Guide template engine and
-  rewrites tam:paths as a compact category-first index (TCK40):
-  283 lines and 51 link stops at width 80, was 751 lines and 88+.
-  Deprecated blob variables stay bound for custom templates; the
-  no-template fallback uses the same layout. Other views still use
-  pre-rendered blobs.
-
-  W54 carries P35 phase 1 in tam-bud: step 1 dropped json-c, step 2
-  made Grow source snapshots use git checkout and dropped libarchive,
-  step 3 dropped libdrm, step 4 dropped wayland-protocols, and
-  step 5 dropped libxkbcommon from preflight and arch-packages, and
-  step 6 rewrote tam look CPU probing without libcpuid. P35 phase 1
-  is complete in tam-bud. Command 0.84.12 fixes what the review of it
-  found: Grow snapshots no longer rewrite the source clones' index, and
-  the tam look CPUID feature tables now match the kernel's.
-
-  W53 implements TCK39.2 guided installation (`tam grow guide`, bare-rootstock
-  static `make` with staged `libtam` LuaJIT modules, plain `make install`
-  routing to guided install while keeping explicit `PREFIX`/`DESTDIR`
-  noninteractive, `--essential-only` build without Volume 1, and synchronized
-  Volume 0 / `docs/install-help.txt` docs).
-  W52 implements TCK39.1 Grow source access (`fetch`, `check-sources`,
-  `pack-media`, and pure-LuaJIT `serve`), fault-injection tests, and
-  synchronized Volume 0 / plain-text bootstrap docs.
-  W51 adds the SATA and network entries in Volume 0 and plain text.
-  W49 added Guide templates. The optional follow-up remains below.
-
 NEXT
 
-  1. Tamlinux 0.8.6 containers: write the container instructions in the
-     Guide and docs/install-help.txt, then rehearse them in a fresh
-     container. Follow "Next slice" under TCK39.4 in
-     docs/plans/bear-swamp.md. It gives the tested commands, pins, traps
-     and finish line. Documentation only; needs nothing from Fred. Stop
-     when it is done.
+  1. Rehearse docs/install-help.txt in a fresh Linux container (TCK39.4).
   1a. K87, for 0.8.9: add XBPS package resolution and ownership checks,
      then make guided Grow and desktop verification run under runit and
      elogind. Not part of 0.8.6.
@@ -121,6 +55,6 @@ WATCH OUT
   walkers do not lint or index them; assemble-corpus.lua copies them into
   the output tree after pipeline.run() completes.
   A plain `make corpus` without TAM_ALOT_SRC reassembles build/guide as
-  the 64-page bud-only corpus; set TAM_ALOT_SRC=../tam-alot for the full
-  2270-page corpus. --pipe renders at fixed width 80.
+  the 67-page bud-only corpus; set TAM_ALOT_SRC=../tam-alot for the full
+  combined corpus. --pipe renders at fixed width 80.
   The full `make test` passes on bosgame as of W62.
