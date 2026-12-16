@@ -435,11 +435,40 @@ static void get_profiles(const os_release_t *info, char *supported, size_t s_len
     }
 }
 
+static const char *detect_container(void)
+{
+    const char *root = getenv("TAM_INSPECT_ROOT");
+    if (root != NULL && root[0] != '\0') {
+        char path[4096];
+        snprintf(path, sizeof(path), "%s/run/.containerenv", root);
+        if (access(path, F_OK) == 0) {
+            return "podman";
+        }
+        snprintf(path, sizeof(path), "%s/.dockerenv", root);
+        if (access(path, F_OK) == 0) {
+            return "docker";
+        }
+    } else {
+        if (access("/run/.containerenv", F_OK) == 0) {
+            return "podman";
+        }
+        if (access("/.dockerenv", F_OK) == 0) {
+            return "docker";
+        }
+    }
+    const char *env = getenv("container");
+    if (env != NULL && env[0] != '\0') {
+        return env;
+    }
+    return NULL;
+}
+
 static void collect_checks(check_item_t *checks, size_t max_checks,
                            const os_release_t *os, const struct utsname *uts,
                            const char *pkg_tools, const char *priv_tools,
                            const char *root_fs, const char *gpu_dev,
-                           const struct tam_hardware_report *hw)
+                           const struct tam_hardware_report *hw,
+                           const char *container)
 {
     (void)os;
     (void)priv_tools;
@@ -447,11 +476,27 @@ static void collect_checks(check_item_t *checks, size_t max_checks,
         return;
     }
 
+    char container_json[64] = "";
+    if (container != NULL) {
+        json_escape_into(container_json, sizeof(container_json), container);
+    }
+
     /* Check 0: privilege_pkexec (detect-and-degrade, R-A5) */
     snprintf(checks[0].task_id, sizeof(checks[0].task_id), "privilege_pkexec");
     snprintf(checks[0].name, sizeof(checks[0].name), "Privilege tool presence");
     snprintf(checks[0].help_ref, sizeof(checks[0].help_ref), "systems/recovery/recovery.html");
-    if (is_command_available("pkexec")) {
+    if (container != NULL) {
+        snprintf(checks[0].status, sizeof(checks[0].status), "pass");
+        checks[0].pass = true;
+        checks[0].fail = false;
+        checks[0].severity = SEV_INFO;
+        snprintf(checks[0].summary, sizeof(checks[0].summary),
+                 "pkexec check does not apply in a container");
+        snprintf(checks[0].evidence_text, sizeof(checks[0].evidence_text),
+                 "container (%s); pkexec not required", container);
+        snprintf(checks[0].evidence_json, sizeof(checks[0].evidence_json),
+                 "\"tool\": \"pkexec\", \"container\": \"%s\", \"applicable\": false", container_json);
+    } else if (is_command_available("pkexec")) {
         snprintf(checks[0].status, sizeof(checks[0].status), "pass");
         checks[0].pass = true;
         checks[0].fail = false;
@@ -479,7 +524,19 @@ static void collect_checks(check_item_t *checks, size_t max_checks,
     snprintf(checks[1].task_id, sizeof(checks[1].task_id), "storage_btrfs");
     snprintf(checks[1].name, sizeof(checks[1].name), "Root filesystem Btrfs snapshot support");
     snprintf(checks[1].help_ref, sizeof(checks[1].help_ref), "systems/recovery/rollback.html");
-    if (strcasecmp(root_fs, "btrfs") == 0) {
+    if (container != NULL) {
+        snprintf(checks[1].status, sizeof(checks[1].status), "pass");
+        checks[1].pass = true;
+        checks[1].fail = false;
+        checks[1].severity = SEV_INFO;
+        snprintf(checks[1].summary, sizeof(checks[1].summary),
+                 "Btrfs snapshot check does not apply in a container");
+        snprintf(checks[1].evidence_text, sizeof(checks[1].evidence_text),
+                 "container (%s); root filesystem is %s", container, root_fs);
+        snprintf(checks[1].evidence_json, sizeof(checks[1].evidence_json),
+                 "\"mount\": \"/\", \"fstype\": \"%s\", \"container\": \"%s\", \"applicable\": false",
+                 root_fs, container_json);
+    } else if (strcasecmp(root_fs, "btrfs") == 0) {
         snprintf(checks[1].status, sizeof(checks[1].status), "pass");
         checks[1].pass = true;
         checks[1].fail = false;
@@ -555,7 +612,19 @@ static void collect_checks(check_item_t *checks, size_t max_checks,
     snprintf(checks[3].name, sizeof(checks[3].name), "System init and journal supervision");
     snprintf(checks[3].help_ref, sizeof(checks[3].help_ref), "systems/maintenance/logs.html");
     const char *init = get_init_system();
-    if (strcmp(init, "systemd") == 0) {
+    if (container != NULL) {
+        snprintf(checks[3].status, sizeof(checks[3].status), "pass");
+        checks[3].pass = true;
+        checks[3].fail = false;
+        checks[3].severity = SEV_INFO;
+        snprintf(checks[3].summary, sizeof(checks[3].summary),
+                 "systemd init check does not apply in a container");
+        snprintf(checks[3].evidence_text, sizeof(checks[3].evidence_text),
+                 "container (%s); init is %s", container, init);
+        snprintf(checks[3].evidence_json, sizeof(checks[3].evidence_json),
+                 "\"init\": \"%s\", \"container\": \"%s\", \"applicable\": false",
+                 init, container_json);
+    } else if (strcmp(init, "systemd") == 0) {
         snprintf(checks[3].status, sizeof(checks[3].status), "pass");
         checks[3].pass = true;
         checks[3].fail = false;
@@ -591,7 +660,19 @@ static void collect_checks(check_item_t *checks, size_t max_checks,
     snprintf(checks[4].task_id, sizeof(checks[4].task_id), "graphics_card");
     snprintf(checks[4].name, sizeof(checks[4].name), "Direct Rendering Manager graphics device");
     snprintf(checks[4].help_ref, sizeof(checks[4].help_ref), "systems/power.html");
-    if (strstr(gpu_dev, "available") != NULL) {
+    if (container != NULL) {
+        snprintf(checks[4].status, sizeof(checks[4].status), "pass");
+        checks[4].pass = true;
+        checks[4].fail = false;
+        checks[4].severity = SEV_INFO;
+        snprintf(checks[4].summary, sizeof(checks[4].summary),
+                 "DRM graphics check does not apply in a container");
+        snprintf(checks[4].evidence_text, sizeof(checks[4].evidence_text),
+                 "container (%s); graphics device not required", container);
+        snprintf(checks[4].evidence_json, sizeof(checks[4].evidence_json),
+                 "\"device\": \"%s\", \"container\": \"%s\", \"applicable\": false",
+                 gpu_dev, container_json);
+    } else if (strstr(gpu_dev, "available") != NULL) {
         snprintf(checks[4].status, sizeof(checks[4].status), "pass");
         checks[4].pass = true;
         checks[4].fail = false;
@@ -743,7 +824,18 @@ static void collect_checks(check_item_t *checks, size_t max_checks,
     snprintf(checks[9].task_id, sizeof(checks[9].task_id), "storage_devices");
     snprintf(checks[9].name, sizeof(checks[9].name), "Storage device availability");
     snprintf(checks[9].help_ref, sizeof(checks[9].help_ref), "tamlinux/storage-stall.html");
-    if (hw != NULL && hw->storage_count == 0) {
+    if (container != NULL) {
+        snprintf(checks[9].status, sizeof(checks[9].status), "pass");
+        checks[9].pass = true;
+        checks[9].fail = false;
+        checks[9].severity = SEV_INFO;
+        snprintf(checks[9].summary, sizeof(checks[9].summary),
+                 "host hardware check does not apply in a container");
+        snprintf(checks[9].evidence_text, sizeof(checks[9].evidence_text),
+                 "container (%s); host storage probes do not apply", container);
+        snprintf(checks[9].evidence_json, sizeof(checks[9].evidence_json),
+                 "\"container\": \"%s\", \"applicable\": false", container_json);
+    } else if (hw != NULL && hw->storage_count == 0) {
         snprintf(checks[9].status, sizeof(checks[9].status), "fail");
         checks[9].pass = false;
         checks[9].fail = true;
@@ -788,7 +880,18 @@ static void collect_checks(check_item_t *checks, size_t max_checks,
     snprintf(checks[10].task_id, sizeof(checks[10].task_id), "network_interfaces");
     snprintf(checks[10].name, sizeof(checks[10].name), "Network interfaces and Mac/Broadcom drivers");
     snprintf(checks[10].help_ref, sizeof(checks[10].help_ref), "tamlinux/no-network.html");
-    if (hw != NULL && hw->net_count == 0) {
+    if (container != NULL) {
+        snprintf(checks[10].status, sizeof(checks[10].status), "pass");
+        checks[10].pass = true;
+        checks[10].fail = false;
+        checks[10].severity = SEV_INFO;
+        snprintf(checks[10].summary, sizeof(checks[10].summary),
+                 "host hardware check does not apply in a container");
+        snprintf(checks[10].evidence_text, sizeof(checks[10].evidence_text),
+                 "container (%s); host network driver probes do not apply", container);
+        snprintf(checks[10].evidence_json, sizeof(checks[10].evidence_json),
+                 "\"container\": \"%s\", \"applicable\": false", container_json);
+    } else if (hw != NULL && hw->net_count == 0) {
         snprintf(checks[10].status, sizeof(checks[10].status), "fail");
         checks[10].pass = false;
         checks[10].fail = true;
@@ -855,7 +958,18 @@ static void collect_checks(check_item_t *checks, size_t max_checks,
     snprintf(checks[11].task_id, sizeof(checks[11].task_id), "memory_headroom");
     snprintf(checks[11].name, sizeof(checks[11].name), "Memory and swap headroom for installation");
     snprintf(checks[11].help_ref, sizeof(checks[11].help_ref), "tamlinux/install-blockers.html");
-    if (hw != NULL && hw->mem_total_mib > 0 && hw->mem_total_mib <= 2560 && hw->swap_total_mib < 1024) {
+    if (container != NULL) {
+        snprintf(checks[11].status, sizeof(checks[11].status), "pass");
+        checks[11].pass = true;
+        checks[11].fail = false;
+        checks[11].severity = SEV_INFO;
+        snprintf(checks[11].summary, sizeof(checks[11].summary),
+                 "host hardware check does not apply in a container");
+        snprintf(checks[11].evidence_text, sizeof(checks[11].evidence_text),
+                 "container (%s); host memory probes do not apply", container);
+        snprintf(checks[11].evidence_json, sizeof(checks[11].evidence_json),
+                 "\"container\": \"%s\", \"applicable\": false", container_json);
+    } else if (hw != NULL && hw->mem_total_mib > 0 && hw->mem_total_mib <= 2560 && hw->swap_total_mib < 1024) {
         snprintf(checks[11].status, sizeof(checks[11].status), "fail");
         checks[11].pass = false;
         checks[11].fail = true;
@@ -888,7 +1002,18 @@ static void collect_checks(check_item_t *checks, size_t max_checks,
     snprintf(checks[12].task_id, sizeof(checks[12].task_id), "graphics_setup");
     snprintf(checks[12].name, sizeof(checks[12].name), "Dual-GPU and NVIDIA KMS readiness");
     snprintf(checks[12].help_ref, sizeof(checks[12].help_ref), "tamlinux/graphics-blockers.html");
-    if (hw != NULL && hw->has_nouveau && hw->nouveau_atomic == 0) {
+    if (container != NULL) {
+        snprintf(checks[12].status, sizeof(checks[12].status), "pass");
+        checks[12].pass = true;
+        checks[12].fail = false;
+        checks[12].severity = SEV_INFO;
+        snprintf(checks[12].summary, sizeof(checks[12].summary),
+                 "host graphics check does not apply in a container");
+        snprintf(checks[12].evidence_text, sizeof(checks[12].evidence_text),
+                 "container (%s); host GPU probes do not apply", container);
+        snprintf(checks[12].evidence_json, sizeof(checks[12].evidence_json),
+                 "\"container\": \"%s\", \"applicable\": false", container_json);
+    } else if (hw != NULL && hw->has_nouveau && hw->nouveau_atomic == 0) {
         snprintf(checks[12].status, sizeof(checks[12].status), "fail");
         checks[12].pass = false;
         checks[12].fail = true;
@@ -948,7 +1073,18 @@ static void collect_checks(check_item_t *checks, size_t max_checks,
     snprintf(checks[13].task_id, sizeof(checks[13].task_id), "apple_hardware");
     snprintf(checks[13].name, sizeof(checks[13].name), "Apple hardware cooling, keyboard, and firmware");
     snprintf(checks[13].help_ref, sizeof(checks[13].help_ref), "tamlinux/install.html");
-    if (hw != NULL && hw->is_apple) {
+    if (container != NULL) {
+        snprintf(checks[13].status, sizeof(checks[13].status), "pass");
+        checks[13].pass = true;
+        checks[13].fail = false;
+        checks[13].severity = SEV_INFO;
+        snprintf(checks[13].summary, sizeof(checks[13].summary),
+                 "host hardware check does not apply in a container");
+        snprintf(checks[13].evidence_text, sizeof(checks[13].evidence_text),
+                 "container (%s); host Apple hardware probes do not apply", container);
+        snprintf(checks[13].evidence_json, sizeof(checks[13].evidence_json),
+                 "\"container\": \"%s\", \"applicable\": false", container_json);
+    } else if (hw != NULL && hw->is_apple) {
         if (hw->has_applesmc && !hw->has_mbpfan) {
             snprintf(checks[13].status, sizeof(checks[13].status), "fail");
             checks[13].pass = false;
@@ -1090,7 +1226,7 @@ static int do_run_single_check(const char *task_id, bool terse_mode, const char 
 
     check_item_t checks[NUM_CHECKS];
     collect_checks(checks, NUM_CHECKS, &os, &uts, pkg_tools, priv_tools, root_fs, gpu,
-                   have_hw ? &hw : NULL);
+                   have_hw ? &hw : NULL, detect_container());
 
     for (size_t i = 0; i < NUM_CHECKS; i++) {
         if (strcmp(checks[i].task_id, task_id) == 0) {
@@ -1134,7 +1270,7 @@ static int do_check_list(bool json_mode, bool terse_mode, const char *source)
 
     check_item_t checks[NUM_CHECKS];
     collect_checks(checks, NUM_CHECKS, &os, &uts, pkg_tools, priv_tools, root_fs, gpu,
-                   have_hw ? &hw : NULL);
+                   have_hw ? &hw : NULL, detect_container());
 
     if (terse_mode) {
         for (size_t i = 0; i < NUM_CHECKS; i++) {
@@ -1230,9 +1366,10 @@ static int do_inspect(bool json_mode, const char *source_name)
     char target_base[64];
     get_profiles(&os, supported, sizeof(supported), target_base, sizeof(target_base));
 
+    const char *container = detect_container();
     check_item_t checks[NUM_CHECKS];
     collect_checks(checks, NUM_CHECKS, &os, &uts, pkg_tools, priv_tools, root_fs, gpu,
-                   have_hw ? &hw : NULL);
+                   have_hw ? &hw : NULL, container);
 
     if (json_mode) {
         printf("{\n");
@@ -1261,6 +1398,9 @@ static int do_inspect(bool json_mode, const char *source_name)
         printf(",\n");
         printf("    \"architecture\": ");
         print_json_str(uts.machine);
+        printf(",\n");
+        printf("    \"container\": ");
+        print_json_string_or_null(container);
         printf(",\n");
         printf("    \"cultivar_version\": ");
         print_json_string_or_null(cultivar_ver != NULL ? cultivar_ver : "unavailable");
@@ -1362,6 +1502,9 @@ static int do_inspect(bool json_mode, const char *source_name)
         }
         printf("  Kernel release:    %s\n", uts.release);
         printf("  Architecture:      %s\n", uts.machine);
+        if (container != NULL) {
+            printf("  Container:         %s\n", container);
+        }
         if (cultivar != NULL) {
             printf("  Tamlinux cultivar: %s\n", cultivar);
         } else {
@@ -1372,7 +1515,12 @@ static int do_inspect(bool json_mode, const char *source_name)
 
         if (have_hw) {
             printf("Hardware Information:\n");
-            tam_hardware_format_human(stdout, &hw);
+            if (container != NULL) {
+                printf("  Note:              running in a container (%s); host hardware probes do not apply\n",
+                       container);
+            } else {
+                tam_hardware_format_human(stdout, &hw);
+            }
             printf("\n");
         }
 

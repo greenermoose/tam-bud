@@ -293,4 +293,311 @@ S.test("guided probes surface dual-GPU and nouveau diagnostics on MacBookPro11,3
     end)
 end)
 
+S.test("root without --build-user stops before step 1 and explains the choice", function()
+    T.with_tempdir(function(tmp)
+        local target_root = tmp .. "/root"
+        write_file(target_root .. "/usr/lib/os-release", 'ID=arch\nPRETTY_NAME="Arch Linux"\n')
+        local step1_ran = false
+        local io_in, io_out = make_io({ "y" })
+        local ok, err = pcall(guide.run, {
+            root = target_root,
+            repos = tmp .. "/repos",
+            work = tmp .. "/work",
+            sysfs_root = tmp .. "/empty-sysfs",
+            source = "internet",
+            euid = 0,
+            look_report = { system = { vendor = "PC", product = "Box" }, cpu = { brand = "x86_64" }, os = { machine = "x86_64" } },
+            build_problems = {},
+            runtime_problems = {},
+            missing_packages = {},
+            probe_local = function() return false, "off" end,
+            probe_media = function() return false, "off" end,
+            probe_internet = function() return true, "up" end,
+            hooks = {
+                fetch = function() step1_ran = true end,
+            },
+            io_in = io_in,
+            io_out = io_out,
+        })
+        T.eq(ok, false)
+        T.eq(step1_ran, false)
+        T.contains(tostring(err), "--build-user")
+        T.contains(tostring(err), "BUILD_USER")
+        T.contains(tostring(err), "pkexec")
+    end)
+end)
+
+S.test("--build-user rejects non-root, unknown user, root, and unwritable directories", function()
+    T.with_tempdir(function(tmp)
+        local repos = tmp .. "/repos"
+        local work = tmp .. "/work"
+        assert(fs.makedirs(repos))
+        assert(fs.makedirs(work))
+
+        local function base_plan(user_name)
+            return {
+                repos = repos,
+                work = work,
+                root = "/",
+                build_user = user_name,
+            }
+        end
+
+        -- Non-root caller passing --build-user
+        local ok, err = pcall(guide.validate_build_user, base_plan("builder"), { euid = 1000 })
+        T.eq(ok, false)
+        T.contains(tostring(err), "as root")
+
+        -- Unknown user
+        ok, err = pcall(guide.validate_build_user, base_plan("ghost"), {
+            euid = 0,
+            lookup_user = function() return nil end,
+        })
+        T.eq(ok, false)
+        T.contains(tostring(err), "unknown build user")
+
+        -- Root by name
+        ok, err = pcall(guide.validate_build_user, base_plan("root"), {
+            euid = 0,
+            lookup_user = function() return { name = "root", uid = 0, gid = 0, home = "/root" } end,
+        })
+        T.eq(ok, false)
+        T.contains(tostring(err), "not root")
+
+        -- Root by uid 0 alias
+        ok, err = pcall(guide.validate_build_user, base_plan("toor"), {
+            euid = 0,
+            lookup_user = function() return { name = "toor", uid = 0, gid = 0, home = "/root" } end,
+        })
+        T.eq(ok, false)
+        T.contains(tostring(err), "not root")
+
+        -- Unwritable source directory
+        ok, err = pcall(guide.validate_build_user, base_plan("builder"), {
+            euid = 0,
+            lookup_user = function() return { name = "builder", uid = 1000, gid = 1000, home = "/home/builder" } end,
+            check_writable = function(_, _, label)
+                return label ~= "source directory"
+            end,
+        })
+        T.eq(ok, false)
+        T.contains(tostring(err), "cannot write to source directory")
+
+        -- Unwritable work directory
+        ok, err = pcall(guide.validate_build_user, base_plan("builder"), {
+            euid = 0,
+            lookup_user = function() return { name = "builder", uid = 1000, gid = 1000, home = "/home/builder" } end,
+            check_writable = function(_, _, label)
+                return label ~= "work directory"
+            end,
+        })
+        T.eq(ok, false)
+        T.contains(tostring(err), "cannot write to work directory")
+    end)
+end)
+
+S.test("root with --build-user runs steps 1, 3, 5 via runuser with HOME and steps 2, 4 as root", function()
+    T.with_tempdir(function(tmp)
+        local repos = tmp .. "/repos"
+        local work = tmp .. "/work"
+        assert(fs.makedirs(repos))
+        assert(fs.makedirs(work))
+
+        local calls = {}
+        local function fake_run(argv, run_opts)
+            calls[#calls + 1] = { argv = argv, env = run_opts and run_opts.env or nil }
+            return { code = 0, stdout = "", stderr = "" }
+        end
+
+        local apply_seen = false
+        local _, io_out = make_io({})
+        local plan = {
+            source = "internet",
+            repos = repos,
+            work = work,
+            root = "/",
+            cultivar = "Bear Swamp",
+            cultivar_ref = "origin/dev",
+            script = "/tmp/grow/main.lua",
+            build_user = "builder",
+            essential_only = true,
+            missing_packages = { "mesa" },
+            container = "podman",
+        }
+
+        guide.run_confirmed(plan, {
+            apply = function(p, bu)
+                apply_seen = true
+                T.eq(bu.name, "builder")
+                T.eq(p.root, "/")
+            end,
+        }, io_out, {
+            euid = 0,
+            lookup_user = function(name)
+                T.eq(name, "builder")
+                return { name = "builder", uid = 1000, gid = 1000, home = "/home/builder" }
+            end,
+            check_writable = function() return true end,
+            run_cmd = fake_run,
+        })
+
+        T.eq(apply_seen, true)
+        -- Expect 5 commands: fetch, check-sources, pacman, build, verify
+        T.eq(#calls, 5)
+        local function joined(c) return table.concat(c.argv, " ") end
+
+        -- Step 1a: fetch as builder with HOME=/home/builder
+        T.contains(joined(calls[1]), "/usr/bin/runuser -u builder -- /usr/bin/env HOME=/home/builder")
+        T.contains(joined(calls[1]), "/usr/bin/luajit -E /tmp/grow/main.lua fetch")
+        T.eq(calls[1].env.HOME, "/home/builder")
+
+        -- Step 1b: check-sources as builder
+        T.contains(joined(calls[2]), "/usr/bin/runuser -u builder -- /usr/bin/env HOME=/home/builder")
+        T.contains(joined(calls[2]), "/usr/bin/luajit -E /tmp/grow/main.lua check-sources")
+
+        -- Step 2: pacman directly as root (no pkexec, no runuser)
+        T.eq(calls[3].argv[1], "/usr/bin/pacman")
+        T.contains(joined(calls[3]), "mesa")
+
+        -- Step 3: build as builder with --essential-only
+        T.contains(joined(calls[4]), "/usr/bin/runuser -u builder -- /usr/bin/env HOME=/home/builder")
+        T.contains(joined(calls[4]), "/usr/bin/luajit -E /tmp/grow/main.lua build")
+        T.contains(joined(calls[4]), "--essential-only")
+
+        -- Step 5: verify as builder with HOME=/home/builder
+        T.contains(joined(calls[5]), "/usr/bin/runuser -u builder -- /usr/bin/env HOME=/home/builder")
+        T.contains(joined(calls[5]), "/usr/bin/luajit -E /tmp/grow/main.lua verify --root /")
+        T.eq(calls[5].env.HOME, "/home/builder")
+
+        -- Container completion text omits desktop session test
+        T.contains(io_out.text(), "/usr/bin/tam look --pipe")
+        T.eq(io_out.text():find("tam-desktop-test", 1, true), nil)
+    end)
+end)
+
+S.test("non-root guide keeps the pkexec route for packages and live apply", function()
+    T.with_tempdir(function(tmp)
+        local manifest = require("tam_grow.manifest")
+        local sha256 = require("tam.sha256")
+        local work = tmp .. "/work"
+        local staging = work .. "/stages/tmp"
+        write_file(staging .. "/payload/usr/lib/tamlinux/current/VERSION", "0.8.5\n")
+        local files = manifest.inventory(staging .. "/payload")
+        local raw = manifest.encode({ format = 1, version = "0.8.5", components = {}, files = files })
+        local digest = sha256.hex(raw)
+        local stage = work .. "/stages/" .. digest
+        assert(fs.rename(staging, stage))
+        write_file(stage .. "/manifest.json", raw)
+        assert(fs.symlink("stages/" .. digest, work .. "/build"))
+
+        local calls = {}
+        local function fake_run(argv)
+            calls[#calls + 1] = argv
+            return { code = 0, stdout = "", stderr = "" }
+        end
+
+        local _, io_out = make_io({})
+        local plan = {
+            source = "internet",
+            repos = tmp .. "/repos",
+            work = work,
+            root = "/",
+            cultivar = "Bear Swamp",
+            cultivar_ref = "HEAD",
+            script = "/tmp/grow/main.lua",
+            skip_fetch = true,
+            missing_packages = { "mesa" },
+        }
+
+        guide.run_confirmed(plan, {
+            build = function() end,
+            verify = function() end,
+        }, io_out, {
+            euid = 1000,
+            run_cmd = fake_run,
+        })
+
+        T.eq(#calls, 2)
+        T.eq(calls[1][1], "/usr/bin/pkexec")
+        T.eq(calls[1][2], "/usr/bin/pacman")
+        T.eq(calls[2][1], "/usr/bin/pkexec")
+        T.eq(calls[2][2], "/usr/bin/luajit")
+        T.contains(table.concat(calls[2], " "), "install --stage")
+    end)
+end)
+
+S.test("container mode detects Podman, Docker, and env var, treats unknown link state as undecided, and suggests removing container", function()
+    T.with_tempdir(function(tmp)
+        local sys = tmp .. "/sysfs"
+        write_file(sys .. "/sys/class/net/tap0/operstate", "unknown\n")
+        write_file(sys .. "/sys/class/net/tap0/driver", "tun\n")
+        write_file(sys .. "/sys/class/dmi/id/sys_vendor", "Apple Inc.\n")
+        write_file(sys .. "/sys/class/dmi/id/product_name", "MacBookPro11,3\n")
+
+        -- Podman via /run/.containerenv
+        local pod_root = tmp .. "/podman"
+        write_file(pod_root .. "/usr/lib/os-release", 'ID=arch\nPRETTY_NAME="Arch Linux"\n')
+        write_file(pod_root .. "/run/.containerenv", "")
+        local report = guide.probe_system({
+            root = pod_root,
+            sysfs_root = sys,
+            look_report = { os = { machine = "x86_64" } },
+            build_problems = {},
+            runtime_problems = {},
+            missing_packages = {},
+        })
+        T.eq(report.container, "podman")
+        local probes = guide.format_probes(report)
+        T.contains(probes, "container (podman); host hardware probes do not apply")
+        T.eq(probes:find("MacBookPro11,3", 1, true), nil)
+        T.eq(probes:find("Hardware diagnostics:", 1, true), nil)
+
+        -- Network state "unknown" is treated as undecided and available
+        local detected = guide.detect_sources(report, {
+            probe_local = function() return false, "off" end,
+            probe_media = function() return false, "off" end,
+        })
+        T.eq(detected[3].id, "internet")
+        T.eq(detected[3].available, true)
+        T.contains(detected[3].detail, "state unknown; will try")
+
+        -- Preview suggests removing the container instead of Snapper
+        local plan = guide.build_plan(report, { id = "internet", detail = detected[3].detail }, {
+            build_user = "builder",
+        })
+        local preview = guide.format_preview(plan)
+        T.contains(preview, "Build user:    builder")
+        T.contains(preview, "remove the container to undo")
+        T.eq(preview:find("Snapper", 1, true), nil)
+
+        -- Docker via /.dockerenv
+        local doc_root = tmp .. "/docker"
+        write_file(doc_root .. "/usr/lib/os-release", 'ID=arch\nPRETTY_NAME="Arch Linux"\n')
+        write_file(doc_root .. "/.dockerenv", "")
+        local doc_report = guide.probe_system({
+            root = doc_root,
+            sysfs_root = sys,
+            look_report = { os = { machine = "x86_64" } },
+            build_problems = {},
+            runtime_problems = {},
+            missing_packages = {},
+        })
+        T.eq(doc_report.container, "docker")
+
+        -- Generic container via env var
+        local env_root = tmp .. "/envroot"
+        write_file(env_root .. "/usr/lib/os-release", 'ID=arch\nPRETTY_NAME="Arch Linux"\n')
+        local env_report = guide.probe_system({
+            root = env_root,
+            sysfs_root = sys,
+            env = { container = "oci" },
+            look_report = { os = { machine = "x86_64" } },
+            build_problems = {},
+            runtime_problems = {},
+            missing_packages = {},
+        })
+        T.eq(env_report.container, "oci")
+    end)
+end)
+
 return S

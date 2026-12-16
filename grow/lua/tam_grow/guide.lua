@@ -209,12 +209,21 @@ function M.probe_system(opts)
         end
     end
 
-    local storage = probe_storage(sysfs_root)
+    local container = opts.container
+    if container == nil then
+        container = preflight.detect_container(root, opts.env)
+    elseif container == false then
+        container = nil
+    end
+
+    local storage = container and {} or probe_storage(sysfs_root)
     local network = probe_network(sysfs_root)
-    local apple = probe_apple_hardware(sysfs_root, vendor, product)
+    local apple = container and { is_apple = false, notes = {}, applesmc = false, kbd_backlight = false, broadcom_pci = {} }
+        or probe_apple_hardware(sysfs_root, vendor, product)
     local diagnostics = preflight.hardware_diagnostics({
         root = root,
         sysfs_root = sysfs_root,
+        container = container or false,
     })
 
     local rootstock = preflight.detect_rootstock(root)
@@ -261,6 +270,7 @@ function M.probe_system(opts)
 
     return {
         root = root,
+        container = container,
         vendor = vendor,
         product = product,
         cpu = cpu,
@@ -282,18 +292,23 @@ end
 function M.format_probes(report)
     local lines = {
         "=== Tamlinux Guided Installation: System & Hardware Probes ===",
-        ("  Computer:  %s %s (%s)"):format(report.vendor, report.product, report.arch),
-        ("  CPU:       %s"):format(report.cpu),
-        ("  Rootstock: %s (target root: %s)"):format(report.os_name, report.root),
     }
-
-    if #report.storage == 0 then
-        lines[#lines + 1] = "  Storage:   none detected (check SATA/NVMe cable or live media)"
+    if report.container then
+        lines[#lines + 1] = ("  Environment: container (%s); host hardware probes do not apply"):format(report.container)
+        lines[#lines + 1] = ("  Rootstock:   %s (target root: %s, arch: %s)"):format(report.os_name, report.root, report.arch)
     else
-        for i, dev in ipairs(report.storage) do
-            local label = i == 1 and "  Storage:   " or "             "
-            lines[#lines + 1] = ("%s/dev/%s — %s (%.1f GiB, %s%s)")
-                :format(label, dev.name, dev.model, dev.gib, dev.kind, dev.removable and ", removable" or "")
+        lines[#lines + 1] = ("  Computer:  %s %s (%s)"):format(report.vendor, report.product, report.arch)
+        lines[#lines + 1] = ("  CPU:       %s"):format(report.cpu)
+        lines[#lines + 1] = ("  Rootstock: %s (target root: %s)"):format(report.os_name, report.root)
+
+        if #report.storage == 0 then
+            lines[#lines + 1] = "  Storage:   none detected (check SATA/NVMe cable or live media)"
+        else
+            for i, dev in ipairs(report.storage) do
+                local label = i == 1 and "  Storage:   " or "             "
+                lines[#lines + 1] = ("%s/dev/%s — %s (%.1f GiB, %s%s)")
+                    :format(label, dev.name, dev.model, dev.gib, dev.kind, dev.removable and ", removable" or "")
+            end
         end
     end
 
@@ -307,14 +322,14 @@ function M.format_probes(report)
         end
     end
 
-    if report.apple and report.apple.is_apple and #report.apple.notes > 0 then
+    if not report.container and report.apple and report.apple.is_apple and #report.apple.notes > 0 then
         lines[#lines + 1] = "  Mac hardware notes:"
         for _, note in ipairs(report.apple.notes) do
             lines[#lines + 1] = "    - " .. note
         end
     end
 
-    if report.diagnostics and #report.diagnostics.findings > 0 then
+    if not report.container and report.diagnostics and #report.diagnostics.findings > 0 then
         local formatted = preflight.format_hardware_diagnostics(report.diagnostics)
         if formatted then lines[#lines + 1] = formatted end
     end
@@ -368,10 +383,17 @@ local function default_probe_media(opts)
 end
 
 local function default_probe_internet(report)
+    local undecided = nil
     for _, iface in ipairs(report.network or {}) do
         if iface.state == "up" then
             return true, ("public GitHub & Arch mirrors via %s (%s)"):format(iface.name, iface.kind)
+        elseif iface.state == "unknown" and not undecided then
+            undecided = iface
         end
+    end
+    if undecided then
+        return true, ("public GitHub & Arch mirrors via %s (%s, state unknown; will try)"):format(
+            undecided.name, undecided.kind)
     end
     return false, "no active network interface detected"
 end
@@ -464,6 +486,7 @@ function M.build_plan(report, source_choice, opts)
     opts = opts or {}
     return {
         report = report,
+        container = report.container,
         source = source_choice.id,
         source_detail = source_choice.detail,
         media = source_choice.media or opts.media,
@@ -479,6 +502,7 @@ function M.build_plan(report, source_choice, opts)
         arch_packages = opts.arch_packages,
         grow_dir = opts.grow_dir,
         script = opts.script,
+        build_user = opts.build_user,
         essential_only = opts.essential_only == true,
         skip_fetch = opts.skip_fetch == true,
         missing_packages = report.missing_packages or {},
@@ -497,6 +521,9 @@ function M.format_preview(plan)
         ("  Build workdir: %s"):format(plan.work),
         ("  Guide volume:  %s"):format(plan.essential_only and "Volume 0 (essential only, without Volume 1)" or "Volume 0 + Volume 1 (full Guide)"),
     }
+    if plan.build_user and trim(plan.build_user) ~= "" then
+        lines[#lines + 1] = ("  Build user:    %s (runs fetch, build, and verify)"):format(trim(plan.build_user))
+    end
 
     if #plan.missing_packages > 0 then
         lines[#lines + 1] = ("  Packages to install (%d): %s"):format(#plan.missing_packages, table.concat(plan.missing_packages, " "))
@@ -512,6 +539,9 @@ function M.format_preview(plan)
     if plan.active_scion then
         lines[#lines + 1] = ("  Recovery point: active scion Tamlinux %s (%s) — roll back anytime with 'tam grow rollback'")
             :format(plan.active_scion.version, plan.active_scion.digest:sub(1, 12))
+    elseif plan.container then
+        lines[#lines + 1] = ("  Recovery point: container (%s) — remove the container to undo, or run 'tam grow uninstall'")
+            :format(plan.container)
     else
         lines[#lines + 1] = "  Recovery point: bare Arch rootstock (no active scion) — create a Snapper snapshot first if desired; undo with 'tam chop' or 'tam grow uninstall'"
     end
@@ -559,7 +589,116 @@ function M.recovery_guidance(step_index, step_name, err, plan)
     return table.concat(lines, "\n") .. "\n"
 end
 
-local function install_missing_packages(plan, io_out)
+local function nearest_existing_path(path)
+    local cur = fs.abspath(path)
+    while cur and cur ~= "" and not fs.exists(cur) do
+        local parent = fs.dirname(cur)
+        if parent == cur then break end
+        cur = parent
+    end
+    return cur
+end
+
+function M.lookup_build_user(name, opts)
+    opts = opts or {}
+    if type(name) ~= "string" then
+        error("invalid --build-user name: " .. tostring(name), 0)
+    end
+    name = trim(name)
+    if name == "" or name:find("[%z%s/]") or name:sub(1, 1) == "-" then
+        error("invalid --build-user name: " .. name, 0)
+    end
+    local user
+    if opts.lookup_user then
+        user = opts.lookup_user(name)
+    else
+        local runner = opts.run_cmd or proc.run
+        local res = runner({ "/usr/bin/getent", "passwd", "--", name }, { env = base_env, capture = true })
+        if res.code == 0 and res.stdout then
+            local uname, uid, gid, home = res.stdout:match("^([^:]+):[^:]*:(%d+):(%d+):[^:]*:([^:]*):")
+            if uname and uid and gid then
+                user = { name = uname, uid = tonumber(uid), gid = tonumber(gid), home = home }
+            end
+        end
+    end
+    if not user then
+        error("unknown build user: " .. name, 0)
+    end
+    if user.uid == 0 or user.name == "root" then
+        error("--build-user must be a regular user, not root", 0)
+    end
+    if not user.home or user.home == "" then
+        error("build user '" .. user.name .. "' has no home directory", 0)
+    end
+    return user
+end
+
+local function check_user_writable(user, path, label, opts)
+    local abs = fs.abspath(path)
+    local target = nearest_existing_path(abs)
+    if not target or not fs.is_dir(target) then
+        error(("build user '%s' cannot write to %s: %s"):format(user.name, label, abs), 0)
+    end
+    if opts and opts.check_writable then
+        local ok, reason = opts.check_writable(user, target, label)
+        if not ok then
+            error(reason or ("build user '" .. user.name .. "' cannot write to " .. label .. ": " .. abs), 0)
+        end
+        return
+    end
+    local runner = (opts and opts.run_cmd) or proc.run
+    local res = runner({ "/usr/bin/runuser", "-u", user.name, "--", "/usr/bin/test", "-w", target, "-a", "-x", target },
+        { env = base_env, capture = true })
+    if res.code ~= 0 then
+        error(("build user '%s' cannot write to %s: %s"):format(user.name, label, abs), 0)
+    end
+end
+
+function M.validate_build_user(plan, opts)
+    opts = opts or {}
+    local euid = opts.euid ~= nil and opts.euid or tonumber(C.geteuid())
+    local raw = plan.build_user and trim(plan.build_user) or ""
+    if euid == 0 then
+        if raw == "" then
+            error("guided installation as root requires --build-user NAME (or BUILD_USER=NAME with make install) so fetch, build, and verify run as a regular user; alternatively, run as a regular user with pkexec", 0)
+        end
+        local user = M.lookup_build_user(raw, opts)
+        check_user_writable(user, plan.repos, "source directory", opts)
+        check_user_writable(user, plan.work, "work directory", opts)
+        return user
+    end
+    if raw ~= "" then
+        error("--build-user can only be used when running guided installation as root", 0)
+    end
+    return nil
+end
+
+local function run_as_build_user(user, plan, grow_args, opts)
+    local script = assert(plan.script, "Grow script path is required to run as build user")
+    local argv = {
+        "/usr/bin/runuser", "-u", user.name, "--",
+        "/usr/bin/env",
+        "HOME=" .. user.home,
+        "USER=" .. user.name,
+        "LOGNAME=" .. user.name,
+        "PATH=/usr/bin:/bin",
+        "LC_ALL=C.UTF-8",
+        "/usr/bin/luajit", "-E", script,
+    }
+    for _, item in ipairs(grow_args) do argv[#argv + 1] = item end
+    local env = {
+        PATH = "/usr/bin:/bin",
+        LC_ALL = "C.UTF-8",
+        HOME = user.home,
+        USER = user.name,
+        LOGNAME = user.name,
+    }
+    local runner = (opts and opts.run_cmd) or proc.run
+    local res = runner(argv, { env = env })
+    assert(res.code == 0, ("command as build user '%s' exited with status %d"):format(user.name, res.code))
+end
+
+local function install_missing_packages(plan, io_out, opts)
     local missing = plan.missing_packages or {}
     if #missing == 0 then
         io_out:write("  All declared ecosystem packages are already installed.\n")
@@ -603,25 +742,52 @@ local function install_missing_packages(plan, io_out)
         argv = { "/usr/bin/pacman", "-S", "--needed", "--noconfirm", "--" }
         for _, pkg in ipairs(missing) do argv[#argv + 1] = pkg end
     end
-    if C.geteuid() ~= 0 then table.insert(argv, 1, "/usr/bin/pkexec") end
-    local res = proc.run(argv)
+    local euid = (opts and opts.euid ~= nil) and opts.euid or tonumber(C.geteuid())
+    if euid ~= 0 then table.insert(argv, 1, "/usr/bin/pkexec") end
+    local runner = (opts and opts.run_cmd) or proc.run
+    local res = runner(argv)
     assert(res.code == 0, ("pacman exited with status %d"):format(res.code))
 end
 
-function M.run_confirmed(plan, hooks, io_out)
+function M.run_confirmed(plan, hooks, io_out, opts)
     hooks = hooks or {}
+    opts = opts or {}
     io_out = io_out or io.stdout
+    local euid = opts.euid ~= nil and opts.euid or tonumber(C.geteuid())
+    local build_user = M.validate_build_user(plan, opts)
 
     local steps = {
         {
             name = "Fetch and verify pinned sources",
             fn = function()
                 if hooks.fetch then
-                    hooks.fetch(plan)
+                    hooks.fetch(plan, build_user)
                     return
                 end
                 if plan.skip_fetch then
                     io_out:write("  Using existing local checkouts (--skip-fetch).\n")
+                    return
+                end
+                if build_user then
+                    local fetch_args = {
+                        "fetch", "--source", plan.source, "--repos", fs.abspath(plan.repos),
+                        "--cultivar", plan.cultivar, "--cultivar-ref", plan.cultivar_ref,
+                    }
+                    if plan.media then fetch_args[#fetch_args + 1] = "--media"; fetch_args[#fetch_args + 1] = plan.media end
+                    if plan.base_url then fetch_args[#fetch_args + 1] = "--base-url"; fetch_args[#fetch_args + 1] = plan.base_url end
+                    if plan.git_url then fetch_args[#fetch_args + 1] = "--git-url"; fetch_args[#fetch_args + 1] = plan.git_url end
+                    run_as_build_user(build_user, plan, fetch_args, opts)
+
+                    local check_args = {
+                        "check-sources", "--source", plan.source, "--repos", fs.abspath(plan.repos),
+                        "--cultivar", plan.cultivar, "--cultivar-ref", plan.cultivar_ref,
+                    }
+                    if plan.cultivar_repo then check_args[#check_args + 1] = "--cultivar-repo"; check_args[#check_args + 1] = plan.cultivar_repo end
+                    if plan.media then check_args[#check_args + 1] = "--media"; check_args[#check_args + 1] = plan.media end
+                    if plan.base_url then check_args[#check_args + 1] = "--base-url"; check_args[#check_args + 1] = plan.base_url end
+                    if plan.git_url then check_args[#check_args + 1] = "--git-url"; check_args[#check_args + 1] = plan.git_url end
+                    if plan.pkg_url then check_args[#check_args + 1] = "--pkg-url"; check_args[#check_args + 1] = plan.pkg_url end
+                    run_as_build_user(build_user, plan, check_args, opts)
                     return
                 end
                 local fetch_res = sources.fetch({
@@ -655,7 +821,7 @@ function M.run_confirmed(plan, hooks, io_out)
             name = "Install missing rootstock ecosystem packages",
             fn = function()
                 if hooks.deps then
-                    hooks.deps(plan)
+                    hooks.deps(plan, build_user)
                     return
                 end
                 -- Re-check missing packages after fetch so cultivar dependencies.json is used.
@@ -672,14 +838,24 @@ function M.run_confirmed(plan, hooks, io_out)
                         end
                     end
                 end
-                install_missing_packages(plan, io_out)
+                install_missing_packages(plan, io_out, opts)
             end,
         },
         {
             name = "Build and stage Tamlinux cultivar",
             fn = function()
                 if hooks.build then
-                    return hooks.build(plan)
+                    return hooks.build(plan, build_user)
+                end
+                if build_user then
+                    local build_args = {
+                        "build", "--repos", fs.abspath(plan.repos), "--work", fs.abspath(plan.work),
+                        "--cultivar", plan.cultivar, "--cultivar-ref", plan.cultivar_ref,
+                    }
+                    if plan.cultivar_repo then build_args[#build_args + 1] = "--cultivar-repo"; build_args[#build_args + 1] = plan.cultivar_repo end
+                    if plan.essential_only then build_args[#build_args + 1] = "--essential-only" end
+                    run_as_build_user(build_user, plan, build_args, opts)
+                    return
                 end
                 return build.build(plan.repos, plan.work, plan.grow_dir,
                     plan.cultivar_repo, plan.cultivar_ref, plan.cultivar,
@@ -690,7 +866,7 @@ function M.run_confirmed(plan, hooks, io_out)
             name = "Apply verified scion transaction",
             fn = function()
                 if hooks.apply then
-                    hooks.apply(plan)
+                    hooks.apply(plan, build_user)
                     return
                 end
                 local work = assert(fs.realpath(plan.work))
@@ -699,10 +875,11 @@ function M.run_confirmed(plan, hooks, io_out)
                 manifest.verified_stage(stage, digest)
                 if plan.root ~= "/" then
                     transaction.run("install", { root = plan.root, stage = stage, digest = digest })
-                elseif C.geteuid() ~= 0 then
+                elseif euid ~= 0 then
                     local argv = { "/usr/bin/pkexec", "/usr/bin/luajit", "-E", plan.script,
                         "install", "--stage", stage, "--digest", digest, "--root", "/" }
-                    local res = proc.run(argv)
+                    local runner = opts.run_cmd or proc.run
+                    local res = runner(argv)
                     assert(res.code == 0, ("privileged install exited with status %d"):format(res.code))
                 else
                     local preview = transaction.run("preview", { root = "/", stage = stage, digest = digest })
@@ -721,7 +898,11 @@ function M.run_confirmed(plan, hooks, io_out)
             name = "Verify installed Tamlinux scion",
             fn = function()
                 if hooks.verify then
-                    hooks.verify(plan)
+                    hooks.verify(plan, build_user)
+                    return
+                end
+                if build_user then
+                    run_as_build_user(build_user, plan, { "verify", "--root", plan.root }, opts)
                     return
                 end
                 local problems = verify.verify_root(plan.root, plan.root == "/")
@@ -743,7 +924,11 @@ function M.run_confirmed(plan, hooks, io_out)
 
     io_out:write("\n=== Tamlinux installation complete and verified ===\n")
     io_out:write("  Check installed version: /usr/bin/tam --version\n")
-    io_out:write("  Verify desktop session:  /usr/bin/tamlinux/tam-desktop-test --workspace 8\n")
+    if plan.container then
+        io_out:write("  Inspect environment:     /usr/bin/tam look --pipe\n")
+    else
+        io_out:write("  Verify desktop session:  /usr/bin/tamlinux/tam-desktop-test --workspace 8\n")
+    end
     io_out:flush()
     return true
 end
@@ -779,6 +964,8 @@ function M.run(opts)
         return { cancelled = true, dry_run = true, plan = plan }
     end
 
+    M.validate_build_user(plan, opts)
+
     local confirmed = opts.yes == true or M.confirm("\nProceed with Tamlinux installation? [y/N]: ", io_in, io_out)
     if not confirmed then
         io_out:write("Installation cancelled. No changes were made to the system.\n")
@@ -786,7 +973,7 @@ function M.run(opts)
         return { cancelled = true, plan = plan }
     end
 
-    M.run_confirmed(plan, opts.hooks, io_out)
+    M.run_confirmed(plan, opts.hooks, io_out, opts)
     return { cancelled = false, installed = true, plan = plan }
 end
 

@@ -911,6 +911,44 @@ return function(H)
     H.assert_has(no_pk_chk, '"pass": false', "degraded check pass should be false")
     H.assert_has(no_pk_chk, '"severity": "warn"', "degraded check severity should be warn")
 
+    -- Container detection in tam look / inspect (Podman, Docker, and container env var).
+    local podman_root = H.tmp .. "/container-podman"
+    os.execute("mkdir -p '" .. podman_root .. "/run' '" .. podman_root .. "/usr/lib'")
+    assert(posix.write_file(podman_root .. "/run/.containerenv", ""))
+    assert(posix.write_file(podman_root .. "/usr/lib/os-release", 'NAME="Arch Linux"\nID=arch\n'))
+    local pod_env = H.env({ TAM_INSPECT_ROOT = podman_root, PATH = H.tmp })
+    local pod_out = H.assert_ok(H.tam({ "look", "--pipe" }, { env = pod_env })).stdout
+    H.assert_has(pod_out, "Container:         podman", "tam look missing podman container row")
+    H.assert_has(pod_out, "host hardware probes do not apply", "tam look missing container hardware note")
+    H.assert_has(pod_out, "[info] privilege_pkexec: pkexec check does not apply in a container",
+        "tam look pkexec check should not warn in podman container")
+    H.assert_has(pod_out, "[info] storage_btrfs: Btrfs snapshot check does not apply in a container",
+        "tam look btrfs check should not warn in podman container")
+    H.assert_has(pod_out, "[info] init_systemd: systemd init check does not apply in a container",
+        "tam look systemd check should not warn in podman container")
+    H.assert_has(pod_out, "[info] graphics_card: DRM graphics check does not apply in a container",
+        "tam look graphics check should not warn in podman container")
+    H.assert_has(pod_out, "[info] storage_devices: host hardware check does not apply in a container",
+        "tam look storage_devices check should not warn in podman container")
+    H.assert_has(pod_out, "[info] graphics_setup: host graphics check does not apply in a container",
+        "tam look graphics_setup check should not warn in podman container")
+    H.assert_has(pod_out, "[info] apple_hardware: host hardware check does not apply in a container",
+        "tam look apple_hardware check should not warn in podman container")
+    local pod_json = H.assert_ok(H.tam({ "look", "--json" }, { env = pod_env })).stdout
+    H.assert_has(pod_json, '"container": "podman"', "tam look --json missing container podman")
+
+    local docker_root = H.tmp .. "/container-docker"
+    os.execute("mkdir -p '" .. docker_root .. "/usr/lib'")
+    assert(posix.write_file(docker_root .. "/.dockerenv", ""))
+    assert(posix.write_file(docker_root .. "/usr/lib/os-release", 'NAME="Arch Linux"\nID=arch\n'))
+    local doc_out = H.assert_ok(H.tam({ "look", "--pipe" }, { env = H.env({ TAM_INSPECT_ROOT = docker_root }) })).stdout
+    H.assert_has(doc_out, "Container:         docker", "tam look missing docker container row")
+    H.assert_has(doc_out, "host hardware probes do not apply", "tam look missing docker hardware note")
+
+    local env_c_out = H.assert_ok(H.tam({ "look", "--pipe" }, { env = H.env({ container = "oci" }) })).stdout
+    H.assert_has(env_c_out, "Container:         oci", "tam look missing container env var row")
+    H.pass("tam look container detection (podman, docker, env)")
+
     -- Unknown check diagnostic and error handling.
     local bad_chk1 = H.assert_fail(H.tam({ "inspect", "--check", "nonexistent_check" }, { merge_stderr = true }),
         "inspect --check nonexistent exited 0")

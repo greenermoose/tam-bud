@@ -1,8 +1,18 @@
 WHATNOW
 
-Updated: 2026-12-16, with W60
+Updated: 2026-12-16, with W61
 
 STATE
+
+  W61. Command 0.89.0 completes TCK39.4 steps 1 and 2: guided Grow now
+  accepts --build-user (BUILD_USER= in make install) so root runs fetch,
+  build, and verify as an ordinary user via runuser (with HOME set) and
+  keeps pkexec unchanged for non-root hosts. Container detection
+  (/run/.containerenv, /.dockerenv, $container) in tam look and Grow
+  guide treats operstate=unknown as undecided, suggests removing the
+  container instead of Snapper, and marks host hardware, pkexec, Btrfs,
+  systemd, and DRM checks as not applicable. Verified with unit tests
+  and a fresh unprivileged Podman container install/verify/uninstall.
 
   W60. Command 0.88.2 lets Grow install in a plain container, where no
   login service runs. The loginctl check still applies under systemd or
@@ -66,7 +76,8 @@ NEXT
   0. K87: add XBPS package resolution and ownership checks, then make
      guided Grow and desktop verification run under runit and elogind.
   0a. Tamlinux 0.8.6 containers: TCK39.4 in docs/plans/bear-swamp.md has
-     the design, steps and tests. Start with --build-user for the guide.
+     steps 1 and 2 done (0.89.0). Next is step 3: add the container recipe
+     with pinned Arch digest, fixed hostname, and exact cultivar version.
   0b. Backlog, not scheduled: bugs/B8 on what Grow should do while the
      desktop is running.
   0c. bugs/B9: tam look and preflight skip the nouveau atomic warning

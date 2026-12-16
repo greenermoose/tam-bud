@@ -99,12 +99,13 @@ A person on macOS or Windows follows one set of instructions and ends with
 Tamlinux's command-line programs working in a container. The desktop is out
 of scope.
 
-**Where it stands (2026-12-16).** In an unprivileged Podman container from
-the official Arch image, 0.8.5 was fetched from GitHub, built, installed,
-verified and uninstalled. Command 0.88.2 fixed the login check that stopped
-it. It still needs separate commands: the guide builds and installs, but
-`build.lua` refuses to build as root and an ordinary user has no `pkexec` in a
-container.
+**Where it stands (2026-12-16).** Steps 1 and 2 are done in command 0.89.0.
+In a fresh, unprivileged Podman container from the official Arch image,
+`make install BUILD_USER=builder CULTIVAR=origin/dev YES=1` completed all
+five guided steps without `pkexec` or separate commands, passed all six core
+command checks as the ordinary user, showed zero container-inapplicable
+warnings in `tam look`, and uninstalled cleanly. Step 3 (container recipe) is
+next.
 
 **Proposed design.** Start the guide as root and name an ordinary user for
 the parts that must not run as root:
@@ -136,18 +137,20 @@ weakens a deliberate rule everywhere.
 
 **Steps.**
 
-1. Build the design above with tests in `tests/grow/test_guide.lua`. Cover
-   each rejected input, which user runs each step, and the unchanged `pkexec`
-   route.
-2. Correct the messages that mislead in a container:
-   - The guide says no network is active, because the container's interface
-     reports its state as `unknown`. Treat that as undecided and try the
-     source.
-   - It suggests a Snapper snapshot. Suggest removing the container.
-   - `tam look` reports the host's hardware and warns about `pkexec`, Btrfs,
-     `systemd` and graphics. Say the checks do not apply in a container.
-     Detect one by `/run/.containerenv`, `/.dockerenv` or the `container`
-     variable, and test Docker as well as Podman.
+1. **Done (command 0.89.0).** Built `--build-user` (`BUILD_USER=`) with
+   tests in `tests/grow/test_guide.lua` covering every rejected input,
+   per-step user dispatch via `runuser` with `HOME`, and the unchanged
+   `pkexec` route. Verified end-to-end in a fresh unprivileged Podman
+   container.
+2. **Done (command 0.89.0).** Corrected the messages that mislead in a
+   container:
+   - Treated `operstate=unknown` as undecided so the guide tries the source.
+   - Replaced the Snapper suggestion with removing the container.
+   - Detected containers via `/run/.containerenv`, `/.dockerenv`, and
+     `$container` in `tam look` and the guide, suppressing host hardware
+     probes and marking `pkexec`, Btrfs, `systemd`, DRM, and host hardware
+     checks as not applicable in a container. Tested with Podman, Docker,
+     and `$container` fixtures plus a real Podman container.
 3. Add the container recipe. Pin the Arch image by digest, give it a fixed
    host name because the install plan records one, and name an exact cultivar
    version. Without one, Grow takes `tamlinux` `main`, which was 0.8.4.

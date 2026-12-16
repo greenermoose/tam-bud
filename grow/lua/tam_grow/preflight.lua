@@ -306,6 +306,21 @@ function M.native_file(root, path, mode)
         and fs.is_file(resolved) and fs.C.access(resolved, mode) == 0
 end
 
+function M.detect_container(root, env)
+    root = root or "/"
+    if fs.exists(fs.join(root, "run/.containerenv")) then
+        return "podman"
+    end
+    if fs.exists(fs.join(root, ".dockerenv")) then
+        return "docker"
+    end
+    local val = env and env.container or os.getenv("container")
+    if val and val ~= "" then
+        return val
+    end
+    return nil
+end
+
 function M.detect_rootstock(root)
     if ffi.arch ~= "x64" or not M.native_file(root, "usr/lib/os-release", read_ok) then
         return nil
@@ -418,7 +433,28 @@ function M.hardware_diagnostics(opts)
     opts = opts or {}
     local sysfs_root = opts.sysfs_root or ""
     local root = opts.root or "/"
+    local container = opts.container
+    if container == nil then
+        container = M.detect_container(root, opts.env)
+    end
     local findings = {}
+    if container then
+        return {
+            container = container,
+            storage = {},
+            network = {},
+            gpus = {},
+            has_nouveau = false,
+            nv50_9400m = false,
+            has_forcedeth = false,
+            is_apple = false,
+            applesmc = false,
+            has_mbpfan = false,
+            hid_apple = false,
+            broadcom = { bcm4360 = false, bcm4331 = false, bcm4322 = false },
+            findings = findings,
+        }
+    end
     local function add(id, severity, summary, action, help_ref)
         findings[#findings + 1] = {
             id = id,

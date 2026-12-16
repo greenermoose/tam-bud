@@ -2,7 +2,7 @@
 
 **Plan status:** Active
 **Reviewed:** 2026-12-16
-**Scope:** Living integration contract for command 0.88.2 and corpus 0.165.1.
+**Scope:** Living integration contract for command 0.89.0 and corpus 0.165.1.
 **Authority:** The developer's current decisions; [roadmap](../../ROADMAP.md),
 [plan index](README), [corpus 0.31.0 work plan](knowledge-system-0.31.0.md),
 the [upgrade/stage-switching plan](upgrade.md), [corpus build plan](corpus-build.md),
@@ -465,6 +465,7 @@ record remains explicit in that plan and the index; it is not silently closed.
   follow `/proc/cpuinfo` (`pni`, `fma`, `sha_ni`, `lahf_lm`, `abm`). Hosts
   without CPUID still report cores and caches. `source-build.json` no
   longer lists `libcpuid`.
+- **2026-12-16** — Command 0.89.0 (minor) adds `--build-user NAME` to `tam grow guide` and `BUILD_USER=` to `make install` so root runs fetch, build, and verify as an ordinary user via `/usr/bin/runuser` (with `HOME` set) while keeping the `pkexec` route for non-root hosts, and detects containers (`/run/.containerenv`, `/.dockerenv`, `$container`) in `tam look` and Grow guide to treat `operstate=unknown` as undecided, suggest container removal instead of Snapper, and mark host hardware, `pkexec`, Btrfs, `systemd`, and DRM checks as not applicable in a container.
 - **2026-12-16** — Command 0.88.2 (patch) skips Grow's desktop-session check only when `/run/systemd/system` is absent and `/run/systemd/sessions` holds no sessions, as in a plain container. The second path covers elogind on Void. Otherwise a failing `loginctl` still stops Grow.
 - **2026-12-16** — Command 0.88.1 detects Void before the Arch package workflow. Corpus 0.165.1 and the plain-text help document the verified Void glibc bud build for K87.
 - **2026-12-16** — Command 0.88.0 (minor) adds verbosity levels `0..3` (`-q`/`--quiet`, default `1`, `-v`/`--verbose`, `-vv`, `--verbosity 0..3`) to `tam grow apply` (`grow/lua/tam_grow/main.lua`, `transaction.lua`), with immediate stdout flushing, phase milestones, periodic copy/verify progress counts, phase timings, integration file diffs, and per-file tracing.

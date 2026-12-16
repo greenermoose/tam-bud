@@ -411,7 +411,7 @@ uninstall-corpus:
 
 # --- Grow engine and rootstock-agnostic bud payload -----------------------
 grow-guide:
-	$(LUAJIT) -E "$(abspath grow/main.lua)" guide --repos "$(REPOS)" --work "$(GROW_WORK)" $(if $(SOURCE),--source "$(SOURCE)") $(if $(MEDIA),--media "$(MEDIA)") $(if $(CULTIVAR),--cultivar "$(CULTIVAR)") $(if $(SOURCE_ROOT),--root "$(SOURCE_ROOT)") $(if $(ESSENTIAL_ONLY),--essential-only) $(if $(DRY_RUN),--dry-run) $(if $(YES),--yes)
+	$(LUAJIT) -E "$(abspath grow/main.lua)" guide --repos "$(REPOS)" --work "$(GROW_WORK)" $(if $(SOURCE),--source "$(SOURCE)") $(if $(MEDIA),--media "$(MEDIA)") $(if $(CULTIVAR),--cultivar "$(CULTIVAR)") $(if $(SOURCE_ROOT),--root "$(SOURCE_ROOT)") $(if $(BUILD_USER),--build-user "$(BUILD_USER)") $(if $(ESSENTIAL_ONLY),--essential-only) $(if $(DRY_RUN),--dry-run) $(if $(YES),--yes)
 
 grow-preflight:
 	$(LUAJIT) -E "$(abspath grow/main.lua)" preflight --repos "$(REPOS)" --work "$(GROW_WORK)" $(if $(SOURCE_ROOT),--root "$(SOURCE_ROOT)")

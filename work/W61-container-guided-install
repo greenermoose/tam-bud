@@ -1,0 +1,56 @@
+W61 GUIDED INSTALL IN A CONTAINER (TCK39.4 STEPS 1-2)
+
+Date: 2026-12-16
+AI harness: agy 1.5.32
+AI model: gemini-4-neon-medium
+Continues: W60
+
+GUIDANCE
+
+  Fred: "I approve the TCK39.4 design. Do steps 1 and 2: add --build-user
+  to the guided install, then correct the messages that mislead in a
+  container. Codex has Void work in the same Grow files, so check claims
+  first. Test in a fresh, unprivileged Podman container on bosgame as well
+  as with unit tests. Remove the containers and images you create. Bump
+  the version, run make test, install to ~/.local, and commit and push
+  tam-bud dev. Then update TCK39.4 and Plan 72, tell me the result, and
+  stop before step 3."
+
+DONE
+
+  - Added --build-user NAME to tam grow guide (grow/lua/tam_grow/main.lua,
+    guide.lua) and BUILD_USER= to make install (Makefile).
+  - Root without --build-user now stops before step 1 and explains the
+    choice. Unknown users, root (name or uid 0), non-root callers passing
+    --build-user, and unwritable source/work directories are rejected
+    before step 1.
+  - Steps 1 (fetch + check-sources), 3 (build, including --essential-only),
+    and 5 (verify) run via /usr/bin/runuser -u NAME -- /usr/bin/env with
+    HOME set; steps 2 (pacman) and 4 (verified root-owned stage copy and
+    apply) run as root. The non-root pkexec route is unchanged.
+  - Added container detection (/run/.containerenv, /.dockerenv, $container)
+    in grow/lua/tam_grow/preflight.lua, guide.lua, and src/install.c:
+    operstate=unknown is treated as undecided and tried; preview suggests
+    removing the container instead of a Snapper snapshot; tam look and
+    guide suppress host hardware probes and mark pkexec, Btrfs, systemd,
+    DRM, and host hardware checks as not applicable in a container.
+  - Added unit tests in tests/grow/test_guide.lua and
+    tests/run_parts/part3_search_man.lua (Podman, Docker, and $container).
+  - Verified end-to-end in a fresh unprivileged Podman container (Arch
+    image pinned by digest, no host mounts/devices/privileges): root
+    without BUILD_USER stopped before step 1, unwritable GROW_WORK stopped
+    before step 1, make install BUILD_USER=builder CULTIVAR=origin/dev
+    YES=1 completed all 5 steps and verification, all 6 core checks passed
+    as builder, newly built tam look --pipe emitted zero warnings, and
+    tam grow uninstall succeeded. Removed container and Arch image.
+  - Bumped command version to 0.89.0, ran make test and make check-repo,
+    and installed to ~/.local.
+
+FAILED
+
+  - Nothing.
+
+HANDOFF
+
+  - TCK39.4 step 3 is next: add the container recipe (pinned Arch digest,
+    fixed hostname, exact cultivar version).

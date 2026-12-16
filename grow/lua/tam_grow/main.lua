@@ -26,7 +26,7 @@ local options = {
         root = true, stage = true, digest = true, baseline = true, ["snapshot-db"] = true, ["user-home"] = true,
         plan = true, session = true, source = true, media = true, ["base-url"] = true, ["git-url"] = true,
         ["pkg-url"] = true, ["pkg-cache"] = true, ["sync-db"] = true, ["http-port"] = true, ["git-port"] = true,
-        ["install-help"] = true },
+        ["install-help"] = true, ["build-user"] = true },
     multi = { keep = true, ["extra-pkg"] = true },
     shorts = { h = "help" },
 }
@@ -296,7 +296,7 @@ local function help(transaction_mode)
         print("usage: tam grow [grow|guide|check|deps|build|delivery|apply|rollback|uninstall|verify|status|fetch|check-sources|pack-media|serve] [OPTIONS]")
         print("  --cultivar NAME|VERSION   --repos DIR   --work DIR   --root DIR")
         print("  --source internet|local|media   --media DIR   --git-url URL   --pkg-url URL")
-        print("  --yes   --dry-run   --essential-only   --skip-fetch")
+        print("  --yes   --dry-run   --essential-only   --skip-fetch   --build-user NAME")
         print("  -q, --quiet   -v, --verbose   -vv   --verbosity 0..3")
     end
 end
@@ -386,7 +386,8 @@ function M.run(argv, grow_dir, script)
     }
     if action == "grow" or action == "build" then
         if action == "grow" then do_preflight(settings) end
-        build.build(settings.repos, settings.work, grow_dir, settings.cultivar_repo, settings.cultivar_ref, settings.cultivar)
+        build.build(settings.repos, settings.work, grow_dir, settings.cultivar_repo, settings.cultivar_ref, settings.cultivar,
+            { essential_only = parsed["essential-only"] == true })
         if action == "grow" then
             do_preflight(settings)
             local stage, digest = selected_stage(settings)
@@ -416,6 +417,7 @@ function M.run(argv, grow_dir, script)
             dry_run = parsed["dry-run"],
             essential_only = parsed["essential-only"],
             skip_fetch = parsed["skip-fetch"],
+            build_user = parsed["build-user"],
         })
     elseif action == "preflight" then do_preflight(settings)
     elseif action == "deps" then do_deps(settings)
