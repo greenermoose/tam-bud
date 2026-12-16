@@ -69,6 +69,8 @@ NEXT
      the design, steps and tests. Start with --build-user for the guide.
   0b. Backlog, not scheduled: bugs/B8 on what Grow should do while the
      desktop is running.
+  0c. bugs/B9: tam look and preflight skip the nouveau atomic warning
+     without root. Fix after 0.8.5.
   1. Tamlinux 0.8.5: probes and offline help for every blocker listed in
      the product plan P34. See docs/plans/bear-swamp.md (TCK39.3).
   2. Check Grow with native tam-pane in the next separately approved
