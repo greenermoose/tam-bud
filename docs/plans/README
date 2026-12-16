@@ -27,7 +27,7 @@ Plan: Guided installation from the bud <bear-swamp.md>
   Status: In progress
   Disposition: The three ways to obtain inputs, guided growth and repeat
     installs are proved through Tamlinux 0.8.4. TCK39.3 is in Test. TCK39.4 covers
-    the completed Podman recipe. P36 slice 1 follows. See TCK39 in CHECKLISTS.md.
+    the completed Podman recipe. tam-zest slice 1 follows. See TCK39 in CHECKLISTS.md.
 
 Plan: Media sanitisation curriculum <media-sanitization-curriculum.md>
   Status: Completed

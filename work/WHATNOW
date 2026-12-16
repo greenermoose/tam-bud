@@ -19,7 +19,7 @@ STATE
 
 NEXT
 
-  1. P36 slice 1 in tamlinux/plans/P36-try-tamlinux-apps.md.
+  1. Slice 1 in the tam-zest repository (its work/WHATNOW).
      Show the desktop in a VM on Linux. W63 finished the prerequisite.
   1a. K87, for 0.8.9: add XBPS package resolution and ownership checks,
      then make guided Grow and desktop verification run under runit and
@@ -41,7 +41,6 @@ NEXT
 
 WAITING FOR FRED
 
-  Whether to run separate Podman trials on macOS and Windows.
   The next Package and Test request, or any template layout tweaks.
 
 WATCH OUT

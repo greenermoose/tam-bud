@@ -6,7 +6,7 @@
 with runit at 0.8.9. Tamlinux 0.8.4 carries command 0.85.0 and Guide 0.163.1.
 **Authority:** Fred approved this direction on 2026-12-14. See
 [product milestones](https://github.com/greenermoose/tamlinux/blob/dev/plans/P34-bear-swamp.md).
-**Next action:** [P36 slice 1](https://github.com/greenermoose/tamlinux/blob/dev/plans/P36-try-tamlinux-apps.md)
+**Next action:** [tam-zest slice 1](https://github.com/greenermoose/tam-zest/blob/dev/plans/P01-guest-image.md)
 tests the desktop in a Linux VM. TCK39.4's instructions and Linux rehearsal
 are complete. TCK39.3 is in Test with Tamlinux 0.8.5.
 
@@ -192,8 +192,8 @@ weakens a deliberate rule everywhere.
    step 2 of the guide, which silently used the bud's built-in package list
    instead of the cultivar's.
 4. **Done (Guide 0.166.1).** W63 rehearsed the written instructions.
-The next 0.8.6 work is P36 slice 1. Fred will decide whether to run
-separate Podman trials on macOS and Windows. If the delivery changes,
+The next 0.8.6 work is tam-zest slice 1. Fred put
+separate Podman trials on macOS and Windows on hold on 2026-12-16. If the delivery changes,
 update all three source pins as needed, repeat the six checks in a fresh
 container and review the 0.8.5 warnings before any host trial.
 
@@ -210,5 +210,5 @@ installs are proved. `0.8.4` was verified on three PCs, a `MacBookPro9,2`, a
 `MacBookAir6,1` and a `MacBookPro11,3`, and runs with software rendering on a
 `MacBook5,1`. The wired USB-Ethernet link to the Macs without Ethernet is
 unproved. Grow now allows vendor files under `usr/lib/modprobe.d`, used by the
-`nouveau.atomic=1` default in `0.8.5`. P36 owns the 0.8.6 app trials. Never infer support from a boot or a successful
+`nouveau.atomic=1` default in `0.8.5`. `tam-zest` owns the 0.8.6 app trials. Never infer support from a boot or a successful
 build alone.

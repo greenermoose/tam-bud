@@ -25,7 +25,7 @@ hardware diagnostics in `tam look` and `tam grow preflight`, plus Volume 0 and
 plain-text help for every blocker observed through 0.8.4.
 [Guided installation](docs/plans/bear-swamp.md) owns the work through
 0.8.x. Guide 0.166.1 passed the Linux Podman rehearsal.
-Next is [P36 slice 1](https://github.com/greenermoose/tamlinux/blob/dev/plans/P36-try-tamlinux-apps.md),
+Next is [tam-zest slice 1](https://github.com/greenermoose/tam-zest/blob/dev/work/WHATNOW),
 a desktop trial in a VM on Linux. Command and Guide versions advance independently.
 
 ## Phase summary
