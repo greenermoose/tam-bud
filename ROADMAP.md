@@ -24,7 +24,9 @@ Command 0.87.0 and Guide 0.165.0 are on `dev` for `0.8.5` (K80 / TCK39.3):
 hardware diagnostics in `tam look` and `tam grow preflight`, plus Volume 0 and
 plain-text help for every blocker observed through 0.8.4.
 [Guided installation](docs/plans/bear-swamp.md) owns the work through
-0.8.x. Command and Guide versions advance independently.
+0.8.x. Guide 0.166.1 passed the Linux Podman rehearsal.
+Next is [P36 slice 1](https://github.com/greenermoose/tamlinux/blob/dev/plans/P36-try-tamlinux-apps.md),
+a desktop trial in a VM on Linux. Command and Guide versions advance independently.
 
 ## Phase summary
 

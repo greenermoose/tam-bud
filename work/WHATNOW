@@ -4,7 +4,8 @@ Updated: 2026-12-16, with W63
 
 STATE
 
-  W63. Guide 0.166.1 and docs/install-help.txt cover the Podman trial.
+  W63. Guide 0.166.1 and docs/install-help.txt match. On 2026-12-16
+  the Linux trial took 331 s and peaked at 2.01 GiB. All six checks passed.
   The installer uses command 0.89.1. The recorded 0.8.5 delivery installs
   command 0.87.0. Neither macOS nor Windows has been tested.
 
@@ -18,7 +19,8 @@ STATE
 
 NEXT
 
-  1. Rehearse docs/install-help.txt in a fresh Linux container (TCK39.4).
+  1. P36 slice 1 in tamlinux/plans/P36-try-tamlinux-apps.md.
+     Show the desktop in a VM on Linux. W63 finished the prerequisite.
   1a. K87, for 0.8.9: add XBPS package resolution and ownership checks,
      then make guided Grow and desktop verification run under runit and
      elogind. Not part of 0.8.6.
@@ -39,6 +41,7 @@ NEXT
 
 WAITING FOR FRED
 
+  Whether to run separate Podman trials on macOS and Windows.
   The next Package and Test request, or any template layout tweaks.
 
 WATCH OUT

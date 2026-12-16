@@ -3,7 +3,7 @@ W63 CONTAINER INSTRUCTIONS
 Date: 2026-12-16
 AI harness: Codex 0.178.0
 AI model: gpt-6.3-astra
-Commits: See Git history for this record
+Commits: e6fcf5a, 83b4542
 Continues: W62
 
 GUIDANCE
@@ -16,6 +16,12 @@ DONE
   Checked against: TCK39.4, grow/lua/tam_grow/guide.lua, Makefile,
   Podman Desktop installation guides for macOS and Windows.
 
+  make corpus-and-test and make check-repo passed (2,273 pages).
+  Fresh rootless Podman on Linux, 4 GiB and 8 CPUs, 2026-12-16.
+  From image pull through six successful checks, 331 s including
+  prompt waits. Peak 2.01 GiB from memory.peak including file cache.
+  Removed the container and image.
+
 FAILED
 
   The Guide rejects account paths under /home. The trial now creates
@@ -23,6 +29,9 @@ FAILED
   The first rehearsal stopped at the menu. Option 1 was local. Use
   the source name internet to avoid relying on the menu order.
 
+  An intermediate staged Welcome comparison failed. The corrected
+  corpus passed twice, including after commit. Cause unconfirmed.
+
 HANDOFF
 
-  Rehearse the published text on Linux. Both target hosts are untested.
+  P36 slice 1 is next. Separate Podman host trials await a decision.
