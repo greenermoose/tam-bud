@@ -217,8 +217,9 @@ function M.probe_system(opts)
         sysfs_root = sysfs_root,
     })
 
+    local rootstock = preflight.detect_rootstock(root)
     local build_problems = opts.build_problems
-    if not build_problems then
+    if rootstock ~= "void-runit" and not build_problems then
         local ok_bp, bp = pcall(preflight.build_problems, build.environment)
         build_problems = ok_bp and bp or { tostring(bp) }
     end
@@ -228,7 +229,7 @@ function M.probe_system(opts)
         runtime_problems = ok_rp and rp or { tostring(rp) }
     end
     local missing_packages = opts.missing_packages
-    if not missing_packages then
+    if rootstock ~= "void-runit" and not missing_packages then
         local packages
         if opts.repos then
             local checkout = build.cultivar_repo_path(opts.repos, opts.cultivar_repo)
@@ -266,13 +267,14 @@ function M.probe_system(opts)
         arch = arch,
         os_name = os_name,
         os_pretty = os_pretty,
+        rootstock = rootstock,
         storage = storage,
         network = network,
         apple = apple,
         diagnostics = diagnostics,
-        build_problems = build_problems,
+        build_problems = build_problems or {},
         runtime_problems = runtime_problems,
-        missing_packages = missing_packages,
+        missing_packages = missing_packages or {},
         active_scion = active_scion,
     }
 end
@@ -315,6 +317,11 @@ function M.format_probes(report)
     if report.diagnostics and #report.diagnostics.findings > 0 then
         local formatted = preflight.format_hardware_diagnostics(report.diagnostics)
         if formatted then lines[#lines + 1] = formatted end
+    end
+
+    if report.rootstock == "void-runit" then
+        lines[#lines + 1] = "  Install readiness: " .. preflight.void_runtime_problem
+        return table.concat(lines, "\n") .. "\n"
     end
 
     if #report.build_problems == 0 then
@@ -749,6 +756,10 @@ function M.run(opts)
     local report = M.probe_system(opts)
     io_out:write(M.format_probes(report))
     io_out:flush()
+
+    if report.rootstock == "void-runit" then
+        error(preflight.void_runtime_problem, 0)
+    end
 
     local detected = M.detect_sources(report, opts)
     local source_choice = M.choose_source(detected, opts, io_in, io_out)

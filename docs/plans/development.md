@@ -2,7 +2,7 @@
 
 **Plan status:** Active
 **Reviewed:** 2026-12-16
-**Scope:** Living integration contract for command 0.88.0 and corpus 0.165.0.
+**Scope:** Living integration contract for command 0.88.1 and corpus 0.165.1.
 **Authority:** The developer's current decisions; [roadmap](../../ROADMAP.md),
 [plan index](README), [corpus 0.31.0 work plan](knowledge-system-0.31.0.md),
 the [upgrade/stage-switching plan](upgrade.md), [corpus build plan](corpus-build.md),
@@ -465,6 +465,7 @@ record remains explicit in that plan and the index; it is not silently closed.
   follow `/proc/cpuinfo` (`pni`, `fma`, `sha_ni`, `lahf_lm`, `abm`). Hosts
   without CPUID still report cores and caches. `source-build.json` no
   longer lists `libcpuid`.
+- **2026-12-16** — Command 0.88.1 detects Void before the Arch package workflow. Corpus 0.165.1 and the plain-text help document the verified Void glibc bud build for K87.
 - **2026-12-16** — Command 0.88.0 (minor) adds verbosity levels `0..3` (`-q`/`--quiet`, default `1`, `-v`/`--verbose`, `-vv`, `--verbosity 0..3`) to `tam grow apply` (`grow/lua/tam_grow/main.lua`, `transaction.lua`), with immediate stdout flushing, phase milestones, periodic copy/verify progress counts, phase timings, integration file diffs, and per-file tracing.
 - **2026-12-15** — Command 0.87.0 (minor) and corpus 0.165.0 (minor) complete Bear Swamp 0.8.5 (K80 / TCK39.3) hardware diagnostics (`tam look` and `tam grow preflight`/`guide` probes for storage, network, low RAM, Apple SMC/`mbpfan`, `hid_apple`, Broadcom Wi-Fi, `forcedeth`, dual-GPU, `nouveau.atomic`, and GeForce 9400M) and synchronized Volume 0 / `docs/install-help.txt` entries for all 11 observed blockers.
 - **2026-12-15** — Command 0.86.0 adds Go and topic help. Corpus 0.164.0 adds the quick tour. See [terminal interactions](../../arch/terminal-ux.md).

@@ -1,8 +1,12 @@
 WHATNOW
 
-Updated: 2026-12-16, with W58
+Updated: 2026-12-16, with W59
 
 STATE
+
+  W59. Command 0.88.1 detects Void before the Arch package workflow.
+  Guide 0.165.1 describes the bootstrap tools verified on Void glibc.
+  The pinned 0.8.5 bud and libtam built in a private Void root.
 
   W58. Command 0.88.0 adds verbosity levels 0..3 (-q/--quiet, default 1,
   -v/--verbose, -vv, --verbosity 0..3) to `tam grow apply` with flushed
@@ -55,6 +59,8 @@ STATE
 
 NEXT
 
+  0. K87: add XBPS package resolution and ownership checks, then make
+     guided Grow and desktop verification run under runit and elogind.
   1. Tamlinux 0.8.5: probes and offline help for every blocker listed in
      the product plan P34. See docs/plans/bear-swamp.md (TCK39.3).
   2. Check Grow with native tam-pane in the next separately approved

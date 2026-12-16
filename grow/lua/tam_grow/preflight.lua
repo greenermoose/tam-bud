@@ -306,14 +306,22 @@ function M.native_file(root, path, mode)
         and fs.is_file(resolved) and fs.C.access(resolved, mode) == 0
 end
 
-function M.runtime_problems(root)
-    local is_arch = false
-    if ffi.arch == "x64" and M.native_file(root, "usr/lib/os-release", read_ok) then
-        for line in lines(assert(fs.read_file(fs.join(root, "usr/lib/os-release")))) do
-            if line == "ID=arch" or line == 'ID="arch"' then is_arch = true end
-        end
+function M.detect_rootstock(root)
+    if ffi.arch ~= "x64" or not M.native_file(root, "usr/lib/os-release", read_ok) then
+        return nil
     end
-    if not is_arch then return { "runtime preflight requires x86_64 Arch Linux with systemd" } end
+    for line in lines(assert(fs.read_file(fs.join(root, "usr/lib/os-release")))) do
+        if line == "ID=arch" or line == 'ID="arch"' then return "arch-systemd" end
+        if line == "ID=void" or line == 'ID="void"' then return "void-runit" end
+    end
+end
+
+M.void_runtime_problem = "Void Linux detected. Guided Grow still requires the XBPS and runit backends for void-runit."
+
+function M.runtime_problems(root)
+    local rootstock = M.detect_rootstock(root)
+    if rootstock == "void-runit" then return { M.void_runtime_problem } end
+    if rootstock ~= "arch-systemd" then return { "runtime preflight requires x86_64 Arch Linux with systemd" } end
 
     local requirements, seen, problems = {}, {}, {}
     local required_files = runtime_files

@@ -58,6 +58,23 @@ local function fixture(fn)
     end)
 end
 
+S.test("Void bootstrap stops before the Arch install path", function()
+    T.with_tempdir(function(root)
+        local release = root .. "/usr/lib/os-release"
+        file(release, 'ID="void"\r\nPRETTY_NAME="Void Linux"\r\n')
+        T.eq(preflight.detect_rootstock(root), "void-runit")
+        T.eq(preflight.runtime_problems(root), { preflight.void_runtime_problem })
+        for _, action in ipairs({ "preflight", "deps", "guide" }) do
+            local result = P.run({ "luajit", "-E", "grow/main.lua", action, "--root", root })
+            T.eq(result.code, 1, result.stdout .. result.stderr)
+            T.contains(result.stderr, preflight.void_runtime_problem)
+            T.not_contains(result.stdout .. result.stderr, "pacman -S")
+            T.not_contains(result.stdout, "Arch packages:")
+            T.not_contains(result.stdout, "Proceed with Tamlinux installation?")
+        end
+    end)
+end)
+
 local function providers(f, skip, include_minimum)
     local packages, paths = {}, {}
     for _, entry in ipairs(preflight.runtime_commands) do

@@ -58,6 +58,9 @@ local function package_requirements(settings)
 end
 
 local function do_preflight(settings)
+    if preflight.detect_rootstock(settings.root) == "void-runit" then
+        report(preflight.runtime_problems(settings.root), "preflight found problems")
+    end
     local required, packages = package_requirements(settings)
     local problems = preflight.build_problems(build.environment)
     for _, reason in ipairs(required) do problems[#problems + 1] = reason end
@@ -96,6 +99,9 @@ local function run(argv)
 end
 
 local function do_deps(settings)
+    if preflight.detect_rootstock(settings.root) == "void-runit" then
+        report(preflight.runtime_problems(settings.root), "cannot install dependencies")
+    end
     local required, packages = package_requirements(settings)
     assert(#required == 0, table.concat(required, "; "))
     local missing = preflight.missing_pacman_packages(settings.root, settings.arch_packages, packages)

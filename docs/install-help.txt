@@ -148,6 +148,15 @@ repository path under `/mnt/var/` and `DisableSandbox` in the temporary
 
 GETTING THE BUD AND VERIFYING INSTALLATION MATERIALS
 
+Bootstrapping the bud on Void Linux (x86_64 glibc)
+If make cannot run tar or grep, install the matching Void packages. If the
+command builds but Guide assembly fails to load libpcre2-8.so, install
+pcre2-devel. The bud build was verified with base-devel, LuaJIT-devel, git,
+dbus-devel, ncurses-devel, zlib-devel, tar, gzip, grep, sed, findutils,
+diffutils, gawk and pcre2-devel on a Void base with certificates. Run make
+with the matching pinned libtam checkout alongside tam-bud. Stop at the
+Void readiness message until this build includes the XBPS and runit backends.
+
 Before bud code runs on a bare Arch Linux console
 Install the Arch build prerequisites (git, base-devel, luajit, pkgconf,
 ncurses, zlib, libcpuid) and obtain the small tam-bud checkout from one of

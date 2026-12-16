@@ -1,0 +1,28 @@
+W59 VOID BOOTSTRAP
+
+Date: 2026-12-16
+AI harness: Codex 0.178.0
+AI model: gpt-6.2-sol
+
+GUIDANCE
+
+  Fred: "Implement the plan."
+  Fred: "Commit and release your work claims"
+
+DONE
+
+  - Built the pinned bud and libtam in a private x86_64 Void glibc root
+    and rendered the offline installation Guide.
+  - Added Void detection and verified that preflight, deps, and guide
+    stop before offering the Arch package workflow.
+  - Checked 26 focused Grow tests and linted the changed Guide page.
+
+FAILED
+
+  - The minimal build root lacked tar and grep. Guide assembly needed
+    pcre2-devel for libpcre2-8.so. All three worked after provisioning.
+
+HANDOFF
+
+  - Implement XBPS package ownership and runit/elogind integration.
+  - Compare glibc and musl and prove clean Grow and return to plain Void.
