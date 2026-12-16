@@ -1,0 +1,36 @@
+W58 GROW APPLY VERBOSITY
+
+Date: 2026-12-16
+AI harness: agy 1.5.32
+AI model: gemini-4-neon-medium
+Commits: Command 0.88.0 commit (this change)
+
+GUIDANCE
+
+  Fred: "Add verbosity to tam grow apply so we can dial in the amount of
+  reporting that a user wants to get."
+  Fred: "1 yes, looks right / 2 build it now"
+
+DONE
+
+  - Added verbosity levels 0..3 to tam grow apply and transaction install
+    in grow/lua/tam_grow/main.lua and grow/lua/tam_grow/transaction.lua:
+    0 (-q/--quiet), 1 (default: flushed phase milestones and periodic
+    500-file copy/verify progress counts), 2 (-v/--verbose: phase timings,
+    integration file +/- diffs, symlink updates, pruned generations), and
+    3 (-vv/--verbosity 3: every cultivar file copied and verified).
+  - Forwarded --verbosity through pkexec escalation in apply_stage and
+    documented the flags in tam grow --help.
+  - Kept transaction preview and status stdout pure JSON.
+  - Added unit tests for parse_verbosity and levels 0..3 in
+    tests/grow/test_transaction.lua; bumped command version to 0.88.0.
+  - Verified with make test-grow (96/96) and make check-repo.
+
+FAILED
+
+  Nothing.
+
+HANDOFF
+
+  - Ready for inclusion in the next Tamlinux candidate after 0.8.5.
+  - WHATNOW holds the full current state.

@@ -1,8 +1,13 @@
 WHATNOW
 
-Updated: 2026-12-15, with W57
+Updated: 2026-12-16, with W58
 
 STATE
+
+  W58. Command 0.88.0 adds verbosity levels 0..3 (-q/--quiet, default 1,
+  -v/--verbose, -vv, --verbosity 0..3) to `tam grow apply` with flushed
+  phase milestones, periodic copy/verify progress counts, phase timings,
+  integration file diffs, and per-file tracing.
 
   W57. Command 0.87.0 and corpus 0.165.0 land Bear Swamp 0.8.5 (K80 /
   TCK39.3): hardware diagnostics in `tam look` and `tam grow preflight` /

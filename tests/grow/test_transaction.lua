@@ -314,4 +314,99 @@ S.test("manifest allows vendor modprobe.d drop-ins such as nouveau atomic KMS", 
     T.eq(manifest.allowed("etc/modprobe.d/50-tamlinux-nouveau.conf"), false)
 end)
 
+S.test("parse_verbosity handles -q, -v, -vv, --verbosity 0..3 and rejects invalid values", function()
+    local main = require("tam_grow.main")
+    local level, rest = main.parse_verbosity({ "apply", "--root", "/" })
+    T.eq(level, 1)
+    T.eq(rest, { "apply", "--root", "/" })
+
+    level, rest = main.parse_verbosity({ "apply", "-q", "--root", "/" })
+    T.eq(level, 0)
+    T.eq(rest, { "apply", "--root", "/" })
+
+    level, rest = main.parse_verbosity({ "apply", "--quiet" })
+    T.eq(level, 0)
+    T.eq(rest, { "apply" })
+
+    level, rest = main.parse_verbosity({ "apply", "-v", "--root", "/" })
+    T.eq(level, 2)
+    T.eq(rest, { "apply", "--root", "/" })
+
+    level, rest = main.parse_verbosity({ "apply", "-v", "--verbose" })
+    T.eq(level, 3)
+    T.eq(rest, { "apply" })
+
+    level, rest = main.parse_verbosity({ "apply", "-vv" })
+    T.eq(level, 3)
+    T.eq(rest, { "apply" })
+
+    level, rest = main.parse_verbosity({ "apply", "--verbosity", "2", "--root", "/" })
+    T.eq(level, 2)
+    T.eq(rest, { "apply", "--root", "/" })
+
+    level, rest = main.parse_verbosity({ "apply", "--verbosity=3" })
+    T.eq(level, 3)
+    T.eq(rest, { "apply" })
+
+    level, rest = main.parse_verbosity({ "apply", "--", "-v" })
+    T.eq(level, 1)
+    T.eq(rest, { "apply", "--", "-v" })
+
+    local ok, err = pcall(main.parse_verbosity, { "apply", "--verbosity", "4" })
+    T.eq(ok, false)
+    T.ok(tostring(err):find("invalid --verbosity level", 1, true) ~= nil, tostring(err))
+
+    ok, err = pcall(main.parse_verbosity, { "apply", "--verbosity=abc" })
+    T.eq(ok, false)
+    T.ok(tostring(err):find("invalid --verbosity level", 1, true) ~= nil, tostring(err))
+end)
+
+S.test("transaction apply verbosity levels 0..3 dial reporting from quiet to per-file", function()
+    local function run_at_level(level)
+        local lines = {}
+        T.with_tempdir(function(dir)
+            local root = dir .. "/root"
+            local stage = dir .. "/stage"
+            run({ "mkdir", "-p", root, stage .. "/payload/" .. manifest.payload_current .. "/bin",
+                stage .. "/payload/etc/profile.d" })
+            P.write(stage .. "/payload/" .. manifest.payload_current .. "/bin/tam", "bin-1")
+            P.write(stage .. "/payload/etc/profile.d/tamlinux.sh", "profile-1")
+            run({ "chmod", "755", stage .. "/payload/" .. manifest.payload_current .. "/bin/tam",
+                stage .. "/payload/etc/profile.d/tamlinux.sh" })
+            local mpath = stage .. "/manifest.json"
+            files.write_json(mpath, { version = "0.8.5", files = manifest.inventory(stage .. "/payload") })
+            local digest = assert(sha256.file(mpath))
+            transaction.run("install", {
+                root = root, stage = stage, digest = digest,
+                verbosity = level,
+                write = function(msg) lines[#lines + 1] = msg end,
+            })
+        end)
+        return table.concat(lines, "\n")
+    end
+
+    local out0 = run_at_level(0)
+    T.eq(out0, "")
+
+    local out1 = run_at_level(1)
+    T.ok(out1:find("Importing cultivar (1 cultivar, 1 integration files)...", 1, true) ~= nil, out1)
+    T.ok(out1:find("Updating integration files...", 1, true) ~= nil, out1)
+    T.ok(out1:find("Activating cultivar generation", 1, true) ~= nil, out1)
+    T.ok(out1:find("Installed Tamlinux 0.8.5", 1, true) ~= nil, out1)
+    T.eq(out1:find("Import complete", 1, true), nil)
+    T.eq(out1:find("  copy bin/tam", 1, true), nil)
+
+    local out2 = run_at_level(2)
+    T.ok(out2:find("Import complete (", 1, true) ~= nil, out2)
+    T.ok(out2:find("  + etc/profile.d/tamlinux.sh", 1, true) ~= nil, out2)
+    T.ok(out2:find("  link usr/bin/tam ->", 1, true) ~= nil, out2)
+    T.ok(out2:find("Apply complete in ", 1, true) ~= nil, out2)
+    T.eq(out2:find("  copy bin/tam", 1, true), nil)
+
+    local out3 = run_at_level(3)
+    T.ok(out3:find("  copy bin/tam", 1, true) ~= nil, out3)
+    T.ok(out3:find("  verify bin/tam", 1, true) ~= nil, out3)
+    T.ok(out3:find("Apply complete in ", 1, true) ~= nil, out3)
+end)
+
 return S

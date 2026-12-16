@@ -139,24 +139,90 @@ function M.privileged_command(script, args)
     return argv
 end
 
-function M.install_live_stage(stage, digest, parent)
+function M.parse_verbosity(argv)
+    local level = 1
+    local filtered = {}
+    local i, n, end_opts = 1, #argv, false
+    local function parse_level(val)
+        local num = tonumber(val)
+        if not num or math.floor(num) ~= num or num < 0 or num > 3 then
+            error("invalid --verbosity level (expected 0, 1, 2, or 3): " .. tostring(val), 0)
+        end
+        return num
+    end
+    while i <= n do
+        local a = argv[i]
+        if end_opts then
+            filtered[#filtered + 1] = a
+            i = i + 1
+        elseif a == "--" then
+            end_opts = true
+            filtered[#filtered + 1] = a
+            i = i + 1
+        elseif a == "-q" or a == "--quiet" then
+            level = 0
+            i = i + 1
+        elseif a == "--verbose" then
+            level = math.min(3, (level == 0 and 1 or level) + 1)
+            i = i + 1
+        elseif a:match("^%-v+$") then
+            local count = #a - 1
+            level = math.min(3, (level == 0 and 1 or level) + count)
+            i = i + 1
+        elseif a == "--verbosity" then
+            i = i + 1
+            if i > n then error("option --verbosity requires a value (0, 1, 2, or 3)", 0) end
+            level = parse_level(argv[i])
+            i = i + 1
+        elseif a:sub(1, 12) == "--verbosity=" then
+            level = parse_level(a:sub(13))
+            i = i + 1
+        else
+            filtered[#filtered + 1] = a
+            i = i + 1
+        end
+    end
+    return level, filtered
+end
+
+local function log_line(verbosity, min_level, msg)
+    if verbosity >= min_level then
+        io.write(msg .. "\n")
+        io.flush()
+    end
+end
+
+function M.install_live_stage(stage, digest, parent, verbosity)
+    verbosity = verbosity == nil and 1 or verbosity
+    local t0 = fs.monotonic()
+    log_line(verbosity, 1, ("Previewing stage %s..."):format(digest:sub(1, 12)))
     local preview = transaction.run("preview", { root = "/", stage = stage, digest = digest })
+    log_line(verbosity, 2, ("Preview complete (%.2fs)."):format(fs.monotonic() - t0))
     files.tempdir(parent or "/root", "tam-grow-", function(operation)
+        local t_clone = fs.monotonic()
+        log_line(verbosity, 1, "Cloning stage to temporary directory...")
         local copy = fs.join(operation, digest)
         build.clone_tree(stage, copy)
+        log_line(verbosity, 2, ("Stage cloned (%.2fs)."):format(fs.monotonic() - t_clone))
         local plan = fs.join(operation, "plan.json")
         files.write(plan, files.private, manifest.encode({ host = transaction.host(), target = preview }))
-        transaction.install_plan(plan)
+        transaction.install_plan(plan, { verbosity = verbosity })
     end)
 end
 
 local function apply_stage(settings, stage, digest)
+    local verbosity = settings.verbosity == nil and 1 or settings.verbosity
     if settings.root ~= "/" then
-        transaction.run("install", { root = settings.root, stage = stage, digest = digest })
+        transaction.run("install", { root = settings.root, stage = stage, digest = digest, verbosity = verbosity })
     elseif C.geteuid() ~= 0 then
-        run(M.privileged_command(settings.script, { "install", "--stage", stage, "--digest", digest, "--root", "/" }))
+        local args = { "install", "--stage", stage, "--digest", digest, "--root", "/" }
+        if verbosity ~= 1 then
+            args[#args + 1] = "--verbosity"
+            args[#args + 1] = tostring(verbosity)
+        end
+        run(M.privileged_command(settings.script, args))
     else
-        M.install_live_stage(stage, digest)
+        M.install_live_stage(stage, digest, nil, verbosity)
     end
 end
 
@@ -219,18 +285,20 @@ end
 local function help(transaction_mode)
     if transaction_mode then
         print("usage: transaction {install,preview,status,resume,rollback,uninstall} --root DIR [--stage DIR --digest HASH]")
-        print("       transaction install --plan FILE")
+        print("       transaction install --plan FILE [--quiet | --verbose | -vv | --verbosity 0..3]")
     else
         print("usage: tam grow [grow|guide|check|deps|build|delivery|apply|rollback|uninstall|verify|status|fetch|check-sources|pack-media|serve] [OPTIONS]")
         print("  --cultivar NAME|VERSION   --repos DIR   --work DIR   --root DIR")
         print("  --source internet|local|media   --media DIR   --git-url URL   --pkg-url URL")
         print("  --yes   --dry-run   --essential-only   --skip-fetch")
+        print("  -q, --quiet   -v, --verbose   -vv   --verbosity 0..3")
     end
 end
 
 function M.run(argv, grow_dir, script)
     C.umask(tonumber("022", 8))
-    local parsed = cli.parse(argv, options)
+    local verbosity, filtered_argv = M.parse_verbosity(argv)
+    local parsed = cli.parse(filtered_argv, options)
     local position = parsed.positional
     local transaction_mode = position[1] == "transaction"
     if parsed.help then help(transaction_mode); return end
@@ -239,6 +307,7 @@ function M.run(argv, grow_dir, script)
         local result = transaction.run(position[2], {
             plan = parsed.plan, root = parsed.root, stage = parsed.stage,
             digest = parsed.digest, live_recovery = parsed["live-recovery"],
+            verbosity = verbosity,
         })
         if result then io.write(manifest.encode(result)) end
         return
@@ -306,6 +375,7 @@ function M.run(argv, grow_dir, script)
         baseline = parsed.baseline, snapshot_db = parsed["snapshot-db"], keep = parsed.keep,
         remove_self = parsed.self, archive_user_config = parsed["archive-user-config"],
         user_home = parsed["user-home"], no_snapshot = parsed["no-snapshot"],
+        verbosity = verbosity,
         arch_packages = fs.join(grow_dir, "arch-packages"), rootstock_file = fs.join(grow_dir, "arch-rootstock"),
     }
     if action == "grow" or action == "build" then

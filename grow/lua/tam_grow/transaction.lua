@@ -114,13 +114,26 @@ end
 local Installation = {}
 Installation.__index = Installation
 
-function M.new(root)
+function M.new(root, opts)
     local state = fs.join(root, state_path)
+    local verbosity = opts and opts.verbosity
+    if verbosity == nil then verbosity = 1 end
+    local write = (opts and opts.write) or function(line)
+        io.write(line .. "\n")
+        io.flush()
+    end
     return setmetatable({
         root = root, state = state, active = fs.join(state, "active.json"), pending = fs.join(state, "pending.json"),
         manifests = fs.join(state, "manifests"), integration = fs.join(state, "integration"),
         runtime = fs.join(root, payload), versions = fs.join(root, "usr/lib/tamlinux/versions"),
+        verbosity = verbosity, write = write,
     }, Installation)
+end
+
+function Installation:log(level, msg)
+    if self.verbosity >= level then
+        self.write(msg)
+    end
 end
 
 function Installation:manifest_path(digest)
@@ -131,14 +144,18 @@ function Installation:manifest(digest)
     return (digest and files.read_json(self:manifest_path(digest))) or { files = {} }
 end
 
-local function runtime_file_inventory(directory)
-    local result = {}
+local function runtime_file_inventory(directory, progress_cb)
+    local result, count = {}, 0
     local function visit(relative)
         for _, name in ipairs(assert(fs.listdir(fs.join(directory, relative)))) do
             local item = fs.join(relative, name)
             local path = fs.join(directory, item)
             if assert(fs.lstat(path)).is_dir then visit(item)
-            else result[item] = assert(manifest.fingerprint(path)) end
+            else
+                result[item] = assert(manifest.fingerprint(path))
+                count = count + 1
+                if progress_cb then progress_cb(item, count) end
+            end
         end
     end
     visit("")
@@ -193,9 +210,11 @@ function Installation:ensure_links(present)
                 files.sync_dir(fs.dirname(path))
             end
             files.atomic_symlink(path, target)
+            self:log(2, ("  link %s -> %s"):format(relative, target))
         elseif fs.is_link(path) and fs.readlink(path) == target then
             assert(fs.unlink(path))
             files.sync_dir(fs.dirname(path))
+            self:log(2, ("  unlink %s"):format(relative))
         end
     end
 end
@@ -204,13 +223,17 @@ function Installation:select_runtime(digest)
     if digest then
         local generation = fs.join(self.versions, identity(digest))
         assert(fs.is_dir(generation), "cultivar generation is missing: " .. generation)
+        self:log(1, ("Activating cultivar generation %s..."):format(digest:sub(1, 12)))
         files.atomic_symlink(self.runtime, "versions/" .. digest)
+        self:log(2, ("  link %s -> versions/%s"):format(payload, digest:sub(1, 12)))
         self:ensure_links(true)
     else
+        self:log(1, "Removing cultivar runtime links...")
         self:ensure_links(false)
         if fs.is_link(self.runtime) then
             assert(fs.unlink(self.runtime))
             files.sync_dir(fs.dirname(self.runtime))
+            self:log(2, ("  unlink %s"):format(payload))
         end
     end
 end
@@ -229,19 +252,37 @@ function Installation:locked(fn)
     return result
 end
 
-local function import_tree(source, target, entries, prefix, verify)
+local function import_tree(source, target, entries, prefix, verify, system, label)
     local parent = fs.dirname(target)
+    local keys = sorted_keys(entries)
+    local total = #keys
+    local step = 500
     files.tempdir(parent, prefix, function(temporary)
         local tree = fs.join(temporary, "tree")
         mkdir_public(tree)
-        for _, relative in ipairs(sorted_keys(entries)) do
+        for i, relative in ipairs(keys) do
             local dest = fs.join(tree, relative)
             mkdir_public(fs.dirname(dest))
             files.copy(fs.join(source, relative), dest, entries[relative][1], new_file)
+            if system.verbosity >= 3 then
+                system:log(3, "  copy " .. relative)
+            elseif system.verbosity >= 1 and total >= step and (i % step == 0 or i == total) then
+                system:log(1, ("  Copied %d/%d %s files..."):format(i, total, label))
+            end
         end
         if verify then
-            assert(manifest.same_files(runtime_file_inventory(tree), entries), "cultivar files changed during import")
+            system:log(1, ("  Verifying %d %s files..."):format(total, label))
+            local function on_verify(relative, count)
+                if system.verbosity >= 3 then
+                    system:log(3, "  verify " .. relative)
+                elseif system.verbosity >= 1 and total >= step and (count % step == 0 or count == total) then
+                    system:log(1, ("  Verified %d/%d %s files..."):format(count, total, label))
+                end
+            end
+            assert(manifest.same_files(runtime_file_inventory(tree, on_verify), entries),
+                "cultivar files changed during import")
         end
+        system:log(1, ("  Syncing %s files to disk..."):format(label))
         files.sync_filesystem(tree)
         assert(fs.rename(tree, target))
         files.sync_dir(parent)
@@ -249,6 +290,7 @@ local function import_tree(source, target, entries, prefix, verify)
 end
 
 function Installation:retain(stage, digest)
+    local t0 = fs.monotonic()
     local source = fs.join(stage, "payload")
     local receipt = manifest.verified_stage(stage, digest)
     manifest.require_supported(receipt.version)
@@ -259,22 +301,24 @@ function Installation:retain(stage, digest)
         fs.join(self.integration, digest)
     if fs.is_file(mpath) and (not next(cultivar) or fs.is_dir(generation))
         and (not next(integration) or fs.is_dir(idir)) then
-        print("Retaining stage (reusing verified generation)...")
+        self:log(1, "Retaining stage (reusing verified generation)...")
         assert(manifest.encode(self:verify_retained(digest)) == manifest.encode(receipt),
             "retained stage differs from the manifest")
+        self:log(2, ("Retained generation verified (%.2fs)."):format(fs.monotonic() - t0))
         return
     end
-    print(("Importing cultivar (%d cultivar, %d integration files)...")
+    self:log(1, ("Importing cultivar (%d cultivar, %d integration files)...")
         :format(#sorted_keys(cultivar), #sorted_keys(integration)))
     if next(cultivar) and not fs.is_dir(generation) then
         M.secure_directory(self.root, fs.relpath(self.versions, self.root), true)
-        import_tree(fs.join(source, payload), generation, cultivar, ".incoming-", true)
+        import_tree(fs.join(source, payload), generation, cultivar, ".incoming-", true, self, "cultivar")
     end
     if next(integration) and not fs.is_dir(idir) then
-        import_tree(source, idir, integration, ".int-", false)
+        import_tree(source, idir, integration, ".int-", false, self, "integration")
     end
     files.copy(fs.join(stage, "manifest.json"), mpath, files.data)
     assert(sha256.file(mpath) == digest, "stage manifest changed during import")
+    self:log(2, ("Import complete (%.2fs)."):format(fs.monotonic() - t0))
 end
 
 function Installation:check(before, after, resuming)
@@ -365,6 +409,7 @@ function Installation:preview(stage, digest, root_info)
 end
 
 function Installation:switch_files(old, new)
+    local t0 = fs.monotonic()
     local before_all, after_all = self:manifest(old).files, self:manifest(new).files
     if new then self:verify_retained(new) end
     self:check_ownership(union(before_all, after_all))
@@ -372,6 +417,7 @@ function Installation:switch_files(old, new)
     local _, before = split_files(before_all)
     local _, after = split_files(after_all)
     self:check(before, after, true)
+    self:log(1, "Updating integration files...")
     local updated = 0
     for _, relative in ipairs(sorted_keys(before, after)) do
         local target, entry = fs.join(self.root, relative), after[relative]
@@ -379,23 +425,29 @@ function Installation:switch_files(old, new)
             if entry then
                 M.secure_directory(self.root, fs.dirname(relative), true, false)
                 files.copy(fs.join(self.integration, identity(new), relative), target, entry[1], deferred)
+                self:log(2, "  + " .. relative)
             else
                 assert(fs.unlink(target))
+                self:log(2, "  - " .. relative)
             end
             updated = updated + 1
         end
     end
     if updated > 0 then
-        print(("Updated %d integration files."):format(updated))
+        self:log(1, ("Updated %d integration files."):format(updated))
         local usr = fs.join(self.root, "usr")
         files.sync_filesystem(fs.is_dir(usr) and usr or self.root)
+    else
+        self:log(2, "Integration files up to date.")
     end
     self:select_runtime(self:runtime_id(new))
     sync_shells(self.root, new ~= nil)
+    self:log(2, ("Switch complete (%.2fs)."):format(fs.monotonic() - t0))
 end
 
 function Installation:prune(current)
     local function retained(name) return name == current.current or name == current.previous or name == current.anchor end
+    local pruned = {}
     for _, directory in ipairs({ self.versions, self.integration }) do
         if fs.is_dir(directory) then
             for _, name in ipairs(assert(fs.listdir(directory))) do
@@ -403,6 +455,7 @@ function Installation:prune(current)
                 if name:sub(1, 1) ~= "." and not retained(name) and fs.is_dir(path) then
                     assert(not fs.is_link(path), "unsafe retained directory: " .. path)
                     assert(fs.rmtree(path))
+                    pruned[name] = true
                 end
             end
         end
@@ -410,8 +463,19 @@ function Installation:prune(current)
     if fs.is_dir(self.manifests) then
         for _, name in ipairs(assert(fs.listdir(self.manifests))) do
             local digest = name:match("^(.*)%.json$")
-            if digest and not retained(digest) then assert(fs.unlink(fs.join(self.manifests, name))) end
+            if digest and not retained(digest) then
+                assert(fs.unlink(fs.join(self.manifests, name)))
+                pruned[digest] = true
+            end
         end
+    end
+    local count = 0
+    for _, digest in ipairs(sorted_keys(pruned)) do
+        count = count + 1
+        self:log(2, "  pruned " .. digest:sub(1, 12))
+    end
+    if count > 0 then
+        self:log(1, ("Pruned %d superseded generation(s)."):format(count))
     end
 end
 
@@ -420,10 +484,11 @@ function Installation:complete(reverse)
     local old, new = optional_id(pending.from), optional_id(pending.to)
     if reverse then old, new = new, old end
     local anchor = self:anchor(self:current())
+    local new_version
     if new then
-        local version = self:manifest(new).version
-        manifest.require_supported(version)
-        if version == manifest.floor then anchor = anchor or new end
+        new_version = self:manifest(new).version
+        manifest.require_supported(new_version)
+        if new_version == manifest.floor then anchor = anchor or new end
     end
     self:switch_files(old, new)
     local current = { current = new, previous = old, anchor = anchor }
@@ -431,6 +496,9 @@ function Installation:complete(reverse)
     assert(fs.unlink(self.pending))
     files.sync_dir(self.state)
     self:prune(current)
+    if new then
+        self:log(1, ("Installed Tamlinux %s (%s)."):format(new_version or "unknown", new:sub(1, 12)))
+    end
 end
 
 function Installation:start(old, new)
@@ -487,7 +555,8 @@ local function approve_entries(directory, uid)
     end
 end
 
-function M.install_plan(path)
+function M.install_plan(path, opts)
+    local t0 = fs.monotonic()
     C.umask(tonumber("022", 8))
     local uid = tonumber(C.geteuid())
     assert(starts_with(path, "/") and not path:find("%z")
@@ -523,7 +592,7 @@ function M.install_plan(path)
     local problems = preflight.runtime_problems(root)
     assert(#problems == 0, "runtime preflight found problems:\n  " .. table.concat(problems, "\n  "))
     if root == "/" then M.check_console() end
-    local system = M.new(root)
+    local system = M.new(root, opts)
     system:locked(function()
         local current = system:current()
         local pending = files.read_json(system.pending)
@@ -539,22 +608,28 @@ function M.install_plan(path)
             assert(optional_id(pending.from) == old and optional_id(pending.to) == digest,
                 "a different source transaction is pending")
             system:complete()
+            system:log(2, ("Apply complete in %.2fs."):format(fs.monotonic() - t0))
             return
         end
-        if current.current == digest then return end
+        if current.current == digest then
+            system:log(1, ("Tamlinux %s (%s) is already active."):format(receipt.version, digest:sub(1, 12)))
+            return
+        end
         system:check_switch(current.current, receipt.files)
         system:retain(stage, digest)
         system:start(current.current, digest)
+        system:log(2, ("Apply complete in %.2fs."):format(fs.monotonic() - t0))
     end)
 end
 
 -- This path is used by the ordinary command and by the transaction fixtures.
 function M.run(action, options)
     C.umask(tonumber("022", 8))
+    local tx_opts = { verbosity = options.verbosity, write = options.write }
     if options.plan then
         assert(action == "install" and not (options.root or options.stage or options.digest),
             "an install plan supplies the destination and stage")
-        M.install_plan(options.plan)
+        M.install_plan(options.plan, tx_opts)
         return
     end
     local path = assert(options.root, "an isolated root or an approved install plan is required")
@@ -570,13 +645,14 @@ function M.run(action, options)
         M.check_console()
     end
     local info = root_info(root, root == "/" and action == "preview" and 0 or uid)
-    local system = M.new(root)
+    local system = M.new(root, tx_opts)
     if action == "preview" then return system:preview(options.stage, options.digest, info) end
     if action == "status" then
         local current = state_record(system:current())
         current.pending = files.read_json(system.pending) or json.null
         return current
     end
+    local t0 = fs.monotonic()
     system:locked(function()
         local current = system:current()
         local pending = fs.exists(system.pending)
@@ -585,6 +661,7 @@ function M.run(action, options)
             assert(options.stage and options.digest, "install requires a stage and its SHA-256 manifest digest")
             system:retain(options.stage, identity(options.digest))
             system:start(current.current, options.digest)
+            system:log(2, ("Apply complete in %.2fs."):format(fs.monotonic() - t0))
         elseif action == "resume" then
             system:complete()
         elseif action == "uninstall" then
