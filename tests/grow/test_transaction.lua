@@ -409,4 +409,51 @@ S.test("transaction apply verbosity levels 0..3 dial reporting from quiet to per
     T.ok(out3:find("Apply complete in ", 1, true) ~= nil, out3)
 end)
 
+S.test("check_console skips only when no login session is possible", function()
+    local function check(marker, sessions)
+        local calls = 0
+        local ok, err
+        T.with_tempdir(function(run_dir)
+            if marker then run({ "mkdir", "-p", fs.dirname(run_dir .. "/systemd/" .. marker) }) end
+            if marker then run({ marker:sub(-1) == "2" and "touch" or "mkdir", run_dir .. "/systemd/" .. marker }) end
+            ok, err = pcall(transaction.check_console, {
+                run_dir = run_dir,
+                command = function(argv)
+                    calls = calls + 1
+                    if not sessions then error("loginctl failed", 0) end
+                    if argv[3] == "list-sessions" then return sessions.list end
+                    return sessions.kind .. "\n"
+                end,
+            })
+        end)
+        return ok, tostring(err), calls
+    end
+
+    -- Nothing at all, then the empty directory that package hooks leave.
+    local ok, err, calls = check(nil)
+    T.eq(ok, true, err)
+    T.eq(calls, 0)
+    ok, err, calls = check("sessions")
+    T.eq(ok, true, err)
+    T.eq(calls, 0)
+
+    -- "system" is systemd's marker; a session file alone is elogind.
+    for _, marker in ipairs({ "system", "sessions/2" }) do
+        ok, err = check(marker)
+        T.eq(ok, false)
+        T.contains(err, "loginctl failed")
+
+        ok, err = check(marker, { list = "2 1000 fred seat0\n", kind = "wayland" })
+        T.eq(ok, false)
+        T.contains(err, "end the graphical session before installing")
+
+        ok, err, calls = check(marker, { list = "1 1000 fred seat0\n", kind = "tty" })
+        T.eq(ok, true, err)
+        T.eq(calls, 2)
+
+        ok, err = check(marker, { list = "" })
+        T.eq(ok, true, err)
+    end
+end)
+
 return S

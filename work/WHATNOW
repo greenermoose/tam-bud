@@ -1,8 +1,12 @@
 WHATNOW
 
-Updated: 2026-12-16, with W59
+Updated: 2026-12-16, with W60
 
 STATE
+
+  W60. Command 0.88.2 lets Grow install in a plain container, where no
+  login service runs. The loginctl check still applies under systemd or
+  elogind. Tamlinux 0.8.6 container work needs it.
 
   W59. Command 0.88.1 detects Void before the Arch package workflow.
   Guide 0.165.1 describes the bootstrap tools verified on Void glibc.
@@ -61,6 +65,9 @@ NEXT
 
   0. K87: add XBPS package resolution and ownership checks, then make
      guided Grow and desktop verification run under runit and elogind.
+  0a. Tamlinux 0.8.6 containers: let guided Grow finish without pkexec
+     while still building as an ordinary user, and say when hardware
+     checks do not apply in a container.
   1. Tamlinux 0.8.5: probes and offline help for every blocker listed in
      the product plan P34. See docs/plans/bear-swamp.md (TCK39.3).
   2. Check Grow with native tam-pane in the next separately approved
@@ -80,6 +87,9 @@ WAITING FOR FRED
 
 WATCH OUT
 
+  Grow's desktop-session check does not see a desktop started from a
+  text console: logind calls that session tty, which the check allows.
+  W60 found this on a live desktop and left it unchanged.
   Check candidate builds against the committed Guide pin. Keep
   wlroots available while using stages with an older compositor.
   A single-volume corpus build replaces a declared cross-volume

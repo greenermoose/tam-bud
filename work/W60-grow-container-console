@@ -1,0 +1,39 @@
+W60 GROW IN A CONTAINER WITHOUT A LOGIN SERVICE
+
+Date: 2026-12-16
+AI harness: Claude Code 2.1.348
+AI model: claude-opus-5-5
+
+GUIDANCE
+
+  Fred: "approved, start the rehearsal on bosgame"
+  Fred, asked whether to make the systemd fix with a test and commit it
+  to dev: "yes"
+
+DONE
+
+  - A container rehearsal of Tamlinux 0.8.5 stopped at install because
+    loginctl fails when systemd is not running.
+  - check_console in grow/lua/tam_grow/transaction.lua now returns early
+    when /run/systemd/system is absent and /run/systemd/sessions holds
+    no sessions. elogind on Void uses the second path, so its sessions
+    are still checked.
+  - Added a test for no service, an empty sessions directory,
+    systemd, elogind, a failing loginctl, a
+    graphical session and a console session.
+
+FAILED
+
+  - The first version tested only whether /run/systemd/sessions exists.
+    Package hooks create it empty in a container, so install still
+    stopped. A fresh container run caught it; the unit test had not.
+  - The check passes on a live desktop started from a text console,
+    because logind calls that session tty. This is older than this
+    change and was left alone.
+  - Guided Grow still cannot finish in a container: it refuses to build
+    as root and needs pkexec to install as a user. Use the separate
+    build and install commands until that changes.
+
+HANDOFF
+
+  - WHATNOW lists the remaining container work.

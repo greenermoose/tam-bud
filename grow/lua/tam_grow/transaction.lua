@@ -522,7 +522,22 @@ local function command(argv)
     return proc.run(argv, { env = { PATH = "/usr/bin:/bin", LC_ALL = "C" }, capture = true, check = true }).stdout
 end
 
-function M.check_console()
+-- A container without an init system has no login sessions to protect.
+-- systemd marks itself with /run/systemd/system. elogind has no such mark,
+-- but like logind it keeps one file per session in /run/systemd/sessions.
+-- Package hooks create that directory empty, so only its contents count.
+local function login_sessions_possible(run_dir)
+    if fs.lexists(fs.join(run_dir, "systemd/system")) then return true end
+    local directory = fs.join(run_dir, "systemd/sessions")
+    if not fs.lexists(directory) then return false end
+    local entries = fs.listdir(directory)
+    return not entries or #entries > 0
+end
+
+function M.check_console(opts)
+    opts = opts or {}
+    local command = opts.command or command
+    if not login_sessions_possible(opts.run_dir or "/run") then return end
     for entry in command({ "/usr/bin/loginctl", "--no-pager", "list-sessions", "--no-legend" }):gmatch("[^\n]+") do
         local session = entry:match("^%s*(%S+)")
         if session then
