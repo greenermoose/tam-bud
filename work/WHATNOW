@@ -65,9 +65,10 @@ NEXT
 
   0. K87: add XBPS package resolution and ownership checks, then make
      guided Grow and desktop verification run under runit and elogind.
-  0a. Tamlinux 0.8.6 containers: let guided Grow finish without pkexec
-     while still building as an ordinary user, and say when hardware
-     checks do not apply in a container.
+  0a. Tamlinux 0.8.6 containers: TCK39.4 in docs/plans/bear-swamp.md has
+     the design, steps and tests. Start with --build-user for the guide.
+  0b. Backlog, not scheduled: bugs/B8 on what Grow should do while the
+     desktop is running.
   1. Tamlinux 0.8.5: probes and offline help for every blocker listed in
      the product plan P34. See docs/plans/bear-swamp.md (TCK39.3).
   2. Check Grow with native tam-pane in the next separately approved

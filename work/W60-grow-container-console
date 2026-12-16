@@ -9,6 +9,11 @@ GUIDANCE
   Fred: "approved, start the rehearsal on bosgame"
   Fred, asked whether to make the systemd fix with a test and commit it
   to dev: "yes"
+  Fred: "Why would we want Grow to refuse to install while my desktop is
+  running?"
+  Fred: "yes, add it to the backlog and continue with the guided
+  install. If this is a good stopping point, write up a plan and a prompt
+  I can give to another agent to carry on."
 
 DONE
 
@@ -36,4 +41,5 @@ FAILED
 
 HANDOFF
 
-  - WHATNOW lists the remaining container work.
+  - TCK39.4 in docs/plans/bear-swamp.md plans the guided install.
+  - bugs/B8 records the running-desktop rules for the backlog.

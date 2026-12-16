@@ -1,15 +1,13 @@
 # Guided installation from the bud
 
 **Plan status:** In progress
-**Reviewed:** 2026-12-15
+**Reviewed:** 2026-12-16
 **Scope:** Tamlinux 0.8.x on Arch, with Alpine with OpenRC at 0.8.8 and Void
 with runit at 0.8.9. Tamlinux 0.8.4 carries command 0.85.0 and Guide 0.163.1.
 **Authority:** Fred approved this direction on 2026-12-14. See
 [product milestones](https://github.com/greenermoose/tamlinux/blob/dev/plans/P34-bear-swamp.md).
-**Next action:** TCK39.3 for Tamlinux `0.8.5` (M6): give every entry in the
-[blocker list](https://github.com/greenermoose/tamlinux/blob/dev/plans/P34-bear-swamp.md#blockers-to-cover-in-085)
-a probe in `tam look` or `tam grow preflight`, or an explanation in Volume 0 and
-the plain text. `0.8.1` to `0.8.4` are proved.
+**Next action:** TCK39.4 for Tamlinux `0.8.6` (M7): let the guided install
+finish in a container. TCK39.3 is built and in Test with Tamlinux `0.8.5`.
 
 ## User experience
 
@@ -94,6 +92,81 @@ tests for detected failures and compare probe guidance with real hosts.
 A person following only supplied instructions must be able to finish or
 explain the stop. Repeat all three source paths on the final candidate.
 Container isolation remains a separate product requirement.
+
+## TCK39.4 — Guided install in a container (Tamlinux 0.8.6)
+
+A person on macOS or Windows follows one set of instructions and ends with
+Tamlinux's command-line programs working in a container. The desktop is out
+of scope.
+
+**Where it stands (2026-12-16).** In an unprivileged Podman container from
+the official Arch image, 0.8.5 was fetched from GitHub, built, installed,
+verified and uninstalled. Command 0.88.2 fixed the login check that stopped
+it. It still needs separate commands: the guide builds and installs, but
+`build.lua` refuses to build as root and an ordinary user has no `pkexec` in a
+container.
+
+**Proposed design.** Start the guide as root and name an ordinary user for
+the parts that must not run as root:
+
+| Guide step | Runs as |
+| --- | --- |
+| 1. Fetch and verify sources | the build user |
+| 2. Install Arch packages | root |
+| 3. Build and stage | the build user |
+| 4. Apply | root |
+| 5. Verify | the build user |
+
+- Add `--build-user NAME` to `tam grow guide` and `BUILD_USER=` to
+  `make install`. Without it, root should stop **before step 1** and explain
+  the choice. Today it stops at step 3, after installing packages.
+- Run steps 1, 3 and 5 through the existing `fetch`, `check-sources`, `build`
+  and `verify` actions with `/usr/bin/runuser -u NAME --`. `util-linux`
+  supplies it, and it needs no setuid program in the container.
+- Reject an unknown user, root itself, and a source or work directory that
+  user cannot write. Set `HOME` for the user, because verify reads it.
+- Root must not trust the build user's stage blindly. Keep the existing
+  digest check and the copy into a root-owned directory before installing;
+  `install_live_stage` in `main.lua` already does both.
+- Leave the `pkexec` route unchanged for ordinary computers.
+
+Rejected: passwordless `sudo` in the container, which adds a setuid
+dependency and a second privilege route; and allowing builds as root, which
+weakens a deliberate rule everywhere.
+
+**Steps.**
+
+1. Build the design above with tests in `tests/grow/test_guide.lua`. Cover
+   each rejected input, which user runs each step, and the unchanged `pkexec`
+   route.
+2. Correct the messages that mislead in a container:
+   - The guide says no network is active, because the container's interface
+     reports its state as `unknown`. Treat that as undecided and try the
+     source.
+   - It suggests a Snapper snapshot. Suggest removing the container.
+   - `tam look` reports the host's hardware and warns about `pkexec`, Btrfs,
+     `systemd` and graphics. Say the checks do not apply in a container.
+     Detect one by `/run/.containerenv`, `/.dockerenv` or the `container`
+     variable, and test Docker as well as Podman.
+3. Add the container recipe. Pin the Arch image by digest, give it a fixed
+   host name because the install plan records one, and name an exact cultivar
+   version. Without one, Grow takes `tamlinux` `main`, which was 0.8.4.
+4. Write the instructions in Volume 0 and `docs/install-help.txt` together:
+   install the container program, build, check, remove, and what to do when a
+   step fails.
+5. Repeat the whole install in a fresh container from the published
+   instructions only, then hand over for the macOS and Windows trials.
+
+**Done when** a fresh container, with no host folders, devices or added
+privileges, completes `make install` from the instructions alone, and these
+exit 0 as the ordinary user: `tam --version`, `tam grow verify`,
+`tam look --pipe`, `tam show` on an offline page, `tam-clam -c`, and
+`tam-edit --version`.
+
+**Watch out.** Test in a real container, not only with fixtures. The first
+login-check fix passed its unit test and failed in a container, because Arch
+package hooks create `/run/systemd/sessions` empty. The macOS trial runs on an
+M1 Mac and must emulate x86_64, which is still unproved.
 
 ## Current boundary
 
