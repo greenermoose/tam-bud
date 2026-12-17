@@ -34,13 +34,22 @@ local function init_repo(dir, files)
     return run({ "git", "-C", dir, "rev-parse", "HEAD" }):match("^%x+")
 end
 
-local function make_fixture(root)
+local function make_fixture(root, opts)
+    opts = opts or {}
+    local skip_optional = opts.skip_optional == true
+    local version = opts.version or "0.8.1"
     local src_repos = root .. "/idol-repos"
     run({ "mkdir", "-p", src_repos })
     local pins = {}
+    local active_components = {}
+    for _, name in ipairs(build.components) do
+        if not (skip_optional and build.optional_components and build.optional_components[name]) then
+            active_components[#active_components + 1] = name
+        end
+    end
     -- Create tam-alot first so tam-bud/source-build.json can pin its exact SHA
     pins["tam-alot"] = init_repo(src_repos .. "/tam-alot", { ["README"] = "tam-alot\n" })
-    for _, name in ipairs(build.components) do
+    for _, name in ipairs(active_components) do
         if name == "tam-bud" then
             pins[name] = init_repo(src_repos .. "/" .. name, {
                 ["source-build.json"] = ('{"tam_alot_revision":"%s"}\n'):format(pins["tam-alot"]),
@@ -52,24 +61,24 @@ local function make_fixture(root)
     end
 
     local lock_lines = {}
-    for _, name in ipairs(build.components) do
+    for _, name in ipairs(active_components) do
         lock_lines[#lock_lines + 1] = name .. " " .. pins[name]
     end
     local deps_json = '{"schema":1,"cultivars":{"Bear Swamp":{"rootstocks":{"arch-systemd":{"groups":{"build_tools":["git","make"]}}}}}}\n'
     local rootstocks_json = '{"schema":1,"rootstocks":{"arch-systemd":{"status":"supported"}},"cultivars":{"Bear Swamp":{"rootstocks":["arch-systemd"]}}}\n'
     local comp_entries = {}
-    for _, name in ipairs(build.components) do
+    for _, name in ipairs(active_components) do
         comp_entries[#comp_entries + 1] = ('"%s":"%s"'):format(name, pins[name])
     end
-    local delivery_json = ('{"format":1,"version":"0.8.1","components":{%s}}\n'):format(table.concat(comp_entries, ","))
+    local delivery_json = ('{"format":1,"version":"%s","components":{%s}}\n'):format(version, table.concat(comp_entries, ","))
 
     local product = init_repo(src_repos .. "/tamlinux", {
-        ["VERSION"] = "0.8.1\n",
+        ["VERSION"] = version .. "\n",
         ["CULTIVAR"] = "Bear Swamp\n",
         ["components.lock"] = table.concat(lock_lines, "\n") .. "\n",
         ["dependencies.json"] = deps_json,
         ["rootstocks.json"] = rootstocks_json,
-        ["deliveries/tamlinux-0.8.1.json"] = delivery_json,
+        ["deliveries/tamlinux-" .. version .. ".json"] = delivery_json,
     })
 
     local pkg_cache = root .. "/pkg-cache"
@@ -88,6 +97,7 @@ local function make_fixture(root)
         sync_db = sync_db,
         product = product,
         pins = pins,
+        repo_count = #active_components + 1,
     }
 end
 
@@ -102,7 +112,7 @@ S.test("pack-media, fetch, and check-sources succeed from an empty cache", funct
             sync_db = fx.sync_db,
             pack_packages = { "git", "make" },
         })
-        T.eq(packed.repos_packed, 21)
+        T.eq(packed.repos_packed, fx.repo_count)
         T.eq(packed.packages_packed, 2)
         T.eq(packed.version, "0.8.1")
 
@@ -112,7 +122,7 @@ S.test("pack-media, fetch, and check-sources succeed from an empty cache", funct
             media = media,
             repos = target_repos,
         })
-        T.eq(fetched.repos_fetched, 21)
+        T.eq(fetched.repos_fetched, fx.repo_count)
         T.eq(fetched.product, fx.product)
 
         local checked = sources.check_sources({
@@ -125,8 +135,47 @@ S.test("pack-media, fetch, and check-sources succeed from an empty cache", funct
             end,
         })
         T.eq(checked.ok, true)
-        T.eq(checked.repos_verified, 21)
+        T.eq(checked.repos_verified, fx.repo_count)
         T.eq(checked.packages_verified, 2)
+    end)
+end)
+
+S.test("older cultivars without optional tam-moon pin resolve, pack, fetch, and verify", function()
+    T.with_tempdir(function(root)
+        local fx = make_fixture(root, { skip_optional = true, version = "0.8.5" })
+        local resolved = build.revisions(fx.src_repos)
+        T.eq(resolved["tam-moon"], nil)
+        T.eq(resolved.tamlinux, fx.product)
+
+        local media = root .. "/usb-media"
+        local packed = sources.pack_media({
+            media = media,
+            repos = fx.src_repos,
+            pkg_cache = fx.pkg_cache,
+            sync_db = fx.sync_db,
+            pack_packages = { "git", "make" },
+        })
+        T.eq(packed.repos_packed, fx.repo_count)
+
+        local target_repos = root .. "/empty-cache-repos"
+        local fetched = sources.fetch({
+            source = "media",
+            media = media,
+            repos = target_repos,
+        })
+        T.eq(fetched.repos_fetched, fx.repo_count)
+
+        local checked = sources.check_sources({
+            source = "media",
+            media = media,
+            repos = target_repos,
+            check_packages = { "git", "make" },
+            sig_verifier = function(pkg, sig)
+                return P.read(sig) ~= "", nil
+            end,
+        })
+        T.eq(checked.ok, true)
+        T.eq(checked.repos_verified, fx.repo_count)
     end)
 end)
 

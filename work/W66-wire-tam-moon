@@ -1,0 +1,46 @@
+W66 WIRE TAM-MOON INTO GROW
+
+Date: 2026-12-17
+AI harness: agy 1.6.0
+AI model: gemini-4-neon-medium
+Commits: included in this commit
+
+GUIDANCE
+
+  Fred: "/plan Do the next work slice for tam-moon"
+  Fred: "/plan 1 keep that in this slice
+  2 good to bump
+
+  Update the plan"
+  Fred: "[Approved] implementation_plan.md"
+
+DONE
+
+  - Added exact standalone allowlist entries usr/lib/lua/5.5/ffi.so and
+    usr/lib/lua/5.5/bit.so in grow/lua/tam_grow/manifest.lua.
+  - Wired tam-moon into grow/lua/tam_grow/build.lua right after libtam
+    (cache_schema v5), staging bin/tam-moon into the cultivar payload and
+    ffi.so/bit.so into usr/lib/lua/5.5/, while exposing staged LUA_CPATH_5_5
+    and PATH to downstream component builds. Kept tam-moon optional when
+    absent from older cultivars (0.7.27-0.8.5).
+  - Updated grow/lua/tam_grow/sources.lua (fetch, check_sources, pack_media)
+    to handle optional tam-moon pins and dynamic repo counts.
+  - Updated grow/lua/tam_grow/chop.lua (preserve_bud) and grow/main.lua so
+    default tam chop backs up ffi.so/bit.so into usr/lib/tamlinux/grow/lua/
+    for bare-rootstock regrowth while keeping /usr/lib/lua/5.5/ clean;
+    tam chop --self removes everything.
+  - Added Grow unit tests in tests/grow/test_transaction.lua,
+    test_sources.lua, and test_chop.lua; bumped command version 0.89.2 to
+    0.90.0.
+  - Verified make test-grow under both /usr/bin/lua and tam-moon,
+    make check-repo, a clean-scratch Grow build (21 components including
+    tam-moon 0.7.0), preflight ownership checks, out-of-checkout smoke
+    tests, and an isolated-root install.
+
+FAILED
+
+  - Nothing.
+
+HANDOFF
+
+  - Delivery inclusion and stage promotion wait for Fred's explicit word.

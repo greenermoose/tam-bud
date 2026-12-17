@@ -309,7 +309,12 @@ local function preserve_bud(system)
     local engine = fs.join(system.runtime, "lib/tamlinux/grow")
     local lua_lib = fs.join(system.runtime, "share/tamlinux/lua")
     if not fs.is_dir(lua_lib) then lua_lib = fs.join(root, "usr/share/tamlinux/lua") end
-    if not fs.is_file(binary) and not fs.is_dir(engine) and not fs.is_dir(lua_lib) then
+    local lua_cmods = { "ffi.so", "bit.so" }
+    local has_cmod = false
+    for _, name in ipairs(lua_cmods) do
+        if fs.is_file(fs.join(root, "usr/lib/lua/5.5", name)) then has_cmod = true; break end
+    end
+    if not fs.is_file(binary) and not fs.is_dir(engine) and not fs.is_dir(lua_lib) and not has_cmod then
         system:locked(function() system:uninstall() end)
         return
     end
@@ -317,6 +322,7 @@ local function preserve_bud(system)
         local saved_tam = fs.join(backup, "tam")
         local saved_grow = fs.join(backup, "grow")
         local saved_lua = fs.join(backup, "lua")
+        local saved_cmod = fs.join(backup, "cmod")
         if fs.is_file(binary) then
             files.copy(assert(fs.realpath(binary)), saved_tam, executable)
         end
@@ -325,6 +331,13 @@ local function preserve_bud(system)
         end
         if fs.is_dir(lua_lib) then
             command({ "/usr/bin/cp", "-a", "--", lua_lib, saved_lua }, true)
+        end
+        for _, name in ipairs(lua_cmods) do
+            local src = fs.join(root, "usr/lib/lua/5.5", name)
+            if fs.is_file(src) then
+                assert(fs.makedirs(saved_cmod))
+                files.copy(assert(fs.realpath(src)), fs.join(saved_cmod, name), executable)
+            end
         end
         system:locked(function() system:uninstall() end)
         if fs.is_file(saved_tam) then
@@ -341,6 +354,16 @@ local function preserve_bud(system)
             local dest = fs.join(root, "usr/lib/tamlinux/grow/lua")
             assert(fs.makedirs(dest))
             command({ "/usr/bin/cp", "-a", "--", saved_lua .. "/.", dest }, true)
+        end
+        if fs.is_dir(saved_cmod) then
+            local dest = fs.join(root, "usr/lib/tamlinux/grow/lua")
+            assert(fs.makedirs(dest))
+            for _, name in ipairs(lua_cmods) do
+                local src = fs.join(saved_cmod, name)
+                if fs.is_file(src) then
+                    files.copy(src, fs.join(dest, name), executable)
+                end
+            end
         end
     end)
 end

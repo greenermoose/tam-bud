@@ -267,6 +267,8 @@ S.test("default chop preserves lua and share/tamlinux/lua while --self removes t
         file(stage .. "/payload/usr/lib/tamlinux/current/lib/tamlinux/grow/main.lua", "-- grow\n")
         file(stage .. "/payload/usr/lib/tamlinux/current/share/tamlinux/lua/tam/posix.lua", "return {}\n")
         file(stage .. "/payload/usr/share/tamlinux/lua/tam/posix.lua", "return {}\n")
+        file(stage .. "/payload/usr/lib/lua/5.5/ffi.so", "ffi-so\n", "755")
+        file(stage .. "/payload/usr/lib/lua/5.5/bit.so", "bit-so\n", "755")
         local act = activate({ root = root, stage = stage, version = "0.8.3" })
         T.eq(act.error, nil)
 
@@ -276,16 +278,24 @@ S.test("default chop preserves lua and share/tamlinux/lua while --self removes t
         T.ok(exists(root .. "/usr/bin/tam"))
         T.ok(exists(root .. "/usr/lib/tamlinux/grow/main.lua"))
         T.ok(exists(root .. "/usr/lib/tamlinux/grow/lua/tam/posix.lua"))
+        T.ok(exists(root .. "/usr/lib/tamlinux/grow/lua/ffi.so"))
+        T.ok(exists(root .. "/usr/lib/tamlinux/grow/lua/bit.so"))
         T.ok(not exists(root .. "/usr/share/tamlinux/lua/tam/posix.lua"))
-        -- Re-activating a scion after chop must succeed without colliding on /usr/share/tamlinux/lua.
+        T.ok(not exists(root .. "/usr/lib/lua/5.5/ffi.so"))
+        T.ok(not exists(root .. "/usr/lib/lua/5.5/bit.so"))
+        -- Re-activating a scion after chop must succeed without colliding on /usr/share/tamlinux/lua or /usr/lib/lua/5.5.
         local react = activate({ root = root, stage = stage, version = "0.8.3" })
         T.eq(react.error, nil)
+        T.ok(exists(root .. "/usr/lib/lua/5.5/ffi.so"))
+        T.ok(exists(root .. "/usr/lib/lua/5.5/bit.so"))
 
         local stripped = apply_chop({ root = root, remove_self = true, user_home = home })
         T.eq(stripped.error, nil)
         T.ok(not exists(root .. "/var/lib/pacman/local/lua-5.5.1-1"))
         T.ok(not exists(root .. "/usr/lib/tamlinux/grow"))
         T.ok(not exists(root .. "/usr/share/tamlinux/lua"))
+        T.ok(not exists(root .. "/usr/lib/lua/5.5/ffi.so"))
+        T.ok(not exists(root .. "/usr/lib/lua/5.5/bit.so"))
     end)
 end)
 

@@ -4,17 +4,17 @@
 standalone `/usr/bin/tam` and `/usr/share/doc/tamlinux/` on a bare
 rootstock.
 
-- **Current version:** `0.89.2` (branch `dev`)
+- **Current version:** `0.90.0` (branch `dev`)
 - **Progress:** 1 phase in progress (PH01: bootstrap and Guide split)
 - **Versioning:** `VERSION` tracks the program, not repository layout or
   documentation changes. `test` and `main` move only on Fred's word.
 
-**Current Command Version:** `0.89.2`.
+**Current Command Version:** `0.90.0`.
 **Current Corpus Version:** `0.166.3`.
 
 | Branch | Command / corpus |
 | --- | --- |
-| `dev` | 0.89.2 / 0.166.3 |
+| `dev` | 0.90.0 / 0.166.3 |
 
 ## Bear Swamp installation
 
@@ -57,6 +57,7 @@ a desktop trial in a VM on Linux. Command and Guide versions advance independent
 | **0.74.0 command** | Command and bootstrap move to tam-bud | Done (released in Tamlinux 0.7.27) |
 | **0.74.1 command** | Report Release as unavailable before tam-bud has a Run branch | Done |
 | **0.75.0 command** | Migrate scion grow engine, layout builder, and rootstock tools into tam-bud behind `tam grow` / `tam install` | Done |
+| **0.90.0 command** | Wire `tam-moon` and `/usr/lib/lua/5.5/{ffi,bit}.so` into Grow (`manifest.lua`, `build.lua`, `sources.lua`, `chop.lua`, `grow/main.lua`), expose staged modules/binary to downstream builds, preserve backward compatibility for older cultivars without `tam-moon`, and preserve `ffi.so`/`bit.so` under `usr/lib/tamlinux/grow/lua` across stump-cut `tam chop` | Develop |
 | **0.89.2 command** | Port Grow, `tam-upgrade`, `src/upgrade.c`, Makefiles, corpus tools, and tests from LuaJIT to Lua 5.5 (`LUA ?= lua`, `CORPUS_LUA` selects `tam-moon` when present); keep `luajit` alongside `lua` in Grow prerequisites until remaining consumers migrate | Develop |
 | **0.89.1 command** | With `--build-user`, guided Grow reads the cultivar's package list as that user. Git refused to let root read the clones, so step 2 silently used the bud's built-in list. `tam grow deps` gains `--json`. |
 | **0.89.0 command** | Add `--build-user` (`BUILD_USER=`) to guided Grow so root can run fetch, build and verify as an ordinary user via `runuser`; detect containers (Podman, Docker, `$container`) in `tam look` and Grow guide and fix misleading network, Snapper and host-hardware messages | Develop |

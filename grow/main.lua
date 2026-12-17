@@ -1,7 +1,7 @@
 #!/usr/bin/lua -E
 local home = os.getenv("HOME") or ""
 package.cpath = (home ~= "" and (home .. "/.local/lib/lua/5.5/?.so;") or "")
-    .. "/usr/lib/lua/5.5/?.so"
+    .. "/usr/lib/lua/5.5/?.so;/usr/lib/tamlinux/grow/lua/?.so"
 local ffi = require("ffi")
 ffi.cdef[[
 char *realpath(const char *, char *);

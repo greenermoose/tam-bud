@@ -335,12 +335,17 @@ function M.fetch(opts)
     local pins = build.locked_components(tamlinux_dir, product)
     local version = verify_delivery_consistency(tamlinux_dir, product, pins, label, opts, source)
 
+    local fetched_count = 1
     for _, name in ipairs(build.components) do
         local commit = pins[name]
         if not commit then
-            source_error(name, label, retry_hint(source, opts), "component missing from components.lock")
+            if not (build.optional_components and build.optional_components[name]) then
+                source_error(name, label, retry_hint(source, opts), "component missing from components.lock")
+            end
+        else
+            fetch_repo(source, name, fs.join(repos_dir, name), commit, opts)
+            fetched_count = fetched_count + 1
         end
-        fetch_repo(source, name, fs.join(repos_dir, name), commit, opts)
     end
 
     local bud_res = run_git({ "-C", fs.join(repos_dir, "tam-bud"), "show",
@@ -358,7 +363,7 @@ function M.fetch(opts)
         repos = repos_dir,
         version = version or "unknown",
         product = product,
-        repos_fetched = #build.components + 1,
+        repos_fetched = fetched_count,
     }
 end
 
@@ -376,15 +381,23 @@ function M.check_sources(opts)
     local pins = build.locked_components(tamlinux_dir, product)
     local version = verify_delivery_consistency(tamlinux_dir, product, pins, label, opts, source)
 
+    local verified_count = 1
     for _, name in ipairs(build.components) do
         local commit = pins[name]
-        local comp_dir = fs.join(repos_dir, name)
-        if not fs.is_dir(fs.join(comp_dir, ".git")) then
-            source_error(name, label, retry_hint(source, opts), "component repository missing in " .. repos_dir)
-        end
-        if not has_commit(comp_dir, commit) then
-            source_error(name .. " (" .. commit .. ")", label, retry_hint(source, opts),
-                "locked commit is missing from " .. comp_dir)
+        if not commit then
+            if not (build.optional_components and build.optional_components[name]) then
+                source_error(name, label, retry_hint(source, opts), "component missing from components.lock")
+            end
+        else
+            local comp_dir = fs.join(repos_dir, name)
+            if not fs.is_dir(fs.join(comp_dir, ".git")) then
+                source_error(name, label, retry_hint(source, opts), "component repository missing in " .. repos_dir)
+            end
+            if not has_commit(comp_dir, commit) then
+                source_error(name .. " (" .. commit .. ")", label, retry_hint(source, opts),
+                    "locked commit is missing from " .. comp_dir)
+            end
+            verified_count = verified_count + 1
         end
     end
 
@@ -456,7 +469,7 @@ function M.check_sources(opts)
         source = source,
         version = version or "unknown",
         product = product,
-        repos_verified = #build.components + 1,
+        repos_verified = verified_count,
         files_checked = files_checked,
         packages_verified = pkgs_verified,
     }
@@ -472,7 +485,7 @@ and grow Tamlinux with all target network interfaces disabled:
 
   install-help.txt       Plain-text troubleshooting and bootstrap guide
   media-manifest.json    SHA-256 and byte-size manifest of every file
-  repos/*.git            Bare Git mirrors of tamlinux and all 20 components
+  repos/*.git            Bare Git mirrors of tamlinux and all pinned components
   pkg/                   Signed Arch Linux packages (.pkg.tar.* + .sig) and DBs
 
 STEPS ON THE TARGET (NETWORKING DISABLED)
@@ -514,7 +527,9 @@ function M.pack_media(opts)
     readme_fh:close()
 
     local repo_names = { "tamlinux" }
-    for _, name in ipairs(build.components) do repo_names[#repo_names + 1] = name end
+    for _, name in ipairs(build.components) do
+        if pins[name] then repo_names[#repo_names + 1] = name end
+    end
     for _, name in ipairs(repo_names) do
         local src = name == "tamlinux" and tamlinux_dir or fs.join(repos_dir, name)
         local dst = fs.join(media_dir, "repos/" .. name .. ".bundle")

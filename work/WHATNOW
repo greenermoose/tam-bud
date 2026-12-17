@@ -1,8 +1,17 @@
 WHATNOW
 
-Updated: 2026-12-16, with W65
+Updated: 2026-12-17, with W66
 
 STATE
+
+  W66. Command 0.90.0 wires tam-moon and /usr/lib/lua/5.5/{ffi,bit}.so into
+  Grow (manifest.lua, build.lua, sources.lua, chop.lua, grow/main.lua),
+  exposes staged LUA_CPATH_5_5 and tam-moon to downstream component builds,
+  keeps older cultivars (0.7.27-0.8.5) without a tam-moon pin working, and
+  preserves ffi.so/bit.so under usr/lib/tamlinux/grow/lua across default
+  tam chop (removed on --self). Verified with test-grow under lua and
+  tam-moon, check-repo, and a clean-scratch Grow build + isolated-root
+  install.
 
   W65. Makefile now exports LUA_CPATH_5_5 with
   $(HOME)/.local/lib/lua/5.5/?.so;; when unset, and tools/dev.lua and

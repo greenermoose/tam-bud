@@ -13,11 +13,13 @@ local source = require("tam_grow.source_snapshot")
 local M = {}
 local C = ffi.C
 local components = {
-    "libtam", "tam-bud", "tam-alot", "tam-stem", "tam-edit", "tam-grid",
+    "libtam", "tam-moon", "tam-bud", "tam-alot", "tam-stem", "tam-edit", "tam-grid",
     "tam-last", "tam-clam", "tam-pane", "tam-view", "tam-knox", "tam-hide",
     "tam-keys", "tam-atom", "tam-clif", "tam-twig", "tam-dump", "tam-file", "tam-ring", "tam-math",
 }
 M.components = components
+local optional_components = { ["tam-moon"] = true }
+M.optional_components = optional_components
 local allowed_components = {}
 for _, name in ipairs(components) do allowed_components[name] = true end
 
@@ -25,7 +27,7 @@ M.environment = {
     PATH = "/usr/bin:/bin", LC_ALL = "C.UTF-8",
     PKG_CONFIG_LIBDIR = "/usr/lib/pkgconfig:/usr/share/pkgconfig", GIT_NO_LAZY_FETCH = "1",
 }
-local cache_schema = "v4"
+local cache_schema = "v5"
 local directory_mode = tonumber("755", 8)
 local data_mode = tonumber("644", 8)
 
@@ -130,7 +132,8 @@ function M.revisions(repos, explicit, ref, cultivar, opts)
     local skip_alot = opts.essential_only and not fs.exists(fs.join(component_checkout(repos, "tam-alot"), ".git"))
     for _, component in ipairs(components) do
         local name = component
-        if not (skip_alot and name == "tam-alot") then
+        local skip_optional = optional_components[name] and not pins[name]
+        if not (skip_alot and name == "tam-alot") and not skip_optional then
             local checkout = component_checkout(repos, name)
             assert(pins[name] and fs.exists(fs.join(checkout, ".git")),
                 name .. ": local clone and locked commit required in " .. repos)
@@ -296,6 +299,10 @@ function M.build(repos, work, grow_dir, explicit, ref, selected, opts)
         return tree
     end
 
+    local moon_tree
+    local payload = manifest.payload_current
+    local prefix = "PREFIX=/" .. payload
+
     local function run_make(src, build_root, library, ...)
         local env = {}
         for key, value in pairs(M.environment) do env[key] = value end
@@ -306,6 +313,10 @@ function M.build(repos, work, grow_dir, explicit, ref, selected, opts)
             env.PKG_CONFIG_PATH = fs.join(library, "lib/pkgconfig")
             env.LUA_PATH = fs.join(repos, "libtam/lua/?.lua") .. ";"
                 .. fs.join(library, "share/tamlinux/lua/?.lua") .. ";;"
+        end
+        if moon_tree then
+            env.LUA_CPATH_5_5 = fs.join(moon_tree, "usr/lib/lua/5.5/?.so") .. ";;"
+            env.PATH = fs.join(moon_tree, payload, "bin") .. ":" .. env.PATH
         end
         local argv = { "/usr/bin/make", "-C", src, jobs }
         for _, item in ipairs({ ... }) do argv[#argv + 1] = item end
@@ -327,8 +338,16 @@ function M.build(repos, work, grow_dir, explicit, ref, selected, opts)
         return fs.join(root, target:sub(2))
     end)
     local link = "LIBTAM_PREFIX=" .. library
-    local payload = manifest.payload_current
-    local prefix = "PREFIX=/" .. payload
+
+    if pins["tam-moon"] then
+        local moon_key = M.cache_key(cache_schema, "tam-moon", pins["tam-moon"], arch, payload)
+        moon_tree = record("tam-moon", moon_key, function(temporary)
+            local src, dest = from_source("tam-moon", temporary), fs.join(temporary, "dest")
+            run_make(src, temporary, nil, "install", prefix, "DESTDIR=" .. dest, "LUA_CMODDIR=/usr/lib/lua/5.5")
+            return dest
+        end)
+        trees[#trees + 1] = moon_tree
+    end
 
     local atom_key = M.cache_key(cache_schema, "tam-atom", pins["tam-atom"], libtam_key, arch, payload)
     local atom = record("tam-atom", atom_key, function(temporary)

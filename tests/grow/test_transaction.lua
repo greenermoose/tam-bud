@@ -456,4 +456,46 @@ S.test("check_console skips only when no login session is possible", function()
     end
 end)
 
+S.test("manifest allows only ffi.so and bit.so in usr/lib/lua/5.5", function()
+    T.eq(manifest.allowed("usr/lib/lua/5.5/ffi.so"), true)
+    T.eq(manifest.allowed("usr/lib/lua/5.5/bit.so"), true)
+    T.eq(manifest.allowed("usr/lib/lua/5.5/evil.so"), false)
+    T.eq(manifest.allowed("usr/lib/lua/5.5/sub/ffi.so"), false)
+end)
+
+S.test("tam-moon binary and Lua 5.5 C modules install, roll back, and uninstall cleanly", function()
+    fixture(function(f)
+        local older = f.retain("0.8.5", {
+            [f.payload .. "/bin/tam"] = "tam-old",
+            ["etc/profile.d/tamlinux.sh"] = "profile-old",
+        })
+        f.start(nil, older)
+        local with_moon = f.retain("0.8.6", {
+            [f.payload .. "/bin/tam"] = "tam-new",
+            [f.payload .. "/bin/tam-moon"] = "moon-bin",
+            ["usr/lib/lua/5.5/ffi.so"] = "ffi-so",
+            ["usr/lib/lua/5.5/bit.so"] = "bit-so",
+            ["etc/profile.d/tamlinux.sh"] = "profile-new",
+        })
+        f.start(older, with_moon)
+        T.eq(P.read(f.root .. "/" .. f.payload .. "/bin/tam-moon"), "moon-bin")
+        T.eq(run({ "readlink", f.root .. "/usr/bin/tamlinux" }), "/" .. f.payload .. "/bin\n")
+        T.eq(P.read(f.root .. "/usr/lib/lua/5.5/ffi.so"), "ffi-so")
+        T.eq(P.read(f.root .. "/usr/lib/lua/5.5/bit.so"), "bit-so")
+
+        -- Rolling back to an older cultivar without tam-moon removes ffi.so/bit.so cleanly.
+        f.start(with_moon, older)
+        T.eq(exists(f.root .. "/usr/lib/lua/5.5/ffi.so"), false)
+        T.eq(exists(f.root .. "/usr/lib/lua/5.5/bit.so"), false)
+        T.eq(exists(f.root .. "/" .. f.payload .. "/bin/tam-moon"), false)
+
+        -- Re-applying and uninstalling removes everything cleanly.
+        f.start(older, with_moon)
+        T.eq(P.read(f.root .. "/usr/lib/lua/5.5/ffi.so"), "ffi-so")
+        T.eq(f.probe("uninstall").error, nil)
+        T.eq(exists(f.root .. "/usr/lib/lua/5.5/ffi.so"), false)
+        T.eq(exists(f.root .. "/usr/lib/lua/5.5/bit.so"), false)
+    end)
+end)
+
 return S

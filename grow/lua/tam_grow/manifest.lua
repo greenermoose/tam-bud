@@ -28,6 +28,8 @@ local placements = {
     "usr/share/man", "usr/share/polkit-1/actions", "usr/share/tamlinux/lua", M.payload_current,
 }
 local standalone = {
+    ["usr/lib/lua/5.5/bit.so"] = true,
+    ["usr/lib/lua/5.5/ffi.so"] = true,
     ["usr/lib/tamlinux/browser-policy-exec"] = true,
     ["usr/share/terminfo/t/tam-last"] = true,
     ["usr/share/terminfo/t/tam-last-direct"] = true,
