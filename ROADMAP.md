@@ -10,11 +10,11 @@ rootstock.
   documentation changes. `test` and `main` move only on Fred's word.
 
 **Current Command Version:** `0.89.2`.
-**Current Corpus Version:** `0.166.2`.
+**Current Corpus Version:** `0.166.3`.
 
 | Branch | Command / corpus |
 | --- | --- |
-| `dev` | 0.89.2 / 0.166.2 |
+| `dev` | 0.89.2 / 0.166.3 |
 
 ## Bear Swamp installation
 
@@ -138,6 +138,7 @@ a desktop trial in a VM on Linux. Command and Guide versions advance independent
 | **0.161.1 corpus** | Combined corpus version for Tamlinux 0.7.26: single-volume cross-volume words and the Background knowledge page style, matching tam-alot 0.161.1 | Develop |
 | **0.160.1 corpus** | Wordsmithed about page in knowledge corpus | Done (2026-12-08) | Wordsmithed about page in knowledge corpus |
 | **0.166.2 corpus** | Added ascii art to welcome page | Done (2026-12-17) | Added ascii art to welcome page |
+| **0.166.3 corpus** | More wordsmithing of welcome page | Done (2026-12-17) | More wordsmithing of welcome page |
 
 ## How a milestone is done
 
