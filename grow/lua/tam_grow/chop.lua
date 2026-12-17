@@ -210,9 +210,13 @@ function M.plan(root, options)
         for _, package in ipairs(seeds) do requested[package] = true end
         keep = M.transitive_keep_set(installed, requested)
     end
-    if not options.remove_self and installed["luajit"] then
-        for pkg in pairs(M.transitive_keep_set(installed, { luajit = true })) do
-            keep[pkg] = true
+    if not options.remove_self then
+        for _, runtime_pkg in ipairs({ "lua", "luajit" }) do
+            if installed[runtime_pkg] then
+                for pkg in pairs(M.transitive_keep_set(installed, { [runtime_pkg] = true })) do
+                    keep[pkg] = true
+                end
+            end
         end
     end
     M.check_safety_floor(installed, keep)

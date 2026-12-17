@@ -274,7 +274,7 @@ S.test("Lua Grow binds live activation and recovers through the isolated loader"
         local main = require("tam_grow.main")
         local script = dir .. "/grow/main.lua"
         T.eq(main.privileged_command(script, { "transaction", "rollback", "--root", "/", "--live-recovery" }),
-            { "/usr/bin/pkexec", "/usr/bin/luajit", "-E", script, "transaction", "rollback", "--root", "/", "--live-recovery" })
+            { "/usr/bin/pkexec", "/usr/bin/lua", "-E", script, "transaction", "rollback", "--root", "/", "--live-recovery" })
 
         local stage = dir .. "/stage"
         run({ "mkdir", "-p", stage .. "/payload/usr/bin" })

@@ -1,7 +1,7 @@
-#!/usr/bin/env luajit
+#!/usr/bin/env lua
 -- TAM_UPGRADE_RECOVERY_HELPER
 -- Bounded source-stage discovery and activation helper for tam.
--- Self-contained pure LuaJIT 2.1 (no external tools/lib dependencies).
+-- Self-contained pure Lua 5.5 (no external tools/lib dependencies).
 
 local ffi = require("ffi")
 local bit = require("bit")
@@ -934,9 +934,9 @@ end
 
 local function exec_child(argv, env, cwd)
     if cwd and C.chdir(cwd) ~= 0 then C._exit(127) end
-    local cargv = make_c_strarray(argv)
+    local cargv, keep_argv = make_c_strarray(argv)
     if env then
-        local cenvp = make_envp(env)
+        local cenvp, keep_envp = make_envp(env)
         if argv[1]:find("/", 1, true) then
             C.execve(argv[1], cargv, cenvp)
         else
@@ -945,6 +945,7 @@ local function exec_child(argv, env, cwd)
                 C.execve(dir .. "/" .. argv[1], cargv, cenvp)
             end
         end
+        local _ = keep_envp
     else
         if argv[1]:find("/", 1, true) then
             C.execv(argv[1], cargv)
@@ -952,6 +953,7 @@ local function exec_child(argv, env, cwd)
             C.execvp(argv[1], cargv)
         end
     end
+    local _ = keep_argv
     C._exit(127)
 end
 
@@ -1244,8 +1246,8 @@ function M.versions_at(sha, deadline)
     local header = M.content_at("src/version.h", sha, deadline)
     local command = nil
     for line in (header .. "\n"):gmatch("([^\n]*)\n") do
-        line = line:gsub("\r$", "")
-        local v = line:match('^#define%s+TAM_COMMAND_VERSION%s+"([^"\r\n]+)"%s*$')
+        local cleaned = line:gsub("\r$", "")
+        local v = cleaned:match('^#define%s+TAM_COMMAND_VERSION%s+"([^"\r\n]+)"%s*$')
         if v then
             command = v
             break
@@ -1712,7 +1714,7 @@ end
 function M.preflight(build)
     local path_env = os.getenv("PATH") or "/usr/bin:/bin"
     local missing = {}
-    for _, name in ipairs({ "cc", "make", "pkg-config", "luajit", "git", "curl" }) do
+    for _, name in ipairs({ "cc", "make", "pkg-config", "lua", "git", "curl" }) do
         if not p_which(name, path_env) then
             missing[#missing + 1] = name
         end
@@ -2365,13 +2367,13 @@ function M.help_text(verb)
         return "Usage: tam upgrade [--check|--apply] [--channel STAGE] [--json]\n" ..
                "Checks Development, Test, Run and Release source metadata. Checks use bounded HTTPS.\n" ..
                "--apply builds and switches the tracked stage after an interactive confirmation.\n" ..
-               "Source builds require Git, curl, a C toolchain, make, pkg-config, LuaJIT and headers.\n" ..
+               "Source builds require Git, curl, a C toolchain, make, pkg-config, Lua 5.5 and headers.\n" ..
                "The development override is under ~/.local; rollback is offline with tam switch --rollback.\n"
     end
     return "Usage: tam switch STAGE [--version X.Y.Z --corpus-version A.B.C]\n" ..
            "       tam switch --rollback\n" ..
            "Selects Development, Test, Run or Release source. Downgrades require confirmation.\n" ..
-           "Source builds require Git, curl, a C toolchain, make, pkg-config, LuaJIT and headers.\n" ..
+           "Source builds require Git, curl, a C toolchain, make, pkg-config, Lua 5.5 and headers.\n" ..
            "The development override is under ~/.local; rollback is offline.\n"
 end
 

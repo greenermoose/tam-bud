@@ -6,7 +6,7 @@
     "cc",
     "make",
     "pkg-config",
-    "luajit",
+    "lua",
     "zlib",
     "ncursesw"
   ],

@@ -1264,11 +1264,11 @@ return function(H)
     -- 14. Sub-scripts: pager_screen.lua and external_links.lua
     -- =========================================================================
     do
-        local r1 = H.run({ "luajit", H.here .. "/pager_screen.lua", H.TAM, fixtures })
+        local r1 = H.run({ (arg and arg[-1]) or "lua", H.here .. "/pager_screen.lua", H.TAM, fixtures })
         if r1.stdout ~= "" then io.stdout:write(r1.stdout); io.stdout:flush() end
         H.assert_ok(r1, "pager PTY screen-state checks failed")
 
-        local r2 = H.run({ "luajit", H.here .. "/external_links.lua", H.TAM, fixtures })
+        local r2 = H.run({ (arg and arg[-1]) or "lua", H.here .. "/external_links.lua", H.TAM, fixtures })
         if r2.stdout ~= "" then io.stdout:write(r2.stdout); io.stdout:flush() end
         H.assert_ok(r2, "external link checks failed")
     end
@@ -1716,7 +1716,7 @@ return function(H)
         posix.write_file(kb .. "/use/detour.html",
             mk("Detour Page", "use", "index.html", "<p>Side note.</p>"))
 
-        local bres = H.run({ "luajit", "-e", string.format("os.exit(dofile(%q).main(%q))", H.root .. "/tools/build-index.lua", multi) })
+        local bres = H.run({ (arg and arg[-1]) or "lua", "-e", string.format("os.exit(dofile(%q).main(%q))", H.root .. "/tools/build-index.lua", multi) })
         H.assert_ok(bres, "build-index.lua failed on multi-path fixture")
 
         local state = H.tmp .. "/mpath-state"

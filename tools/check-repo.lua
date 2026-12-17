@@ -1,4 +1,4 @@
-#!/usr/bin/env luajit
+#!/usr/bin/env lua
 -- check-repo.lua: Deterministic drift checks across copied repository facts.
 --
 -- Usage: check-repo.lua [--root DIR]
@@ -1041,7 +1041,7 @@ end
 -- ---------------------------------------------------------------------------
 
 local LIVE_CORPUS_SH_RE = re.compile([=["\$root/knowledge"|"\$knowledge"]=])
-local PTY_LAUNCH_SH_RE = re.compile([=[^'\s|luajit\s+"\$here/]=])
+local PTY_LAUNCH_SH_RE = re.compile([=[^'\s|(?:lua|luajit|tam-moon)\s+"\$here/]=])
 
 local LIVE_CORPUS_LUA_RE = re.compile([[(?:root\s*\.\.\s*["']/knowledge["']|posix\.join\(\s*root\s*,\s*["']knowledge["']\s*\)|\bknowledge_dir\b)]])
 local PTY_LAUNCH_LUA_RE = re.compile([[\b(?:pty_spawn|pager_screen|run_pty|open_pager)\b]])
@@ -1135,8 +1135,8 @@ function M.check_no_python(root)
                         findings[#findings + 1] = M.format_finding(
                             rel, 1, "No Python",
                             "Python file found in tam-bud",
-                            "LuaJIT (.lua) or shell script; no Python files in tam-bud",
-                            "rewrite " .. rel .. " in LuaJIT or remove it"
+                            "Lua 5.5 (.lua) or shell script; no Python files in tam-bud",
+                            "rewrite " .. rel .. " in Lua 5.5 or remove it"
                         )
                     else
                         local f = io.open(full, "rb")
@@ -1147,8 +1147,8 @@ function M.check_no_python(root)
                                 findings[#findings + 1] = M.format_finding(
                                     rel, 1, "No Python",
                                     "Python shebang found: " .. first,
-                                    "LuaJIT (#!/usr/bin/env luajit) or POSIX sh shebang",
-                                    "rewrite " .. rel .. " in LuaJIT"
+                                    "Lua 5.5 (#!/usr/bin/env lua) or POSIX sh shebang",
+                                    "rewrite " .. rel .. " in Lua 5.5"
                                 )
                             end
                         end

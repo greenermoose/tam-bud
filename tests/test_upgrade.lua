@@ -349,15 +349,15 @@ end)
 
 S.test("test_help_and_invalid_mutation_arguments_are_offline", function()
     T.with_tempdir(function(home)
-        local env = { HOME = home, PATH = os.getenv("PATH") or "" }
-        local help_run = proc.run({ "luajit", UPGRADE_PATH, "upgrade", "--help" }, {
+        local env = { HOME = home, PATH = os.getenv("PATH") or "", LUA_CPATH_5_5 = os.getenv("LUA_CPATH_5_5") }
+        local help_run = proc.run({ (arg and arg[-1]) or "lua", UPGRADE_PATH, "upgrade", "--help" }, {
             env = env,
             capture = true,
         })
         T.eq(help_run.code, 0)
         T.contains(help_run.stdout, "bounded HTTPS")
 
-        local invalid = proc.run({ "luajit", UPGRADE_PATH, "switch", "--version", "1.2.3" }, {
+        local invalid = proc.run({ (arg and arg[-1]) or "lua", UPGRADE_PATH, "switch", "--version", "1.2.3" }, {
             env = env,
             capture = true,
         })
@@ -374,25 +374,25 @@ S.test("test_bounded_http_reader_enforces_headers_body_and_deadline", function()
         return status, body
     end
 
-    local good = module.spawn_pipe({ "luajit", "-e", 'io.stdout:write("HTTP/1.1 200 OK\\r\\n\\r\\nbody")' })
+    local good = module.spawn_pipe({ (arg and arg[-1]) or "lua", "-e", 'io.stdout:write("HTTP/1.1 200 OK\\r\\n\\r\\nbody")' })
     local st, body = bounded(good, module.monotonic() + 2)
     T.eq({ st, body }, { 200, "body" })
 
-    local headers = module.spawn_pipe({ "luajit", "-e", 'io.stdout:write(string.rep("x", 40000))' })
+    local headers = module.spawn_pipe({ (arg and arg[-1]) or "lua", "-e", 'io.stdout:write(string.rep("x", 40000))' })
     local err1 = T.raises(function()
         bounded(headers, module.monotonic() + 2)
     end)
     T.ok(module.is_check_error(err1))
     T.eq(err1.code, "headers_too_large")
 
-    local big = module.spawn_pipe({ "luajit", "-e", 'io.stdout:write("HTTP/1.1 200 OK\\r\\n\\r\\n" .. string.rep("x", 1024*1024+1))' })
+    local big = module.spawn_pipe({ (arg and arg[-1]) or "lua", "-e", 'io.stdout:write("HTTP/1.1 200 OK\\r\\n\\r\\n" .. string.rep("x", 1024*1024+1))' })
     local err2 = T.raises(function()
         bounded(big, module.monotonic() + 3)
     end)
     T.ok(module.is_check_error(err2))
     T.eq(err2.code, "too_large")
 
-    local slow = module.spawn_pipe({ "luajit", "-e", 'local ffi=require("ffi"); ffi.cdef"unsigned int sleep(unsigned int);"; ffi.C.sleep(3)' })
+    local slow = module.spawn_pipe({ (arg and arg[-1]) or "lua", "-e", 'local ffi=require("ffi"); ffi.cdef"unsigned int sleep(unsigned int);"; ffi.C.sleep(3)' })
     local err3 = T.raises(function()
         bounded(slow, module.monotonic() + 0.1)
     end)

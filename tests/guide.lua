@@ -1,4 +1,4 @@
-#!/usr/bin/env luajit
+#!/usr/bin/env lua
 -- guide.lua: Behavior checks for the offline guide: rendering to text,
 -- link graph, pipe safety, corpus resolution, and error handling.
 

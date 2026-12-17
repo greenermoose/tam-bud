@@ -41,8 +41,8 @@ function M.cursor_problems(root)
         for line in read(index):gmatch("[^\n]+") do
             local value = trim(line):match("^Inherits=(.*)$")
             for theme in (value or ""):gmatch("[^,]+") do
-                theme = trim(theme)
-                if theme ~= "" then themes[#themes + 1] = theme end
+                local cleaned = trim(theme)
+                if cleaned ~= "" then themes[#themes + 1] = cleaned end
             end
         end
     end

@@ -2,7 +2,7 @@
 
 **Plan status:** Active
 **Reviewed:** 2026-12-16
-**Scope:** Living integration contract for command 0.89.1 and corpus 0.166.1.
+**Scope:** Living integration contract for command 0.89.2 and corpus 0.166.1.
 **Authority:** The developer's current decisions; [roadmap](../../ROADMAP.md),
 [plan index](README), [corpus 0.31.0 work plan](knowledge-system-0.31.0.md),
 the [upgrade/stage-switching plan](upgrade.md), [corpus build plan](corpus-build.md),
@@ -465,6 +465,7 @@ record remains explicit in that plan and the index; it is not silently closed.
   follow `/proc/cpuinfo` (`pni`, `fma`, `sha_ni`, `lahf_lm`, `abm`). Hosts
   without CPUID still report cores and caches. `source-build.json` no
   longer lists `libcpuid`.
+- **2026-12-16** — Command 0.89.2 (patch): port `tam-bud` (`Makefile`, `source-build.json`, `src/upgrade.c`, `bin/tam-upgrade`, `src/build_bud.lua`, `grow/`, `tools/`, `tests/`, `.githooks/pre-push`, and active install docs) from LuaJIT to Lua 5.5 so every script runs unchanged under stock `lua` 5.5.1 (with `ffi.so`/`bit.so`) and `tam-moon`. `Makefile` defaults to `LUA ?= lua` and uses `CORPUS_LUA` (`tam-moon` when available, falling back to `$(LUA)`) for `assemble-corpus.lua`, `build-index.lua`, and `lint-corpus.lua`. Grow prerequisites add `lua` while keeping `luajit` transitionally until remaining consumers migrate. Corpus version unchanged.
 - **2026-12-16** — Command 0.89.1 (patch) resolves the cultivar's packages as the build user when guided Grow runs as root, through `tam grow deps --json`. Git refuses to let root read another user's clone, and the error was swallowed, so the bud's built-in package list was used instead. Root does not mark the clones as `safe.directory`, because their Git configuration could then run commands as root. A failure or an invalid package name now stops step 2.
 - **2026-12-16** — Command 0.89.0 (minor) adds `--build-user NAME` to `tam grow guide` and `BUILD_USER=` to `make install` so root runs fetch, build, and verify as an ordinary user via `/usr/bin/runuser` (with `HOME` set) while keeping the `pkexec` route for non-root hosts, and detects containers (`/run/.containerenv`, `/.dockerenv`, `$container`) in `tam look` and Grow guide to treat `operstate=unknown` as undecided, suggest container removal instead of Snapper, and mark host hardware, `pkexec`, Btrfs, `systemd`, and DRM checks as not applicable in a container.
 - **2026-12-16** — Command 0.88.2 (patch) skips Grow's desktop-session check only when `/run/systemd/system` is absent and `/run/systemd/sessions` holds no sessions, as in a plain container. The second path covers elogind on Void. Otherwise a failing `loginctl` still stops Grow.

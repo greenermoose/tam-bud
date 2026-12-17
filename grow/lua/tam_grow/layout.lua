@@ -146,7 +146,7 @@ local session_commands = {
 local function render_session(content, current)
     local config = [=[config="${XDG_CONFIG_HOME:-$HOME/.config}/tamlinux/session/tam-pane.lua"]=]
     assert(content:find(config, 1, true), "Expected the installed session launch sequence")
-    local initialize = ('/usr/bin/luajit -E "%s/lib/tamlinux/grow/main.lua" session-ready --session pane || exit $?'):format(current)
+    local initialize = ('/usr/bin/lua -E "%s/lib/tamlinux/grow/main.lua" session-ready --session pane || exit $?'):format(current)
     local helper = 'export TAMLINUX_BIN="${TAMLINUX_BIN:-$commands}"'
     local _, config_count = content:gsub(config:gsub("(%W)", "%%%1"), "")
     assert(config_count == 1, "Expected the installed session launch sequence")
@@ -364,7 +364,7 @@ local function install_browser_defaults(config, staged_share, share)
     }
     for _, browser in ipairs(browsers) do
         for _, host in ipairs(hosts) do
-            local name, command, origin_id = unpack(host)
+            local name, command, origin_id = table.unpack(host)
             local document = {
                 name = "org.tamlinux." .. name,
                 description = "Tamlinux Chromium native messaging endpoint",

@@ -207,7 +207,7 @@ function M.start(opts)
         "/usr/bin/systemd-run", "--user", "--collect",
         "--unit=" .. M.http_unit,
         "--description=Tamlinux Grow local HTTP package mirror",
-        "/usr/bin/luajit", "-E", script, "serve-http",
+        "/usr/bin/lua", "-E", script, "serve-http",
         "--root", root, "--http-port", tostring(http_port),
     }, { env = base_env(), capture = true })
     assert(http_res.code == 0, "failed to start " .. M.http_unit .. ": " .. trim(http_res.stderr))

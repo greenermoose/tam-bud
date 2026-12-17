@@ -91,9 +91,9 @@ function M.resolve_cultivar_ref(repo, cultivar, ref)
     local head = commit_ref(repo, ref, true)
     if matches(head) then return head end
     for tag in git(repo, "tag", "--sort=-v:refname"):gmatch("[^\n]+") do
-        tag = trim(tag)
-        if tag ~= "" and not tag:find("/", 1, true) and matches(tag) then
-            return commit_ref(repo, "refs/tags/" .. tag, true)
+        local cleaned = trim(tag)
+        if cleaned ~= "" and not cleaned:find("/", 1, true) and matches(cleaned) then
+            return commit_ref(repo, "refs/tags/" .. cleaned, true)
         end
     end
     local keys = {}
@@ -389,7 +389,7 @@ function M.build(repos, work, grow_dir, explicit, ref, selected, opts)
         end
         dependencies[#dependencies + 1] = arch
         dependencies[#dependencies + 1] = payload
-        local key = M.cache_key(unpack(dependencies))
+        local key = M.cache_key(table.unpack(dependencies))
         trees[#trees + 1] = record(name, key, function(temporary)
             local src, dest = from_source(name, temporary), fs.join(temporary, "dest")
             if spec.guide then
@@ -406,7 +406,7 @@ function M.build(repos, work, grow_dir, explicit, ref, selected, opts)
                 end
             else
                 local opts = spec.atom and { link, atom_prefix } or spec.opts or {}
-                run_make(src, temporary, library, "install", prefix, "DESTDIR=" .. dest, unpack(opts))
+                run_make(src, temporary, library, "install", prefix, "DESTDIR=" .. dest, table.unpack(opts))
             end
             if spec.session then
                 -- D303: tam-twig installs the graphical session and its commands.

@@ -1,4 +1,4 @@
-#!/usr/bin/env luajit
+#!/usr/bin/env lua
 -- guide-essential.lua: Minimal smoke checks for the essential tam-bud corpus.
 local here = (debug.getinfo(1, "S").source:match("^@?(.*)/[^/]+$") or ".")
 local root = here .. "/.."

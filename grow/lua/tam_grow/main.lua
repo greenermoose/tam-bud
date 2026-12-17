@@ -144,7 +144,7 @@ local function do_status(root)
 end
 
 function M.privileged_command(script, args)
-    local argv = { "/usr/bin/pkexec", "/usr/bin/luajit", "-E", script }
+    local argv = { "/usr/bin/pkexec", "/usr/bin/lua", "-E", script }
     for _, item in ipairs(args) do argv[#argv + 1] = item end
     return argv
 end

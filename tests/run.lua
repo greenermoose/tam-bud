@@ -1,4 +1,4 @@
-#!/usr/bin/env luajit
+#!/usr/bin/env lua
 -- tests/run.lua: Behavior checks for the tam command foundation, interactive
 -- pager, search, man/info/tldr/archwiki, sandbox, and start menu.
 
@@ -26,8 +26,8 @@ base_env.XDG_RUNTIME_DIR = tmp .. "/runtime-default"
 base_env.TAM_LEVEL = nil
 
 -- The command version is asserted here (checked by tools/check-repo.lua):
--- ^tam command 0.89.1
-local EXPECTED_COMMAND_VERSION = "0.89.1"
+-- ^tam command 0.89.2
+local EXPECTED_COMMAND_VERSION = "0.89.2"
 
 local H = helpers.new({
     TAM = TAM,

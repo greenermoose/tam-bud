@@ -683,7 +683,7 @@ local function run_as_build_user(user, plan, grow_args, opts, capture)
         "LOGNAME=" .. user.name,
         "PATH=/usr/bin:/bin",
         "LC_ALL=C.UTF-8",
-        "/usr/bin/luajit", "-E", script,
+        "/usr/bin/lua", "-E", script,
     }
     for _, item in ipairs(grow_args) do argv[#argv + 1] = item end
     local env = {
@@ -905,7 +905,7 @@ function M.run_confirmed(plan, hooks, io_out, opts)
                 if plan.root ~= "/" then
                     transaction.run("install", { root = plan.root, stage = stage, digest = digest })
                 elseif euid ~= 0 then
-                    local argv = { "/usr/bin/pkexec", "/usr/bin/luajit", "-E", plan.script,
+                    local argv = { "/usr/bin/pkexec", "/usr/bin/lua", "-E", plan.script,
                         "install", "--stage", stage, "--digest", digest, "--root", "/" }
                     local runner = opts.run_cmd or proc.run
                     local res = runner(argv)

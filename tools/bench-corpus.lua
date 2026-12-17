@@ -1,4 +1,4 @@
-#!/usr/bin/env luajit
+#!/usr/bin/env lua
 -- Measure actual corpus commands in disposable fixtures; never edit authored pages.
 
 local function script_dir()

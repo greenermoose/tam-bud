@@ -1225,9 +1225,10 @@ exit 16
         p = launch({ "man" })
         drain(p, 0.3)
         target = ""
-        for _ = 1, 20 do
+        for _step = 1, 20 do
             p:write("d")
             buf = drain(p, 0.1)
+            local _
             _, target = parse_info(buf)
             if target == "tam:man:section?section=1" then break end
         end

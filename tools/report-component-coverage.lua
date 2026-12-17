@@ -1,4 +1,4 @@
-#!/usr/bin/env luajit
+#!/usr/bin/env lua
 -- Map Tamlinux product components to corpus page mentions (plan 26 W1).
 --
 -- Inventory (sibling product trees, override with TAMLINUX_ROOT /

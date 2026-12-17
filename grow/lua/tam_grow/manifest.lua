@@ -2,6 +2,7 @@
 local bit = require("bit")
 local fs = require("tam.posix")
 local json = require("tam.json")
+local proc = require("tam.proc")
 local sha256 = require("tam.sha256")
 
 local M = { floor = "0.7.27" }
@@ -49,13 +50,27 @@ function M.allowed(relative)
     return false
 end
 
+local sha256_env = { PATH = "/usr/bin:/bin", LC_ALL = "C.UTF-8" }
+local large_file_bytes = 65536
+
+local function hash_file(path, size)
+    if size and size >= large_file_bytes then
+        local result = proc.run({ "/usr/bin/sha256sum", "--", path }, { env = sha256_env, capture = true })
+        if result.code == 0 then
+            local digest = result.stdout:match("^([0-9a-f]+)%s")
+            if digest and #digest == 64 then return digest end
+        end
+    end
+    return assert(sha256.file(path))
+end
+
 function M.fingerprint(path)
     local info, err = fs.lstat(path)
     if not info and err == 2 then return nil end
     assert(info, path .. ": " .. fs.strerror(err))
     assert(info.is_file and bit.band(info.perm, forbidden_mode) == 0,
         "unexpected file type or mode: " .. path)
-    return { info.perm, assert(sha256.file(path)) }
+    return { info.perm, hash_file(path, info.size) }
 end
 
 function M.inventory(stage)

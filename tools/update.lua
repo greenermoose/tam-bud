@@ -1,4 +1,4 @@
-#!/usr/bin/env luajit
+#!/usr/bin/env lua
 -- update.lua: Non-interactive single-command corpus update.
 --
 -- Edit any file under knowledge/ in tam-bud and/or the sibling tam-alot,
@@ -344,7 +344,7 @@ function M.step_build_and_test(bud_root, alot_root, has_command, bud_changes)
     local make_args = { target }
     for i = 1, #extra do make_args[#make_args + 1] = extra[i] end
     make_args[#make_args + 1] = { stream = true }
-    local res = dev.run_make(bud_root, unpack(make_args))
+    local res = dev.run_make(bud_root, table.unpack(make_args))
     if res.code ~= 0 then
         print()
         print(table.concat(dev.explain_test_failure(res.stdout, bud_changes), "\n"))
@@ -373,11 +373,11 @@ function M.commit_repo(root, rel_paths, untracked, subject)
     if #to_add > 0 then
         local add_args = { "add", "--" }
         for i = 1, #to_add do add_args[#add_args + 1] = to_add[i] end
-        dev.run_git(root, unpack(add_args))
+        dev.run_git(root, table.unpack(add_args))
     end
     local c_args = { "commit", "-m", subject, "--" }
     for i = 1, #rel_paths do c_args[#c_args + 1] = rel_paths[i] end
-    dev.run_git(root, unpack(c_args))
+    dev.run_git(root, table.unpack(c_args))
     local sha = trim(dev.run_git(root, "rev-parse", "--short", "HEAD").stdout)
     print(string.format("Committed %s: %s", sha, subject))
     return sha
@@ -416,7 +416,7 @@ function M.step_install(bud_root, alot_root, raw_prefix, has_command, corpus_onl
     if alot_root ~= nil then
         inst_args[#inst_args + 1] = "TAM_ALOT_SRC=" .. tostring(alot_root)
     end
-    local inst_res = dev.run_make(bud_root, unpack(inst_args))
+    local inst_res = dev.run_make(bud_root, table.unpack(inst_args))
     if inst_res.code ~= 0 then
         dev.dev_error(string.format("make %s PREFIX=%s failed:\n%s", target, expanded, trim(inst_res.stdout)))
     end

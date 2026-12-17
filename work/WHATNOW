@@ -1,12 +1,19 @@
 WHATNOW
 
-Updated: 2026-12-16, with W63
+Updated: 2026-12-16, with W64
 
 STATE
 
+  W64. Command 0.89.2 ports tam-bud (Makefile, source-build.json,
+  src/upgrade.c, bin/tam-upgrade, src/build_bud.lua, grow/, tools/,
+  tests/, .githooks/pre-push, and active install docs) from LuaJIT to
+  Lua 5.5 so scripts run unchanged under stock lua 5.5.1 and tam-moon
+  (CORPUS_LUA selects tam-moon when present; Grow keeps luajit
+  alongside lua until remaining consumers migrate).
+
   W63. Guide 0.166.1 and docs/install-help.txt match. On 2026-12-16
   the Linux trial took 331 s and peaked at 2.01 GiB. All six checks passed.
-  The installer uses command 0.89.1. The recorded 0.8.5 delivery installs
+  The installer uses command 0.89.2. The recorded 0.8.5 delivery installs
   command 0.87.0. Neither macOS nor Windows has been tested.
 
   Tamlinux 0.8.4 (command 0.85.0) is in Run and 0.8.5 (command 0.87.0) is

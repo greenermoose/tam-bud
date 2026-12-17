@@ -84,7 +84,7 @@ command:
 	@chmod 755 build/tam
 
 corpus:
-	@luajit ]] .. BUILDER .. [[ --root .
+	@lua ]] .. BUILDER .. [[ --root .
 
 test:
 	@if [ -f fail_test ]; then seq 1 50; exit 1; fi
@@ -100,7 +100,7 @@ corpus-check:
 	@echo "fixture tests ok"
 
 corpus-identity:
-	@luajit ]] .. BUILDER .. [[ --root .
+	@lua ]] .. BUILDER .. [[ --root .
 
 check-repo corpus-tool-tests:
 	@true
@@ -190,7 +190,7 @@ local function with_fixture(fn)
         run_git(root, "remote", "add", "origin", origin)
         run_git(root, "add", ".")
         run_git(root, "commit", "-qm", "Initial commit")
-        proc.run({ "luajit", BUILDER, "--root", root }, { capture = true, check = true })
+        proc.run({ (arg and arg[-1]) or "lua", BUILDER, "--root", root }, { capture = true, check = true })
         run_git(root, "add", "knowledge")
         run_git(root, "commit", "-qm", "Initial indexes")
         run_git(root, "push", "-q", "-u", "origin", "dev")
@@ -225,7 +225,7 @@ local PTY_PROMPTS = {
 }
 
 local function run_dev_pty(root, env, inputs, extra_args)
-    local argv = { "luajit", DEV_SCRIPT, "--root", root }
+    local argv = { (arg and arg[-1]) or "lua", DEV_SCRIPT, "--root", root }
     if extra_args then
         for i = 1, #extra_args do argv[#argv + 1] = extra_args[i] end
     end
@@ -329,7 +329,7 @@ local S = T.suite("test_dev")
 
 S.test("test_refuses_without_terminal_off_dev_or_during_rebase", function()
     with_fixture(function(root, env)
-        local res = proc.run({ "luajit", DEV_SCRIPT, "--root", root }, {
+        local res = proc.run({ (arg and arg[-1]) or "lua", DEV_SCRIPT, "--root", root }, {
             cwd = root,
             env = env,
             capture = true,
@@ -380,7 +380,7 @@ S.test("test_collect_groups_lanes_filters_generated_and_excludes_claimed_paths",
         assert(posix.write_file(root .. "/tools/__pycache__/x.pyc", "123"))
 
         local res = proc.run(
-            { "luajit", DEV_SCRIPT, "--root", root, "--dry-run" },
+            { (arg and arg[-1]) or "lua", DEV_SCRIPT, "--root", root, "--dry-run" },
             { cwd = root, env = env, capture = true }
         )
         T.eq(res.code, 0, res.stdout .. res.stderr)
@@ -989,7 +989,7 @@ local PAGE_CHANGES = {
 
 local COMMAND_TEST_OUTPUT =
     "cc -o build/tam src/tam.c\n" ..
-    "luajit tools/build-index.lua\n" ..
+    "lua tools/build-index.lua\n" ..
     "tests/run.sh /work/tam/build/tam\n" ..
     "ok - show subcommand\n" ..
     "AssertionError: expected info:dir, got learn/documentation.html\n" ..
@@ -999,7 +999,7 @@ local COMMAND_TEST_OUTPUT =
 local PAGE_CHECK_OUTPUT =
     "tests/run.sh /work/tam/build/tam\n" ..
     "All tam command tests passed.\n" ..
-    "luajit tools/lint-corpus.lua\n" ..
+    "lua tools/lint-corpus.lua\n" ..
     "knowledge/use/index.html:12: unclosed <li>\n" ..
     "make: *** [Makefile:118: test] Error 1\n"
 
@@ -1014,20 +1014,20 @@ end)
 S.test("test_page_check_failure_asks_for_a_page_fix", function()
     local lines = dev_mod.explain_test_failure(PAGE_CHECK_OUTPUT, PAGE_CHANGES)
     local text = table.concat(lines, "\n")
-    T.contains(text, "Failing check: luajit tools/lint-corpus.lua")
+    T.contains(text, "Failing check: lua tools/lint-corpus.lua")
     T.contains(text, "Fix the page it names")
     T.not_contains(text, "Ask an agent")
 end)
 
 S.test("test_timed_corpus_pipeline_failure_is_a_page_check", function()
     local output =
-        "==> [start] Corpus checks: luajit tools/corpus_pipeline.lua check\n" ..
+        "==> [start] Corpus checks: lua tools/corpus_pipeline.lua check\n" ..
         "corpus: Error: terminal/shell/index.html: learner anatomy: missing worked example\n" ..
         "==> [failed (1)]  Corpus checks (0.32s)\n" ..
         "make: *** [Makefile:150: corpus-check] Error 1\n"
     local lines = dev_mod.explain_test_failure(output, PAGE_CHANGES)
     T.eq(lines, {
-        "Failing check: luajit tools/corpus_pipeline.lua check",
+        "Failing check: lua tools/corpus_pipeline.lua check",
         "This check reads the pages. Fix the page it names, then run make dev again.",
     })
 end)

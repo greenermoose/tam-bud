@@ -39,7 +39,7 @@ M.PAGE_CHECKS = {
     "tests/guide.lua",
     "tests/guide.sh",
 }
-M.RECIPE_RE = re.compile("^(tests/\\S+|luajit |TAM_TEST_SKIP_OLLAMA=)")
+M.RECIPE_RE = re.compile("^(tests/\\S+|lua |luajit |tam-moon |TAM_TEST_SKIP_OLLAMA=)")
 M.TIMED_RECIPE_RE = re.compile("^==> \\[start\\] [^:]+: (.+)$")
 M.PAGE_ONLY_OTHER = { ["ROADMAP.md"] = true }
 
@@ -163,7 +163,7 @@ function M.step_build_and_test(root, changes)
     end
     for i = 1, #extra_args do make_args[#make_args + 1] = extra_args[i] end
     make_args[#make_args + 1] = { stream = true }
-    local res = exec.run_make(root, unpack(make_args))
+    local res = exec.run_make(root, table.unpack(make_args))
     if res.code ~= 0 then
         print()
         print(table.concat(M.explain_test_failure(res.stdout, changes), "\n"))

@@ -1,4 +1,4 @@
-#!/usr/bin/env luajit
+#!/usr/bin/env lua
 -- Focused compatibility and hierarchy checks for tools/build-index.lua.
 
 local src = debug.getinfo(1, "S").source:match("^@(.*)$") or arg[0]
@@ -276,9 +276,9 @@ local function with_make_fixture(fn)
 
         -- Exercise the incremental pipeline directly in its synthetic checkout.
         local fixture_make = posix.read_file(MAKEFILE)
-        fixture_make = rep_lit(fixture_make, '$(ASSEMBLE) --output "$(BUILD)/guide"', 'luajit tools/corpus_pipeline.lua build')
+        fixture_make = rep_lit(fixture_make, '$(ASSEMBLE) --output "$(BUILD)/guide"', '$(LUA) tools/corpus_pipeline.lua build')
         fixture_make = rep_lit(fixture_make, 'corpus-check: $(if $(TAM_READER),,command)', 'corpus-check:')
-        fixture_make = rep_lit(fixture_make, '$(ASSEMBLE) --check --reader "$(or $(TAM_READER),$(abspath $(TAM)))"', 'luajit tools/corpus_pipeline.lua check')
+        fixture_make = rep_lit(fixture_make, '$(ASSEMBLE) --check --reader "$(or $(TAM_READER),$(abspath $(TAM)))"', '$(LUA) tools/corpus_pipeline.lua check')
         posix.write_file(posix.join(root, "Makefile"), fixture_make)
         posix.write_file(posix.join(root, ".gitignore"), "knowledge/.build_id\nbuild/\n__pycache__/\n")
         fn(root)
@@ -926,7 +926,7 @@ S.test("parallel and direct index targets share one generation", function()
     with_make_fixture(function(root)
         local targets = {}
         for i = 1, #INDEXES do targets[i] = "knowledge/" .. INDEXES[i] end
-        local result = make_ok(root, "-j8", "corpus", unpack(targets))
+        local result = make_ok(root, "-j8", "corpus", table.unpack(targets))
         T.eq(count_substr(result.stdout, "indexes current."), 1)
         for i = 1, #targets do
             local target = targets[i]

@@ -989,6 +989,6 @@ exit 1
 
     -- Final library discovery unit test
     local lib_disc_lua = H.root .. "/tests/test_library_discovery.lua"
-    local res = H.run({ "luajit", lib_disc_lua }, { cwd = H.root, env = H.base_env, merge_stderr = true })
+    local res = H.run({ (arg and arg[-1]) or "lua", lib_disc_lua }, { cwd = H.root, env = H.base_env, merge_stderr = true })
     H.assert_ok(res, "tests/test_library_discovery.lua failed")
 end

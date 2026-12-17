@@ -228,7 +228,7 @@ end)
 S.test("Grow Lua CLI projects a dry-run chop", function()
     T.with_tempdir(function(dir)
         local root = fixture_root(dir)
-        local out = run({ "luajit", "-E", "grow/main.lua", "chop", "--root", root, "--json" })
+        local out = run({ (arg and arg[-1]) or "lua", "-E", "grow/main.lua", "chop", "--root", root, "--json" })
         local plan = json.decode(out)
         T.eq(plan.remove_packages, { "chromium", "foot", "tmux", "wlroots0.20" })
     end)
@@ -256,10 +256,10 @@ S.test("Mac connectivity and thermal packages are preserved and protected by saf
     end)
 end)
 
-S.test("default chop preserves luajit and share/tamlinux/lua while --self removes them", function()
+S.test("default chop preserves lua and share/tamlinux/lua while --self removes them", function()
     T.with_tempdir(function(dir)
         local root, db = fixture_root(dir)
-        add_pkg(db, "luajit", "2.1-1", { "glibc" })
+        add_pkg(db, "lua", "5.5.1-1", { "glibc" })
         local stage = dir .. "/stage"
         local home = dir .. "/home"
         file(stage .. "/payload/usr/lib/tamlinux/current/VERSION", "0.8.3\n")
@@ -272,7 +272,7 @@ S.test("default chop preserves luajit and share/tamlinux/lua while --self remove
 
         local kept = apply_chop({ root = root, user_home = home })
         T.eq(kept.error, nil)
-        T.ok(exists(root .. "/var/lib/pacman/local/luajit-2.1-1/desc"))
+        T.ok(exists(root .. "/var/lib/pacman/local/lua-5.5.1-1/desc"))
         T.ok(exists(root .. "/usr/bin/tam"))
         T.ok(exists(root .. "/usr/lib/tamlinux/grow/main.lua"))
         T.ok(exists(root .. "/usr/lib/tamlinux/grow/lua/tam/posix.lua"))
@@ -283,7 +283,7 @@ S.test("default chop preserves luajit and share/tamlinux/lua while --self remove
 
         local stripped = apply_chop({ root = root, remove_self = true, user_home = home })
         T.eq(stripped.error, nil)
-        T.ok(not exists(root .. "/var/lib/pacman/local/luajit-2.1-1"))
+        T.ok(not exists(root .. "/var/lib/pacman/local/lua-5.5.1-1"))
         T.ok(not exists(root .. "/usr/lib/tamlinux/grow"))
         T.ok(not exists(root .. "/usr/share/tamlinux/lua"))
     end)

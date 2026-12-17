@@ -1,4 +1,7 @@
-#!/usr/bin/luajit -E
+#!/usr/bin/lua -E
+local home = os.getenv("HOME") or ""
+package.cpath = (home ~= "" and (home .. "/.local/lib/lua/5.5/?.so;") or "")
+    .. "/usr/lib/lua/5.5/?.so"
 local ffi = require("ffi")
 ffi.cdef[[
 char *realpath(const char *, char *);
@@ -8,14 +11,12 @@ local canonical = assert(ffi.C.realpath(arg[0], nil), "cannot resolve the Grow e
 local script = ffi.string(canonical)
 ffi.C.free(canonical)
 local directory = assert(script:match("^(.+)/[^/]+$"))
-local home = os.getenv("HOME") or ""
 package.path = directory .. "/lua/?.lua;"
     .. directory .. "/../../../share/tamlinux/lua/?.lua;"
     .. directory .. "/../build/bootstrap/lib/lua/?.lua;"
     .. directory .. "/../../libtam/lua/?.lua;"
     .. (home ~= "" and (home .. "/.local/share/tamlinux/lua/?.lua;") or "")
     .. "/usr/share/tamlinux/lua/?.lua"
-package.cpath = ""
 
 local main = require("tam_grow.main")
 local ok, detail = pcall(main.run, arg, directory, script)

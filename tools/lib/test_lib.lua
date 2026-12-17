@@ -1,4 +1,4 @@
-#!/usr/bin/env luajit
+#!/usr/bin/env lua
 -- Self-test suite for tam-bud/tools/lib/
 local dir = arg[0]:match("^(.*)/[^/]+$") or "."
 package.path = dir .. "/?.lua;" .. dir .. "/../../../libtam/lua/?.lua;" .. (os.getenv("HOME") and (os.getenv("HOME") .. "/.local/share/tamlinux/lua/?.lua;") or "") .. "/usr/share/tamlinux/lua/?.lua;" .. package.path
@@ -11,6 +11,7 @@ local html = require("html")
 local gzip = require("gzip")
 local proc = require("tam.proc")
 local cli = require("tam.cli")
+local bit = require("bit")
 local T = require("test")
 
 local S = T.suite("tools/lib")

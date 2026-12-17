@@ -11,6 +11,7 @@ local build_commands = {
     { "cc", "gcc" },
     { "file", "file" },
     { "git", "git" },
+    { "lua", "lua" },
     { "luajit", "luajit" },
     { "make", "make" },
     { "pkg-config", "pkgconf" },
@@ -267,14 +268,14 @@ end
 function M.build_problems(env)
     local tools, problems = {}, {}
     for _, entry in ipairs(build_commands) do
-        local name, package = unpack(entry)
+        local name, package = table.unpack(entry)
         tools[name] = which(name, env.PATH)
         if not tools[name] then
             problems[#problems + 1] = ("%s (Arch package: %s)"):format(name, package)
         end
     end
     for _, entry in ipairs(build_headers) do
-        local module, header, package = unpack(entry)
+        local module, header, package = table.unpack(entry)
         local flags
         if not module then
             flags = {}
@@ -356,13 +357,13 @@ function M.runtime_problems(root)
         problems[#problems + 1] = "missing Arch package dependency: " .. package
     end
     for _, entry in ipairs(runtime_commands) do
-        local name, package = unpack(entry)
+        local name, package = table.unpack(entry)
         if not M.native_file(root, "usr/bin/" .. name, exec_ok) then
             problems[#problems + 1] = ("missing native executable /usr/bin/%s (Arch package: %s)"):format(name, package)
         end
     end
     for _, entry in ipairs(required_files) do
-        local path, package = unpack(entry)
+        local path, package = table.unpack(entry)
         if not M.native_file(root, path, read_ok) then
             problems[#problems + 1] = ("missing native file /%s (Arch package: %s)"):format(path, package)
         end

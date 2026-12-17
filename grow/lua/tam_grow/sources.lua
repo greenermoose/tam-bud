@@ -480,9 +480,9 @@ STEPS ON THE TARGET (NETWORKING DISABLED)
   1. Mount this media read-only (for example at /mnt/tam-media).
   2. Clone tam-bud from /mnt/tam-media/repos/tam-bud.git into a working directory.
   3. Fetch and verify all pinned sources into an empty cache directory:
-       luajit -E tam-bud/grow/main.lua fetch --source media \
+       lua -E tam-bud/grow/main.lua fetch --source media \
          --media /mnt/tam-media --repos /tmp/tam-repos
-       luajit -E tam-bud/grow/main.lua check-sources --source media \
+       lua -E tam-bud/grow/main.lua check-sources --source media \
          --media /mnt/tam-media --repos /tmp/tam-repos
   4. If any file is reported missing or damaged, re-copy the kit on an idol
      host with `tam grow pack-media` and retry without going online.

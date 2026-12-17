@@ -66,7 +66,7 @@ function M.step_commit(root, changes, version_info, committed)
     if #untracked_to_add > 0 then
         local add_args = { "add", "--" }
         for i = 1, #untracked_to_add do add_args[#add_args + 1] = untracked_to_add[i] end
-        exec.run_git(root, unpack(add_args))
+        exec.run_git(root, table.unpack(add_args))
     end
 
     local commit_cmd = { "commit", "-m", subject }
@@ -76,7 +76,7 @@ function M.step_commit(root, changes, version_info, committed)
     end
     commit_cmd[#commit_cmd + 1] = "--"
     for i = 1, #changes.paths do commit_cmd[#commit_cmd + 1] = changes.paths[i] end
-    exec.run_git(root, unpack(commit_cmd))
+    exec.run_git(root, table.unpack(commit_cmd))
 
     local sha = trim(exec.run_git(root, "rev-parse", "--short", "HEAD").stdout)
     committed[#committed + 1] = { sha, subject }
@@ -88,7 +88,7 @@ function M.step_index_followup(root, main_sha, claim_state, committed)
     print("== 7. Index follow-up ==")
     local ls_args = { "ls-files", "--" }
     for i = 1, #repo.INDEX_PATHS do ls_args[#ls_args + 1] = repo.INDEX_PATHS[i] end
-    local tracked_res = exec.run_git(root, unpack(ls_args))
+    local tracked_res = exec.run_git(root, table.unpack(ls_args))
     if trim(tracked_res.stdout) == "" then
         print("No tracked index files; skipping index follow-up.")
         return
@@ -101,7 +101,7 @@ function M.step_index_followup(root, main_sha, claim_state, committed)
 
     local st_args = { "status", "--porcelain=v1", "-z", "--" }
     for i = 1, #repo.INDEX_PATHS do st_args[#st_args + 1] = repo.INDEX_PATHS[i] end
-    local st = exec.run_git(root, unpack(st_args))
+    local st = exec.run_git(root, table.unpack(st_args))
     local tokens = split_nul(st.stdout)
     local changed_indexes = {}
     local untracked_indexes = {}
@@ -124,12 +124,12 @@ function M.step_index_followup(root, main_sha, claim_state, committed)
         if #untracked_indexes > 0 then
             local add_args = { "add", "--" }
             for i = 1, #untracked_indexes do add_args[#add_args + 1] = untracked_indexes[i] end
-            exec.run_git(root, unpack(add_args))
+            exec.run_git(root, table.unpack(add_args))
         end
         local idx_subject = "Refresh corpus index revisions after " .. tostring(main_sha)
         local c_args = { "commit", "-m", idx_subject, "--" }
         for i = 1, #changed_indexes do c_args[#c_args + 1] = changed_indexes[i] end
-        exec.run_git(root, unpack(c_args))
+        exec.run_git(root, table.unpack(c_args))
         local idx_sha = trim(exec.run_git(root, "rev-parse", "--short", "HEAD").stdout)
         committed[#committed + 1] = { idx_sha, idx_subject }
         print(string.format("Committed %s: %s", idx_sha, idx_subject))
@@ -177,7 +177,7 @@ function M.step_install(root, changes)
     if posix.is_dir(posix.join(alot_src, "knowledge")) then
         inst_args[#inst_args + 1] = "TAM_ALOT_SRC=" .. alot_src
     end
-    local inst_res = exec.run_make(root, unpack(inst_args))
+    local inst_res = exec.run_make(root, table.unpack(inst_args))
     if inst_res.code ~= 0 then
         context.dev_error(string.format("make %s PREFIX=%s failed:\n%s", target, expanded_prefix, trim(inst_res.stdout)))
     end

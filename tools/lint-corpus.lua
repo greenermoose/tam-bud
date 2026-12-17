@@ -1,4 +1,4 @@
-#!/usr/bin/env luajit
+#!/usr/bin/env lua
 -- Check the knowledge corpus for defects a script can catch.
 --
 -- Usage: lint-corpus.lua [--root DIR] [PAGE ...]

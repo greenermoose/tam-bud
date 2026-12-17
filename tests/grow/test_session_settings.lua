@@ -30,7 +30,7 @@ local REQUIRED = session.required
 local PORTALS = session.portal
 local STOCK = session.stock_portals
 
-local APPLY_LUA = [[#!/usr/bin/env luajit
+local APPLY_LUA = [[#!/usr/bin/env lua
 local home = assert(os.getenv("HOME"))
 local path = home .. "/.bashrc"
 local f = io.open(path, "r")
@@ -141,7 +141,7 @@ local function lua_ready(defaults, active, pending, env, opts)
             if opts.interrupt then error("reload interrupted", 0) end
         end,
         apply_defaults = function(path)
-            run({ "/usr/bin/luajit", "-E", path }, { env = env, clear_env = true })
+            run({ "/usr/bin/lua", "-E", path }, { env = env, clear_env = true })
         end,
     }
     local ok, reason = pcall(function()
@@ -222,16 +222,16 @@ S.test("pane requires native settings and preserves legacy user files", function
     end)
 end)
 
-S.test("apply_defaults dispatches luajit and executable scripts by shebang", function()
+S.test("apply_defaults dispatches lua and executable scripts by shebang", function()
     T.with_tempdir(function(base)
         local home = base .. "/home"
         run({ "mkdir", home })
         local settings = session.new({ HOME = home })
         local marker = base .. "/marker"
         local lua_helper = base .. "/apply.lua"
-        file(lua_helper, ('#!/usr/bin/env luajit\nlocal f = assert(io.open(%q, "w"))\nf:write("luajit")\nf:close()\n'):format(marker), "644")
+        file(lua_helper, ('#!/usr/bin/env lua\nlocal f = assert(io.open(%q, "w"))\nf:write("lua")\nf:close()\n'):format(marker), "644")
         settings.dependencies.apply_defaults(lua_helper)
-        T.eq(P.read(marker), "luajit")
+        T.eq(P.read(marker), "lua")
 
         local sh_helper = base .. "/apply.sh"
         file(sh_helper, ('#!/bin/sh\nprintf sh > %q\n'):format(marker), "755")

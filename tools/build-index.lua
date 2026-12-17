@@ -1,4 +1,4 @@
-#!/usr/bin/env luajit
+#!/usr/bin/env lua
 -- build-index.lua: Extract metadata from knowledge HTML files and generate
 -- knowledge/index.tsv, its companion projections, and knowledge/index.json.
 
@@ -297,12 +297,12 @@ function M.load_all_git_page_revisions(root)
         local counts, dates = {}, {}
         local cur_date = nil
         for line in res.stdout:gmatch("[^\n]+") do
-            line = trim(line)
-            if line ~= "" then
-                if starts_with(line, "COMMIT:") then
-                    cur_date = line:sub(8)
-                elseif starts_with(line, "knowledge/") then
-                    local rel = line:sub(11)
+            local trimmed = trim(line)
+            if trimmed ~= "" then
+                if starts_with(trimmed, "COMMIT:") then
+                    cur_date = trimmed:sub(8)
+                elseif starts_with(trimmed, "knowledge/") then
+                    local rel = trimmed:sub(11)
                     counts[rel] = (counts[rel] or 0) + 1
                     if not dates[rel] and cur_date then
                         dates[rel] = cur_date

@@ -451,12 +451,12 @@ S.test("root with --build-user runs steps 1, 3, 5 via runuser with HOME and step
 
         -- Step 1a: fetch as builder with HOME=/home/builder
         T.contains(joined(calls[1]), "/usr/bin/runuser -u builder -- /usr/bin/env HOME=/home/builder")
-        T.contains(joined(calls[1]), "/usr/bin/luajit -E /tmp/grow/main.lua fetch")
+        T.contains(joined(calls[1]), "/usr/bin/lua -E /tmp/grow/main.lua fetch")
         T.eq(calls[1].env.HOME, "/home/builder")
 
         -- Step 1b: check-sources as builder
         T.contains(joined(calls[2]), "/usr/bin/runuser -u builder -- /usr/bin/env HOME=/home/builder")
-        T.contains(joined(calls[2]), "/usr/bin/luajit -E /tmp/grow/main.lua check-sources")
+        T.contains(joined(calls[2]), "/usr/bin/lua -E /tmp/grow/main.lua check-sources")
 
         -- Step 2a: the package list comes from the build user, because Git
         -- refuses to let root read that user's clones
@@ -471,12 +471,12 @@ S.test("root with --build-user runs steps 1, 3, 5 via runuser with HOME and step
 
         -- Step 3: build as builder with --essential-only
         T.contains(joined(calls[5]), "/usr/bin/runuser -u builder -- /usr/bin/env HOME=/home/builder")
-        T.contains(joined(calls[5]), "/usr/bin/luajit -E /tmp/grow/main.lua build")
+        T.contains(joined(calls[5]), "/usr/bin/lua -E /tmp/grow/main.lua build")
         T.contains(joined(calls[5]), "--essential-only")
 
         -- Step 5: verify as builder with HOME=/home/builder
         T.contains(joined(calls[6]), "/usr/bin/runuser -u builder -- /usr/bin/env HOME=/home/builder")
-        T.contains(joined(calls[6]), "/usr/bin/luajit -E /tmp/grow/main.lua verify --root /")
+        T.contains(joined(calls[6]), "/usr/bin/lua -E /tmp/grow/main.lua verify --root /")
         T.eq(calls[6].env.HOME, "/home/builder")
 
         -- Container completion text omits desktop session test
@@ -565,7 +565,7 @@ S.test("non-root guide keeps the pkexec route for packages and live apply", func
         T.eq(calls[1][1], "/usr/bin/pkexec")
         T.eq(calls[1][2], "/usr/bin/pacman")
         T.eq(calls[2][1], "/usr/bin/pkexec")
-        T.eq(calls[2][2], "/usr/bin/luajit")
+        T.eq(calls[2][2], "/usr/bin/lua")
         T.contains(table.concat(calls[2], " "), "install --stage")
     end)
 end)

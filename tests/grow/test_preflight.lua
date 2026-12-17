@@ -52,7 +52,7 @@ local function fixture(fn)
             return { error = tostring(result) }
         end
         function f.install(action, ...)
-            return P.run({ "luajit", "-E", "grow/main.lua", "transaction", action, "--root", root, ... })
+            return P.run({ (arg and arg[-1]) or "lua", "-E", "grow/main.lua", "transaction", action, "--root", root, ... })
         end
         fn(f)
     end)
@@ -65,7 +65,7 @@ S.test("Void bootstrap stops before the Arch install path", function()
         T.eq(preflight.detect_rootstock(root), "void-runit")
         T.eq(preflight.runtime_problems(root), { preflight.void_runtime_problem })
         for _, action in ipairs({ "preflight", "deps", "guide" }) do
-            local result = P.run({ "luajit", "-E", "grow/main.lua", action, "--root", root })
+            local result = P.run({ (arg and arg[-1]) or "lua", "-E", "grow/main.lua", action, "--root", root })
             T.eq(result.code, 1, result.stdout .. result.stderr)
             T.contains(result.stderr, preflight.void_runtime_problem)
             T.not_contains(result.stdout .. result.stderr, "pacman -S")

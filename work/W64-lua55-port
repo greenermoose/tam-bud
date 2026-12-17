@@ -1,0 +1,56 @@
+W64 PORT TAM-BUD FROM LUAJIT TO LUA 5.5
+
+Date: 2026-12-16
+AI harness: Antigravity 1.5.32
+AI model: gemini-4-neon
+Commits: the commit that adds this record
+Continues: W63
+Transcript: Retained privately by the author.
+
+
+GUIDANCE
+
+  Port tam-bud (Makefile, source-build.json, src/upgrade.c,
+  bin/tam-upgrade, src/build_bud.lua, grow/, tools/, tests/,
+  .githooks/pre-push, and active install docs) from LuaJIT 2.1 to
+  Lua 5.5 so every script runs unchanged under stock lua 5.5.1 (with
+  ffi.so/bit.so) and tam-moon.
+
+
+DONE
+
+  - Updated Makefile from LUAJIT ?= luajit to LUA ?= lua, and added
+    CORPUS_LUA ?= $(or $(shell command -v tam-moon 2>/dev/null),$(LUA))
+    for assemble-corpus.lua, build-index.lua, and lint-corpus.lua.
+  - Updated src/upgrade.c to invoke /usr/bin/lua -E for grow/main.lua,
+    bin/tam-upgrade and src/build_bud.lua to use Lua 5.5, and
+    source-build.json dependencies from luajit to lua.
+  - Updated grow/main.lua to set package.cpath for ffi.so/bit.so before
+    require("ffi"), added lua alongside transitional luajit in
+    grow/arch-packages and grow/lua/tam_grow/preflight.lua, and updated
+    Grow modules (build, chop, guide, layout, main, preflight, serve,
+    session, sources, transaction, verify) to Lua 5.5.
+  - Delegated >=64 KiB file hashing in grow/lua/tam_grow/manifest.lua
+    to /usr/bin/sha256sum (falling back to tam.sha256.file), cutting
+    live scion status verification from ~55s to 5.5s (tam-moon) and
+    14.8s (lua).
+  - Fixed unpinned make_c_strarray/make_envp keep tables in
+    tools/dev/exec.lua and bin/tam-upgrade exposed by Lua 5.5 GC.
+  - Fixed all 30 sure Lua 5.1 habits across grow/, tools/, bin/, and
+    tests/, synced tests/vendor/tam_test from libtam, and updated
+    active docs and pre-push hook.
+  - Bumped command version from 0.89.1 to 0.89.2 (VERSION,
+    src/version.h, tests/run.lua, ROADMAP.md, docs/plans/development.md).
+  - Rollback revision: 9384dae.
+
+
+VERIFIED
+
+  - find-51-habits: 0 sure hits across all 88 Lua files.
+  - make test-grow: pass under /usr/bin/lua and tam-moon 0.7.0.
+  - All 237 Lua unit/dev/guard/upgrade tests: pass under /usr/bin/lua
+    and tam-moon 0.7.0.
+  - make test-command (corpus build, tests/run.lua, C unit tests,
+    test_upgrade, render.lua, check-repo) and test_bud_lifecycle.lua:
+    pass under /usr/bin/lua (corpus 23.29s) and tam-moon 0.7.0
+    (corpus 10.63s).

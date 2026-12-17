@@ -201,7 +201,7 @@ end
 
 function Installation:ensure_links(present)
     for _, link in ipairs(links) do
-        local relative, target = unpack(link)
+        local relative, target = table.unpack(link)
         local path = fs.join(self.root, relative)
         if present then
             M.secure_directory(self.root, fs.dirname(relative), true)

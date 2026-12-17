@@ -61,9 +61,9 @@ local function run_streaming(argv, env, cwd)
         C.dup2(p[1], 2)
         C.close(p[1])
         if cwd and C.chdir(cwd) ~= 0 then C._exit(127) end
-        local cargv = make_c_strarray(argv)
+        local cargv, keep_argv = make_c_strarray(argv)
         if env then
-            local cenvp = make_envp(env)
+            local cenvp, keep_envp = make_envp(env)
             if argv[1]:find("/", 1, true) then
                 C.execve(argv[1], cargv, cenvp)
             else
@@ -72,6 +72,7 @@ local function run_streaming(argv, env, cwd)
                     C.execve(dir .. "/" .. argv[1], cargv, cenvp)
                 end
             end
+            local _ = keep_envp
         else
             if argv[1]:find("/", 1, true) then
                 C.execv(argv[1], cargv)
@@ -79,6 +80,7 @@ local function run_streaming(argv, env, cwd)
                 C.execvp(argv[1], cargv)
             end
         end
+        local _ = keep_argv
         C._exit(127)
     end
     C.close(p[1])

@@ -1,4 +1,4 @@
-#!/usr/bin/env luajit
+#!/usr/bin/env lua
 -- Unit tests for tools/report-component-coverage.lua (plan 26 W1).
 
 local src = debug.getinfo(1, "S").source:match("^@(.*)$") or arg[0]

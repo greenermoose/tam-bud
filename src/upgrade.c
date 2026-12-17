@@ -129,13 +129,13 @@ static int run_grow_helper(const char *action, int argc, char **argv)
         return 1;
     }
     size_t idx = 0;
-    args[idx++] = "/usr/bin/luajit";
+    args[idx++] = "/usr/bin/lua";
     args[idx++] = "-E";
     args[idx++] = script;
     if (action != NULL) args[idx++] = (char *)action;
     for (int i = 0; i < argc; i++) args[idx++] = argv[i];
     args[idx] = NULL;
-    execv("/usr/bin/luajit", args);
+    execv("/usr/bin/lua", args);
     fprintf(stderr, "tam: cannot run grow engine: %s\n", strerror(errno));
     free(args);
     return 1;

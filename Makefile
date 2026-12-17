@@ -69,15 +69,16 @@ ifeq ($(origin TERMINFO_LIBS),undefined)
   TERMINFO_LIBS := $(shell $(PKG_CONFIG) --libs ncursesw 2>/dev/null || echo -ltinfo)
 endif
 
-LUAJIT ?= luajit
+LUA ?= lua
+CORPUS_LUA ?= $(or $(shell command -v tam-moon 2>/dev/null),$(LUA))
 BUILD ?= build
 REPOS ?= ..
 GROW_WORK ?= $(BUILD)/grow
 TAM_ALOT_SRC ?=
 TEST_ALOT_SRC = $(or $(TAM_ALOT_SRC),$(wildcard ../tam-alot))
 AUTO_ALOT_SRC = $(or $(TAM_ALOT_SRC),$(wildcard ../tam-alot))
-ASSEMBLE = $(LUAJIT) tools/assemble-corpus.lua $(if $(TAM_ALOT_SRC),--alot "$(TAM_ALOT_SRC)")
-ASSEMBLE_DEV = $(LUAJIT) tools/assemble-corpus.lua $(if $(AUTO_ALOT_SRC),--alot "$(AUTO_ALOT_SRC)")
+ASSEMBLE = $(CORPUS_LUA) tools/assemble-corpus.lua $(if $(TAM_ALOT_SRC),--alot "$(TAM_ALOT_SRC)")
+ASSEMBLE_DEV = $(CORPUS_LUA) tools/assemble-corpus.lua $(if $(AUTO_ALOT_SRC),--alot "$(AUTO_ALOT_SRC)")
 PREVIEW_READER = $(or $(TAM_READER),$(wildcard $(TAM)),$(shell command -v tam 2>/dev/null))
 TAM   := $(BUILD)/tam
 SRC   := src/tam.c src/identity.c src/documentation.c src/corpus.c src/views.c src/template.c src/address.c src/html.c src/html_scan.c src/render.c src/sandbox.c src/display.c src/pager.c src/pager_draw.c src/pager_input.c src/pager_links.c src/pager_nav.c src/pager_search.c src/pager_screen.c src/external.c src/terminal.c src/install.c src/look_hw.c src/start_cmd.c src/start/frame.c src/start/input.c src/start/menu.c src/start/run.c src/start/screen.c src/start/util.c src/wipe.c src/man.c src/index.c src/depth.c src/fold.c src/ask.c src/info.c src/discovery.c src/tldr.c src/archwiki.c src/upgrade.c
@@ -86,7 +87,7 @@ INDEX := knowledge/index.tsv knowledge/index.json knowledge/index.parents.tsv kn
 OBJS  := $(SRC:src/%.c=$(BUILD)/%.o)
 TEST_OBJS := $(filter-out $(BUILD)/identity.o,$(OBJS)) $(BUILD)/identity-test.o
 
-RUN_TIMED := $(if $(wildcard $(CURDIR)/tools/timer.lua),$(LUAJIT) $(CURDIR)/tools/timer.lua run,sh -c 'shift; exec "$$@"' _)
+RUN_TIMED := $(if $(wildcard $(CURDIR)/tools/timer.lua),$(LUA) $(CURDIR)/tools/timer.lua run,sh -c 'shift; exec "$$@"' _)
 
 # A build from a Git checkout reports its commit in --version; packaged
 # builds have no .git and report the plain version. Only the command's own
@@ -120,7 +121,7 @@ endif
 TAM_READER ?=
 CORPUS_CACHE ?= 1
 export CORPUS_CACHE TAM_READER SKIP_COVERAGE_CHECK
-SESSION = $(if $(wildcard $(CURDIR)/tools/timer.lua),$(LUAJIT) $(CURDIR)/tools/timer.lua session,)
+SESSION = $(if $(wildcard $(CURDIR)/tools/timer.lua),$(LUA) $(CURDIR)/tools/timer.lua session,)
 
 .PHONY: help all command corpus corpus-check corpus-identity dev update preview bench-corpus \
 	check-repo check-clean-tree test test-command corpus-and-test check sanitize \
@@ -184,20 +185,20 @@ help:
 	  '' \
 	  '  Key variables: PREFIX=$(PREFIX) DESTDIR= REPOS=$(REPOS) TAM_ALOT_SRC= LIBTAM_PREFIX='
 
-dev: ; @$(LUAJIT) tools/dev.lua $(if $(DRY_RUN),--dry-run)
+dev: ; @$(LUA) tools/dev.lua $(if $(DRY_RUN),--dry-run)
 
 # Non-interactive single-command corpus update: edit knowledge/ in tam-bud
 # and/or the sibling tam-alot, then run `make update`. See tools/update.lua.
 # MINOR=1 takes the minor bump, SUMMARY= overrides the commit subject,
 # NO_PUSH=1 skips the dev push, DRY_RUN=1 previews without changing anything.
-update: ; @$(LUAJIT) tools/update.lua $(if $(MINOR),--minor) $(if $(SUMMARY),--summary "$(SUMMARY)") --prefix "$(PREFIX)" $(if $(NO_PUSH),--no-push) $(if $(DRY_RUN),--dry-run) $(if $(TAM_ALOT_SRC),--alot "$(TAM_ALOT_SRC)")
+update: ; @$(LUA) tools/update.lua $(if $(MINOR),--minor) $(if $(SUMMARY),--summary "$(SUMMARY)") --prefix "$(PREFIX)" $(if $(NO_PUSH),--no-push) $(if $(DRY_RUN),--dry-run) $(if $(TAM_ALOT_SRC),--alot "$(TAM_ALOT_SRC)")
 
 preview: $(if $(PREVIEW_READER),,command) corpus
 	@test -n "$(PAGE)" || { printf '%s\n' 'Usage: make preview PAGE=<path-or-topic>' >&2; exit 1; }
 	@TAM_KNOWLEDGE_DIR="$(abspath $(BUILD)/guide)" "$(or $(PREVIEW_READER),$(TAM))" show "$(PAGE)"
 
 bench-corpus:
-	@$(LUAJIT) tools/bench-corpus.lua $(if $(TAM_READER),--reader "$(TAM_READER)")
+	@$(LUA) tools/bench-corpus.lua $(if $(TAM_READER),--reader "$(TAM_READER)")
 
 # --- command lane: the C binary, no corpus regeneration -------------------
 command: $(TAM)
@@ -263,11 +264,11 @@ corpus:
 	@$(RUN_TIMED) "Corpus build" $(ASSEMBLE) --output "$(BUILD)/guide"
 
 corpus-identity:
-	@$(LUAJIT) tools/corpus_pipeline.lua identity
+	@$(LUA) tools/corpus_pipeline.lua identity
 
 # Full-corpus review: daily short list plus tools/first-mention-terms-extended.tsv.
 lint-review:
-	@$(LUAJIT) tools/lint-corpus.lua --review
+	@$(CORPUS_LUA) tools/lint-corpus.lua --review
 
 corpus-check: $(if $(TAM_READER),,command)
 	@$(RUN_TIMED) "Corpus checks" env TAM_BUILD_REPOS="$(abspath $(REPOS))" $(ASSEMBLE) --check --reader "$(or $(TAM_READER),$(abspath $(TAM)))"
@@ -293,16 +294,16 @@ _test: _test-command
 	+@$(MAKE) --no-print-directory corpus-tool-tests
 
 _test-full: _test
-	@$(RUN_TIMED) "Bud lifecycle tests (test_bud_lifecycle.lua)" $(LUAJIT) tests/test_bud_lifecycle.lua
+	@$(RUN_TIMED) "Bud lifecycle tests (test_bud_lifecycle.lua)" $(LUA) tests/test_bud_lifecycle.lua
 
 _test-command: command corpus $(BUILD)/tam-test $(BUILD)/test_wipe $(BUILD)/test_look $(BUILD)/test_start $(BUILD)/test_template
-	@$(RUN_TIMED) "Command integration tests (tests/run.lua)" env TAM_TEST_KNOWLEDGE_DIR="$(abspath $(BUILD)/guide)" $(LUAJIT) tests/run.lua "$(abspath $(BUILD)/tam-test)"
+	@$(RUN_TIMED) "Command integration tests (tests/run.lua)" env TAM_TEST_KNOWLEDGE_DIR="$(abspath $(BUILD)/guide)" $(LUA) tests/run.lua "$(abspath $(BUILD)/tam-test)"
 	@$(RUN_TIMED) "Wipe C unit tests (test_wipe)" $(BUILD)/test_wipe
 	@$(RUN_TIMED) "Look C unit tests (test_look)" $(BUILD)/test_look
 	@$(RUN_TIMED) "Start C unit tests (test_start)" $(BUILD)/test_start
 	@$(RUN_TIMED) "Template C unit tests (test_template)" $(BUILD)/test_template
-	@$(RUN_TIMED) "Upgrade tests (test_upgrade.lua)" $(LUAJIT) tools/lib/test.lua -q tests/test_upgrade.lua
-	@$(RUN_TIMED) "Renderer golden tests" $(LUAJIT) tests/render.lua $(CURDIR)/$(TAM)
+	@$(RUN_TIMED) "Upgrade tests (test_upgrade.lua)" $(LUA) tools/lib/test.lua -q tests/test_upgrade.lua
+	@$(RUN_TIMED) "Renderer golden tests" $(LUA) tests/render.lua $(CURDIR)/$(TAM)
 
 _command-checks: _test-command
 	@$(MAKE) --no-print-directory check-repo
@@ -313,7 +314,7 @@ _corpus-and-test: corpus-check
 
 corpus-tool-tests:
 ifeq ($(SKIP_UNIT_TESTS),)
-	@$(RUN_TIMED) "Corpus tooling unit tests" $(LUAJIT) tools/lib/test.lua -q tools/lib/test_lib.lua tests/test_lint_corpus.lua tests/test_build_index.lua tests/test_component_coverage.lua tests/test_corpus_pipeline.lua tests/test_glossary_index.lua
+	@$(RUN_TIMED) "Corpus tooling unit tests" $(LUA) tools/lib/test.lua -q tools/lib/test_lib.lua tests/test_lint_corpus.lua tests/test_build_index.lua tests/test_component_coverage.lua tests/test_corpus_pipeline.lua tests/test_glossary_index.lua
 else
 	@printf '%s\n' 'tam: tooling unit tests skipped (SKIP_UNIT_TESTS).'
 endif
@@ -335,11 +336,11 @@ sanitize:
 
 check-repo:
 	@if [ -d .git ] && [ -d .githooks ]; then git config core.hooksPath .githooks 2>/dev/null || true; fi
-	$(LUAJIT) tools/check-repo.lua
+	$(LUA) tools/check-repo.lua
 
 _check: _test
-	@$(RUN_TIMED) "Developer and build guard unit tests" $(LUAJIT) tools/lib/test.lua -q tests/test_dev.lua tests/test_install_guard.lua tests/test_check_repo.lua tests/test_command_build.lua tests/test_update.lua
-	@$(RUN_TIMED) "Grow tests (test-grow)" $(LUAJIT) tests/vendor/tam_test/run.lua tests/grow/test_*.lua
+	@$(RUN_TIMED) "Developer and build guard unit tests" $(LUA) tools/lib/test.lua -q tests/test_dev.lua tests/test_install_guard.lua tests/test_check_repo.lua tests/test_command_build.lua tests/test_update.lua
+	@$(RUN_TIMED) "Grow tests (test-grow)" $(LUA) tests/vendor/tam_test/run.lua tests/grow/test_*.lua
 	@$(MAKE) --no-print-directory check-repo
 
 # A checkout installs only committed sources, so the installed --version names
@@ -411,38 +412,38 @@ uninstall-corpus:
 
 # --- Grow engine and rootstock-agnostic bud payload -----------------------
 grow-guide:
-	$(LUAJIT) -E "$(abspath grow/main.lua)" guide --repos "$(REPOS)" --work "$(GROW_WORK)" $(if $(SOURCE),--source "$(SOURCE)") $(if $(MEDIA),--media "$(MEDIA)") $(if $(CULTIVAR),--cultivar "$(CULTIVAR)") $(if $(SOURCE_ROOT),--root "$(SOURCE_ROOT)") $(if $(BUILD_USER),--build-user "$(BUILD_USER)") $(if $(ESSENTIAL_ONLY),--essential-only) $(if $(DRY_RUN),--dry-run) $(if $(YES),--yes)
+	$(LUA) -E "$(abspath grow/main.lua)" guide --repos "$(REPOS)" --work "$(GROW_WORK)" $(if $(SOURCE),--source "$(SOURCE)") $(if $(MEDIA),--media "$(MEDIA)") $(if $(CULTIVAR),--cultivar "$(CULTIVAR)") $(if $(SOURCE_ROOT),--root "$(SOURCE_ROOT)") $(if $(BUILD_USER),--build-user "$(BUILD_USER)") $(if $(ESSENTIAL_ONLY),--essential-only) $(if $(DRY_RUN),--dry-run) $(if $(YES),--yes)
 
 grow-preflight:
-	$(LUAJIT) -E "$(abspath grow/main.lua)" preflight --repos "$(REPOS)" --work "$(GROW_WORK)" $(if $(SOURCE_ROOT),--root "$(SOURCE_ROOT)")
+	$(LUA) -E "$(abspath grow/main.lua)" preflight --repos "$(REPOS)" --work "$(GROW_WORK)" $(if $(SOURCE_ROOT),--root "$(SOURCE_ROOT)")
 
 grow-deps:
-	$(LUAJIT) -E "$(abspath grow/main.lua)" deps $(if $(APPLY),--apply) $(if $(SOURCE_ROOT),--root "$(SOURCE_ROOT)")
+	$(LUA) -E "$(abspath grow/main.lua)" deps $(if $(APPLY),--apply) $(if $(SOURCE_ROOT),--root "$(SOURCE_ROOT)")
 
 grow-build:
-	$(LUAJIT) -E "$(abspath grow/main.lua)" build --repos "$(REPOS)" --work "$(GROW_WORK)"
+	$(LUA) -E "$(abspath grow/main.lua)" build --repos "$(REPOS)" --work "$(GROW_WORK)"
 
 grow-delivery:
-	@$(LUAJIT) -E "$(abspath grow/main.lua)" delivery --repos "$(REPOS)" --work "$(GROW_WORK)" $(if $(DELIVERY_OUT),> "$(DELIVERY_OUT)")
+	@$(LUA) -E "$(abspath grow/main.lua)" delivery --repos "$(REPOS)" --work "$(GROW_WORK)" $(if $(DELIVERY_OUT),> "$(DELIVERY_OUT)")
 
 grow-install:
 ifneq ($(strip $(SOURCE_PLAN)),)
-	$(LUAJIT) -E "$(abspath grow/main.lua)" transaction install --plan "$(SOURCE_PLAN)"
+	$(LUA) -E "$(abspath grow/main.lua)" transaction install --plan "$(SOURCE_PLAN)"
 else
-	$(LUAJIT) -E "$(abspath grow/main.lua)" install --repos "$(REPOS)" --work "$(GROW_WORK)" $(if $(SOURCE_ROOT),--root "$(SOURCE_ROOT)")
+	$(LUA) -E "$(abspath grow/main.lua)" install --repos "$(REPOS)" --work "$(GROW_WORK)" $(if $(SOURCE_ROOT),--root "$(SOURCE_ROOT)")
 endif
 
 grow-rollback:
-	$(LUAJIT) -E "$(abspath grow/main.lua)" rollback $(if $(DIGEST),--digest "$(DIGEST)") $(if $(SOURCE_ROOT),--root "$(SOURCE_ROOT)")
+	$(LUA) -E "$(abspath grow/main.lua)" rollback $(if $(DIGEST),--digest "$(DIGEST)") $(if $(SOURCE_ROOT),--root "$(SOURCE_ROOT)")
 
 grow-verify:
-	$(LUAJIT) -E "$(abspath grow/main.lua)" verify $(if $(SOURCE_ROOT),--root "$(SOURCE_ROOT)")
+	$(LUA) -E "$(abspath grow/main.lua)" verify $(if $(SOURCE_ROOT),--root "$(SOURCE_ROOT)")
 
 test-grow:
-	$(LUAJIT) tests/vendor/tam_test/run.lua tests/grow/test_*.lua
+	$(LUA) tests/vendor/tam_test/run.lua tests/grow/test_*.lua
 
 build:
-	$(LUAJIT) src/build_bud.lua --repos "$(or $(REPOS),..)" --out "$(BUILD)/bootstrap"
+	$(LUA) src/build_bud.lua --repos "$(or $(REPOS),..)" --out "$(BUILD)/bootstrap"
 
 check-deps: build
 	@! ldd "$(BUILD)/bootstrap/usr/bin/tam" | grep -q libtam

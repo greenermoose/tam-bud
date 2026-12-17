@@ -107,7 +107,9 @@ local function default_dependencies()
             local handle = assert(io.open(path, "r"))
             local shebang = handle:read("*l")
             handle:close()
-            if shebang == "#!/usr/bin/env luajit" or shebang == "#!/usr/bin/luajit" then
+            if shebang == "#!/usr/bin/env lua" or shebang == "#!/usr/bin/lua" then
+                run_checked({ "/usr/bin/lua", "-E", path })
+            elseif shebang == "#!/usr/bin/env luajit" or shebang == "#!/usr/bin/luajit" then
                 run_checked({ "/usr/bin/luajit", "-E", path })
             else
                 run_checked({ path })

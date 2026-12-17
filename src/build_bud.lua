@@ -1,4 +1,4 @@
-#!/usr/bin/env luajit
+#!/usr/bin/env lua
 -- build_bud.lua: Build the rootstock-agnostic tam-bud payload: /usr/bin/tam + /usr/share/doc/tamlinux/.
 local src_dir = arg[0]:match("^(.*)/[^/]+$") or "."
 local root_guess = src_dir .. "/.."
@@ -62,6 +62,8 @@ local function main()
         for k, v in pairs(BUILD_ENV) do env[k] = v end
         env.HOME = tmp
         env.GIT_CEILING_DIRECTORIES = tmp
+        local cpath = os.getenv("LUA_CPATH_5_5")
+        if cpath and cpath ~= "" then env.LUA_CPATH_5_5 = cpath end
 
         -- 1. Stage the static libtam archives in a temporary prefix.
         local libtam_repo = posix.join(repos, "libtam")
@@ -105,11 +107,11 @@ local function main()
         assert(posix.copy_file(posix.join(tam_build, "tam"), command, true))
 
         proc.run({
-            "/usr/bin/luajit", posix.join(ROOT, "tools/assemble-corpus.lua"),
+            "/usr/bin/lua", posix.join(ROOT, "tools/assemble-corpus.lua"),
             "--output", posix.join(out, "usr/share/doc/tamlinux"),
         }, { env = env, check = true })
 
-        -- 3. Stage libtam's LuaJIT modules inside the bootstrap build tree so
+        -- 3. Stage libtam's Lua modules inside the bootstrap build tree so
         -- Grow runs from the checkout even on a bare rootstock with no installed libtam.
         local lua_src = posix.join(libtam_src, "lua/tam")
         if posix.is_dir(lua_src) then

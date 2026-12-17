@@ -118,7 +118,7 @@ S.test("test_bare_rootstock_bud_grow_upgrade_rollback_uninstall", function()
 
             local stage1, d1 = make_stage("0.8.0", "from-0.8.0")
             proc.run({
-                "/usr/bin/luajit", "-E", GROW_ENTRY,
+                "/usr/bin/lua", "-E", GROW_ENTRY,
                 "transaction", "install", "--stage", stage1, "--digest", d1, "--root", root,
             }, { capture = true, check = true })
 
@@ -142,13 +142,13 @@ S.test("test_bare_rootstock_bud_grow_upgrade_rollback_uninstall", function()
             -- 4. Upgrade to v2, then time rollback to v1 (must be fast symlink swap).
             local stage2, d2 = make_stage("0.8.2", "from-0.8.2")
             proc.run({
-                "/usr/bin/luajit", "-E", GROW_ENTRY,
+                "/usr/bin/lua", "-E", GROW_ENTRY,
                 "transaction", "install", "--stage", stage2, "--digest", d2, "--root", root,
             }, { capture = true, check = true })
 
             local t0 = posix.monotonic()
             proc.run({
-                "/usr/bin/luajit", "-E", GROW_ENTRY,
+                "/usr/bin/lua", "-E", GROW_ENTRY,
                 "transaction", "rollback", "--root", root,
             }, { capture = true, check = true })
             local elapsed_ms = (posix.monotonic() - t0) * 1000.0
@@ -157,7 +157,7 @@ S.test("test_bare_rootstock_bud_grow_upgrade_rollback_uninstall", function()
 
             -- 5. Uninstall scion cleanly, then reinstall bud and verify tam uninstall --self.
             proc.run({
-                "/usr/bin/luajit", "-E", GROW_ENTRY,
+                "/usr/bin/lua", "-E", GROW_ENTRY,
                 "transaction", "uninstall", "--root", root,
             }, { capture = true, check = true })
             T.is_false(posix.lexists(root .. "/usr/bin/tam"))

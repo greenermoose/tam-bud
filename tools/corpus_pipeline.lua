@@ -1,4 +1,4 @@
-#!/usr/bin/env luajit
+#!/usr/bin/env lua
 -- corpus_pipeline.lua: Incremental corpus build/check/preview with a disposable content-addressed cache.
 
 local script_dir = (debug.getinfo(1, "S").source:match("^@?(.*)/[^/]+$") or ".")
@@ -343,7 +343,7 @@ function M.process(root, mode, state, snap, reader, opts)
         entity_source = linter.entity_source(root)
     end
     local tool_key = M.fingerprint({
-        M.SCHEMA, "luajit", snap.dependencies, entity_source and M.digest(entity_source),
+        M.SCHEMA, "lua55", snap.dependencies, entity_source and M.digest(entity_source),
     })
     if state.tools ~= tool_key then state = {} end
     local non_hashed_sigs = {}
@@ -691,7 +691,7 @@ function M.process(root, mode, state, snap, reader, opts)
                 local guide_sh = posix.join(root, "tests/guide.sh")
                 local cmd
                 if posix.is_file(guide_lua) then
-                    cmd = { "luajit", guide_lua, rbin }
+                    cmd = { (arg and arg[-1]) or "lua", guide_lua, rbin }
                 elseif posix.is_file(guide_sh) then
                     cmd = { "sh", guide_sh, rbin }
                 else

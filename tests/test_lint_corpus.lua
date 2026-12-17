@@ -1,4 +1,4 @@
-#!/usr/bin/env luajit
+#!/usr/bin/env lua
 -- Tests for tools/lint-corpus.lua, run on small fixture trees.
 
 local src = debug.getinfo(1, "S").source:match("^@(.*)$") or arg[0]

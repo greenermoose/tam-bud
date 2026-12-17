@@ -231,7 +231,7 @@ function M.check_glossary_placement(knowledge_dir, opts)
             parts[i] = misplaced[i][1] .. " -> " .. misplaced[i][2]
         end
         error("GlossaryPlacementError: misplaced glossary page(s): " .. table.concat(parts, "; ") ..
-            ". Run 'luajit tools/corpus_pipeline.lua check --fix-glossary' to file them in the right folder.", 0)
+            ". Run 'lua tools/corpus_pipeline.lua check --fix-glossary' to file them in the right folder.", 0)
     end
 
     local seen_targets = {}

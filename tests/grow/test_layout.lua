@@ -18,7 +18,7 @@ end
 
 S.test("the packaged Lua launcher resolves the installed desktop battery", function()
     T.with_tempdir(function(root)
-        local launcher = [=[#!/usr/bin/env luajit
+        local launcher = [=[#!/usr/bin/env lua
 local directory = arg[0]:match("^(.*)/[^/]+$")
 local candidates = {
     os.getenv("TAMLINUX_DESKTOP_TEST") or "",
@@ -51,7 +51,7 @@ end)
 
 S.test("the installed launcher guard still rejects an unknown relative data path", function()
     T.with_tempdir(function(root)
-        file(root .. "/tam-desktop-test", '#!/usr/bin/env luajit\nprint("../share/tamlinux/unknown")\n', "755")
+        file(root .. "/tam-desktop-test", '#!/usr/bin/env lua\nprint("../share/tamlinux/unknown")\n', "755")
         local ok, message = pcall(layout.render_commands, root)
         T.eq(ok, false)
         T.contains(message, "Unmapped relative product data path in tam-desktop-test")
@@ -71,7 +71,7 @@ exec /usr/bin/python3 -I "$session_dir/session-owner.py" run "$compositor" -c "$
         file(bin .. "/tam-pane-session", launcher, "755")
         layout.render_commands(bin, layout.current)
         local rendered = P.read(bin .. "/tam-pane-session")
-        T.contains(rendered, '/usr/bin/luajit -E "' .. layout.current .. '/lib/tamlinux/grow/main.lua" session-ready --session pane || exit $?')
+        T.contains(rendered, '/usr/bin/lua -E "' .. layout.current .. '/lib/tamlinux/grow/main.lua" session-ready --session pane || exit $?')
         T.contains(rendered, 'export TAMLINUX_BIN="/usr/bin/tamlinux"')
         T.eq(rendered:find("session_settings.py", 1, true), nil)
 
