@@ -2,7 +2,7 @@
 #
 # The daily short list lives in tools/first-mention-terms.tsv and is enforced
 # by every lint run. The terms below are checked ONLY in review mode:
-#   luajit tools/lint-corpus.lua --review   (or `make lint-review`)
+#   lua tools/lint-corpus.lua --review   (or `make lint-review`)
 # Review mode checks the union of both files; the short list wins when a term
 # appears in both, so do not repeat short-list rows here.
 #

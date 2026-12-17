@@ -8,8 +8,6 @@ gcc
 file
 git
 lua
-# Transitional until Wave 4 / Step 7 removes remaining LuaJIT consumers
-luajit
 make
 pkgconf
 dbus

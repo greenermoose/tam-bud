@@ -12,7 +12,6 @@ local build_commands = {
     { "file", "file" },
     { "git", "git" },
     { "lua", "lua" },
-    { "luajit", "luajit" },
     { "make", "make" },
     { "pkg-config", "pkgconf" },
     { "tic", "ncurses" },
