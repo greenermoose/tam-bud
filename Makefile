@@ -71,6 +71,11 @@ endif
 
 LUA ?= lua
 CORPUS_LUA ?= $(or $(shell command -v tam-moon 2>/dev/null),$(LUA))
+ifeq ($(strip $(LUA_CPATH_5_5)),)
+  ifneq ($(HOME),)
+    export LUA_CPATH_5_5 := $(HOME)/.local/lib/lua/5.5/?.so;;
+  endif
+endif
 BUILD ?= build
 REPOS ?= ..
 GROW_WORK ?= $(BUILD)/grow

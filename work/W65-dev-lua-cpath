@@ -1,0 +1,44 @@
+W65 FIX MAKE DEV LUA 5.5 MODULE SEARCH PATH
+
+Date: 2026-12-16
+AI harness: Antigravity 1.5.32
+AI model: gemini-4-neon
+Commits: the commit that adds this record
+Continues: W64
+
+
+GUIDANCE
+
+  Fred: "Get make dev working again for tam-bud. I made a change to a
+  file in the knowledge corpus. make dev should let me make this part
+  of it, but I'm getting the following error:" (module 'ffi' not found
+  from libtam/lua/tam/posix.lua under lua 5.5).
+
+
+DONE
+
+  - Exported LUA_CPATH_5_5 in Makefile with
+    $(HOME)/.local/lib/lua/5.5/?.so;; when LUA_CPATH_5_5 is unset or
+    empty and HOME is non-empty, so stock lua 5.5 finds ffi.so and
+    bit.so installed under the user development prefix without caller
+    environment setup while preserving any explicit LUA_CPATH_5_5.
+  - Prepended $HOME/.local/lib/lua/5.5/?.so to package.cpath in
+    tools/dev.lua and tools/check-repo.lua so direct invocation and
+    .githooks/pre-push also resolve user-prefix Lua 5.5 C modules.
+  - Verified without LUA_CPATH_5_5 in the environment: make check-repo,
+    direct lua tools/dev.lua --help and lua tools/check-repo.lua,
+    tests/test_dev.lua, and make corpus-identity corpus-tool-tests all
+    passed.
+
+
+FAILED
+
+  Nothing.
+
+
+HANDOFF
+
+  make dev, make check-repo, and .githooks/pre-push work out of the box
+  under stock lua 5.5 when ffi.so and bit.so live in
+  $HOME/.local/lib/lua/5.5. Fred's uncommitted edit in
+  knowledge/welcome.html is preserved for his make dev run.

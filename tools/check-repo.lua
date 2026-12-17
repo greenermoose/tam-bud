@@ -35,6 +35,13 @@ local TAM_PATHS = DIR .. "/../../libtam/lua/?.lua;" .. (os.getenv("HOME") and (o
 if not package.path:find(LIB_PATH, 1, true) then
     package.path = LIB_PATH .. ";" .. TAM_PATHS .. ";" .. package.path
 end
+local HOME = os.getenv("HOME")
+if HOME and HOME ~= "" then
+    local user_cpath = HOME .. "/.local/lib/lua/5.5/?.so"
+    if not package.cpath:find(user_cpath, 1, true) then
+        package.cpath = user_cpath .. ";" .. package.cpath
+    end
+end
 
 local posix = require("tam.posix")
 local re = require("tam.re")

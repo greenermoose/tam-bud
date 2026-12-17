@@ -16,7 +16,14 @@
 
 local script_path = debug.getinfo(1, "S").source:match("^@(.*)$") or (arg and arg[0]) or ""
 local script_dir = script_path:match("^(.*)/[^/]+$") or "."
-package.path = script_dir .. "/lib/?.lua;" .. script_dir .. "/?.lua;" .. script_dir .. "/../../libtam/lua/?.lua;" .. (os.getenv("HOME") and (os.getenv("HOME") .. "/.local/share/tamlinux/lua/?.lua;") or "") .. "/usr/share/tamlinux/lua/?.lua;" .. package.path
+local home = os.getenv("HOME")
+package.path = script_dir .. "/lib/?.lua;" .. script_dir .. "/?.lua;" .. script_dir .. "/../../libtam/lua/?.lua;" .. (home and (home .. "/.local/share/tamlinux/lua/?.lua;") or "") .. "/usr/share/tamlinux/lua/?.lua;" .. package.path
+if home and home ~= "" then
+    local user_cpath = home .. "/.local/lib/lua/5.5/?.so"
+    if not package.cpath:find(user_cpath, 1, true) then
+        package.cpath = user_cpath .. ";" .. package.cpath
+    end
+end
 
 local cli = require("tam.cli")
 local context = require("dev.context")

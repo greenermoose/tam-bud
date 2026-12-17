@@ -1,8 +1,14 @@
 WHATNOW
 
-Updated: 2026-12-16, with W64
+Updated: 2026-12-16, with W65
 
 STATE
+
+  W65. Makefile now exports LUA_CPATH_5_5 with
+  $(HOME)/.local/lib/lua/5.5/?.so;; when unset, and tools/dev.lua and
+  tools/check-repo.lua prepend that path to package.cpath, so make dev,
+  make targets, and .githooks/pre-push find user-prefix ffi.so/bit.so
+  under stock lua 5.5 without extra shell setup.
 
   W64. Command 0.89.2 ports tam-bud (Makefile, source-build.json,
   src/upgrade.c, bin/tam-upgrade, src/build_bud.lua, grow/, tools/,
