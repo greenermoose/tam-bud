@@ -1,0 +1,51 @@
+W70 FIX B9 NOUVEAU ATOMIC WARNING WITHOUT ROOT
+
+Date: 2026-12-18
+AI harness: Antigravity 1.6.0
+AI model: Gemini 4 Neon
+Continues: W69
+
+PROMPTS
+
+  "/plan Do the next work slice of Tamlinux 0.8.7"
+  "[Approved] implementation_plan.md"
+
+GUIDANCE
+
+  Fix B9 on branch dev: tam look and tam grow preflight must warn about
+  nouveau atomic modesetting when /sys/module/nouveau/parameters/atomic
+  is unreadable without root (mode 0400), inspecting /proc/cmdline and
+  modprobe.d as fallback configuration hints with accurate wording and
+  remedy. Bump command version to 0.90.3 and add unreadable-sysfs
+  fixture tests for both programs.
+
+DONE
+
+  - Extended struct tam_hardware_report (src/look.h) and
+    probe_graphics_and_pci_sysfs (src/look_hw.c) to detect nouveau even
+    when /sys/module/nouveau/parameters/atomic cannot be read, and to
+    fall back to /proc/cmdline (nouveau.atomic=) and /etc/modprobe.d +
+    /usr/lib/modprobe.d (options nouveau ... atomic=) in kernel
+    precedence order.
+  - Updated graphics_setup in src/install.c so tam look reports clear
+    warnings and remedies when the live parameter is unreadable without
+    root, distinguishing requested off, modprobe.d atomic=1 (with the
+    initramfs caveat), /proc/cmdline atomic=1, and no setting found.
+  - Added the matching fallback probe and diagnostics wording in
+    grow/lua/tam_grow/preflight.lua.
+  - Added unreadable-file (chmod 000) fixture tests in
+    tests/test_look.c, tests/run.lua, and tests/grow/test_preflight.lua.
+  - Bumped command version from 0.90.2 to 0.90.3 across VERSION,
+    src/version.h, tests/run.lua, ROADMAP.md, and
+    docs/plans/development.md, and updated bugs/B9-nouveau-warning-skipped.md.
+  - Updated work/WHATNOW.
+
+FAILED
+
+  - Nothing.
+
+HANDOFF
+
+  - Live hardware confirmation on a nouveau Mac remains for Tamlinux
+    0.8.7 fleet verification. Continues on branch dev as noted in
+    work/WHATNOW.

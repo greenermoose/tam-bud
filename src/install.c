@@ -1024,6 +1024,62 @@ static void collect_checks(check_item_t *checks, size_t max_checks,
                  "nouveau.atomic=0, gpu_count=%zu", hw->gpu_count);
         snprintf(checks[12].evidence_json, sizeof(checks[12].evidence_json),
                  "\"gpu_count\": %zu, \"nouveau_atomic\": 0", hw->gpu_count);
+    } else if (hw != NULL && hw->has_nouveau && hw->nouveau_atomic < 0) {
+        const char *src = hw->nouveau_atomic_source[0] ? hw->nouveau_atomic_source : "none";
+        if (hw->nouveau_atomic_requested == 0) {
+            snprintf(checks[12].status, sizeof(checks[12].status), "fail");
+            checks[12].pass = false;
+            checks[12].fail = true;
+            checks[12].severity = SEV_WARN;
+            snprintf(checks[12].summary, sizeof(checks[12].summary),
+                     "nouveau atomic requested off (%s; sysfs unreadable); set nouveau.atomic=1 (mkinitcpio -P if early)",
+                     src);
+            snprintf(checks[12].evidence_text, sizeof(checks[12].evidence_text),
+                     "nouveau.atomic=unreadable, requested=0 (%s), gpu_count=%zu",
+                     src, hw->gpu_count);
+            snprintf(checks[12].evidence_json, sizeof(checks[12].evidence_json),
+                     "\"gpu_count\": %zu, \"nouveau_atomic\": null, \"nouveau_atomic_requested\": 0, \"nouveau_atomic_source\": \"%s\"",
+                     hw->gpu_count, src);
+        } else if (hw->nouveau_atomic_requested == 1 && strcmp(src, "cmdline") == 0) {
+            snprintf(checks[12].status, sizeof(checks[12].status), "unknown");
+            checks[12].pass = false;
+            checks[12].fail = false;
+            checks[12].severity = SEV_INFO;
+            snprintf(checks[12].summary, sizeof(checks[12].summary),
+                     "nouveau.atomic=1 on /proc/cmdline; live sysfs unreadable without root (run as root to verify)");
+            snprintf(checks[12].evidence_text, sizeof(checks[12].evidence_text),
+                     "nouveau.atomic=unreadable, requested=1 (cmdline), gpu_count=%zu",
+                     hw->gpu_count);
+            snprintf(checks[12].evidence_json, sizeof(checks[12].evidence_json),
+                     "\"gpu_count\": %zu, \"nouveau_atomic\": null, \"nouveau_atomic_requested\": 1, \"nouveau_atomic_source\": \"cmdline\"",
+                     hw->gpu_count);
+        } else if (hw->nouveau_atomic_requested == 1 && strcmp(src, "modprobe.d") == 0) {
+            snprintf(checks[12].status, sizeof(checks[12].status), "unknown");
+            checks[12].pass = false;
+            checks[12].fail = false;
+            checks[12].severity = SEV_WARN;
+            snprintf(checks[12].summary, sizeof(checks[12].summary),
+                     "nouveau atomic unreadable without root (modprobe.d has atomic=1; may miss initramfs; run mkinitcpio -P or check as root)");
+            snprintf(checks[12].evidence_text, sizeof(checks[12].evidence_text),
+                     "nouveau.atomic=unreadable, requested=1 (modprobe.d), gpu_count=%zu",
+                     hw->gpu_count);
+            snprintf(checks[12].evidence_json, sizeof(checks[12].evidence_json),
+                     "\"gpu_count\": %zu, \"nouveau_atomic\": null, \"nouveau_atomic_requested\": 1, \"nouveau_atomic_source\": \"modprobe.d\"",
+                     hw->gpu_count);
+        } else {
+            snprintf(checks[12].status, sizeof(checks[12].status), "unknown");
+            checks[12].pass = false;
+            checks[12].fail = false;
+            checks[12].severity = SEV_WARN;
+            snprintf(checks[12].summary, sizeof(checks[12].summary),
+                     "nouveau atomic could not be read without root; enable nouveau.atomic=1 (mkinitcpio -P if early) or verify as root");
+            snprintf(checks[12].evidence_text, sizeof(checks[12].evidence_text),
+                     "nouveau.atomic=unreadable, requested=none, gpu_count=%zu",
+                     hw->gpu_count);
+            snprintf(checks[12].evidence_json, sizeof(checks[12].evidence_json),
+                     "\"gpu_count\": %zu, \"nouveau_atomic\": null, \"nouveau_atomic_requested\": null, \"nouveau_atomic_source\": null",
+                     hw->gpu_count);
+        }
     } else if (hw != NULL && hw->has_nv50_9400m) {
         snprintf(checks[12].status, sizeof(checks[12].status), "pass");
         checks[12].pass = true;

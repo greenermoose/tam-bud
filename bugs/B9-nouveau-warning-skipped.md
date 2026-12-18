@@ -1,9 +1,9 @@
 # B9 — The nouveau atomic warning is skipped without root
 
-- **Status:** Confirmed
+- **Status:** Fixed on `dev` (live hardware verification on `macprolg` pending)
 - **Severity:** medium
-- **Affected versions:** command 0.87.0 to 0.88.2
-- **Fixed in:** Open
+- **Affected versions:** command 0.87.0 to 0.90.2
+- **Fixed in:** command 0.90.3
 - **Reported:** 2026-12-16, during the Tamlinux 0.8.5 Mac checks
 - **Found by:** Running the checks as an ordinary user on a MacBookPro11,3
   and a MacBook5,1
@@ -34,8 +34,16 @@ read as nothing to report.
 
 ## Fix and verification
 
-Open. When the read is refused, look for `nouveau.atomic=` in `/proc/cmdline`
-and `options nouveau atomic=` in `/etc/modprobe.d` and
-`/usr/lib/modprobe.d`. Those files show what was requested, not what the
-loaded driver uses: a default missing from the initramfs does not take
-effect. Word the result accordingly. Add fixture tests for both programs.
+Fixed in command 0.90.3 on `dev`. When `/sys/module/nouveau/parameters/atomic`
+cannot be read without root, `src/look_hw.c`, `src/install.c` (`graphics_setup`),
+and `grow/lua/tam_grow/preflight.lua` detect `nouveau` from DRM/sysfs and check
+`/proc/cmdline` (`nouveau.atomic=`) and `/etc/modprobe.d` +
+`/usr/lib/modprobe.d` (`options nouveau ... atomic=`), with `/proc/cmdline`
+taking precedence over `modprobe.d` and `/etc/modprobe.d` shadowing
+`/usr/lib/modprobe.d` by filename. Warnings explain that the live parameter is
+unreadable without root, distinguish requested configuration from the loaded
+driver (noting that `modprobe.d` does not take effect if `nouveau` loads in
+initramfs), and give the remedy. Verified with unreadable-file (`chmod 000`)
+fixture tests in `tests/test_look.c`, `tests/run.lua`, and
+`tests/grow/test_preflight.lua`. Live confirmation on `macprolg` belongs to
+Tamlinux 0.8.7 fleet verification.

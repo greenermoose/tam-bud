@@ -1,8 +1,17 @@
 WHATNOW
 
-Updated: 2026-12-18, with W69
+Updated: 2026-12-18, with W70
 
 STATE
+
+  W70. Command 0.90.3 fixes B9: when /sys/module/nouveau/parameters/atomic
+  is unreadable without root (mode 0400), tam look (src/look_hw.c,
+  src/install.c) and tam grow preflight (grow/lua/tam_grow/preflight.lua)
+  detect nouveau and fall back to /proc/cmdline and /etc/modprobe.d +
+  /usr/lib/modprobe.d, warning with the remedy and noting that modprobe.d
+  does not take effect if nouveau loads in initramfs. Added chmod-000
+  fixture tests in tests/test_look.c, tests/run.lua, and
+  tests/grow/test_preflight.lua.
 
   W68. Adopted the tam-idol 1.8.1 standard: copied tools/make-timer.lua
   from tam-idol and wired Makefile to the 1.8.0 Make script standard
@@ -58,8 +67,9 @@ NEXT
   1a. K87, for 0.8.9: add XBPS package resolution and ownership checks,
      then make guided Grow and desktop verification run under runit and
      elogind. Not part of 0.8.6.
-  1b. bugs/B9: tam look and preflight skip the nouveau atomic warning
-     without root. Open, and not part of the container work.
+  1b. bugs/B9: fixed in command 0.90.3 on dev (unreadable nouveau atomic
+     warning and fallback checks). Live hardware confirmation remains for
+     Tamlinux 0.8.7 fleet verification.
   1c. Backlog, not scheduled: bugs/B8 on what Grow should do while the
      desktop is running.
   2. Check Grow with native tam-pane in the next separately approved

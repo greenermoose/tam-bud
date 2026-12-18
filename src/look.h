@@ -63,6 +63,9 @@ struct tam_hardware_report {
     size_t gpu_count;
     int has_nouveau;
     int nouveau_atomic;
+    int nouveau_atomic_unreadable;
+    int nouveau_atomic_requested;
+    char nouveau_atomic_source[32];
     int has_nv50_9400m;
 
     int is_apple;

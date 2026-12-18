@@ -26,8 +26,8 @@ base_env.XDG_RUNTIME_DIR = tmp .. "/runtime-default"
 base_env.TAM_LEVEL = nil
 
 -- The command version is asserted here (checked by tools/check-repo.lua):
--- ^tam command 0.90.2
-local EXPECTED_COMMAND_VERSION = "0.90.2"
+-- ^tam command 0.90.3
+local EXPECTED_COMMAND_VERSION = "0.90.3"
 
 local H = helpers.new({
     TAM = TAM,
@@ -73,6 +73,37 @@ local ok, err = pcall(function()
     H.assert_ok(r_fb, "default/fallback paths view exits 0")
     H.assert_has(r_fb.stdout, "Learning paths are short courses", "default paths intro restored")
     H.pass("HTML templates: TAM_TEMPLATES_DIR override, unknown placeholder visibility, and fallback")
+
+    -- B9: tam look warns when nouveau atomic parameter is unreadable without root
+    local b9_sys = tmp .. "/b9-sysfs"
+    assert(posix.makedirs(b9_sys .. "/sys/class/drm/card0"))
+    assert(posix.makedirs(b9_sys .. "/sys/module/nouveau/parameters"))
+    assert(posix.makedirs(b9_sys .. "/usr/lib/modprobe.d"))
+    assert(posix.write_file(b9_sys .. "/sys/class/drm/card0/driver", "nouveau\n"))
+    local b9_atomic = b9_sys .. "/sys/module/nouveau/parameters/atomic"
+    assert(posix.write_file(b9_atomic, "0\n"))
+    H.run({ "chmod", "000", b9_atomic })
+    local b9_can_read = pcall(posix.read_file, b9_atomic)
+    if b9_can_read then
+        os.remove(b9_atomic)
+    end
+    local env_b9 = {}
+    for k, v in pairs(base_env) do env_b9[k] = v end
+    env_b9.TAM_HARDWARE_SYSFS_ROOT = b9_sys
+    local r_b9_none = H.run({ TAM, "look", "--pipe" }, { env = env_b9 })
+    H.assert_ok(r_b9_none, "tam look exits 0 with unreadable nouveau atomic")
+    H.assert_has(r_b9_none.stdout, "[warn] graphics_setup:", "tam look warns on unreadable nouveau atomic")
+    H.assert_has(r_b9_none.stdout, "could not be read without root", "tam look explains unreadable nouveau atomic")
+
+    assert(posix.write_file(b9_sys .. "/usr/lib/modprobe.d/50-tamlinux-nouveau.conf", "options nouveau atomic=1\n"))
+    local r_b9_mp = H.run({ TAM, "look", "--pipe" }, { env = env_b9 })
+    H.assert_ok(r_b9_mp, "tam look exits 0 with modprobe.d nouveau atomic=1")
+    H.assert_has(r_b9_mp.stdout, "[warn] graphics_setup:", "tam look warns when only modprobe.d requests atomic=1")
+    H.assert_has(r_b9_mp.stdout, "initramfs", "tam look notes initramfs caveat for modprobe.d")
+    if posix.is_file(b9_atomic) then
+        H.run({ "chmod", "600", b9_atomic })
+    end
+    H.pass("tam look: warns when nouveau atomic parameter is unreadable without root (B9)")
 end)
 
 posix.rmtree(tmp)

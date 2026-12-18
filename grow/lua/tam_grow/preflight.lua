@@ -429,6 +429,71 @@ local function read_driver(base)
     return read_first_line(fs.join(base, "driver")) or "unknown"
 end
 
+local function parse_nouveau_bool(val)
+    if not val then return nil end
+    if val == "1" or val == "Y" or val == "y" then return 1 end
+    if val == "0" or val == "N" or val == "n" then return 0 end
+    return nil
+end
+
+local function read_nouveau_cmdline(sysfs_root)
+    local path = sys_path(sysfs_root, "proc/cmdline")
+    if not fs.is_file(path) then return nil end
+    local ok, raw = pcall(fs.read_file, path)
+    if not ok or not raw then return nil end
+    local val = nil
+    for tok in raw:gmatch("%S+") do
+        local v = tok:match("^nouveau%.atomic=(.+)$")
+        if v then
+            local parsed = parse_nouveau_bool(v)
+            if parsed ~= nil then val = parsed end
+        end
+    end
+    return val
+end
+
+local function read_nouveau_modprobe(sysfs_root, root)
+    local base_root = sysfs_root ~= "" and sysfs_root or root
+    local usr_dir = fs.join(base_root, "usr/lib/modprobe.d")
+    local etc_dir = fs.join(base_root, "etc/modprobe.d")
+    local by_name = {}
+    for _, name in ipairs(list_sorted(usr_dir)) do
+        if name:match("%.conf$") then
+            by_name[name] = fs.join(usr_dir, name)
+        end
+    end
+    for _, name in ipairs(list_sorted(etc_dir)) do
+        if name:match("%.conf$") then
+            by_name[name] = fs.join(etc_dir, name)
+        end
+    end
+    local names = {}
+    for name in pairs(by_name) do names[#names + 1] = name end
+    table.sort(names)
+
+    local val = nil
+    for _, name in ipairs(names) do
+        local ok, raw = pcall(fs.read_file, by_name[name])
+        if ok and raw then
+            for line in raw:gmatch("[^\r\n]+") do
+                local cleaned = line:gsub("#.*$", "")
+                local tokens = {}
+                for tok in cleaned:gmatch("%S+") do tokens[#tokens + 1] = tok end
+                if tokens[1] == "options" and tokens[2] == "nouveau" then
+                    for i = 3, #tokens do
+                        local v = tokens[i]:match("^atomic=(.+)$")
+                        if v then
+                            local parsed = parse_nouveau_bool(v)
+                            if parsed ~= nil then val = parsed end
+                        end
+                    end
+                end
+            end
+        end
+    end
+    return val
+end
+
 function M.hardware_diagnostics(opts)
     opts = opts or {}
     local sysfs_root = opts.sysfs_root or ""
@@ -591,13 +656,56 @@ function M.hardware_diagnostics(opts)
             "tam-pane 0.8.41+ automatically selects the GPU with connected display(s); set TAM_PANE_DRM_DEVICE to override.",
             "tamlinux/graphics-blockers.html")
     end
-    local atomic_val = read_first_line(sys_path(sysfs_root, "sys/module/nouveau/parameters/atomic"))
+    local atomic_path = sys_path(sysfs_root, "sys/module/nouveau/parameters/atomic")
+    local atomic_val = read_first_line(atomic_path)
+    local nouveau_atomic, nouveau_atomic_requested, nouveau_atomic_source = nil, nil, nil
     if atomic_val then
         has_nouveau = true
-        if atomic_val == "0" or atomic_val == "N" or atomic_val == "n" then
+        nouveau_atomic = parse_nouveau_bool(atomic_val)
+        nouveau_atomic_source = "sysfs"
+        if nouveau_atomic == 0 then
             add("nouveau_atomic", "warn", "nouveau atomic modesetting is disabled (atomic=0).",
                 "Tamlinux 0.8.5 ships /usr/lib/modprobe.d/50-tamlinux-nouveau.conf (nouveau.atomic=1); run mkinitcpio -P or add nouveau.atomic=1 to the kernel command line if nouveau loads in initramfs.",
                 "tamlinux/graphics-blockers.html")
+        end
+    else
+        if fs.is_file(atomic_path) or fs.is_dir(sys_path(sysfs_root, "sys/module/nouveau")) then
+            has_nouveau = true
+        end
+        if has_nouveau then
+            local cmd_val = read_nouveau_cmdline(sysfs_root)
+            if cmd_val ~= nil then
+                nouveau_atomic_requested = cmd_val
+                nouveau_atomic_source = "cmdline"
+            else
+                local mp_val = read_nouveau_modprobe(sysfs_root, root)
+                if mp_val ~= nil then
+                    nouveau_atomic_requested = mp_val
+                    nouveau_atomic_source = "modprobe.d"
+                end
+            end
+
+            if nouveau_atomic_requested == 0 then
+                add("nouveau_atomic", "warn",
+                    ("nouveau atomic modesetting is requested off (atomic=0 in %s; live parameter unreadable without root)."):format(nouveau_atomic_source),
+                    "Enable nouveau.atomic=1 via /usr/lib/modprobe.d/50-tamlinux-nouveau.conf (run mkinitcpio -P if nouveau loads in initramfs) or on the kernel command line, and run as root to verify.",
+                    "tamlinux/graphics-blockers.html")
+            elseif nouveau_atomic_requested == 1 and nouveau_atomic_source == "cmdline" then
+                add("nouveau_atomic", "info",
+                    "nouveau.atomic=1 is requested on /proc/cmdline (live /sys/module/nouveau/parameters/atomic unreadable without root).",
+                    "Run as root to verify /sys/module/nouveau/parameters/atomic if tam-pane fails to start.",
+                    "tamlinux/graphics-blockers.html")
+            elseif nouveau_atomic_requested == 1 and nouveau_atomic_source == "modprobe.d" then
+                add("nouveau_atomic", "warn",
+                    "nouveau atomic modesetting could not be verified without root (modprobe.d requests atomic=1, which does not take effect if nouveau loads in initramfs).",
+                    "Run as root to verify /sys/module/nouveau/parameters/atomic, or run mkinitcpio -P / add nouveau.atomic=1 to the kernel command line.",
+                    "tamlinux/graphics-blockers.html")
+            else
+                add("nouveau_atomic", "warn",
+                    "nouveau atomic modesetting could not be read without root and no nouveau.atomic=1 setting was found in /proc/cmdline or modprobe.d.",
+                    "Enable nouveau.atomic=1 via /usr/lib/modprobe.d/50-tamlinux-nouveau.conf (run mkinitcpio -P if nouveau loads in initramfs) or on the kernel command line, or run as root to verify.",
+                    "tamlinux/graphics-blockers.html")
+            end
         end
     end
     if nv50_9400m then
@@ -651,6 +759,9 @@ function M.hardware_diagnostics(opts)
         swap_mib = swap_mib,
         gpus = gpus,
         has_nouveau = has_nouveau,
+        nouveau_atomic = nouveau_atomic,
+        nouveau_atomic_requested = nouveau_atomic_requested,
+        nouveau_atomic_source = nouveau_atomic_source,
         nv50_9400m = nv50_9400m,
         has_forcedeth = has_forcedeth,
         is_apple = is_apple,

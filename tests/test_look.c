@@ -188,6 +188,64 @@ int main(void)
 
     snprintf(cmd, sizeof(cmd), "rm -rf '%s'", m51);
     assert(system(cmd) == 0);
+
+    /* Fixture 4: B9 — nouveau with unreadable /sys/module/nouveau/parameters/atomic (0400/0000) */
+    char tmpl4[] = "/tmp/tam-look-b9-XXXXXX";
+    char *b9 = mkdtemp(tmpl4);
+    assert(b9 != NULL);
+    snprintf(cmd, sizeof(cmd),
+             "mkdir -p '%s/sys/class/drm/card0' '%s/sys/module/nouveau/parameters' "
+             "'%s/proc' '%s/usr/lib/modprobe.d' '%s/etc/modprobe.d'",
+             b9, b9, b9, b9, b9);
+    assert(system(cmd) == 0);
+
+    snprintf(p, sizeof(p), "%s/sys/class/drm/card0/driver", b9);
+    write_str(p, "nouveau\n");
+    char apath[512];
+    snprintf(apath, sizeof(apath), "%s/sys/module/nouveau/parameters/atomic", b9);
+    write_str(apath, "0\n");
+    assert(chmod(apath, 0000) == 0);
+
+    if (geteuid() != 0) {
+        /* Case 4a: unreadable sysfs, no cmdline, no modprobe.d */
+        setenv("TAM_HARDWARE_SYSFS_ROOT", b9, 1);
+        struct tam_hardware_report b9r;
+        assert(tam_hardware_probe(&b9r) == 0);
+        assert(b9r.has_nouveau == 1);
+        assert(b9r.nouveau_atomic == -1);
+        assert(b9r.nouveau_atomic_unreadable == 1);
+        assert(b9r.nouveau_atomic_requested == -1);
+        assert(b9r.nouveau_atomic_source[0] == '\0');
+
+        /* Case 4b: unreadable sysfs + /usr/lib/modprobe.d requests atomic=1 */
+        snprintf(p, sizeof(p), "%s/usr/lib/modprobe.d/50-tamlinux-nouveau.conf", b9);
+        write_str(p, "# Tamlinux default\noptions nouveau atomic=1\n");
+        assert(tam_hardware_probe(&b9r) == 0);
+        assert(b9r.has_nouveau == 1);
+        assert(b9r.nouveau_atomic == -1);
+        assert(b9r.nouveau_atomic_requested == 1);
+        assert(strcmp(b9r.nouveau_atomic_source, "modprobe.d") == 0);
+
+        /* Case 4c: /etc/modprobe.d overrides same basename to atomic=0 */
+        snprintf(p, sizeof(p), "%s/etc/modprobe.d/50-tamlinux-nouveau.conf", b9);
+        write_str(p, "options nouveau modeset=1 atomic=0\n");
+        assert(tam_hardware_probe(&b9r) == 0);
+        assert(b9r.nouveau_atomic == -1);
+        assert(b9r.nouveau_atomic_requested == 0);
+        assert(strcmp(b9r.nouveau_atomic_source, "modprobe.d") == 0);
+
+        /* Case 4d: /proc/cmdline nouveau.atomic=1 overrides modprobe.d */
+        snprintf(p, sizeof(p), "%s/proc/cmdline", b9);
+        write_str(p, "BOOT_IMAGE=/vmlinuz-linux nouveau.atomic=0 quiet nouveau.atomic=1\n");
+        assert(tam_hardware_probe(&b9r) == 0);
+        assert(b9r.nouveau_atomic == -1);
+        assert(b9r.nouveau_atomic_requested == 1);
+        assert(strcmp(b9r.nouveau_atomic_source, "cmdline") == 0);
+    }
+
+    assert(chmod(apath, 0600) == 0);
+    snprintf(cmd, sizeof(cmd), "rm -rf '%s'", b9);
+    assert(system(cmd) == 0);
     puts("test_look: all tests passed");
     return 0;
 }

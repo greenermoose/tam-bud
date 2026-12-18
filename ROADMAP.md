@@ -4,17 +4,17 @@
 standalone `/usr/bin/tam` and `/usr/share/doc/tamlinux/` on a bare
 rootstock.
 
-- **Current version:** `0.90.2` (branch `dev`)
+- **Current version:** `0.90.3` (branch `dev`)
 - **Progress:** 1 phase in progress (PH01: bootstrap and Guide split)
 - **Versioning:** `VERSION` tracks the program, not repository layout or
   documentation changes. `test` and `main` move only on Fred's word.
 
-**Current Command Version:** `0.90.2`.
+**Current Command Version:** `0.90.3`.
 **Current Corpus Version:** `0.166.3`.
 
 | Branch | Command / corpus |
 | --- | --- |
-| `dev` | 0.90.2 / 0.166.3 |
+| `dev` | 0.90.3 / 0.166.3 |
 
 ## Bear Swamp installation
 
@@ -58,6 +58,7 @@ has reached the Mac newcomer trial.
 | **0.74.0 command** | Command and bootstrap move to tam-bud | Done (released in Tamlinux 0.7.27) |
 | **0.74.1 command** | Report Release as unavailable before tam-bud has a Run branch | Done |
 | **0.75.0 command** | Migrate scion grow engine, layout builder, and rootstock tools into tam-bud behind `tam grow` / `tam install` | Done |
+| **0.90.3 command** | Fix B9: when `/sys/module/nouveau/parameters/atomic` cannot be read without root, `tam look` and `tam grow preflight` inspect `/proc/cmdline` and `modprobe.d` and warn with accurate initramfs wording and remedy | Develop |
 | **0.90.2 command** | Build `libtam` and `tam-moon` with `MAKE_TIMER=` so the tam-idol 1.8.1 Make timer, which needs `ffi` and `bit`, does not stop Grow before `tam-moon` is staged | Test in Tamlinux 0.8.6 |
 | **0.90.1 command** | Pin the Lua 5.5 ports of `libtam` (`0.30.3`) and `tam-alot` (`0.166.4`) in `source-build.json` so Grow builds Tamlinux 0.8.6 at its dev heads | Develop |
 | **0.90.0 command** | Wire `tam-moon` and `/usr/lib/lua/5.5/{ffi,bit}.so` into Grow (`manifest.lua`, `build.lua`, `sources.lua`, `chop.lua`, `grow/main.lua`), expose staged modules/binary to downstream builds, preserve backward compatibility for older cultivars without `tam-moon`, and preserve `ffi.so`/`bit.so` under `usr/lib/tamlinux/grow/lua` across stump-cut `tam chop` | Develop |

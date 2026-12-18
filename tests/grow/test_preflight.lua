@@ -514,4 +514,65 @@ S.test("hardware diagnostics detect MacBook5,1 low memory, USB-only storage, for
     end)
 end)
 
+S.test("hardware diagnostics warn when nouveau atomic parameter is unreadable without root (B9)", function()
+    T.with_tempdir(function(tmp)
+        local sys = tmp .. "/sysfs"
+        file(sys .. "/sys/class/drm/card0/driver", "nouveau\n")
+        local atomic_path = sys .. "/sys/module/nouveau/parameters/atomic"
+        file(atomic_path, "0\n")
+        cmd({ "chmod", "000", atomic_path })
+
+        local ok_run, err = pcall(function()
+            local fh = io.open(atomic_path, "r")
+            if fh then
+                fh:close()
+                -- Running as root bypasses chmod 000; remove file so fallback still runs.
+                os.remove(atomic_path)
+            end
+
+            -- 1. Unreadable with no cmdline or modprobe.d
+            local diag1 = preflight.hardware_diagnostics({ sysfs_root = sys })
+            local text1 = preflight.format_hardware_diagnostics(diag1)
+            T.ok(diag1.has_nouveau)
+            T.eq(diag1.nouveau_atomic, nil)
+            T.eq(diag1.nouveau_atomic_requested, nil)
+            T.contains(text1, "[warn] nouveau_atomic:")
+            T.contains(text1, "could not be read without root")
+
+            -- 2. Unreadable with /usr/lib/modprobe.d requesting atomic=1
+            file(sys .. "/usr/lib/modprobe.d/50-tamlinux-nouveau.conf", "options nouveau atomic=1\n")
+            local diag2 = preflight.hardware_diagnostics({ sysfs_root = sys })
+            local text2 = preflight.format_hardware_diagnostics(diag2)
+            T.eq(diag2.nouveau_atomic_requested, 1)
+            T.eq(diag2.nouveau_atomic_source, "modprobe.d")
+            T.contains(text2, "[warn] nouveau_atomic:")
+            T.contains(text2, "modprobe.d requests atomic=1")
+            T.contains(text2, "initramfs")
+
+            -- 3. /etc/modprobe.d overrides same basename to atomic=0
+            file(sys .. "/etc/modprobe.d/50-tamlinux-nouveau.conf", "options nouveau atomic=0\n")
+            local diag3 = preflight.hardware_diagnostics({ sysfs_root = sys })
+            local text3 = preflight.format_hardware_diagnostics(diag3)
+            T.eq(diag3.nouveau_atomic_requested, 0)
+            T.eq(diag3.nouveau_atomic_source, "modprobe.d")
+            T.contains(text3, "[warn] nouveau_atomic:")
+            T.contains(text3, "requested off")
+
+            -- 4. /proc/cmdline nouveau.atomic=1 overrides modprobe.d
+            file(sys .. "/proc/cmdline", "root=/dev/sda2 nouveau.atomic=1 quiet\n")
+            local diag4 = preflight.hardware_diagnostics({ sysfs_root = sys })
+            local text4 = preflight.format_hardware_diagnostics(diag4)
+            T.eq(diag4.nouveau_atomic_requested, 1)
+            T.eq(diag4.nouveau_atomic_source, "cmdline")
+            T.contains(text4, "[info] nouveau_atomic:")
+            T.contains(text4, "/proc/cmdline")
+        end)
+
+        if exists(atomic_path) then
+            cmd({ "chmod", "600", atomic_path })
+        end
+        if not ok_run then error(err) end
+    end)
+end)
+
 return S

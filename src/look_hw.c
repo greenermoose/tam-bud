@@ -663,6 +663,190 @@ static int gpu_info_cmp(const void *a, const void *b)
     return strcmp(ga->card, gb->card);
 }
 
+static int parse_nouveau_bool(const char *val)
+{
+    if (!val || !*val)
+        return -1;
+    if ((val[0] == '1' || val[0] == 'Y' || val[0] == 'y') && val[1] == '\0')
+        return 1;
+    if ((val[0] == '0' || val[0] == 'N' || val[0] == 'n') && val[1] == '\0')
+        return 0;
+    return -1;
+}
+
+static int probe_nouveau_cmdline(int *out_val)
+{
+    char path[512];
+    char buf[4096];
+    FILE *f;
+    size_t n;
+    char *p;
+    int found = 0;
+    int val = -1;
+
+    make_sys_path(path, sizeof(path), "proc/cmdline");
+    f = fopen(path, "r");
+    if (!f)
+        return -1;
+    n = fread(buf, 1, sizeof(buf) - 1, f);
+    fclose(f);
+    buf[n] = '\0';
+
+    p = buf;
+    while (*p) {
+        char *tok;
+        while (*p && isspace((unsigned char)*p))
+            p++;
+        if (!*p)
+            break;
+        tok = p;
+        while (*p && !isspace((unsigned char)*p))
+            p++;
+        if (*p)
+            *p++ = '\0';
+        if (strncmp(tok, "nouveau.atomic=", 15) == 0) {
+            int parsed = parse_nouveau_bool(tok + 15);
+            if (parsed >= 0) {
+                val = parsed;
+                found = 1;
+            }
+        }
+    }
+    if (!found)
+        return -1;
+    *out_val = val;
+    return 0;
+}
+
+struct modprobe_conf_entry {
+    char name[256];
+    int from_etc;
+};
+
+static int modprobe_entry_cmp(const void *a, const void *b)
+{
+    const struct modprobe_conf_entry *ma = (const struct modprobe_conf_entry *)a;
+    const struct modprobe_conf_entry *mb = (const struct modprobe_conf_entry *)b;
+    return strcmp(ma->name, mb->name);
+}
+
+static int ends_with_conf(const char *name)
+{
+    size_t len = strlen(name);
+    return len > 5 && strcmp(name + len - 5, ".conf") == 0;
+}
+
+static void collect_modprobe_dir(const char *rel_dir, int from_etc,
+                                 struct modprobe_conf_entry *entries,
+                                 size_t *count, size_t max_entries)
+{
+    char dirpath[512];
+    DIR *dir;
+    struct dirent *entry;
+
+    make_sys_path(dirpath, sizeof(dirpath), rel_dir);
+    dir = opendir(dirpath);
+    if (!dir)
+        return;
+    while ((entry = readdir(dir)) != NULL) {
+        size_t i;
+        int exists = 0;
+        if (entry->d_name[0] == '.' || !ends_with_conf(entry->d_name))
+            continue;
+        for (i = 0; i < *count; i++) {
+            if (strcmp(entries[i].name, entry->d_name) == 0) {
+                if (from_etc)
+                    entries[i].from_etc = 1;
+                exists = 1;
+                break;
+            }
+        }
+        if (!exists && *count < max_entries) {
+            snprintf(entries[*count].name, sizeof(entries[*count].name),
+                     "%s", entry->d_name);
+            entries[*count].from_etc = from_etc;
+            (*count)++;
+        }
+    }
+    closedir(dir);
+}
+
+static int probe_nouveau_modprobe(int *out_val)
+{
+    struct modprobe_conf_entry entries[128];
+    size_t count = 0;
+    size_t i;
+    int found = 0;
+    int val = -1;
+
+    collect_modprobe_dir("usr/lib/modprobe.d", 0, entries, &count, 128);
+    collect_modprobe_dir("etc/modprobe.d", 1, entries, &count, 128);
+    if (count == 0)
+        return -1;
+    if (count > 1)
+        qsort(entries, count, sizeof(entries[0]), modprobe_entry_cmp);
+
+    for (i = 0; i < count; i++) {
+        char rel[320];
+        char path[512];
+        char line[1024];
+        FILE *f;
+
+        snprintf(rel, sizeof(rel), "%s/%s",
+                 entries[i].from_etc ? "etc/modprobe.d" : "usr/lib/modprobe.d",
+                 entries[i].name);
+        make_sys_path(path, sizeof(path), rel);
+        f = fopen(path, "r");
+        if (!f)
+            continue;
+        while (fgets(line, sizeof(line), f)) {
+            char *hash = strchr(line, '#');
+            char *p = line;
+            char *tok;
+            if (hash)
+                *hash = '\0';
+            while (*p && isspace((unsigned char)*p))
+                p++;
+            tok = p;
+            while (*p && !isspace((unsigned char)*p))
+                p++;
+            if (!*tok || (size_t)(p - tok) != 7 || strncmp(tok, "options", 7) != 0)
+                continue;
+            while (*p && isspace((unsigned char)*p))
+                p++;
+            tok = p;
+            while (*p && !isspace((unsigned char)*p))
+                p++;
+            if (!*tok || (size_t)(p - tok) != 7 || strncmp(tok, "nouveau", 7) != 0)
+                continue;
+            while (*p) {
+                while (*p && isspace((unsigned char)*p))
+                    p++;
+                if (!*p)
+                    break;
+                tok = p;
+                while (*p && !isspace((unsigned char)*p))
+                    p++;
+                if (*p)
+                    *p++ = '\0';
+                if (strncmp(tok, "atomic=", 7) == 0) {
+                    int parsed = parse_nouveau_bool(tok + 7);
+                    if (parsed >= 0) {
+                        val = parsed;
+                        found = 1;
+                    }
+                }
+            }
+        }
+        fclose(f);
+    }
+
+    if (!found)
+        return -1;
+    *out_val = val;
+    return 0;
+}
+
 static void probe_graphics_and_pci_sysfs(struct tam_hardware_report *r)
 {
     char dirpath[512];
@@ -715,14 +899,33 @@ static void probe_graphics_and_pci_sysfs(struct tam_hardware_report *r)
     /* Check nouveau atomic parameter if present */
     {
         char apath[512];
+        char moddir[512];
         char aval[32];
+        struct stat st;
         make_sys_path(apath, sizeof(apath), "sys/module/nouveau/parameters/atomic");
+        make_sys_path(moddir, sizeof(moddir), "sys/module/nouveau");
         if (read_sysfs_file(apath, aval, sizeof(aval)) == 0) {
             r->has_nouveau = 1;
-            if (aval[0] == '1' || aval[0] == 'Y' || aval[0] == 'y')
-                r->nouveau_atomic = 1;
-            else if (aval[0] == '0' || aval[0] == 'N' || aval[0] == 'n')
-                r->nouveau_atomic = 0;
+            r->nouveau_atomic = parse_nouveau_bool(aval);
+            snprintf(r->nouveau_atomic_source, sizeof(r->nouveau_atomic_source), "sysfs");
+        } else {
+            int param_exists = (stat(apath, &st) == 0);
+            if (param_exists || path_is_dir(moddir))
+                r->has_nouveau = 1;
+            if (param_exists) {
+                r->nouveau_atomic_unreadable = 1;
+                unavailable_add(r, "nouveau.atomic");
+            }
+            if (r->has_nouveau) {
+                int req = -1;
+                if (probe_nouveau_cmdline(&req) == 0) {
+                    r->nouveau_atomic_requested = req;
+                    snprintf(r->nouveau_atomic_source, sizeof(r->nouveau_atomic_source), "cmdline");
+                } else if (probe_nouveau_modprobe(&req) == 0) {
+                    r->nouveau_atomic_requested = req;
+                    snprintf(r->nouveau_atomic_source, sizeof(r->nouveau_atomic_source), "modprobe.d");
+                }
+            }
         }
     }
 
@@ -837,6 +1040,7 @@ int tam_hardware_probe(struct tam_hardware_report *out)
     out->mem_total_mib = -1;
     out->swap_total_mib = -1;
     out->nouveau_atomic = -1;
+    out->nouveau_atomic_requested = -1;
     out->hid_apple_fnmode = -1;
 
     if (uname(&uts) != 0 || !uts.machine[0])
@@ -1048,6 +1252,8 @@ int tam_hardware_format_json_inline(FILE *out, const struct tam_hardware_report 
                            r->gpu_count, r->gpu_count > 1 ? "true" : "false",
                            r->has_nouveau ? "true" : "false");
     json_null_or_int(&s, "nouveau_atomic", r->nouveau_atomic, 1);
+    json_null_or_int(&s, "nouveau_atomic_requested", r->nouveau_atomic_requested, 0);
+    json_str_field(&s, "nouveau_atomic_source", r->nouveau_atomic_source, 0);
     s = tam_str_cat_printf(s, ",\"geforce_9400m\":%s,\"cards\":[",
                            r->has_nv50_9400m ? "true" : "false");
     for (i = 0; i < r->gpu_count; i++) {
