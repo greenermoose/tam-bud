@@ -282,4 +282,25 @@ S.test("serve.resolve_http_path serves /pkg files and blocks traversal", functio
     end)
 end)
 
+S.test("pack_media README-OFFLINE.txt documents .bundle repos and tam-moon bootstrap", function()
+    T.with_tempdir(function(root)
+        local fx = make_fixture(root)
+        local media = root .. "/usb-media"
+        sources.pack_media({
+            media = media,
+            repos = fx.src_repos,
+            pkg_cache = fx.pkg_cache,
+            sync_db = fx.sync_db,
+            pack_packages = { "git", "make" },
+        })
+        local readme = assert(P.read(media .. "/README-OFFLINE.txt"))
+        T.contains(readme, "repos/*.bundle")
+        T.contains(readme, "tam-moon.bundle")
+        T.contains(readme, "libtam.bundle")
+        T.contains(readme, "tam-bud.bundle")
+        T.contains(readme, "make -C tam-moon && make -C tam-moon install")
+        T.eq(readme:find("tam-bud.git", 1, true), nil)
+    end)
+end)
+
 return S

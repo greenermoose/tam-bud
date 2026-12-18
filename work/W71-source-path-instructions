@@ -1,0 +1,56 @@
+W71 WALK AND FIX SOURCE-PATH INSTALLATION INSTRUCTIONS
+
+Date: 2026-12-18
+AI harness: Antigravity 1.6.0
+AI model: Gemini 4 Neon
+Continues: W70
+Checked against: Makefile, source-build.json, grow/main.lua, grow/arch-packages, grow/lua/tam_grow/sources.lua, grow/lua/tam_grow/serve.lua, grow/lua/tam_grow/guide.lua, src/build_bud.lua, README, docs/install-help.txt, knowledge/tamlinux/install.html, knowledge/tamlinux/no-network.html
+
+PROMPTS
+
+  "/plan Do the next work slice of Tamlinux 0.8.7"
+  "[Approved] implementation_plan.md"
+
+GUIDANCE
+
+  Read the supplied instructions for Internet, local Ethernet link, and
+  offline removable media as a newcomer would against what Tamlinux 0.8.6
+  actually does (`README`, `docs/install-help.txt`, cited Volume 0 Guide
+  pages, and `pack-media`'s `README-OFFLINE.txt` template). Fix every gap
+  and wrong step, bump command (0.90.4) and corpus (0.166.4) versions, and
+  dry-run every command on an Arch host with nothing installed.
+
+DONE
+
+  - Updated `README` so plain `make` (static bootstrap when `libtam` is
+    absent) and plain `make install` (guided installation via `tam grow
+    guide`) match `Makefile`, with `make install PREFIX=$HOME/.local`
+    for development builds.
+  - Updated `docs/install-help.txt`, `knowledge/tamlinux/install.html`,
+    and `knowledge/tamlinux/no-network.html` for all three source paths:
+    documented the bare-Arch `tam-moon` (`~/.local`) and sibling `libtam`
+    bootstrap steps, added the missing target-side clones on the local
+    Ethernet link path, fixed offline removable media paths from
+    `repos/tam-bud.git` to `repos/*.bundle`, added required `--media` and
+    `--repos` flags, and removed stale `libcpuid` from the bare-Arch
+    prerequisite list.
+  - Fixed `offline_readme_template` in `grow/lua/tam_grow/sources.lua` to
+    document `repos/*.bundle` and the `tam-moon`/`libtam`/`tam-bud`
+    bootstrap steps, and added a regression test in
+    `tests/grow/test_sources.lua`.
+  - Kept section 5 (`container.html` and `docs/install-help.txt`) pinned
+    to Tamlinux 0.8.5 per `docs/plans/bear-swamp.md`.
+  - Bumped command version to 0.90.4 and corpus version to 0.166.4 across
+    `VERSION`, `src/version.h`, `knowledge/version`, `tests/run.lua`,
+    `docs/plans/development.md`, and `ROADMAP.md`, and updated
+    `work/WHATNOW`.
+
+FAILED
+
+  - Nothing.
+
+HANDOFF
+
+  - Source-path instructions verified via scratch dry runs and `tam-bud`
+    test suites (`make check-repo`, `make test`, `make test-grow`).
+    Continues on branch `dev` as noted in `work/WHATNOW`.

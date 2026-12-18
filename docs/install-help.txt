@@ -66,8 +66,9 @@ What to do
 When to retry
 Run `tam look` or `tam grow preflight` to confirm a working network interface
 or verify a complete offline removable-media kit with
-`tam grow check-sources --source media`. Stop if any required driver or
-firmware package is missing and re-copy from the idol computer before retrying.
+`tam grow check-sources --source media --media <media-dir> --repos <dir>`.
+Stop if any required driver or firmware package is missing and re-copy from
+the idol computer before retrying.
 
 3. GRAPHICS AND DISPLAY BLOCKERS (graphics-blockers.html)
 
@@ -158,34 +159,56 @@ with the matching pinned libtam checkout alongside tam-bud. Stop at the
 Void readiness message until this build includes the XBPS and runit backends.
 
 Before bud code runs on a bare Arch Linux console
-Install the Arch build prerequisites (git, base-devel, lua, pkgconf,
-ncurses, zlib, libcpuid) and obtain the small tam-bud checkout from one of
-three independent source paths:
+Install the Arch build prerequisites (base-devel, git, lua, pkgconf, ncurses,
+zlib; curl is included in Arch base and used by the local-link probe). On a
+bare Arch console (without Tamlinux installed), stock Lua 5.5 needs tam-moon's
+ffi.so and bit.so in ~/.local/lib/lua/5.5/, and Grow needs libtam placed next
+to tam-bud. Obtain tam-moon, libtam, and tam-bud from one of three independent
+source paths:
 
 1. Public Internet (solo install)
-   Clone https://github.com/greenermoose/tam-bud.git and run:
+   Clone tam-moon, libtam, and tam-bud into the same parent directory and
+   install tam-moon to ~/.local:
+     git clone https://github.com/greenermoose/tam-moon.git
+     git clone https://github.com/greenermoose/libtam.git
+     git clone https://github.com/greenermoose/tam-bud.git
+     make -C tam-moon && make -C tam-moon install
+   Then fetch and verify every pinned repository into an empty directory:
      lua -E tam-bud/grow/main.lua fetch --source internet --repos <dir>
      lua -E tam-bud/grow/main.lua check-sources --source internet --repos <dir>
 
 2. Direct local link over Ethernet SSH (install fest)
    On the nearby idol computer:
-     lua -E tam-bud/grow/main.lua serve start --repos <idol-repos>
+     tam grow serve start --repos <idol-repos>
+   (or `lua -E tam-bud/grow/main.lua serve start --repos <idol-repos>`).
    Connect from the idol with reverse forwards and ExitOnForwardFailure=yes:
      ssh -R 127.0.0.1:8079:127.0.0.1:8079 -R 127.0.0.1:9418:127.0.0.1:19418 \
        -o ExitOnForwardFailure=yes <user@target>
-   On the target, probe the tunnel and verify into an empty cache:
+   On the target, probe the tunnel, clone tam-moon, libtam, and tam-bud,
+   install tam-moon to ~/.local, and verify into an empty cache:
      curl -fsS http://127.0.0.1:8079/pkg/core.db >/dev/null
      git ls-remote git://127.0.0.1:9418/tamlinux
+     git clone git://127.0.0.1:9418/tam-moon
+     git clone git://127.0.0.1:9418/libtam
+     git clone git://127.0.0.1:9418/tam-bud
+     make -C tam-moon && make -C tam-moon install
      lua -E tam-bud/grow/main.lua fetch --source local --repos <dir>
      lua -E tam-bud/grow/main.lua check-sources --source local --repos <dir>
    Stop the idol units when finished:
-     lua -E tam-bud/grow/main.lua serve stop
+     tam grow serve stop
+   (or `lua -E tam-bud/grow/main.lua serve stop`).
 
 3. Disconnected removable media (all target networking disabled)
    On the nearby idol computer, pack the offline kit:
-     lua -E tam-bud/grow/main.lua pack-media --media <usb-dir> --repos <idol-repos>
+     tam grow pack-media --media <usb-dir> --repos <idol-repos>
+   (or `lua -E tam-bud/grow/main.lua pack-media --media <usb-dir> --repos <idol-repos>`).
    On the offline target, mount read-only (e.g. /mnt/tam-media), clone
-   tam-bud from /mnt/tam-media/repos/tam-bud.git, and verify:
+   tam-moon, libtam, and tam-bud from /mnt/tam-media/repos/*.bundle, install
+   tam-moon to ~/.local, and verify:
+     git clone /mnt/tam-media/repos/tam-moon.bundle tam-moon
+     git clone /mnt/tam-media/repos/libtam.bundle libtam
+     git clone /mnt/tam-media/repos/tam-bud.bundle tam-bud
+     make -C tam-moon && make -C tam-moon install
      lua -E tam-bud/grow/main.lua fetch --source media \
        --media /mnt/tam-media --repos <dir>
      lua -E tam-bud/grow/main.lua check-sources --source media \
@@ -197,7 +220,8 @@ three independent source paths:
 GUIDED INSTALLATION FROM TAM-BUD
 
 From a bare Arch Linux console (no installed libtam or Volume 1 required):
-1. Place the libtam checkout next to tam-bud (or pass REPOS=<dir>), then run:
+1. With tam-moon installed to ~/.local (for the user running make) and the
+   libtam checkout next to tam-bud (or pass REPOS=<dir>), run inside tam-bud:
      make
    This builds the static /usr/bin/tam binary, Volume 0 essential Guide, and
    Grow's Lua modules inside build/bootstrap/.

@@ -485,13 +485,18 @@ and grow Tamlinux with all target network interfaces disabled:
 
   install-help.txt       Plain-text troubleshooting and bootstrap guide
   media-manifest.json    SHA-256 and byte-size manifest of every file
-  repos/*.git            Bare Git mirrors of tamlinux and all pinned components
+  repos/*.bundle         Git bundles of tamlinux and all pinned components
   pkg/                   Signed Arch Linux packages (.pkg.tar.* + .sig) and DBs
 
 STEPS ON THE TARGET (NETWORKING DISABLED)
 
   1. Mount this media read-only (for example at /mnt/tam-media).
-  2. Clone tam-bud from /mnt/tam-media/repos/tam-bud.git into a working directory.
+  2. Clone tam-moon, libtam, and tam-bud into a working directory and install
+     tam-moon to ~/.local so stock Lua 5.5 can load ffi.so and bit.so:
+       git clone /mnt/tam-media/repos/tam-moon.bundle tam-moon
+       git clone /mnt/tam-media/repos/libtam.bundle libtam
+       git clone /mnt/tam-media/repos/tam-bud.bundle tam-bud
+       make -C tam-moon && make -C tam-moon install
   3. Fetch and verify all pinned sources into an empty cache directory:
        lua -E tam-bud/grow/main.lua fetch --source media \
          --media /mnt/tam-media --repos /tmp/tam-repos

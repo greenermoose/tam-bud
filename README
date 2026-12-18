@@ -7,12 +7,17 @@ Tam-alot holds Volume 1 and curated reference material. Tamlinux pins
 cultivar versions that tam-bud grows onto a rootstock.
 
 Installation help before boot or without networking: docs/install-help.txt
-The 0.8.x goal is a guided full installation from make and make install.
-Today these are development targets. See docs/plans/bear-swamp.md for
-the current limits, offline requirements and next steps.
+From a bare Arch Linux console (no installed libtam), `make` builds the
+static bootstrap and Volume 0, and plain `make install` runs guided
+Tamlinux installation (`tam grow guide`). See docs/plans/bear-swamp.md
+for design details and current limits.
 
-  make build REPOS=..        build the static bootstrap and Volume 0
-  make install               install tam and the Guide to ~/.local (dev build;
+  make                       build command + Volume 0 (or static bootstrap when
+                             libtam is not installed)
+  make build REPOS=..        build the static bootstrap and Volume 0 explicitly
+  make install               run guided Tamlinux installation (`tam grow guide`)
+  make install PREFIX=$HOME/.local
+                             install tam and the Guide to ~/.local (dev build;
                              pass PREFIX=/usr DESTDIR=... for a package build)
   make install-bud DESTDIR=...
                              stage /usr/bin/tam and /usr/share/doc/tamlinux
