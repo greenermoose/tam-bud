@@ -22,9 +22,9 @@ Tamlinux `0.8.5` is in Run with command 0.87.0 and Guide 0.165.0.
 It added hardware diagnostics and offline help for the installation
 blockers found through 0.8.4.
 
-Tamlinux `0.8.6` is in Test with command 0.90.2, Lua 5.5 and tam-moon.
-The combined Guide is 0.166.4 from the pinned tam-alot. The dev table
-above tracks this repository’s Volume 0 version separately.
+Tamlinux `0.8.7` is in Test with command 0.90.4, Guide 0.166.4, Lua 5.5
+and tam-moon (superseding 0.8.6 in Test). The dev table above tracks
+this repository’s Volume 0 version separately.
 [Guided installation](docs/plans/bear-swamp.md) covers the 0.8 series.
 The [tam-zest trial](https://github.com/greenermoose/tam-zest/blob/dev/work/WHATNOW)
 has reached the Mac newcomer trial.
@@ -58,9 +58,9 @@ has reached the Mac newcomer trial.
 | **0.74.0 command** | Command and bootstrap move to tam-bud | Done (released in Tamlinux 0.7.27) |
 | **0.74.1 command** | Report Release as unavailable before tam-bud has a Run branch | Done |
 | **0.75.0 command** | Migrate scion grow engine, layout builder, and rootstock tools into tam-bud behind `tam grow` / `tam install` | Done |
-| **0.90.4 command** | Fix `pack-media` `README-OFFLINE.txt` template (`repos/*.bundle`, `tam-moon` and `libtam` bootstrap steps) and synchronize `README` and `docs/install-help.txt` for all three Arch source paths | Develop |
-| **0.90.3 command** | Fix B9: when `/sys/module/nouveau/parameters/atomic` cannot be read without root, `tam look` and `tam grow preflight` inspect `/proc/cmdline` and `modprobe.d` and warn with accurate initramfs wording and remedy | Develop |
-| **0.90.2 command** | Build `libtam` and `tam-moon` with `MAKE_TIMER=` so the tam-idol 1.8.1 Make timer, which needs `ffi` and `bit`, does not stop Grow before `tam-moon` is staged | Test in Tamlinux 0.8.6 |
+| **0.90.4 command** | Fix `pack-media` `README-OFFLINE.txt` template (`repos/*.bundle`, `tam-moon` and `libtam` bootstrap steps) and synchronize `README` and `docs/install-help.txt` for all three Arch source paths | Test in Tamlinux 0.8.7 |
+| **0.90.3 command** | Fix B9: when `/sys/module/nouveau/parameters/atomic` cannot be read without root, `tam look` and `tam grow preflight` inspect `/proc/cmdline` and `modprobe.d` and warn with accurate initramfs wording and remedy | Test in Tamlinux 0.8.7 |
+| **0.90.2 command** | Build `libtam` and `tam-moon` with `MAKE_TIMER=` so the tam-idol 1.8.1 Make timer, which needs `ffi` and `bit`, does not stop Grow before `tam-moon` is staged | Tested in Tamlinux 0.8.6 |
 | **0.90.1 command** | Pin the Lua 5.5 ports of `libtam` (`0.30.3`) and `tam-alot` (`0.166.4`) in `source-build.json` so Grow builds Tamlinux 0.8.6 at its dev heads | Develop |
 | **0.90.0 command** | Wire `tam-moon` and `/usr/lib/lua/5.5/{ffi,bit}.so` into Grow (`manifest.lua`, `build.lua`, `sources.lua`, `chop.lua`, `grow/main.lua`), expose staged modules/binary to downstream builds, preserve backward compatibility for older cultivars without `tam-moon`, and preserve `ffi.so`/`bit.so` under `usr/lib/tamlinux/grow/lua` across stump-cut `tam chop` | Develop |
 | **0.89.2 command** | Port Grow, `tam-upgrade`, `src/upgrade.c`, Makefiles, corpus tools, and tests from LuaJIT to Lua 5.5 (`LUA ?= lua`, `CORPUS_LUA` selects `tam-moon` when present); keep `luajit` alongside `lua` in Grow prerequisites until remaining consumers migrate | Develop |
@@ -145,7 +145,7 @@ has reached the Mac newcomer trial.
 | **0.160.1 corpus** | Wordsmithed about page in knowledge corpus | Done (2026-12-08) | Wordsmithed about page in knowledge corpus |
 | **0.166.2 corpus** | Added ascii art to welcome page | Done (2026-12-17) | Added ascii art to welcome page |
 | **0.166.3 corpus** | More wordsmithing of welcome page | Done (2026-12-17) | More wordsmithing of welcome page |
-| **0.166.4 corpus** | Synchronize Volume 0 source-path instructions (`install.html`, `no-network.html`) with 0.8.6 bare-Arch `tam-moon`/`libtam` bootstrap, `repos/*.bundle`, and required `--media`/`--repos` flags | Develop |
+| **0.166.4 corpus** | Synchronize Volume 0 source-path instructions (`install.html`, `no-network.html`) with 0.8.6 bare-Arch `tam-moon`/`libtam` bootstrap, `repos/*.bundle`, and required `--media`/`--repos` flags | Test in Tamlinux 0.8.7 |
 
 ## How a milestone is done
 
