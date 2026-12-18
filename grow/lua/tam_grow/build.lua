@@ -319,6 +319,12 @@ function M.build(repos, work, grow_dir, explicit, ref, selected, opts)
             env.PATH = fs.join(moon_tree, payload, "bin") .. ":" .. env.PATH
         end
         local argv = { "/usr/bin/make", "-C", src, jobs }
+        if not moon_tree then
+            -- The Make timer needs tam-moon's ffi and bit modules. Components
+            -- built before tam-moon is staged (libtam, tam-moon itself, and
+            -- every component of an older cultivar) run their untimed fallback.
+            argv[#argv + 1] = "MAKE_TIMER="
+        end
         for _, item in ipairs({ ... }) do argv[#argv + 1] = item end
         proc.run(argv, { env = env, check = true })
     end
