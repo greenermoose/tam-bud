@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
-  "libtam_revision": "a5b61e1ebabe180b2d49117ef938ad6b55825788",
-  "libtam_version": "0.30.2",
+  "libtam_revision": "80e9fd0e86d216493242403024ed9e56ced6110a",
+  "libtam_version": "0.30.3",
   "dependencies": [
     "cc",
     "make",
@@ -10,5 +10,5 @@
     "zlib",
     "ncursesw"
   ],
-  "tam_alot_revision": "05f1620a049de8eabb74d2028d698d5be8256a2e"
+  "tam_alot_revision": "a244186745aae853fdfb51818e3550070fb6b322"
 }
