@@ -1,8 +1,12 @@
 WHATNOW
 
-Updated: 2026-12-17, with W66
+Updated: 2026-12-18, with W67
 
 STATE
+
+  W67. make corpus-tool-tests runs under CORPUS_LUA (tam-moon when on
+  PATH, else LUA): 13.4 s instead of 24.0 s under stock lua. Grow and
+  command test scripts stay on LUA; tam-moon does not speed them up.
 
   W66. Command 0.90.0 wires tam-moon and /usr/lib/lua/5.5/{ffi,bit}.so into
   Grow (manifest.lua, build.lua, sources.lua, chop.lua, grow/main.lua),

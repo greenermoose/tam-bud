@@ -1,0 +1,44 @@
+W67 RUN THE CORPUS UNIT TESTS UNDER TAM-MOON
+
+Date: 2026-12-18
+AI harness: Claude Code 2.1.352
+AI model: claude-opus-5-5
+Commits: the commit that adds this record
+Continues: W66
+
+
+GUIDANCE
+
+  Fred: "Run the corpus unit tests under tam-moon in tam-bud"
+
+  This followed a review of tam-moon. That review timed the corpus unit
+  tests at 23.6 s under stock lua 5.5.1 and 13.5 s under tam-moon 0.8.0.
+  Corpus assembly already used CORPUS_LUA, but the unit tests for the
+  same tools still ran under LUA.
+
+
+DONE
+
+  - Makefile: corpus-tool-tests now runs tools/lib/test.lua with
+    $(CORPUS_LUA) instead of $(LUA). CORPUS_LUA is tam-moon when it is
+    on PATH and LUA otherwise, so hosts without tam-moon run the tests
+    exactly as before. CORPUS_LUA=lua still selects stock Lua.
+  - No version bump: the command and corpus are unchanged. Only the
+    test runner changes, as with the W65 Makefile change.
+  - Verified with LUA_CPATH_5_5 unset in the environment:
+    make corpus-tool-tests passed in 13.4 s under tam-moon 0.8.0;
+    make corpus-tool-tests CORPUS_LUA=lua passed in 24.0 s;
+    make check-repo passed.
+
+
+FAILED
+
+  Nothing.
+
+
+HANDOFF
+
+  The Grow tests (test-grow) and the short command test scripts stay
+  on LUA. Timed under tam-moon, the Grow tests showed no gain
+  (25.6 s against 25.7 s), and the short scripts finish in well under
+  a second either way.
