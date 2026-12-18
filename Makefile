@@ -70,6 +70,8 @@ ifeq ($(origin TERMINFO_LIBS),undefined)
 endif
 
 LUA ?= lua
+TIMING ?= 1
+export TIMING
 CORPUS_LUA ?= $(or $(shell command -v tam-moon 2>/dev/null),$(LUA))
 ifeq ($(strip $(LUA_CPATH_5_5)),)
   ifneq ($(HOME),)
@@ -92,7 +94,9 @@ INDEX := knowledge/index.tsv knowledge/index.json knowledge/index.parents.tsv kn
 OBJS  := $(SRC:src/%.c=$(BUILD)/%.o)
 TEST_OBJS := $(filter-out $(BUILD)/identity.o,$(OBJS)) $(BUILD)/identity-test.o
 
-RUN_TIMED := $(if $(wildcard $(CURDIR)/tools/timer.lua),$(LUA) $(CURDIR)/tools/timer.lua run,sh -c 'shift; exec "$$@"' _)
+MAKE_TIMER  := $(if $(wildcard $(CURDIR)/tools/make-timer.lua),$(LUA) $(CURDIR)/tools/make-timer.lua,)
+RUN_SESSION  = $(if $(MAKE_TIMER),$(MAKE_TIMER) session,sh -c 'shift; exec "$$@"' _)
+RUN_STAGE    = $(if $(MAKE_TIMER),$(MAKE_TIMER) run,sh -c 'shift; exec "$$@"' _)
 
 # A build from a Git checkout reports its commit in --version; packaged
 # builds have no .git and report the plain version. Only the command's own
@@ -126,20 +130,26 @@ endif
 TAM_READER ?=
 CORPUS_CACHE ?= 1
 export CORPUS_CACHE TAM_READER SKIP_COVERAGE_CHECK
-SESSION = $(if $(wildcard $(CURDIR)/tools/timer.lua),$(LUA) $(CURDIR)/tools/timer.lua session,)
 
-.PHONY: help all command corpus corpus-check corpus-identity dev update preview bench-corpus \
+.PHONY: help all _all _all-bootstrap command _command corpus _corpus corpus-check _corpus-check corpus-identity dev update preview bench-corpus \
 	check-repo check-clean-tree test test-command corpus-and-test check sanitize \
-	build check-deps install uninstall install-bud uninstall-bud install-corpus install-corpus-dev uninstall-corpus install-full uninstall-full clean \
+	build check-deps install _install-noninteractive _install-layout uninstall _uninstall install-bud uninstall-bud install-corpus install-corpus-dev uninstall-corpus install-full uninstall-full clean _clean \
 	grow-guide grow-preflight grow-deps grow-build grow-delivery grow-install grow-rollback grow-verify test-grow \
 	libtam-check FORCE _test _test-full _test-command _command-checks _corpus-and-test _check corpus-tool-tests
 
 # Whole project (default): the command and the corpus index when libtam is
 # installed; on a bare rootstock without libtam, build the standalone static bud.
 ifeq ($(LIBTAM_ERROR),)
-all: command corpus
+all:
+	+@$(RUN_SESSION) "tam-bud: all" $(MAKE) --no-print-directory _all
+
+_all: _command _corpus
 else
-all: build
+all:
+	+@$(RUN_SESSION) "tam-bud: all" $(MAKE) --no-print-directory _all-bootstrap
+
+_all-bootstrap:
+	@$(RUN_STAGE) "Build bootstrap bud" $(MAKE) --no-print-directory build
 	@printf '%s\n' \
 	  'tam-bud built for bare rootstock (static /usr/bin/tam + Volume 0 essential Guide).' \
 	  'Next: run "make install" for guided Tamlinux installation.'
@@ -206,7 +216,11 @@ bench-corpus:
 	@$(LUA) tools/bench-corpus.lua $(if $(TAM_READER),--reader "$(TAM_READER)")
 
 # --- command lane: the C binary, no corpus regeneration -------------------
-command: $(TAM)
+command:
+	+@$(RUN_SESSION) "tam-bud: command" $(MAKE) --no-print-directory _command
+
+_command:
+	@$(RUN_STAGE) "Build tam command" $(MAKE) --no-print-directory $(TAM)
 $(BUILD)/start_cmd.o: private CPPFLAGS += -I$(BUILD)
 $(BUILD)/start_cmd.o: $(BUILD)/go_catalog.h
 $(BUILD)/go_catalog.h: data/start/menu.json | $(BUILD)/.directory
@@ -266,7 +280,10 @@ libtam-check:
 
 # --- corpus lane: assemble and validate the knowledge corpus --------------
 corpus:
-	@$(RUN_TIMED) "Corpus build" $(ASSEMBLE) --output "$(BUILD)/guide"
+	+@$(RUN_SESSION) "tam-bud: corpus" $(MAKE) --no-print-directory _corpus
+
+_corpus:
+	@$(RUN_STAGE) "Corpus build" $(ASSEMBLE) --output "$(BUILD)/guide"
 
 corpus-identity:
 	@$(LUA) tools/corpus_pipeline.lua identity
@@ -275,51 +292,54 @@ corpus-identity:
 lint-review:
 	@$(CORPUS_LUA) tools/lint-corpus.lua --review
 
-corpus-check: $(if $(TAM_READER),,command)
-	@$(RUN_TIMED) "Corpus checks" env TAM_BUILD_REPOS="$(abspath $(REPOS))" $(ASSEMBLE) --check --reader "$(or $(TAM_READER),$(abspath $(TAM)))"
+corpus-check:
+	+@$(RUN_SESSION) "tam-bud: corpus-check" $(MAKE) --no-print-directory _corpus-check
+
+_corpus-check: $(if $(TAM_READER),,_command)
+	@$(RUN_STAGE) "Corpus checks" env TAM_BUILD_REPOS="$(abspath $(REPOS))" $(ASSEMBLE) --check --reader "$(or $(TAM_READER),$(abspath $(TAM)))"
 
 # Direct output requests share the same generation, including under make -j.
 $(INDEX): corpus
 
 # Session timing starts before recursive make expands any build prerequisites.
 test: check-deps
-	+@$(SESSION) $(MAKE) --no-print-directory _test-full TAM_ALOT_SRC="$(TEST_ALOT_SRC)"
+	+@$(RUN_SESSION) "tam-bud: test" $(MAKE) --no-print-directory _test-full TAM_ALOT_SRC="$(TEST_ALOT_SRC)"
 
 test-command:
-	+@$(SESSION) $(MAKE) --no-print-directory _command-checks TAM_ALOT_SRC="$(TEST_ALOT_SRC)"
+	+@$(RUN_SESSION) "tam-bud: test-command" $(MAKE) --no-print-directory _command-checks TAM_ALOT_SRC="$(TEST_ALOT_SRC)"
 
 corpus-and-test:
-	+@$(SESSION) $(MAKE) --no-print-directory _corpus-and-test CORPUS_CACHE=0 TAM_ALOT_SRC="$(TEST_ALOT_SRC)"
+	+@$(RUN_SESSION) "tam-bud: corpus-and-test" $(MAKE) --no-print-directory _corpus-and-test CORPUS_CACHE=0 TAM_ALOT_SRC="$(TEST_ALOT_SRC)"
 
 check:
-	+@$(SESSION) $(MAKE) --no-print-directory _check TAM_ALOT_SRC="$(TEST_ALOT_SRC)"
+	+@$(RUN_SESSION) "tam-bud: check" $(MAKE) --no-print-directory _check TAM_ALOT_SRC="$(TEST_ALOT_SRC)"
 
 _test: _test-command
-	+@$(MAKE) --no-print-directory corpus-check CORPUS_CACHE=0
+	+@$(MAKE) --no-print-directory _corpus-check CORPUS_CACHE=0
 	+@$(MAKE) --no-print-directory corpus-tool-tests
 
 _test-full: _test
-	@$(RUN_TIMED) "Bud lifecycle tests (test_bud_lifecycle.lua)" $(LUA) tests/test_bud_lifecycle.lua
+	@$(RUN_STAGE) "Bud lifecycle tests (test_bud_lifecycle.lua)" $(LUA) tests/test_bud_lifecycle.lua
 
-_test-command: command corpus $(BUILD)/tam-test $(BUILD)/test_wipe $(BUILD)/test_look $(BUILD)/test_start $(BUILD)/test_template
-	@$(RUN_TIMED) "Command integration tests (tests/run.lua)" env TAM_TEST_KNOWLEDGE_DIR="$(abspath $(BUILD)/guide)" $(LUA) tests/run.lua "$(abspath $(BUILD)/tam-test)"
-	@$(RUN_TIMED) "Wipe C unit tests (test_wipe)" $(BUILD)/test_wipe
-	@$(RUN_TIMED) "Look C unit tests (test_look)" $(BUILD)/test_look
-	@$(RUN_TIMED) "Start C unit tests (test_start)" $(BUILD)/test_start
-	@$(RUN_TIMED) "Template C unit tests (test_template)" $(BUILD)/test_template
-	@$(RUN_TIMED) "Upgrade tests (test_upgrade.lua)" $(LUA) tools/lib/test.lua -q tests/test_upgrade.lua
-	@$(RUN_TIMED) "Renderer golden tests" $(LUA) tests/render.lua $(CURDIR)/$(TAM)
+_test-command: _command _corpus $(BUILD)/tam-test $(BUILD)/test_wipe $(BUILD)/test_look $(BUILD)/test_start $(BUILD)/test_template
+	@$(RUN_STAGE) "Command integration tests (tests/run.lua)" env TAM_TEST_KNOWLEDGE_DIR="$(abspath $(BUILD)/guide)" $(LUA) tests/run.lua "$(abspath $(BUILD)/tam-test)"
+	@$(RUN_STAGE) "Wipe C unit tests (test_wipe)" $(BUILD)/test_wipe
+	@$(RUN_STAGE) "Look C unit tests (test_look)" $(BUILD)/test_look
+	@$(RUN_STAGE) "Start C unit tests (test_start)" $(BUILD)/test_start
+	@$(RUN_STAGE) "Template C unit tests (test_template)" $(BUILD)/test_template
+	@$(RUN_STAGE) "Upgrade tests (test_upgrade.lua)" $(LUA) tools/lib/test.lua -q tests/test_upgrade.lua
+	@$(RUN_STAGE) "Renderer golden tests" $(LUA) tests/render.lua $(CURDIR)/$(TAM)
 
 _command-checks: _test-command
 	@$(MAKE) --no-print-directory check-repo
 
-_corpus-and-test: corpus-check
+_corpus-and-test: _corpus-check
 	+@$(MAKE) --no-print-directory corpus-tool-tests
 	@$(MAKE) --no-print-directory check-repo
 
 corpus-tool-tests:
 ifeq ($(SKIP_UNIT_TESTS),)
-	@$(RUN_TIMED) "Corpus tooling unit tests" $(CORPUS_LUA) tools/lib/test.lua -q tools/lib/test_lib.lua tests/test_lint_corpus.lua tests/test_build_index.lua tests/test_component_coverage.lua tests/test_corpus_pipeline.lua tests/test_glossary_index.lua
+	@$(RUN_STAGE) "Corpus tooling unit tests" $(CORPUS_LUA) tools/lib/test.lua -q tools/lib/test_lib.lua tests/test_lint_corpus.lua tests/test_build_index.lua tests/test_component_coverage.lua tests/test_corpus_pipeline.lua tests/test_glossary_index.lua
 else
 	@printf '%s\n' 'tam: tooling unit tests skipped (SKIP_UNIT_TESTS).'
 endif
@@ -344,8 +364,8 @@ check-repo:
 	$(LUA) tools/check-repo.lua
 
 _check: _test
-	@$(RUN_TIMED) "Developer and build guard unit tests" $(LUA) tools/lib/test.lua -q tests/test_dev.lua tests/test_install_guard.lua tests/test_check_repo.lua tests/test_command_build.lua tests/test_update.lua
-	@$(RUN_TIMED) "Grow tests (test-grow)" $(LUA) tests/vendor/tam_test/run.lua tests/grow/test_*.lua
+	@$(RUN_STAGE) "Developer and build guard unit tests" $(LUA) tools/lib/test.lua -q tests/test_dev.lua tests/test_install_guard.lua tests/test_check_repo.lua tests/test_command_build.lua tests/test_update.lua
+	@$(RUN_STAGE) "Grow tests (test-grow)" $(LUA) tests/vendor/tam_test/run.lua tests/grow/test_*.lua
 	@$(MAKE) --no-print-directory check-repo
 
 # A checkout installs only committed sources, so the installed --version names
@@ -392,7 +412,7 @@ install-corpus-dev:
 			exit 1; \
 		fi; \
 	fi
-	@$(RUN_TIMED) "Dev corpus install" $(ASSEMBLE_DEV) --output "$(DESTDIR)$(DATADIR)"
+	@$(RUN_STAGE) "Dev corpus install" $(ASSEMBLE_DEV) --output "$(DESTDIR)$(DATADIR)"
 	@if [ -z "$(DESTDIR)" ]; then \
 		tam_bin=$$(command -v tam 2>/dev/null || true); \
 		if [ -n "$$tam_bin" ]; then \
@@ -492,6 +512,9 @@ endef
 
 ifneq ($(or $(PREFIX_EXPLICIT),$(DESTDIR)),)
 install: command
+	+@$(RUN_SESSION) "tam-bud: install" $(MAKE) --no-print-directory _install-noninteractive
+
+_install-noninteractive:
 	@if [ -z "$(DESTDIR)" ]; then \
 		resolved=$$(realpath -m "$(PREFIX)"); \
 		if [ "$$resolved" = "/usr/local" ]; then \
@@ -499,13 +522,19 @@ install: command
 			exit 1; \
 		fi; \
 	fi
-	$(ASSEMBLE_DEV) --output "$(BUILD)/install-guide"
-	$(INSTALL_FULL_LAYOUT)
+	@$(RUN_STAGE) "Assemble install guide" $(ASSEMBLE_DEV) --output "$(BUILD)/install-guide"
+	@$(RUN_STAGE) "Install tam-bud files" $(MAKE) --no-print-directory _install-layout
 else
 install: grow-guide
 endif
 
+_install-layout:
+	$(INSTALL_FULL_LAYOUT)
+
 uninstall:
+	+@$(RUN_SESSION) "tam-bud: uninstall" $(MAKE) --no-print-directory _uninstall
+
+_uninstall:
 	@if [ -z "$(DESTDIR)" ]; then \
 		resolved=$$(realpath -m "$(PREFIX)"); \
 		if [ "$$resolved" = "/usr/local" ]; then \
@@ -513,19 +542,8 @@ uninstall:
 			exit 1; \
 		fi; \
 	fi
-	rm -f "$(DESTDIR)$(BINDIR)/tam"
-	rm -f "$(DESTDIR)$(BINDIR)/tam-man"
-	rm -f "$(DESTDIR)$(BINDIR)/tam-info"
-	rm -f "$(DESTDIR)$(BINDIR)/tam-tldr"
-	rm -f "$(DESTDIR)$(BINDIR)/tam-archwiki"
-	rm -f "$(DESTDIR)$(WIPEDIR)/profiles.json"
-	rm -f "$(DESTDIR)$(PREFIX)/share/tamlinux/start/menu.json"
-	rm -f "$(DESTDIR)$(BINDIR)/tam-upgrade"
-	rm -rf "$(DESTDIR)$(PREFIX)/lib/tamlinux/grow"
-	rm -rf "$(DESTDIR)$(DATADIR)"
-	rm -rf "$(DESTDIR)$(DOCDIR)/tldr"
-	rm -f "$(DESTDIR)$(MANDIR)/man1/tam.1"
-	rm -f "$(DESTDIR)$(BASHCOMPDIR)/tam"
+	@$(RUN_STAGE) "Uninstall tam-bud" sh -c 'rm -f "$$1/tam" "$$1/tam-man" "$$1/tam-info" "$$1/tam-tldr" "$$1/tam-archwiki" "$$2/profiles.json" "$$3/share/tamlinux/start/menu.json" "$$1/tam-upgrade" "$$5/man1/tam.1" "$$6/tam" && rm -rf "$$3/lib/tamlinux/grow" "$$4" "$$7/tldr"' _ \
+		"$(DESTDIR)$(BINDIR)" "$(DESTDIR)$(WIPEDIR)" "$(DESTDIR)$(PREFIX)" "$(DESTDIR)$(DATADIR)" "$(DESTDIR)$(MANDIR)" "$(DESTDIR)$(BASHCOMPDIR)" "$(DESTDIR)$(DOCDIR)"
 
 install-full: command
 	@if [ -z "$(DESTDIR)" ]; then \
@@ -543,7 +561,10 @@ install-full: command
 uninstall-full: uninstall
 
 clean:
-	rm -rf $(BUILD)
+	+@$(RUN_SESSION) "tam-bud: clean" $(MAKE) --no-print-directory _clean
+
+_clean:
+	@$(RUN_STAGE) "Remove build output" rm -rf $(BUILD)
 
 # C contract fixtures must link the same core library as this build.
 ifdef LIBTAM_PREFIX

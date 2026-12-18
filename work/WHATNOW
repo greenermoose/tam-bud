@@ -1,8 +1,16 @@
 WHATNOW
 
-Updated: 2026-12-18, with W67
+Updated: 2026-12-18, with W68
 
 STATE
+
+  W68. Adopted the tam-idol 1.8.1 standard: copied tools/make-timer.lua
+  from tam-idol and wired Makefile to the 1.8.0 Make script standard
+  (TIMING ?= 1, export TIMING, RUN_SESSION, RUN_STAGE with + on session
+  calls) across all, command, corpus, corpus-check, test, install,
+  uninstall, and clean while preserving PREFIX_EXPLICIT guided install
+  routing and untimed interactive dev/update/Grow prompts. Program
+  VERSION unchanged.
 
   W67. make corpus-tool-tests runs under CORPUS_LUA (tam-moon when on
   PATH, else LUA): 13.4 s instead of 24.0 s under stock lua. Grow and

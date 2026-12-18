@@ -35,7 +35,7 @@ The command links libtam and libtam-render 0.24.1 or later. Use
 LIBTAM_PREFIX to select a library build. The bootstrap uses the libtam
 revision pinned in source-build.json and needs no package manager.
 
-Follows the tam-idol 1.5.1 standard.
+Follows the tam-idol 1.8.1 standard.
 
 WHERE THINGS ARE
 
