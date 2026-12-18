@@ -18,15 +18,16 @@ rootstock.
 
 ## Bear Swamp installation
 
-Tamlinux `0.8.4` is in Run and carries command 0.85.0 and Guide 0.163.1,
-verified on six PCs and Macs (plus USB software rendering on a seventh).
-Command 0.87.0 and Guide 0.165.0 are on `dev` for `0.8.5` (K80 / TCK39.3):
-hardware diagnostics in `tam look` and `tam grow preflight`, plus Volume 0 and
-plain-text help for every blocker observed through 0.8.4.
-[Guided installation](docs/plans/bear-swamp.md) owns the work through
-0.8.x. Guide 0.166.1 passed the Linux Podman rehearsal.
-Next is [tam-zest slice 1](https://github.com/greenermoose/tam-zest/blob/dev/work/WHATNOW),
-a desktop trial in a VM on Linux. Command and Guide versions advance independently.
+Tamlinux `0.8.5` is in Run with command 0.87.0 and Guide 0.165.0.
+It added hardware diagnostics and offline help for the installation
+blockers found through 0.8.4.
+
+Tamlinux `0.8.6` is in Test with command 0.90.2, Lua 5.5 and tam-moon.
+The combined Guide is 0.166.4 from the pinned tam-alot. The dev table
+above tracks this repository’s Volume 0 version separately.
+[Guided installation](docs/plans/bear-swamp.md) covers the 0.8 series.
+The [tam-zest trial](https://github.com/greenermoose/tam-zest/blob/dev/work/WHATNOW)
+has reached the Mac newcomer trial.
 
 ## Phase summary
 
@@ -57,7 +58,7 @@ a desktop trial in a VM on Linux. Command and Guide versions advance independent
 | **0.74.0 command** | Command and bootstrap move to tam-bud | Done (released in Tamlinux 0.7.27) |
 | **0.74.1 command** | Report Release as unavailable before tam-bud has a Run branch | Done |
 | **0.75.0 command** | Migrate scion grow engine, layout builder, and rootstock tools into tam-bud behind `tam grow` / `tam install` | Done |
-| **0.90.2 command** | Build `libtam` and `tam-moon` with `MAKE_TIMER=` so the tam-idol 1.8.1 Make timer, which needs `ffi` and `bit`, does not stop Grow before `tam-moon` is staged | Develop |
+| **0.90.2 command** | Build `libtam` and `tam-moon` with `MAKE_TIMER=` so the tam-idol 1.8.1 Make timer, which needs `ffi` and `bit`, does not stop Grow before `tam-moon` is staged | Test in Tamlinux 0.8.6 |
 | **0.90.1 command** | Pin the Lua 5.5 ports of `libtam` (`0.30.3`) and `tam-alot` (`0.166.4`) in `source-build.json` so Grow builds Tamlinux 0.8.6 at its dev heads | Develop |
 | **0.90.0 command** | Wire `tam-moon` and `/usr/lib/lua/5.5/{ffi,bit}.so` into Grow (`manifest.lua`, `build.lua`, `sources.lua`, `chop.lua`, `grow/main.lua`), expose staged modules/binary to downstream builds, preserve backward compatibility for older cultivars without `tam-moon`, and preserve `ffi.so`/`bit.so` under `usr/lib/tamlinux/grow/lua` across stump-cut `tam chop` | Develop |
 | **0.89.2 command** | Port Grow, `tam-upgrade`, `src/upgrade.c`, Makefiles, corpus tools, and tests from LuaJIT to Lua 5.5 (`LUA ?= lua`, `CORPUS_LUA` selects `tam-moon` when present); keep `luajit` alongside `lua` in Grow prerequisites until remaining consumers migrate | Develop |
@@ -66,7 +67,7 @@ a desktop trial in a VM on Linux. Command and Guide versions advance independent
 | **0.88.2 command** | Let Grow install, recover and chop in a container with no login service; keep the `loginctl` check under systemd or elogind | Develop |
 | **0.88.1 command** | Detect Void during Grow and stop before the Arch package workflow | Develop |
 | **0.88.0 command** | Add verbosity levels `0..3` (`-q`/`--quiet`, default `1`, `-v`/`--verbose`, `-vv`, `--verbosity 0..3`) with flushed phase milestones, periodic copy/verify progress, phase timings, integration file diffs, and per-file tracing to `tam grow apply` | Develop |
-| **0.87.0 command** | Bear Swamp 0.8.5 (K80) hardware diagnostics in `tam look` and `tam grow preflight`/`guide` (storage, network, low RAM, Broadcom Wi-Fi, `forcedeth`, Apple SMC/`mbpfan`, `hid_apple`, dual-GPU, `nouveau.atomic`, GeForce 9400M) | Develop |
+| **0.87.0 command** | Bear Swamp 0.8.5 (K80) hardware diagnostics in `tam look` and `tam grow preflight`/`guide` (storage, network, low RAM, Broadcom Wi-Fi, `forcedeth`, Apple SMC/`mbpfan`, `hid_apple`, dual-GPU, `nouveau.atomic`, GeForce 9400M) | Run in Tamlinux 0.8.5 |
 | **0.86.0 command** | Searchable Go menu and topic help | Develop |
 | **0.85.0 command** | Add `{{#each}}` list loops to the Guide template engine and rewrite `tam:paths` as a compact category-first index (title-as-link, category jump links; outcome/prerequisites stay on each path page). Deprecated blob variables still bound for custom templates; `source-build.json` pins `libtam 0.30.2` (`a5b61e1`, `f4969bf`) | Develop |
 | **0.84.13 command** | Restore preserved `tam.*` LuaJIT modules into `usr/lib/tamlinux/grow/lua` during `tam chop` so re-growing a scion never collides with `usr/share/tamlinux/lua` | Develop |
@@ -132,7 +133,7 @@ a desktop trial in a VM on Linux. Command and Guide versions advance independent
 | **0.166.1 corpus** | Select the internet source by name in the container trial | Develop |
 | **0.166.0 corpus** | Try Tamlinux in a Podman container from Volume 0 or plain text (TCK39.4) | Develop |
 | **0.165.1 corpus** | Document the verified Void glibc bootstrap and the current Grow readiness check | Develop |
-| **0.165.0 corpus** | Volume 0 essential Guide and `docs/install-help.txt` coverage for all 11 Bear Swamp 0.8.5 installation blockers | Develop |
+| **0.165.0 corpus** | Volume 0 essential Guide and `docs/install-help.txt` coverage for all 11 Bear Swamp 0.8.5 installation blockers | Run in Tamlinux 0.8.5 |
 | **0.164.0 corpus** | Welcome and interactive tour | Develop |
 | **0.163.1 corpus** | Document guided `make` / `make install` workflow in Volume 0 and synchronized `docs/install-help.txt` | Develop |
 | **0.163.0 corpus** | Document bootstrap prerequisites and Internet, local-link, and offline media verification | Develop |

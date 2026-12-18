@@ -1,6 +1,6 @@
 WHATNOW
 
-Updated: 2026-12-18, with W68
+Updated: 2026-12-18, with W69
 
 STATE
 
@@ -40,12 +40,12 @@ STATE
 
   W63. Guide 0.166.1 and docs/install-help.txt match. On 2026-12-16
   the Linux trial took 331 s and peaked at 2.01 GiB. All six checks passed.
-  The installer uses command 0.89.2. The recorded 0.8.5 delivery installs
-  command 0.87.0. Neither macOS nor Windows has been tested.
+  The rehearsal used command 0.89.2.
 
-  Tamlinux 0.8.4 (command 0.85.0) is in Run and 0.8.5 (command 0.87.0) is
-  in Test. Document each new blocker in Volume 0 and
-  docs/install-help.txt.
+  Tamlinux 0.8.5 is in Run with command 0.87.0 and Guide 0.165.0.
+  Tamlinux 0.8.6 is in Test with command 0.90.2, tam-moon and the
+  combined Guide 0.166.4. Volume 0 here is 0.166.3. Check the installed
+  corpus separately when a user-local Guide takes priority.
 
   Grow protects the 0.7.27 anchor across upgrades. Removed obsolete
   installer and desktop paths. Grow, command and Guide tests passed.
@@ -53,8 +53,8 @@ STATE
 
 NEXT
 
-  1. Slice 1 in the tam-zest repository (its work/WHATNOW).
-     Show the desktop in a VM on Linux. W63 finished the prerequisite.
+  1. Document any new installation blockers in Volume 0 and
+     docs/install-help.txt. Follow the Mac newcomer trial in tam-zest.
   1a. K87, for 0.8.9: add XBPS package resolution and ownership checks,
      then make guided Grow and desktop verification run under runit and
      elogind. Not part of 0.8.6.
@@ -75,7 +75,7 @@ NEXT
 
 WAITING FOR FRED
 
-  The next Package and Test request, or any template layout tweaks.
+  Feedback on Tamlinux 0.8.6 and a separate Run decision.
 
 WATCH OUT
 
