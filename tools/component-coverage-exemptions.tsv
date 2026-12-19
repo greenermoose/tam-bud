@@ -64,6 +64,7 @@ tam-system-reboot	command	sibling under tam-system-*; family already mentioned i
 tam-system-shutdown	command	sibling under tam-system-*; family already mentioned in corpus (ballot 4A hub)	2026-11-04
 tam-system-sleep-lock	command	sibling under tam-system-*; family already mentioned in corpus (ballot 4A hub)	2026-11-04
 tam-system-stats	command	sibling under tam-system-*; family already mentioned in corpus (ballot 4A hub)	2026-11-04
+tam-system-suspend	command	sibling under tam-system-*; family already mentioned in corpus (ballot 4A hub)	2026-12-19
 tam-system-wake	command	sibling under tam-system-*; family already mentioned in corpus (ballot 4A hub)	2026-11-04
 tam-theme-bg-install	command	sibling under tam-theme-*; family already mentioned in corpus (ballot 4A hub)	2026-11-04
 tam-theme-bg-next	command	sibling under tam-theme-*; family already mentioned in corpus (ballot 4A hub)	2026-11-04
