@@ -1,12 +1,15 @@
 WHATNOW
 
-Updated: 2026-12-19, with W74
+Updated: 2026-12-19, with W75
 
 STATE
 
-  0.91.4 in Develop (W74): guided installation works on Alpine from the
-  Internet source, rehearsed from a bare system in RAM. Next: a real
-  installation on hardware, which needs a target and Fred's approval.
+  0.91.5 in Develop (W75): the Alpine login prompt shows the Tamlinux
+  welcome, and uninstall restores Alpine's text.
+
+  W74. 0.91.4: guided installation works on Alpine from the Internet
+  source. It passed on a clean encrypted HP 15 laptop on 2026-12-19,
+  where Fred confirmed the desktop.
 
   W73. 0.91.3: Grow installs, verifies, rolls back and uninstalls on
   Alpine. rollback undoes an interrupted installation on both

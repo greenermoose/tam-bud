@@ -390,7 +390,8 @@ Log out of any desktop. On a text console, as root, in /home/builder:
 
 Choose internet, read the plan and enter y. The guide fetches and builds
 as builder, installs as root and then verifies. It ends with the commands
-that turn on the desktop services.
+that turn on the desktop services. The login prompt shows the Tamlinux
+welcome from /etc/issue, unless you have changed that file.
 
 If it stops, it prints what to do next. To undo an interrupted
 installation, or to return to the previous version, run as root:

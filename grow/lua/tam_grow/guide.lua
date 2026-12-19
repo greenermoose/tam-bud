@@ -560,6 +560,7 @@ function M.format_preview(plan)
     lines[#lines + 1] = "    - Stage versioned cultivar tree under /usr/lib/tamlinux/versions/<digest>"
     lines[#lines + 1] = "    - Point /usr/lib/tamlinux/current, /usr/bin/tam, /usr/bin/tamlinux, and /usr/share/doc/tamlinux to the new scion"
     lines[#lines + 1] = "    - Install /etc/profile.d/tamlinux.sh and " .. (alpine and "shared desktop files" or "native systemd user session units")
+    if alpine then lines[#lines + 1] = "    - Show the Tamlinux welcome in /etc/issue, unless you have changed that file" end
 
     if plan.active_scion then
         lines[#lines + 1] = ("  Recovery point: active scion Tamlinux %s (%s) — roll back anytime with 'tam grow rollback'")

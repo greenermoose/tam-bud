@@ -1,0 +1,33 @@
+W75 SHOW THE WELCOME AT THE ALPINE LOGIN PROMPT
+
+Date: 2026-12-19
+AI harness: Claude Code 2.1.353
+AI model: claude-opus-5-5
+
+GUIDANCE
+
+  Fred: "I don't see the Tamlinux ASCII art at the login prompt that I
+  should for a system that has Tamlinux installed."
+  Fred: "No, I don't want to switch Alpine's text consoles. Can't we
+  just edit the issue file?"
+
+DONE
+
+  - 0.91.5: on Alpine, Grow writes the welcome to /etc/issue. BusyBox
+    getty reads only that file, so the copy in /usr/lib/issue.d was
+    never shown.
+  - The Rootstock line is plain text and the Build line is left out,
+    because BusyBox has no codes for them.
+  - Grow replaces only Alpine's own text or its own earlier welcome. It
+    saves Alpine's text and restores it on uninstall.
+  - Tests cover upgrade, rollback, uninstall, an interrupted switch, a
+    file edited before or after installing, a symlink, and Arch.
+
+FAILED
+
+  - Nothing.
+
+HANDOFF
+
+  - After an Alpine release upgrade, uninstall restores the text saved
+    at installation, which names the older release.

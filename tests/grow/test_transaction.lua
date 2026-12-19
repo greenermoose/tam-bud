@@ -35,7 +35,7 @@ local function lua_probe(root, spec)
         return system:locked(function()
             if op == "retain" then
                 local path = spec.stage .. "/manifest.json"
-                local contents = { version = spec.version:match("^%d") and spec.version or "0.8.0", files = manifest.inventory(spec.stage .. "/payload") }
+                local contents = { version = spec.version:match("^%d") and spec.version or "0.8.0", rootstock = spec.rootstock, files = manifest.inventory(spec.stage .. "/payload") }
                 files.write_json(path, contents)
                 local digest = assert(sha256.file(path))
                 system:retain(spec.stage, digest)
@@ -81,7 +81,7 @@ local function fixture(fn)
         function f.retain(version, files, umask)
             local stage = dir .. "/" .. version
             for path, text in pairs(files) do f.write(stage .. "/payload/" .. path, text) end
-            local result = f.probe("retain", { version = version, stage = stage, umask = umask })
+            local result = f.probe("retain", { version = version, stage = stage, umask = umask, rootstock = f.rootstock })
             return assert(result.digest, result.error)
         end
         function f.start(old, new, umask)
@@ -338,6 +338,76 @@ S.test("Lua Grow binds live activation and recovers through the isolated loader"
         T.eq(previewed and installed, true)
         T.eq(run({ "find", parent, "-mindepth", "1", "-print" }), parent .. "/tam-grow-Active\n")
         ffi.C.close(active)
+    end)
+end)
+
+S.test("the Alpine login prompt shows the welcome and gets its own text back", function()
+    local original = "Welcome to Alpine Linux 3.25\nKernel \\r on \\m (\\l)\n\n"
+    local relative = "usr/lib/issue.d/70-tamlinux.issue"
+    local function banner(version)
+        return "\n  /\\\\  Welcome to Tamlinux " .. version .. "!\n  Rootstock: \\S{PRETTY_NAME}\n"
+            .. "  Build:     \\S{BUILD_ID}\n  Kernel:    \\r\n"
+    end
+    local function shown(version)
+        return "\n  /\\\\  Welcome to Tamlinux " .. version .. "!\n  Rootstock: Alpine Linux\n  Kernel:    \\r\n"
+    end
+    local function alpine(text, fn, id)
+        fixture(function(f)
+            local issue, record = f.root .. "/etc/issue", f.root .. "/var/lib/tamlinux/issue.json"
+            if id ~= "arch" then
+                f.rootstock = "alpine-openrc"
+                f.write(f.root .. "/lib/apk/db/installed", "P:busybox\n", "644")
+            end
+            f.write(f.root .. "/usr/lib/os-release", "ID=" .. (id or "alpine") .. "\n", "644")
+            f.write(issue, text, "644")
+            local function pair()
+                local first = f.retain("first", { [f.payload .. "/bin/tam"] = "1", [relative] = banner("0.8.8") })
+                f.start(nil, first)
+                return first, f.retain("second", { [f.payload .. "/bin/tam"] = "2", [relative] = banner("0.8.9") })
+            end
+            fn(f, issue, record, pair)
+        end)
+    end
+    alpine(original, function(f, issue, record, pair)
+        local first, second = pair()
+        T.eq(P.read(issue), shown("0.8.8"))
+        f.start(first, second)
+        T.eq(P.read(issue), shown("0.8.9"))
+        f.start(second, first)
+        T.eq(P.read(issue), shown("0.8.8"))
+        T.eq(run({ "stat", "-c", "%a", issue }), "644\n")
+        -- A switch interrupted between the record and the file can finish.
+        files.write_json(record, { original = original, before = shown("0.8.8"), welcome = shown("0.8.9") })
+        f.start(first, second)
+        T.eq(P.read(issue), shown("0.8.9"))
+        T.eq(f.probe("uninstall").error, nil)
+        T.eq(P.read(issue), original)
+        T.eq(exists(record), false)
+    end)
+    alpine(original, function(f, issue, record, pair)
+        local first, second = pair()
+        P.write(issue, "Fred's laptop\n")
+        f.start(first, second)
+        T.eq(P.read(issue), "Fred's laptop\n")
+        T.eq(f.probe("uninstall").error, nil)
+        T.eq(P.read(issue), "Fred's laptop\n")
+        T.eq(exists(record), false)
+    end)
+    alpine("My own text\n", function(_, issue, record, pair)
+        pair()
+        T.eq(P.read(issue), "My own text\n")
+        T.eq(exists(record), false)
+    end)
+    alpine(original, function(_, issue, _, pair)
+        pair()
+        T.eq(P.read(issue), original)
+    end, "arch")
+    alpine(original, function(_, issue, record, pair)
+        run({ "mv", issue, issue .. ".real" })
+        run({ "ln", "-s", "issue.real", issue })
+        pair()
+        T.eq(P.read(issue .. ".real"), original)
+        T.eq(exists(record), false)
     end)
 end)
 

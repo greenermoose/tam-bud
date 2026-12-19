@@ -100,6 +100,39 @@ local function sync_shells(root, present)
     files.write(path, info.perm, #lines > 0 and table.concat(lines, "\n") .. "\n" or "")
 end
 
+-- BusyBox getty on Alpine reads only /etc/issue and knows no \S{...} codes.
+local issue_path, welcome_path = "etc/issue", "usr/lib/issue.d/70-tamlinux.issue"
+local alpine_issue = "^Welcome to Alpine Linux [%w._-]+\nKernel \\r on \\m %(\\l%)\n+$"
+
+local function busybox_issue(text)
+    local lines = {}
+    for line in (text:gsub("\\S{PRETTY_NAME}", "Alpine Linux")):gmatch("([^\n]*)\n") do
+        if not line:find("\\S{", 1, true) then lines[#lines + 1] = line end
+    end
+    return table.concat(lines, "\n") .. "\n"
+end
+
+-- Replace only Alpine's own text or a welcome written here, and record both
+-- before writing so an interrupted switch can be finished or undone.
+local function sync_issue(root, state, present)
+    local path, record_path = fs.join(root, issue_path), fs.join(state, "issue.json")
+    local record = files.read_json(record_path)
+    local info = fs.lstat(path)
+    local text = info and info.is_file and assert(fs.read_file(path))
+    local ours = record and text and (text == record.welcome or text == record.before)
+    local source = fs.join(root, welcome_path)
+    if present and fs.lexists(source) then
+        if not text or not (ours or text == (record and record.original) or text:find(alpine_issue)) then return end
+        local welcome = busybox_issue(assert(fs.read_file(source)))
+        if text == welcome then return end
+        files.write_json(record_path, { original = ours and record.original or text, before = text, welcome = welcome })
+        files.write(path, info.perm, welcome)
+        return
+    end
+    if ours then files.write(path, info.perm, record.original) end
+    if record then assert(fs.unlink(record_path)) end
+end
+
 local function split_files(all)
     local prefix = payload .. "/"
     local cultivar, integration = {}, {}
@@ -444,6 +477,9 @@ function Installation:switch_files(old, new)
     end
     self:select_runtime(self:runtime_id(new))
     sync_shells(self.root, new ~= nil)
+    if preflight.detect_rootstock(self.root) == "alpine-openrc" then
+        sync_issue(self.root, self.state, new ~= nil)
+    end
     self:log(2, ("Switch complete (%.2fs)."):format(fs.monotonic() - t0))
 end
 
