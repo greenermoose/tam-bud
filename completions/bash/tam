@@ -34,7 +34,7 @@ _tam_completions() {
             if [ "$prev" = "--cultivar" ]; then
                 COMPREPLY=()
             else
-                COMPREPLY=($(compgen -W "--cultivar --repos --work --root check deps build delivery apply verify rollback status --help -h" -- "$cur"))
+                COMPREPLY=($(compgen -W "--cultivar --repos --work --root check deps build delivery apply verify rollback status help --help -h" -- "$cur"))
             fi
             ;;
         check)

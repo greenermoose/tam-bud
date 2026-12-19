@@ -1,0 +1,28 @@
+W80 READ THE INSTALLATION HELP OFFLINE
+
+Date: 2026-12-19
+AI harness: Claude Code 2.1.353
+AI model: claude-opus-5-5
+
+GUIDANCE
+
+  The offline check on the Alpine laptop found that the installation
+  help was only in the source folder. Fred approved installing it with a
+  command to read it, and adding what the laptop taught us.
+
+DONE
+
+  - 0.91.10: tam grow help lists the topics on one screen. It finds one
+    by number, title or text, and pages it through less on a terminal.
+  - make install puts install-help.txt beside Grow.
+  - The Alpine topic covers disk encryption, swap, trying another USB
+    port, cards without 5 GHz and the 30 seconds when the lid is ignored.
+
+FAILED
+
+  - Nothing.
+
+HANDOFF
+
+  - The Guide has no Alpine page, so tam search alpine does not find this
+    help. That waits for the corpus to be free.

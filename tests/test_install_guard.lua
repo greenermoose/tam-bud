@@ -243,6 +243,7 @@ S.test("test_install_honors_prefix_and_uninstalls_cleanly", function()
         T.ok(posix.is_file(stage .. "/usr/bin/tam"))
         T.ok(posix.is_file(stage .. "/usr/share/doc/tamlinux/knowledge/index.tsv"))
         T.ok(posix.is_file(stage .. "/usr/lib/tamlinux/grow/main.lua"))
+        T.ok(posix.is_file(stage .. "/usr/lib/tamlinux/grow/install-help.txt"))
     end)
 end)
 

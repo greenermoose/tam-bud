@@ -157,7 +157,9 @@ int tam_cmd_grow(int argc, char **argv)
              "  tam grow apply [--cultivar C] [--repos DIR] [--root DIR]\n"
              "  tam grow verify [--root DIR]\n"
              "  tam grow rollback [--digest HASH] [--root DIR]\n"
-             "  tam grow status [--root DIR]");
+             "  tam grow status [--root DIR]\n\n"
+             "Installation help, readable without a network:\n"
+             "  tam grow help [TOPIC]");
         return 0;
     }
     return run_grow_helper(NULL, argc, argv);

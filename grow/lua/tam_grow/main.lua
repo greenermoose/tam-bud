@@ -9,6 +9,7 @@ local build = require("tam_grow.build")
 local chop = require("tam_grow.chop")
 local files = require("tam_grow.files")
 local guide = require("tam_grow.guide")
+local install_help = require("tam_grow.help")
 local manifest = require("tam_grow.manifest")
 local preflight = require("tam_grow.preflight")
 local serve = require("tam_grow.serve")
@@ -387,7 +388,7 @@ local function help(transaction_mode)
         print("usage: transaction {install,preview,status,resume,rollback,uninstall} --root DIR [--stage DIR --digest HASH]")
         print("       transaction install --plan FILE [--quiet | --verbose | -vv | --verbosity 0..3]")
     else
-        print("usage: tam grow [grow|guide|check|deps|build|delivery|apply|resume|rollback|uninstall|verify|status|fetch|check-sources|pack-media|serve] [OPTIONS]")
+        print("usage: tam grow [grow|guide|check|deps|build|delivery|apply|resume|rollback|uninstall|verify|status|fetch|check-sources|pack-media|serve|help] [OPTIONS]")
         print("  --cultivar NAME|VERSION   --repos DIR   --work DIR   --root DIR")
         print("  --source internet|local|media   --media DIR   --git-url URL   --pkg-url URL")
         print("  --yes   --dry-run   --essential-only   --skip-fetch   --build-user NAME")
@@ -410,6 +411,10 @@ function M.run(argv, grow_dir, script)
             verbosity = verbosity,
         })
         if result then io.write(manifest.encode(result)) end
+        return
+    end
+    if position[1] == "help" then
+        install_help.show(grow_dir, table.concat(position, " ", 2))
         return
     end
     if position[1] == "serve-http" then

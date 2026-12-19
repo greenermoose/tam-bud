@@ -1125,7 +1125,7 @@ static int help_topic(int argc, char **argv)
                                                "inspect   Inspect installation",
                                                "where PATH   Identify file ownership",
                                                "ask QUESTION   Ask a local model",
-                                               "grow --help   Installation help",
+                                               "grow help   Installation help",
                                                "wipe --help   Disk preparation help",
                                                "chop --help   Removal help",
                                                "upgrade --help   Upgrade help",

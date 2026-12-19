@@ -1,10 +1,13 @@
 WHATNOW
 
-Updated: 2026-12-19, with W79
+Updated: 2026-12-19, with W80
 
 STATE
 
-  0.91.9 in Develop (W79): the Alpine guide prints the NetworkManager
+  0.91.10 in Develop (W80): tam grow help reads the installation help
+  on an installed system without a network.
+
+  W79. 0.91.9: the Alpine guide prints the NetworkManager
   steps that the network menu and Wi-Fi need.
 
   W78. 0.91.8: a greeting after login, which remembers the

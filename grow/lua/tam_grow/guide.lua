@@ -999,6 +999,7 @@ function M.run_confirmed(plan, hooks, io_out, opts)
 
     io_out:write("\n=== Tamlinux installation complete and verified ===\n")
     io_out:write("  Check installed version: /usr/bin/tam --version\n")
+    io_out:write("  Read installation help:  /usr/bin/tam grow help\n")
     if plan.container then
         io_out:write("  Inspect environment:     /usr/bin/tam look --pipe\n")
     else
@@ -1012,7 +1013,7 @@ function M.run_confirmed(plan, hooks, io_out, opts)
         local network = preflight.openrc_network_commands(plan.root)
         if not network then
             io_out:write("\nThe network menu needs NetworkManager. /etc/network/interfaces has settings of its own,\n"
-                .. "so read section 6 of tam-bud/docs/install-help.txt before you turn it on.\n")
+                .. "so run tam grow help alpine before you turn it on.\n")
         elseif #network > 0 then
             io_out:write("\nFor the network menu and Wi-Fi, let NetworkManager run every connection. As root, on the\n"
                 .. "computer itself (SSH can drop for a moment), with your user name in place of NAME:\n  addgroup NAME plugdev\n  ",

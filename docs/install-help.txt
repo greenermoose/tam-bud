@@ -1,6 +1,7 @@
 INSTALLATION HELP
 
-Read this on another computer if the target cannot boot.
+Read this on another computer if the target cannot boot. On a system
+with Tamlinux, tam grow help lists these topics without a network.
 This plain-text guide mirrors the Volume 0 essential Guide pages under
 tamlinux/install.html.
 
@@ -346,6 +347,14 @@ trial container and start again.
 
 6. ALPINE LINUX WITH OPENRC (development)
 
+The computer does not list the USB drive at startup
+
+Plug the drive into another USB port and open the startup menu again. On
+an HP 15 laptop, whose startup menu key is F9, one port did not offer the
+drive and another did.
+
+Connect the live USB to a network
+
 On the live USB, check the wired device name and flags with ip link.
 For eth0 on a DHCP network, bring up loopback with ip link set lo up,
 then ip link set eth0 up. Wait for LOWER_UP. If NO-CARRIER persists,
@@ -363,6 +372,38 @@ and rc-service elogind start. Log in again on a text console as a regular
 user. BusyBox login opens no seat, so util-linux-login must be installed.
 Check with loginctl show-session self: expect Active=yes and Seat=seat0.
 If the desktop finds no graphics driver, install mesa-dri-gallium.
+
+Encrypt the disk
+
+This erases the whole disk. Save anything you want to keep first. Boot
+the Alpine USB in UEFI mode. Set the network, root password and a regular
+user before this step, because setup-disk copies them to the new system.
+
+List the disks with cat /proc/partitions and compare their sizes. Put
+the internal disk, for example /dev/sda, in place of DISK:
+
+  apk add sfdisk cryptsetup blkid e2fsprogs dosfstools grub-efi
+  BOOT_SIZE=1024 setup-disk -m sys -e -s 0 DISK
+
+It asks before it erases, then asks for a passphrase. Nobody can recover
+the disk without that passphrase. The startup partition of 1 GB stays
+unencrypted. Remove the USB drive when you restart. The computer asks for
+the passphrase at every start, before the login prompt.
+
+Add swap on a computer with 4 GB of memory or less
+
+Building needs more memory than such a computer has free. As root on the
+installed system, with the ext4 disk that setup-disk made:
+
+  dd if=/dev/zero of=/swapfile bs=1M count=4096
+  chmod 600 /swapfile
+  mkswap /swapfile
+  echo '/swapfile none swap defaults 0 0' >>/etc/fstab
+  swapon /swapfile
+  rc-update add swap boot
+
+Run free -m and look for 4096 MB of swap. On an encrypted disk, the swap
+file is encrypted too.
 
 Install with the guide
 
@@ -410,6 +451,11 @@ an SSH connection can drop. They
 Without the last step, Alpine's networking service keeps the route of an
 unplugged cable. Wi-Fi then says connected, but no page loads.
 
+If one of your networks is missing from the list, the card may not use
+its band. Run nmcli -f WIFI-PROPERTIES device show wlan0. When 5GHZ says
+no, the card sees only 2.4 GHz networks, and no setting changes that.
+Join the 2.4 GHz network, or use an adapter that supports 5 GHz.
+
 If your /etc/network/interfaces sets a fixed address or other options,
 the guide leaves it to you. Enter those settings in NetworkManager with
 nmcli, then remove them from the file.
@@ -417,6 +463,11 @@ nmcli, then remove them from the file.
 To go back, stop networkmanager, remove it from the default runlevel,
 restore /etc/network/interfaces.before-networkmanager and restart the
 networking service.
+
+Closing the lid turns off the screen but does not suspend
+
+elogind ignores the lid for 30 seconds after the computer starts or
+wakes. Wait, then close the lid again. Suspend in the menu works at once.
 
 If the installation stops, it prints what to do next. To undo an
 interrupted installation, or to return to the previous version, run as root:
