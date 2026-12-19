@@ -16,6 +16,27 @@ local function file(path, bytes, mode)
     run({ "chmod", mode or "644", path })
 end
 
+S.test("the login profile offers hi at an interactive prompt when the name is free", function()
+    T.with_tempdir(function(root)
+        local profile, bin = root .. "/tamlinux.sh", root .. "/bin"
+        file(profile, layout.profile_script)
+        file(bin .. "/hi", "#!/bin/sh\n", "755")
+        local function aliases(flags, path, before)
+            local argv = { "/usr/bin/bash", "--norc", "--noprofile", "--posix" }
+            for _, flag in ipairs(flags) do argv[#argv + 1] = flag end
+            argv[#argv + 1] = (before or "") .. " . '" .. profile .. "'; alias"
+            return run(argv, { env = { PATH = path or "/nonexistent", HOME = root, TERM = "dumb" }, clear_env = true })
+        end
+        local shown = aliases({ "-i", "-c" })
+        T.contains(shown, "hi='tam hi'")
+        T.contains(shown, "hello='tam hi'")
+        T.contains(shown, "start='tam go'")
+        T.eq(aliases({ "-c" }), "")
+        T.eq(aliases({ "-i", "-c" }, bin):find("hi='tam hi'", 1, true), nil)
+        T.contains(aliases({ "-i", "-c" }, nil, "alias hi='mine';"), "hi='mine'")
+    end)
+end)
+
 S.test("Alpine staging selects Lua 5.5 without rewriting versioned interpreters", function()
     T.with_tempdir(function(root)
         local bin = root .. layout.current .. "/bin/launch"

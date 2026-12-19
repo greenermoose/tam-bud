@@ -1,10 +1,13 @@
 WHATNOW
 
-Updated: 2026-12-19, with W76
+Updated: 2026-12-19, with W77
 
 STATE
 
-  0.91.6 in Develop (W76): an update finds a newer cultivar when an
+  0.91.7 in Develop (W77): hi, hello and start work in every login
+  shell, including Alpine's ash.
+
+  W76. 0.91.6: an update finds a newer cultivar when an
   earlier installation left its source clones.
 
   W75. 0.91.5: the Alpine login prompt shows the Tamlinux

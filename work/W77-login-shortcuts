@@ -1,0 +1,28 @@
+W77 OFFER HI IN EVERY LOGIN SHELL
+
+Date: 2026-12-19
+AI harness: Claude Code 2.1.353
+AI model: claude-opus-5-5
+
+GUIDANCE
+
+  Fred: "The welcome message says, 'After login, type hi then press
+  Return (or Enter)'. But when I do that, I get -sh: hi: not found. We
+  need to install an alias that sets hi to run tam hi"
+
+DONE
+
+  - 0.91.7: /etc/profile.d/tamlinux.sh sets hi and hello to tam hi, and
+    start to tam go. Bash and tam-clam already set these themselves.
+  - They are set only at an interactive prompt, and only when no other
+    command or alias has the name.
+
+FAILED
+
+  - Nothing.
+
+HANDOFF
+
+  - go and a bare help stay Bash and tam-clam shortcuts. In ash, use
+    start and tam help.
+  - A shell that is not a login shell does not read this file.

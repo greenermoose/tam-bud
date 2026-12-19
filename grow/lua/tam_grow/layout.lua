@@ -41,7 +41,17 @@ if [ -d /usr/lib/tamlinux/current/share ]; then
   esac
   export XDG_DATA_DIRS
 fi
+# The login welcome says to type hi. Bash and tam-clam have these shortcuts
+# in their own settings; other shells, such as Alpine's ash, read only this.
+case $- in
+  *i*)
+    command -v hi >/dev/null 2>&1 || alias hi='tam hi'
+    command -v hello >/dev/null 2>&1 || alias hello='tam hi'
+    command -v start >/dev/null 2>&1 || alias start='tam go'
+    ;;
+esac
 ]=]
+M.profile_script = profile_script
 
 local environment_d_conf = [=[
 # Expose Tamlinux cultivar commands and shared data to systemd user sessions.
