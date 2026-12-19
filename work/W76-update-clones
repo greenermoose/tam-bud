@@ -1,0 +1,29 @@
+W76 FIND A NEWER CULTIVAR WITH EXISTING CLONES
+
+Date: 2026-12-19
+AI harness: Claude Code 2.1.353
+AI model: claude-opus-5-5
+
+GUIDANCE
+
+  Fred approved the fix after the first update of an installed Alpine
+  laptop stopped at step 1.
+
+DONE
+
+  - 0.91.6: when the tamlinux clone lacks the requested cultivar, Grow
+    fetches branches and tags from the chosen source and looks again.
+    Before, it refreshed component clones but never this one.
+  - The error for an unknown cultivar also says when that fetch failed.
+  - A test updates existing clones by commit and by tag, and checks an
+    unknown version and an unreachable source.
+
+FAILED
+
+  - Nothing.
+
+HANDOFF
+
+  - Without CULTIVAR=, Grow still installs the HEAD of the existing
+    clone, so a plain make install repeats the earlier version until the
+    clone is updated with Git.

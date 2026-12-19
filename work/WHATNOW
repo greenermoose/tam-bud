@@ -1,10 +1,13 @@
 WHATNOW
 
-Updated: 2026-12-19, with W75
+Updated: 2026-12-19, with W76
 
 STATE
 
-  0.91.5 in Develop (W75): the Alpine login prompt shows the Tamlinux
+  0.91.6 in Develop (W76): an update finds a newer cultivar when an
+  earlier installation left its source clones.
+
+  W75. 0.91.5: the Alpine login prompt shows the Tamlinux
   welcome, and uninstall restores Alpine's text.
 
   W74. 0.91.4: guided installation works on Alpine from the Internet

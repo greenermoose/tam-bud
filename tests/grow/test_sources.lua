@@ -140,6 +140,44 @@ S.test("pack-media, fetch, and check-sources succeed from an empty cache", funct
     end)
 end)
 
+S.test("fetch finds a newer cultivar for a clone left by an earlier installation", function()
+    T.with_tempdir(function(root)
+        local fx = make_fixture(root)
+        local source = fx.src_repos .. "/tamlinux"
+        for _, name in ipairs(build.components) do
+            run({ "git", "clone", "-q", "--bare", fx.src_repos .. "/" .. name, fx.src_repos .. "/" .. name .. ".git" })
+        end
+        run({ "ln", "-s", source .. "/.git", source .. ".git" })
+        local repos = root .. "/repos"
+        local function fetch(cultivar, base)
+            return sources.fetch({ source = "internet", base_url = base or ("file://" .. fx.src_repos),
+                repos = repos, cultivar = cultivar })
+        end
+        T.eq(fetch().product, fx.product)
+        local function release(version)
+            P.write(source .. "/VERSION", version .. "\n")
+            run({ "git", "-C", source, "commit", "-qam", version })
+            return run({ "git", "-C", source, "rev-parse", "HEAD" }):match("^%x+")
+        end
+        local by_commit = release("0.8.2")
+        T.eq(fetch(by_commit).product, by_commit)
+        local by_tag = release("0.8.3")
+        run({ "git", "-C", source, "tag", "v0.8.3" })
+        T.eq(fetch("0.8.3").product, by_tag)
+        -- The clone's own HEAD stays where the earlier installation left it.
+        T.eq(run({ "git", "-C", repos .. "/tamlinux", "rev-parse", "HEAD" }):match("^%x+"), fx.product)
+        T.eq(fetch(by_commit, "file://" .. root .. "/absent").product, by_commit)
+
+        local ok, err = pcall(fetch, "0.8.9")
+        T.eq(ok, false)
+        T.contains(tostring(err), "unknown cultivar '0.8.9'")
+        ok, err = pcall(fetch, "0.8.9", "file://" .. root .. "/absent")
+        T.eq(ok, false)
+        T.contains(tostring(err), "unknown cultivar '0.8.9'")
+        T.contains(tostring(err), "git fetch failed")
+    end)
+end)
+
 S.test("older cultivars without optional tam-moon pin resolve, pack, fetch, and verify", function()
     T.with_tempdir(function(root)
         local fx = make_fixture(root, { skip_optional = true, version = "0.8.5" })

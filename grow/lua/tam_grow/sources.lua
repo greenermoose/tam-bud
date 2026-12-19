@@ -129,6 +129,11 @@ local function repo_url(source, name, opts)
     return base .. "/" .. name .. ".git"
 end
 
+local function fetch_refs(dst_dir, url)
+    return run_git({ "-C", dst_dir, "fetch", "--no-tags", "--", url, "refs/heads/*:refs/remotes/source/*",
+        "refs/tags/*:refs/tags/*" })
+end
+
 local function fetch_repo(source, name, dst_dir, expected_commit, opts)
     local label = source_label(source, opts)
     local url = repo_url(source, name, opts)
@@ -145,8 +150,7 @@ local function fetch_repo(source, name, dst_dir, expected_commit, opts)
         if not has_commit(dst_dir, expected_commit) then
             local res = run_git({ "-C", dst_dir, "fetch", "--no-tags", "--", url, expected_commit })
             if res.code ~= 0 or not has_commit(dst_dir, expected_commit) then
-                run_git({ "-C", dst_dir, "fetch", "--no-tags", "--", url, "refs/heads/*:refs/remotes/source/*",
-                    "refs/tags/*:refs/tags/*" })
+                fetch_refs(dst_dir, url)
             end
         end
         if not has_commit(dst_dir, expected_commit) then
@@ -154,6 +158,20 @@ local function fetch_repo(source, name, dst_dir, expected_commit, opts)
                 "locked commit is missing after fetching from " .. url)
         end
     end
+end
+
+-- A clone left by an earlier installation may predate the requested cultivar.
+local function resolve_fetched(source, dir, opts)
+    local ok, product = pcall(build.resolve_cultivar_ref, dir, opts.cultivar, opts.cultivar_ref)
+    if ok then return product end
+    if not tostring(product):find("^unknown cultivar ") then error(product, 0) end
+    local url = repo_url(source, "tamlinux", opts)
+    local res = fetch_refs(dir, url)
+    ok, product = pcall(build.resolve_cultivar_ref, dir, opts.cultivar, opts.cultivar_ref)
+    if ok then return product end
+    if res.code == 0 then error(product, 0) end
+    source_error("tamlinux", source_label(source, opts), retry_hint(source, opts),
+        tostring(product) .. "; git fetch failed from " .. url .. ": " .. trim(res.stderr))
 end
 
 local function verify_delivery_consistency(tamlinux_dir, product, pins, label, opts, source)
@@ -331,7 +349,7 @@ function M.fetch(opts)
     assert(fs.makedirs(repos_dir))
     local tamlinux_dir = fs.join(repos_dir, "tamlinux")
     fetch_repo(source, "tamlinux", tamlinux_dir, nil, opts)
-    local product = build.resolve_cultivar_ref(tamlinux_dir, opts.cultivar, opts.cultivar_ref or "HEAD")
+    local product = resolve_fetched(source, tamlinux_dir, opts)
     local pins = build.locked_components(tamlinux_dir, product)
     local version = verify_delivery_consistency(tamlinux_dir, product, pins, label, opts, source)
 
