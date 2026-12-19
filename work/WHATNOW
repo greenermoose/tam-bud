@@ -66,9 +66,9 @@ STATE
   the Linux trial took 331 s and peaked at 2.01 GiB. All six checks passed.
   The rehearsal used command 0.89.2.
 
-  Tamlinux 0.8.5 is in Run with command 0.87.0 and Guide 0.165.0.
-  Tamlinux 0.8.7 is in Test with command 0.90.4, tam-moon and the
-  combined Guide 0.166.4 (superseding 0.8.6). Volume 0 here is 0.166.4.
+  Tamlinux 0.8.7 is in Run with command 0.90.4, tam-moon and the
+  combined Guide 0.166.4 (superseding 0.8.5 in Run and 0.8.6 in Test).
+  Volume 0 here is 0.166.4.
   Check the installed corpus separately when a user-local Guide takes
   priority.
 
@@ -101,7 +101,7 @@ NEXT
 
 WAITING FOR FRED
 
-  Feedback on Tamlinux 0.8.6 and a separate Run decision.
+  Feedback on Tamlinux 0.8.7 fleet verification and the next candidate.
 
 WATCH OUT
 

@@ -18,16 +18,12 @@ rootstock.
 
 ## Bear Swamp installation
 
-Tamlinux `0.8.5` is in Run with command 0.87.0 and Guide 0.165.0.
-It added hardware diagnostics and offline help for the installation
-blockers found through 0.8.4.
-
-Tamlinux `0.8.7` is in Test with command 0.90.4, Guide 0.166.4, Lua 5.5
-and tam-moon (superseding 0.8.6 in Test). The dev table above tracks
-this repository’s Volume 0 version separately.
+Tamlinux `0.8.7` is in Run with command 0.90.4, Guide 0.166.4, Lua 5.5
+and tam-moon (superseding 0.8.5 in Run and 0.8.6 in Test). The dev table
+above tracks this repository’s Volume 0 version separately.
 [Guided installation](docs/plans/bear-swamp.md) covers the 0.8 series.
 The [tam-zest trial](https://github.com/greenermoose/tam-zest/blob/dev/work/WHATNOW)
-has reached the Mac newcomer trial.
+closed the M1 trial for 0.8.7 with carries to 0.8.9.
 
 ## Phase summary
 
@@ -61,8 +57,8 @@ has reached the Mac newcomer trial.
 | **0.91.2 command** | Start Lua as `lua5.5` from shell commands in an Alpine cultivar | Develop |
 | **0.91.1 command** | Build on Alpine, where `/bin` is separate from `/usr/bin` and Lua is `lua5.5` | Develop |
 | **0.91.0 command** | Alpine apk dependencies, OpenRC readiness and native session API link checks | Develop |
-| **0.90.4 command** | Fix `pack-media` `README-OFFLINE.txt` template (`repos/*.bundle`, `tam-moon` and `libtam` bootstrap steps) and synchronize `README` and `docs/install-help.txt` for all three Arch source paths | Test in Tamlinux 0.8.7 |
-| **0.90.3 command** | Fix B9: when `/sys/module/nouveau/parameters/atomic` cannot be read without root, `tam look` and `tam grow preflight` inspect `/proc/cmdline` and `modprobe.d` and warn with accurate initramfs wording and remedy | Test in Tamlinux 0.8.7 |
+| **0.90.4 command** | Fix `pack-media` `README-OFFLINE.txt` template (`repos/*.bundle`, `tam-moon` and `libtam` bootstrap steps) and synchronize `README` and `docs/install-help.txt` for all three Arch source paths | Run in Tamlinux 0.8.7 |
+| **0.90.3 command** | Fix B9: when `/sys/module/nouveau/parameters/atomic` cannot be read without root, `tam look` and `tam grow preflight` inspect `/proc/cmdline` and `modprobe.d` and warn with accurate initramfs wording and remedy | Run in Tamlinux 0.8.7 |
 | **0.90.2 command** | Build `libtam` and `tam-moon` with `MAKE_TIMER=` so the tam-idol 1.8.1 Make timer, which needs `ffi` and `bit`, does not stop Grow before `tam-moon` is staged | Tested in Tamlinux 0.8.6 |
 | **0.90.1 command** | Pin the Lua 5.5 ports of `libtam` (`0.30.3`) and `tam-alot` (`0.166.4`) in `source-build.json` so Grow builds Tamlinux 0.8.6 at its dev heads | Develop |
 | **0.90.0 command** | Wire `tam-moon` and `/usr/lib/lua/5.5/{ffi,bit}.so` into Grow (`manifest.lua`, `build.lua`, `sources.lua`, `chop.lua`, `grow/main.lua`), expose staged modules/binary to downstream builds, preserve backward compatibility for older cultivars without `tam-moon`, and preserve `ffi.so`/`bit.so` under `usr/lib/tamlinux/grow/lua` across stump-cut `tam chop` | Develop |
@@ -72,7 +68,7 @@ has reached the Mac newcomer trial.
 | **0.88.2 command** | Let Grow install, recover and chop in a container with no login service; keep the `loginctl` check under systemd or elogind | Develop |
 | **0.88.1 command** | Detect Void during Grow and stop before the Arch package workflow | Develop |
 | **0.88.0 command** | Add verbosity levels `0..3` (`-q`/`--quiet`, default `1`, `-v`/`--verbose`, `-vv`, `--verbosity 0..3`) with flushed phase milestones, periodic copy/verify progress, phase timings, integration file diffs, and per-file tracing to `tam grow apply` | Develop |
-| **0.87.0 command** | Bear Swamp 0.8.5 (K80) hardware diagnostics in `tam look` and `tam grow preflight`/`guide` (storage, network, low RAM, Broadcom Wi-Fi, `forcedeth`, Apple SMC/`mbpfan`, `hid_apple`, dual-GPU, `nouveau.atomic`, GeForce 9400M) | Run in Tamlinux 0.8.5 |
+| **0.87.0 command** | Bear Swamp 0.8.5 (K80) hardware diagnostics in `tam look` and `tam grow preflight`/`guide` (storage, network, low RAM, Broadcom Wi-Fi, `forcedeth`, Apple SMC/`mbpfan`, `hid_apple`, dual-GPU, `nouveau.atomic`, GeForce 9400M) | Done (was Run in Tamlinux 0.8.5) |
 | **0.86.0 command** | Searchable Go menu and topic help | Develop |
 | **0.85.0 command** | Add `{{#each}}` list loops to the Guide template engine and rewrite `tam:paths` as a compact category-first index (title-as-link, category jump links; outcome/prerequisites stay on each path page). Deprecated blob variables still bound for custom templates; `source-build.json` pins `libtam 0.30.2` (`a5b61e1`, `f4969bf`) | Develop |
 | **0.84.13 command** | Restore preserved `tam.*` LuaJIT modules into `usr/lib/tamlinux/grow/lua` during `tam chop` so re-growing a scion never collides with `usr/share/tamlinux/lua` | Develop |
@@ -138,7 +134,7 @@ has reached the Mac newcomer trial.
 | **0.166.1 corpus** | Select the internet source by name in the container trial | Develop |
 | **0.166.0 corpus** | Try Tamlinux in a Podman container from Volume 0 or plain text (TCK39.4) | Develop |
 | **0.165.1 corpus** | Document the verified Void glibc bootstrap and the current Grow readiness check | Develop |
-| **0.165.0 corpus** | Volume 0 essential Guide and `docs/install-help.txt` coverage for all 11 Bear Swamp 0.8.5 installation blockers | Run in Tamlinux 0.8.5 |
+| **0.165.0 corpus** | Volume 0 essential Guide and `docs/install-help.txt` coverage for all 11 Bear Swamp 0.8.5 installation blockers | Done (was Run in Tamlinux 0.8.5) |
 | **0.164.0 corpus** | Welcome and interactive tour | Develop |
 | **0.163.1 corpus** | Document guided `make` / `make install` workflow in Volume 0 and synchronized `docs/install-help.txt` | Develop |
 | **0.163.0 corpus** | Document bootstrap prerequisites and Internet, local-link, and offline media verification | Develop |
