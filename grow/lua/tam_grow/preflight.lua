@@ -448,6 +448,33 @@ function M.openrc_service_commands(root)
     return commands
 end
 
+-- The network menu uses NetworkManager. Alpine's networking service keeps the
+-- route of an unplugged cable, so one program must run every interface.
+-- Return no commands when /etc/network/interfaces holds more than plain DHCP.
+function M.openrc_network_commands(root)
+    if fs.lexists(fs.join(root, "etc/runlevels/default/networkmanager")) then return {} end
+    local path = fs.join(root, "etc/network/interfaces")
+    local names = {}
+    for line in lines(fs.is_file(path) and assert(fs.read_file(path)) or "") do
+        local text = line:match("^%s*(.-)%s*$")
+        local name = text:match("^iface%s+([%w._-]+)%s+inet%s+dhcp$")
+        if name then names[#names + 1] = name
+        elseif text ~= "" and text:sub(1, 1) ~= "#" and text ~= "iface lo inet loopback"
+            and not text:match("^auto%s+[%w._-]+$") then
+            return nil
+        end
+    end
+    local start = "rc-update add networkmanager default && rc-service networkmanager start"
+    local commands = { "rc-update add wpa_supplicant default && rc-service wpa_supplicant start" }
+    if #names > 0 then
+        commands[2] = "cp /etc/network/interfaces /etc/network/interfaces.before-networkmanager"
+        start = "ifdown " .. table.concat(names, " ")
+            .. "; printf 'auto lo\\niface lo inet loopback\\n' >/etc/network/interfaces; " .. start
+    end
+    commands[#commands + 1] = start
+    return commands
+end
+
 function M.lua_command(root)
     return M.detect_rootstock(root) == "alpine-openrc" and "/usr/bin/lua5.5" or "/usr/bin/lua"
 end

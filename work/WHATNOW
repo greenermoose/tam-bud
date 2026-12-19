@@ -1,10 +1,13 @@
 WHATNOW
 
-Updated: 2026-12-19, with W78
+Updated: 2026-12-19, with W79
 
 STATE
 
-  0.91.8 in Develop (W78): a greeting after login, which remembers the
+  0.91.9 in Develop (W79): the Alpine guide prints the NetworkManager
+  steps that the network menu and Wi-Fi need.
+
+  W78. 0.91.8: a greeting after login, which remembers the
   last one, replaces Alpine's message of the day.
 
   W77. 0.91.7: hi, hello and start work in every login

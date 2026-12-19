@@ -1009,6 +1009,15 @@ function M.run_confirmed(plan, hooks, io_out, opts)
         if #commands > 0 then
             io_out:write("\nBefore the first desktop, turn on its services as root:\n  ", table.concat(commands, "\n  "), "\n")
         end
+        local network = preflight.openrc_network_commands(plan.root)
+        if not network then
+            io_out:write("\nThe network menu needs NetworkManager. /etc/network/interfaces has settings of its own,\n"
+                .. "so read section 6 of tam-bud/docs/install-help.txt before you turn it on.\n")
+        elseif #network > 0 then
+            io_out:write("\nFor the network menu and Wi-Fi, let NetworkManager run every connection. As root, on the\n"
+                .. "computer itself (SSH can drop for a moment), with your user name in place of NAME:\n  addgroup NAME plugdev\n  ",
+                table.concat(network, "\n  "), "\n")
+        end
         io_out:write("\nThen log in on a text console as a regular user and run tam-desktop.\n")
     end
     io_out:flush()

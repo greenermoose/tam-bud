@@ -2,7 +2,7 @@
 
 **Plan status:** Active
 **Reviewed:** 2026-12-16
-**Scope:** Living integration contract for command 0.91.8 and corpus 0.166.4.
+**Scope:** Living integration contract for command 0.91.9 and corpus 0.166.4.
 **Authority:** The developer's current decisions; [roadmap](../../ROADMAP.md),
 [plan index](README), [corpus 0.31.0 work plan](knowledge-system-0.31.0.md),
 the [upgrade/stage-switching plan](upgrade.md), [corpus build plan](corpus-build.md),
@@ -468,6 +468,7 @@ record remains explicit in that plan and the index; it is not silently closed.
 - **2026-12-17** — Command 0.90.0 (minor): wire `tam-moon` and its Lua 5.5 C modules (`usr/lib/lua/5.5/ffi.so` and `usr/lib/lua/5.5/bit.so`) into Grow (`manifest.lua` exact standalone allowlist, `build.lua` component build/cache schema `v5` with bootstrap `LUA_CPATH_5_5` and `PATH` for downstream builds, `sources.lua` optional-component handling for older `0.7.27`–`0.8.5` cultivars, and `chop.lua`/`grow/main.lua` stump-cut preservation into `/usr/lib/tamlinux/grow/lua/`). Corpus version unchanged.
 - **2026-12-18** — Command 0.90.1 (patch): pin the Lua 5.5 ports of `libtam` 0.30.3 and `tam-alot` 0.166.4 in `source-build.json`, so Grow builds Tamlinux 0.8.6 with every component at its dev head. Corpus version unchanged.
 - **2026-12-18** — Command 0.90.2 (patch): Grow builds `libtam` and `tam-moon` (and every component of a cultivar without `tam-moon`) with `MAKE_TIMER=`, because the tam-idol 1.8.1 Make timer needs `ffi` and `bit`, which exist only once `tam-moon` is staged. Corpus version unchanged.
+- **2026-12-19** — Command 0.91.9 (patch): the guided Alpine installation ends with the commands that turn on NetworkManager for wired and Wi-Fi connections. It leaves an `/etc/network/interfaces` with more than plain DHCP to the person installing.
 - **2026-12-19** — Command 0.91.8 (patch): the login profile greets people after a console or SSH login and keeps the time in `$XDG_STATE_HOME/tamlinux/last_login`; `~/.hushlogin` turns it off. On Alpine, Grow empties an unedited `/etc/motd` and restores it on uninstall.
 - **2026-12-19** — Command 0.91.7 (patch): the installed login profile sets `hi`, `hello` and `start` at an interactive prompt when the names are free, so they work in Alpine's `ash`.
 - **2026-12-19** — Command 0.91.6 (patch): `tam grow fetch` refreshes an existing `tamlinux` clone when it lacks the requested cultivar. Without `CULTIVAR=`, the clone's own HEAD still decides.

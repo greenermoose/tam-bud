@@ -99,6 +99,23 @@ S.test("Alpine uses the target apk records and checks OpenRC before installation
             "rc-update add elogind default && rc-service elogind start",
             "rc-update add polkit default && rc-service polkit start",
         })
+        local wpa = "rc-update add wpa_supplicant default && rc-service wpa_supplicant start"
+        local manager = "rc-update add networkmanager default && rc-service networkmanager start"
+        T.eq(preflight.openrc_network_commands(root), { wpa, manager })
+        local interfaces = root .. "/etc/network/interfaces"
+        file(interfaces, "auto lo\niface lo inet loopback\n")
+        T.eq(preflight.openrc_network_commands(root), { wpa, manager })
+        file(interfaces, "# wired\nauto lo\niface lo inet loopback\n\nauto eth0\niface eth0 inet dhcp\n")
+        T.eq(preflight.openrc_network_commands(root), {
+            wpa, "cp /etc/network/interfaces /etc/network/interfaces.before-networkmanager",
+            "ifdown eth0; printf 'auto lo\\niface lo inet loopback\\n' >/etc/network/interfaces; " .. manager,
+        })
+        file(interfaces, "auto eth0\niface eth0 inet static\n    address 10.0.0.2/24\n")
+        T.eq(preflight.openrc_network_commands(root), nil)
+        file(interfaces, "auto eth0\niface eth0 inet dhcp\n    hostname lab\n")
+        T.eq(preflight.openrc_network_commands(root), nil)
+        file(root .. "/etc/runlevels/default/networkmanager", "")
+        T.eq(preflight.openrc_network_commands(root), {})
         for _, action in ipairs({ "chop", "pack-media" }) do
             local r = P.run({ arg[-1] or "lua", "-E", "grow/main.lua", action, "--root", root })
             T.eq(r.code, 1, r.stdout .. r.stderr)

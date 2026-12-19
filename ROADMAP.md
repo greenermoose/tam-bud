@@ -4,17 +4,17 @@
 standalone `/usr/bin/tam` and `/usr/share/doc/tamlinux/` on a bare
 rootstock.
 
-- **Current version:** `0.91.8` (branch `dev`)
+- **Current version:** `0.91.9` (branch `dev`)
 - **Progress:** 1 phase in progress (PH01: bootstrap and Guide split)
 - **Versioning:** `VERSION` tracks the program, not repository layout or
   documentation changes. `test` and `main` move only on Fred's word.
 
-**Current Command Version:** `0.91.8`.
+**Current Command Version:** `0.91.9`.
 **Current Corpus Version:** `0.166.4`.
 
 | Branch | Command / corpus |
 | --- | --- |
-| `dev` | 0.91.8 / 0.166.4 |
+| `dev` | 0.91.9 / 0.166.4 |
 
 ## Bear Swamp installation
 
@@ -54,6 +54,7 @@ closed the M1 trial for 0.8.7 with carries to 0.8.9.
 | **0.74.0 command** | Command and bootstrap move to tam-bud | Done (released in Tamlinux 0.7.27) |
 | **0.74.1 command** | Report Release as unavailable before tam-bud has a Run branch | Done |
 | **0.75.0 command** | Migrate scion grow engine, layout builder, and rootstock tools into tam-bud behind `tam grow` / `tam install` | Done |
+| **0.91.9 command** | Print the steps that hand every connection to NetworkManager after an Alpine installation | Develop |
 | **0.91.8 command** | Greet people after a console or SSH login, remember the last login, and replace Alpine's message of the day | Develop |
 | **0.91.7 command** | Offer `hi`, `hello` and `start` in every login shell, as the login welcome promises | Develop |
 | **0.91.6 command** | Find a newer cultivar when an earlier installation left its source clones | Develop |

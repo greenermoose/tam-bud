@@ -395,7 +395,30 @@ welcome from /etc/issue, and a greeting follows each login. Files you
 have changed, /etc/issue or /etc/motd, stay as they are. To turn the
 greeting off, run touch ~/.hushlogin.
 
-If it stops, it prints what to do next. To undo an interrupted
-installation, or to return to the previous version, run as root:
+Wi-Fi and the network menu on Alpine
+
+The network menu uses NetworkManager. The guide installs it and prints
+the commands that turn it on. Run them on the computer itself, because
+an SSH connection can drop. They
+
+  - start wpa_supplicant and networkmanager now and at every boot,
+  - add you to the plugdev group, which may save networks. Log out and
+    in again afterwards,
+  - leave only the lo lines in /etc/network/interfaces, after saving a
+    copy, so that NetworkManager also runs the wired connection.
+
+Without the last step, Alpine's networking service keeps the route of an
+unplugged cable. Wi-Fi then says connected, but no page loads.
+
+If your /etc/network/interfaces sets a fixed address or other options,
+the guide leaves it to you. Enter those settings in NetworkManager with
+nmcli, then remove them from the file.
+
+To go back, stop networkmanager, remove it from the default runlevel,
+restore /etc/network/interfaces.before-networkmanager and restart the
+networking service.
+
+If the installation stops, it prints what to do next. To undo an
+interrupted installation, or to return to the previous version, run as root:
 
   lua5.5 -E tam-bud/grow/main.lua rollback --root /

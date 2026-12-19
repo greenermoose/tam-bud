@@ -1,0 +1,33 @@
+W79 TURN ON NETWORKMANAGER ON ALPINE
+
+Date: 2026-12-19
+AI harness: Claude Code 2.1.353
+AI model: claude-opus-5-5
+
+GUIDANCE
+
+  Fred tried Wi-Fi on the Alpine laptop. The network menu had no service
+  behind it, and once Wi-Fi was joined, no page loaded with the cable
+  unplugged. Fred approved adding the fix to the package list, the
+  installer and the help.
+
+DONE
+
+  - 0.91.9: the guide ends with the commands that start wpa_supplicant
+    and networkmanager, add the user to plugdev, and leave the wired
+    connection to NetworkManager.
+  - It prints the commands and runs none of them, because the change can
+    cut off someone installing over SSH.
+  - Where /etc/network/interfaces has more than plain DHCP, the guide
+    points to the help and does not offer to replace the file.
+  - The packages are in the Alpine list in tamlinux.
+
+FAILED
+
+  - On the laptop, leaving Ethernet to Alpine's networking service kept
+    its route after the cable came out, ahead of Wi-Fi.
+
+HANDOFF
+
+  - The laptop was set up by hand with the same changes. The printed
+    commands themselves have not run on a real system.
