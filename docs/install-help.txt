@@ -364,19 +364,35 @@ user. BusyBox login opens no seat, so util-linux-login must be installed.
 Check with loginctl show-session self: expect Active=yes and Seat=seat0.
 If the desktop finds no graphics driver, install mesa-dri-gallium.
 
-Guided installation is not ready for Alpine. From a tam-bud checkout,
-with every component checkout beside it, run as a regular user:
+Install with the guide
 
-  lua5.5 -E grow/main.lua build --repos .. --work ~/growwork
-  lua5.5 -E grow/main.lua preflight --repos .. --work ~/growwork
+This uses the Internet source. The offline kit and the direct link carry
+Arch packages only. /etc/apk/repositories must list main and community
+for this Alpine release.
 
-Log out of any desktop. On a text console, as root, install the stage
-named at the end of the build. Its directory name is the digest:
+As root, install the tools Grow needs to start, and add a regular user:
 
-  lua5.5 -E grow/main.lua install --root / --stage STAGE --digest DIGEST
-  lua5.5 -E grow/main.lua verify --root /
+  apk add build-base bash git lua5.5 lua5.5-dev util-linux-login
+  adduser builder
 
-To return to the previous version, or to undo an installation that was
-interrupted, run as root:
+As builder, in /home/builder:
 
-  lua5.5 -E grow/main.lua rollback --root /
+  git clone https://github.com/greenermoose/tam-moon.git
+  git clone https://github.com/greenermoose/libtam.git
+  git clone https://github.com/greenermoose/tam-bud.git
+  make -C tam-moon LUA=lua5.5 MAKE_TIMER=
+  make -C tam-moon LUA=lua5.5 MAKE_TIMER= install
+
+Log out of any desktop. On a text console, as root, in /home/builder:
+
+  make -C tam-moon LUA=lua5.5 MAKE_TIMER= install
+  make -C tam-bud install BUILD_USER=builder
+
+Choose internet, read the plan and enter y. The guide fetches and builds
+as builder, installs as root and then verifies. It ends with the commands
+that turn on the desktop services.
+
+If it stops, it prints what to do next. To undo an interrupted
+installation, or to return to the previous version, run as root:
+
+  lua5.5 -E tam-bud/grow/main.lua rollback --root /

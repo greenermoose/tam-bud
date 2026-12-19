@@ -238,20 +238,30 @@ function M.probe_system(opts)
         runtime_problems = ok_rp and rp or { tostring(rp) }
     end
     local missing_packages = opts.missing_packages
-    if rootstock ~= "void-runit" and rootstock ~= "alpine-openrc" and not missing_packages then
+    local packages_pending = false
+    if rootstock ~= "void-runit" and not missing_packages then
+        local alpine = rootstock == "alpine-openrc"
         local packages
         if opts.repos then
             local checkout = build.cultivar_repo_path(opts.repos, opts.cultivar_repo)
             if fs.exists(fs.join(checkout, ".git")) then
                 local ok_ref, product_ref = pcall(build.resolve_cultivar_ref, checkout, opts.cultivar, opts.cultivar_ref)
                 if ok_ref then
-                    local ok_deps, deps = pcall(preflight.cultivar_dependencies, checkout, product_ref)
-                    if ok_deps and deps then packages = preflight.pane_packages(deps) end
+                    local ok_deps, deps = pcall(preflight.cultivar_dependencies, checkout, product_ref,
+                        alpine and rootstock or nil)
+                    if ok_deps and deps then packages = alpine and deps or preflight.pane_packages(deps) end
                 end
             end
         end
-        local ok_miss, miss = pcall(preflight.missing_pacman_packages, root, opts.arch_packages, packages)
-        missing_packages = ok_miss and miss or {}
+        if alpine then
+            -- Alpine has no built-in list. Wait for the fetched cultivar.
+            local ok_miss, miss = pcall(preflight.missing_apk_packages, root, packages or {})
+            packages_pending = not packages or not ok_miss
+            missing_packages = ok_miss and miss or {}
+        else
+            local ok_miss, miss = pcall(preflight.missing_pacman_packages, root, opts.arch_packages, packages)
+            missing_packages = ok_miss and miss or {}
+        end
     end
 
     local active_scion = nil
@@ -285,6 +295,7 @@ function M.probe_system(opts)
         build_problems = build_problems or {},
         runtime_problems = runtime_problems,
         missing_packages = missing_packages or {},
+        packages_pending = packages_pending,
         active_scion = active_scion,
     }
 end
@@ -346,16 +357,14 @@ function M.format_probes(report)
             :format(#report.build_problems, table.concat(report.build_problems, "; ", 1, math.min(#report.build_problems, 4)))
     end
 
-    if report.rootstock == "alpine-openrc" then
-        for _, problem in ipairs(report.runtime_problems) do lines[#lines + 1] = "  " .. problem end
-        lines[#lines + 1] = "  " .. preflight.alpine_pending
-        return table.concat(lines, "\n") .. "\n"
-    end
-    if #report.missing_packages == 0 then
-        lines[#lines + 1] = "  Arch packages:    all declared ecosystem packages installed"
+    local label = report.rootstock == "alpine-openrc" and "Alpine packages: " or "Arch packages:   "
+    if report.packages_pending then
+        lines[#lines + 1] = "  " .. label .. " checked after the sources are fetched"
+    elseif #report.missing_packages == 0 then
+        lines[#lines + 1] = "  " .. label .. " all declared ecosystem packages installed"
     else
-        lines[#lines + 1] = ("  Arch packages:    %d missing (%s%s)")
-            :format(#report.missing_packages,
+        lines[#lines + 1] = ("  %s %d missing (%s%s)")
+            :format(label, #report.missing_packages,
                 table.concat(report.missing_packages, " ", 1, math.min(#report.missing_packages, 8)),
                 #report.missing_packages > 8 and " ..." or "")
     end
@@ -388,16 +397,17 @@ local function default_probe_media(opts)
 end
 
 local function default_probe_internet(report)
+    local mirrors = report.rootstock == "alpine-openrc" and "Alpine" or "Arch"
     local undecided = nil
     for _, iface in ipairs(report.network or {}) do
         if iface.state == "up" then
-            return true, ("public GitHub & Arch mirrors via %s (%s)"):format(iface.name, iface.kind)
+            return true, ("public GitHub & %s mirrors via %s (%s)"):format(mirrors, iface.name, iface.kind)
         elseif iface.state == "unknown" and not undecided then
             undecided = iface
         end
     end
     if undecided then
-        return true, ("public GitHub & Arch mirrors via %s (%s, state unknown; will try)"):format(
+        return true, ("public GitHub & %s mirrors via %s (%s, state unknown; will try)"):format(mirrors,
             undecided.name, undecided.kind)
     end
     return false, "no active network interface detected"
@@ -405,14 +415,19 @@ end
 
 function M.detect_sources(report, opts)
     opts = opts or {}
+    local alpine = report.rootstock == "alpine-openrc"
     local local_ok, local_detail
-    if opts.probe_local then
+    if alpine then
+        local_ok, local_detail = false, "carries Arch packages only"
+    elseif opts.probe_local then
         local_ok, local_detail = opts.probe_local()
     else
         local_ok, local_detail = default_probe_local(opts)
     end
     local media_ok, media_detail, media_dir
-    if opts.probe_media then
+    if alpine then
+        media_ok, media_detail = false, "carries Arch packages only"
+    elseif opts.probe_media then
         media_ok, media_detail, media_dir = opts.probe_media()
     else
         media_ok, media_detail, media_dir = default_probe_media(opts)
@@ -492,6 +507,8 @@ function M.build_plan(report, source_choice, opts)
     return {
         report = report,
         container = report.container,
+        rootstock = report.rootstock,
+        packages_pending = report.packages_pending,
         source = source_choice.id,
         source_detail = source_choice.detail,
         media = source_choice.media or opts.media,
@@ -530,16 +547,19 @@ function M.format_preview(plan)
         lines[#lines + 1] = ("  Build user:    %s (runs fetch, build, and verify)"):format(trim(plan.build_user))
     end
 
-    if #plan.missing_packages > 0 then
+    local alpine = plan.rootstock == "alpine-openrc"
+    if plan.packages_pending then
+        lines[#lines + 1] = "  Packages to install: the cultivar's Alpine packages, listed after the sources are fetched"
+    elseif #plan.missing_packages > 0 then
         lines[#lines + 1] = ("  Packages to install (%d): %s"):format(#plan.missing_packages, table.concat(plan.missing_packages, " "))
     else
-        lines[#lines + 1] = "  Packages to install: none (all declared Arch ecosystem packages present)"
+        lines[#lines + 1] = "  Packages to install: none (all declared " .. (alpine and "Alpine" or "Arch") .. " ecosystem packages present)"
     end
 
     lines[#lines + 1] = "  Proposed system changes:"
     lines[#lines + 1] = "    - Stage versioned cultivar tree under /usr/lib/tamlinux/versions/<digest>"
     lines[#lines + 1] = "    - Point /usr/lib/tamlinux/current, /usr/bin/tam, /usr/bin/tamlinux, and /usr/share/doc/tamlinux to the new scion"
-    lines[#lines + 1] = "    - Install /etc/profile.d/tamlinux.sh and native systemd user session units"
+    lines[#lines + 1] = "    - Install /etc/profile.d/tamlinux.sh and " .. (alpine and "shared desktop files" or "native systemd user session units")
 
     if plan.active_scion then
         lines[#lines + 1] = ("  Recovery point: active scion Tamlinux %s (%s) — roll back anytime with 'tam grow rollback'")
@@ -547,6 +567,8 @@ function M.format_preview(plan)
     elseif plan.container then
         lines[#lines + 1] = ("  Recovery point: container (%s) — remove the container to undo, or run 'tam grow uninstall'")
             :format(plan.container)
+    elseif alpine then
+        lines[#lines + 1] = "  Recovery point: Alpine without Tamlinux. Undo with 'tam grow uninstall'. Installed packages stay."
     else
         lines[#lines + 1] = "  Recovery point: bare Arch rootstock (no active scion) — create a Snapper snapshot first if desired; undo with 'tam chop' or 'tam grow uninstall'"
     end
@@ -577,21 +599,29 @@ function M.recovery_guidance(step_index, step_name, err, plan)
         lines[#lines + 1] = "    - Fix the source issue above and re-run 'make install' to retry."
     elseif step_index == 2 then
         lines[#lines + 1] = "    - Ecosystem package installation did not finish."
-        lines[#lines + 1] = "    - Re-run 'tam grow deps --apply' or check pacman/mirror state, then re-run 'make install'."
+        if plan.rootstock == "alpine-openrc" then
+            lines[#lines + 1] = "    - Check that /etc/apk/repositories lists main and community for this release, run 'apk update', then re-run 'make install'."
+        else
+            lines[#lines + 1] = "    - Re-run 'tam grow deps --apply' or check pacman/mirror state, then re-run 'make install'."
+        end
     elseif step_index == 3 then
         lines[#lines + 1] = "    - Cultivar build failed inside the staging workdir; the live system is untouched."
         lines[#lines + 1] = "    - Review the compiler output above, fix prerequisites if needed, and re-run 'make install'."
     elseif step_index == 4 then
         lines[#lines + 1] = "    - The scion transaction did not complete."
-        lines[#lines + 1] = "    - Run 'tam grow transaction resume --root " .. plan.root .. "' to finish or roll back cleanly."
-        if plan.active_scion then
-            lines[#lines + 1] = "    - Or roll back to the previous scion with 'tam grow rollback --root " .. plan.root .. "'."
-        end
+        -- tam itself may not be installed yet.
+        local grow = ("%s -E %s"):format(preflight.lua_command(plan.root), plan.script or "grow/main.lua")
+        lines[#lines + 1] = "    - If the installation was interrupted partway, finish it with '" .. grow .. " resume --root " .. plan.root .. "'."
+        lines[#lines + 1] = "    - Or undo it with '" .. grow .. " rollback --root " .. plan.root .. "'."
     else
         lines[#lines + 1] = "    - Post-install verification reported problems."
         lines[#lines + 1] = "    - Inspect with 'tam grow verify --root " .. plan.root .. "' or roll back with 'tam grow rollback --root " .. plan.root .. "'."
     end
     return table.concat(lines, "\n") .. "\n"
+end
+
+local function runuser_command()
+    return fs.is_file("/usr/bin/runuser") and "/usr/bin/runuser" or "/sbin/runuser"
 end
 
 local function nearest_existing_path(path)
@@ -618,7 +648,7 @@ function M.lookup_build_user(name, opts)
         user = opts.lookup_user(name)
     else
         local runner = opts.run_cmd or proc.run
-        local res = runner({ "/usr/bin/getent", "passwd", "--", name }, { env = base_env, capture = true })
+        local res = runner({ "/usr/bin/getent", "passwd", name }, { env = base_env, capture = true })
         if res.code == 0 and res.stdout then
             local uname, uid, gid, home = res.stdout:match("^([^:]+):[^:]*:(%d+):(%d+):[^:]*:([^:]*):")
             if uname and uid and gid then
@@ -652,7 +682,9 @@ local function check_user_writable(user, path, label, opts)
         return
     end
     local runner = (opts and opts.run_cmd) or proc.run
-    local res = runner({ "/usr/bin/runuser", "-u", user.name, "--", "/usr/bin/test", "-w", target, "-a", "-x", target },
+    assert(opts and opts.run_cmd or fs.is_file(runuser_command()),
+        "guided installation needs runuser (Alpine: apk add util-linux-login)")
+    local res = runner({ runuser_command(), "-u", user.name, "--", "/usr/bin/test", "-w", target, "-a", "-x", target },
         { env = base_env, capture = true })
     if res.code ~= 0 then
         error(("build user '%s' cannot write to %s: %s"):format(user.name, label, abs), 0)
@@ -663,6 +695,9 @@ function M.validate_build_user(plan, opts)
     opts = opts or {}
     local euid = opts.euid ~= nil and opts.euid or tonumber(C.geteuid())
     local raw = plan.build_user and trim(plan.build_user) or ""
+    if plan.rootstock == "alpine-openrc" and plan.root == "/" and euid ~= 0 then
+        error("on Alpine, run the guided installation as root with a regular build user: make install BUILD_USER=NAME", 0)
+    end
     if euid == 0 then
         if raw == "" then
             error("guided installation as root requires --build-user NAME (or BUILD_USER=NAME with make install) so fetch, build, and verify run as a regular user; alternatively, run as a regular user with pkexec", 0)
@@ -681,14 +716,14 @@ end
 local function run_as_build_user(user, plan, grow_args, opts, capture)
     local script = assert(plan.script, "Grow script path is required to run as build user")
     local argv = {
-        "/usr/bin/runuser", "-u", user.name, "--",
+        runuser_command(), "-u", user.name, "--",
         "/usr/bin/env",
         "HOME=" .. user.home,
         "USER=" .. user.name,
         "LOGNAME=" .. user.name,
         "PATH=/usr/bin:/bin",
         "LC_ALL=C.UTF-8",
-        "/usr/bin/lua", "-E", script,
+        preflight.lua_command(plan.rootstock and plan.root or "/"), "-E", script,
     }
     for _, item in ipairs(grow_args) do argv[#argv + 1] = item end
     local env = {
@@ -713,7 +748,7 @@ end
 -- ask for the package list as the build user and check every name.
 local function missing_packages_as_build_user(user, plan, opts)
     local args = {
-        "deps", "--json", "--repos", fs.abspath(plan.repos),
+        "deps", "--json", "--root", plan.root, "--repos", fs.abspath(plan.repos),
         "--cultivar", plan.cultivar, "--cultivar-ref", plan.cultivar_ref,
     }
     if plan.cultivar_repo then args[#args + 1] = "--cultivar-repo"; args[#args + 1] = plan.cultivar_repo end
@@ -736,9 +771,14 @@ local function install_missing_packages(plan, io_out, opts)
         io_out:write("  All declared ecosystem packages are already installed.\n")
         return
     end
-    assert(plan.root == "/", "installing Arch packages requires target root /")
+    assert(plan.root == "/", "installing packages requires target root /")
+    io_out:write(("  Installing %d packages: %s\n"):format(#missing, table.concat(missing, " ")))
     local argv
-    if plan.source == "media" then
+    if plan.rootstock == "alpine-openrc" then
+        assert(plan.source == "internet", "Alpine packages come from the Internet source only")
+        argv = { "/sbin/apk", "add", "--" }
+        for _, pkg in ipairs(missing) do argv[#argv + 1] = pkg end
+    elseif plan.source == "media" then
         local media = assert(plan.media, "--media DIR is required for media package installation")
         local pkg_dir = fs.join(media, "pkg")
         argv = { "/usr/bin/pacman", "-U", "--needed", "--noconfirm" }
@@ -778,7 +818,8 @@ local function install_missing_packages(plan, io_out, opts)
     if euid ~= 0 then table.insert(argv, 1, "/usr/bin/pkexec") end
     local runner = (opts and opts.run_cmd) or proc.run
     local res = runner(argv)
-    assert(res.code == 0, ("pacman exited with status %d"):format(res.code))
+    assert(res.code == 0, ("%s exited with status %d"):format(
+        plan.rootstock == "alpine-openrc" and "apk" or "pacman", res.code))
 end
 
 function M.run_confirmed(plan, hooks, io_out, opts)
@@ -857,8 +898,15 @@ function M.run_confirmed(plan, hooks, io_out, opts)
                     return
                 end
                 -- Re-check missing packages after fetch so cultivar dependencies.json is used.
-                if build_user and plan.root == "/" then
+                local alpine = plan.rootstock == "alpine-openrc"
+                if build_user and (alpine or plan.root == "/") then
                     plan.missing_packages = missing_packages_as_build_user(build_user, plan, opts)
+                elseif alpine then
+                    local checkout = build.cultivar_repo_path(plan.repos, plan.cultivar_repo)
+                    local product = build.resolve_cultivar_ref(checkout, plan.cultivar, plan.cultivar_ref)
+                    local deps = assert(preflight.cultivar_dependencies(checkout, product, plan.rootstock),
+                        "the cultivar declares no Alpine packages")
+                    plan.missing_packages = preflight.missing_apk_packages(plan.root, deps)
                 elseif plan.root == "/" then
                     local checkout = build.cultivar_repo_path(plan.repos, plan.cultivar_repo)
                     if fs.exists(fs.join(checkout, ".git")) then
@@ -916,15 +964,7 @@ function M.run_confirmed(plan, hooks, io_out, opts)
                     local res = runner(argv)
                     assert(res.code == 0, ("privileged install exited with status %d"):format(res.code))
                 else
-                    local preview = transaction.run("preview", { root = "/", stage = stage, digest = digest })
-                    local files = require("tam_grow.files")
-                    files.tempdir("/root", "tam-grow-", function(operation)
-                        local copy = fs.join(operation, digest)
-                        build.clone_tree(stage, copy)
-                        local plan_file = fs.join(operation, "plan.json")
-                        files.write(plan_file, files.private, manifest.encode({ host = transaction.host(), target = preview }))
-                        transaction.install_plan(plan_file)
-                    end)
+                    require("tam_grow.main").install_live_stage(stage, digest)
                 end
             end,
         },
@@ -963,6 +1003,13 @@ function M.run_confirmed(plan, hooks, io_out, opts)
     else
         io_out:write("  Verify desktop session:  /usr/bin/tamlinux/tam-desktop-test --workspace 8\n")
     end
+    if plan.rootstock == "alpine-openrc" and not plan.container then
+        local commands = preflight.openrc_service_commands(plan.root)
+        if #commands > 0 then
+            io_out:write("\nBefore the first desktop, turn on its services as root:\n  ", table.concat(commands, "\n  "), "\n")
+        end
+        io_out:write("\nThen log in on a text console as a regular user and run tam-desktop.\n")
+    end
     io_out:flush()
     return true
 end
@@ -980,9 +1027,11 @@ function M.run(opts)
         error(preflight.void_runtime_problem, 0)
     end
 
-    if report.rootstock == "alpine-openrc" then error(preflight.alpine_pending, 0) end
     local detected = M.detect_sources(report, opts)
     local source_choice = M.choose_source(detected, opts, io_in, io_out)
+    if source_choice and report.rootstock == "alpine-openrc" and source_choice.id ~= "internet" then
+        error("the " .. source_choice.id .. " source carries Arch packages only; on Alpine use --source internet", 0)
+    end
     if not source_choice then
         io_out:write("Installation cancelled. No changes were made to the system.\n")
         io_out:flush()

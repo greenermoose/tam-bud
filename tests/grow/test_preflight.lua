@@ -92,7 +92,14 @@ S.test("Alpine uses the target apk records and checks OpenRC before installation
         file(root .. "/bin/login", "", "755")
         T.ok(not login())
         T.eq(preflight.lua_command(root), "/usr/bin/lua5.5")
-        for _, action in ipairs({ "guide", "delivery", "chop", "pack-media", "check-sources" }) do
+        T.eq(#preflight.openrc_service_commands(root), 4)
+        file(root .. "/etc/runlevels/sysinit/udev", "")
+        file(root .. "/etc/runlevels/default/dbus", "")
+        T.eq(preflight.openrc_service_commands(root), {
+            "rc-update add elogind default && rc-service elogind start",
+            "rc-update add polkit default && rc-service polkit start",
+        })
+        for _, action in ipairs({ "chop", "pack-media" }) do
             local r = P.run({ arg[-1] or "lua", "-E", "grow/main.lua", action, "--root", root })
             T.eq(r.code, 1, r.stdout .. r.stderr)
             T.contains(r.stderr, preflight.alpine_pending)

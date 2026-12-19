@@ -1,13 +1,16 @@
 WHATNOW
 
-Updated: 2026-12-19, with W73
+Updated: 2026-12-19, with W74
 
 STATE
 
-  0.91.3 in Develop (W73): Grow installs, verifies, rolls back and
-  uninstalls on Alpine, rehearsed in a throwaway copy in RAM. rollback
-  undoes an interrupted installation on both rootstocks. Guided Grow
-  still refuses Alpine. Next: guided Grow, then a real installation.
+  0.91.4 in Develop (W74): guided installation works on Alpine from the
+  Internet source, rehearsed from a bare system in RAM. Next: a real
+  installation on hardware, which needs a target and Fred's approval.
+
+  W73. 0.91.3: Grow installs, verifies, rolls back and uninstalls on
+  Alpine. rollback undoes an interrupted installation on both
+  rootstocks.
 
   W72. 0.91.2: Grow checks Alpine packages, OpenRC and the session APIs,
   and tam grow build stages every component on Alpine.

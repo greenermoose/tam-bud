@@ -69,7 +69,9 @@ ifeq ($(origin TERMINFO_LIBS),undefined)
   TERMINFO_LIBS := $(shell $(PKG_CONFIG) --libs ncursesw 2>/dev/null || echo -ltinfo)
 endif
 
-LUA ?= lua
+ifeq ($(origin LUA),undefined)
+  LUA := $(if $(shell command -v lua 2>/dev/null),lua,lua5.5)
+endif
 TIMING ?= 1
 export TIMING
 CORPUS_LUA ?= $(or $(shell command -v tam-moon 2>/dev/null),$(LUA))

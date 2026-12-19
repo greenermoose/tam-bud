@@ -4,17 +4,17 @@
 standalone `/usr/bin/tam` and `/usr/share/doc/tamlinux/` on a bare
 rootstock.
 
-- **Current version:** `0.91.3` (branch `dev`)
+- **Current version:** `0.91.4` (branch `dev`)
 - **Progress:** 1 phase in progress (PH01: bootstrap and Guide split)
 - **Versioning:** `VERSION` tracks the program, not repository layout or
   documentation changes. `test` and `main` move only on Fred's word.
 
-**Current Command Version:** `0.91.3`.
+**Current Command Version:** `0.91.4`.
 **Current Corpus Version:** `0.166.4`.
 
 | Branch | Command / corpus |
 | --- | --- |
-| `dev` | 0.91.3 / 0.166.4 |
+| `dev` | 0.91.4 / 0.166.4 |
 
 ## Bear Swamp installation
 
@@ -54,6 +54,7 @@ closed the M1 trial for 0.8.7 with carries to 0.8.9.
 | **0.74.0 command** | Command and bootstrap move to tam-bud | Done (released in Tamlinux 0.7.27) |
 | **0.74.1 command** | Report Release as unavailable before tam-bud has a Run branch | Done |
 | **0.75.0 command** | Migrate scion grow engine, layout builder, and rootstock tools into tam-bud behind `tam grow` / `tam install` | Done |
+| **0.91.4 command** | Guided installation on Alpine from the Internet source, `tam grow resume`, and cleanup of copies left by killed installations | Develop |
 | **0.91.3 command** | Install, verify, roll back and uninstall on Alpine; `rollback` undoes an interrupted installation on either rootstock | Develop |
 | **0.91.2 command** | Start Lua as `lua5.5` from shell commands in an Alpine cultivar | Develop |
 | **0.91.1 command** | Build on Alpine, where `/bin` is separate from `/usr/bin` and Lua is `lua5.5` | Develop |

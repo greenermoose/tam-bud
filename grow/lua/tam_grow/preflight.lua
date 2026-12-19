@@ -428,7 +428,25 @@ function M.openrc_problems(root)
     return problems
 end
 
-M.alpine_pending = "Alpine OpenRC: tam grow can check, build, install, verify and roll back. This action is not ready for Alpine."
+M.alpine_pending = "Alpine OpenRC: this Grow action is not ready for Alpine."
+
+-- Commands that turn on the services a desktop needs. Grow prints them and
+-- leaves the boot configuration to the person installing.
+function M.openrc_service_commands(root)
+    local function enabled(service)
+        for _, level in ipairs({ "sysinit", "boot", "default" }) do
+            if fs.lexists(fs.join(root, "etc/runlevels/" .. level .. "/" .. service)) then return true end
+        end
+    end
+    local commands = {}
+    if not enabled("udev") then commands[1] = "setup-devd udev" end
+    for _, service in ipairs({ "dbus", "elogind", "polkit" }) do
+        if not enabled(service) then
+            commands[#commands + 1] = ("rc-update add %s default && rc-service %s start"):format(service, service)
+        end
+    end
+    return commands
+end
 
 function M.lua_command(root)
     return M.detect_rootstock(root) == "alpine-openrc" and "/usr/bin/lua5.5" or "/usr/bin/lua"

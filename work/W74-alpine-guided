@@ -1,0 +1,47 @@
+W74 GUIDED INSTALLATION ON ALPINE
+
+Date: 2026-12-19
+AI harness: Claude Code 2.1.353
+AI model: claude-opus-5-5
+
+GUIDANCE
+
+  Fred: "yes, start on guided install for Alpine"
+
+DONE
+
+  - 0.91.4: make install works on Alpine, run as root with BUILD_USER.
+    It fetches and builds as that user, installs packages with apk, and
+    uses the Internet source only.
+  - It ends by printing the commands that turn on udev, dbus, elogind
+    and polkit. It does not change the boot setup itself.
+  - tam grow resume finishes an interrupted installation. The advice
+    printed after a failed installation used a command that could not
+    work on a running system, and now names commands that do.
+  - An installation removes private copies left in /root by killed ones,
+    and skips a copy that a running installation holds.
+  - check-sources and delivery accept Alpine. delivery records the
+    rootstock of the stage.
+  - make picks lua5.5 where there is no lua command.
+  - docs/install-help.txt section 6 covers a bare Alpine system.
+  - Rehearsed on a bare Alpine 3.25.1 in RAM on a MacBookPro9,2, with
+    the help text commands: cancel, guided install in 323 s, verify,
+    uninstall, a killed install, the printed undo command, and a retry.
+    All checks passed.
+  - make test and check-repo pass on Arch.
+
+FAILED
+
+  - One rehearsal stopped in the build: the Alpine package list lacked
+    GNU tar. Added to dependencies.json in tamlinux.
+  - Two others stopped on mistakes in the test setup.
+
+HANDOFF
+
+  - The rehearsal fetched from local clones standing in for GitHub, with
+    unreleased component revisions and no 0.8.7 delivery record. The
+    public branches do not hold this work yet.
+  - The printed service commands and a desktop login after a guided
+    install were not run. Booting an installed Alpine is untested.
+  - chop, pack-media, the offline kit and the direct link still do not
+    support Alpine.

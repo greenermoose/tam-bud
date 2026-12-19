@@ -2,6 +2,7 @@ local T = require("tam_test")
 local P = require("tam_test.process")
 package.path = "grow/lua/?.lua;tools/lib/?.lua;../libtam/lua/?.lua;" .. (os.getenv("HOME") and (os.getenv("HOME") .. "/.local/share/tamlinux/lua/?.lua;") or "") .. "/usr/share/tamlinux/lua/?.lua;" .. package.path
 local ffi = require("ffi")
+local bit = require("bit")
 local fs = require("tam.posix")
 local json = require("tam.json")
 local sha256 = require("tam.sha256")
@@ -307,7 +308,12 @@ S.test("Lua Grow binds live activation and recovers through the isolated loader"
         P.write(stage .. "/payload/usr/bin/hello", "hi\n")
         local digest = ("a"):rep(64)
         local parent = dir .. "/op-parent"
-        run({ "mkdir", parent })
+        run({ "mkdir", "-p", parent .. "/tam-grow-Killed/payload" })
+        -- Another installation that is still running holds this lock.
+        run({ "mkdir", parent .. "/tam-grow-Active" })
+        local active = ffi.C.open(parent .. "/tam-grow-Active", bit.bor(fs.O_RDONLY, fs.O_DIRECTORY))
+        T.ok(active >= 0)
+        T.eq(ffi.C.flock(active, bit.bor(fs.LOCK_EX, fs.LOCK_NB)), 0)
         local run_transaction, install_plan = transaction.run, transaction.install_plan
         local previewed, installed = false, false
         transaction.run = function(action, options)
@@ -330,7 +336,8 @@ S.test("Lua Grow binds live activation and recovers through the isolated loader"
         transaction.run, transaction.install_plan = run_transaction, install_plan
         T.ok(ok, tostring(detail))
         T.eq(previewed and installed, true)
-        T.eq(run({ "find", parent, "-mindepth", "1", "-print" }), "")
+        T.eq(run({ "find", parent, "-mindepth", "1", "-print" }), parent .. "/tam-grow-Active\n")
+        ffi.C.close(active)
     end)
 end)
 

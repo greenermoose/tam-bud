@@ -1,6 +1,7 @@
 -- The Grow command and its internal source transaction entry point.
 local ffi = require("ffi")
 local cli = require("tam.cli")
+local bit = require("bit")
 local fs = require("tam.posix")
 local json = require("tam.json")
 local proc = require("tam.proc")
@@ -245,13 +246,55 @@ local function log_line(verbosity, min_level, msg)
     end
 end
 
+-- A killed installation leaves its private copy behind. Each running one
+-- holds a lock on its directory, so an unlocked directory is abandoned.
+local function claim_operation(parent, operation)
+    local held, claimed = {}, {}
+    local function lock(path, flags)
+        local fd = C.open(path, bit.bor(fs.O_RDONLY, fs.O_DIRECTORY, fs.O_NOFOLLOW))
+        if fd < 0 then return end
+        if C.flock(fd, flags) == 0 then return fd end
+        C.close(fd)
+    end
+    local guard = assert(lock(parent, fs.LOCK_EX), "cannot lock " .. parent)
+    local ok, reason = pcall(function()
+        held.fd = assert(lock(operation, bit.bor(fs.LOCK_EX, fs.LOCK_NB)), "cannot lock " .. operation)
+        for _, name in ipairs(assert(fs.listdir(parent))) do
+            local path = fs.join(parent, name)
+            local info = name:match("^tam%-grow%-%w+$") and path ~= operation and fs.lstat(path)
+            if info and info.is_dir and info.uid == tonumber(C.geteuid()) then
+                local fd = lock(path, bit.bor(fs.LOCK_EX, fs.LOCK_NB))
+                if fd then
+                    claimed[#claimed + 1] = name
+                    local removed, detail = fs.rmtree(path)
+                    C.close(fd)
+                    assert(removed, detail)
+                end
+            end
+        end
+    end)
+    C.close(guard)
+    if not ok then
+        if held.fd then C.close(held.fd) end
+        error(reason, 0)
+    end
+    return held.fd, #claimed
+end
+
 function M.install_live_stage(stage, digest, parent, verbosity)
     verbosity = verbosity == nil and 1 or verbosity
     local t0 = fs.monotonic()
     log_line(verbosity, 1, ("Previewing stage %s..."):format(digest:sub(1, 12)))
     local preview = transaction.run("preview", { root = "/", stage = stage, digest = digest })
     log_line(verbosity, 2, ("Preview complete (%.2fs)."):format(fs.monotonic() - t0))
-    files.tempdir(parent or "/root", "tam-grow-", function(operation)
+    parent = parent or "/root"
+    local held
+    local ok, reason = pcall(files.tempdir, parent, "tam-grow-", function(operation)
+        local abandoned
+        held, abandoned = claim_operation(parent, operation)
+        if abandoned > 0 then
+            log_line(verbosity, 1, ("Removed %d copies left by interrupted installations."):format(abandoned))
+        end
         local t_clone = fs.monotonic()
         log_line(verbosity, 1, "Cloning stage to temporary directory...")
         local copy = fs.join(operation, digest)
@@ -261,6 +304,8 @@ function M.install_live_stage(stage, digest, parent, verbosity)
         files.write(plan, files.private, manifest.encode({ host = transaction.host(), target = preview }))
         transaction.install_plan(plan, { verbosity = verbosity })
     end)
+    if held then C.close(held) end
+    if not ok then error(reason, 0) end
 end
 
 local function apply_stage(settings, stage, digest)
@@ -342,7 +387,7 @@ local function help(transaction_mode)
         print("usage: transaction {install,preview,status,resume,rollback,uninstall} --root DIR [--stage DIR --digest HASH]")
         print("       transaction install --plan FILE [--quiet | --verbose | -vv | --verbosity 0..3]")
     else
-        print("usage: tam grow [grow|guide|check|deps|build|delivery|apply|rollback|uninstall|verify|status|fetch|check-sources|pack-media|serve] [OPTIONS]")
+        print("usage: tam grow [grow|guide|check|deps|build|delivery|apply|resume|rollback|uninstall|verify|status|fetch|check-sources|pack-media|serve] [OPTIONS]")
         print("  --cultivar NAME|VERSION   --repos DIR   --work DIR   --root DIR")
         print("  --source internet|local|media   --media DIR   --git-url URL   --pkg-url URL")
         print("  --yes   --dry-run   --essential-only   --skip-fetch   --build-user NAME")
@@ -434,8 +479,7 @@ function M.run(argv, grow_dir, script)
         arch_packages = fs.join(grow_dir, "arch-packages"), rootstock_file = fs.join(grow_dir, "arch-rootstock"),
     }
     if preflight.detect_rootstock(settings.root) == "alpine-openrc" then
-        local unsupported = { delivery = true, chop = true,
-            ["pack-media"] = true, ["check-sources"] = true }
+        local unsupported = { chop = true, ["pack-media"] = true }
         assert(not unsupported[action], preflight.alpine_pending)
     end
     if action == "grow" or action == "build" then
@@ -476,7 +520,7 @@ function M.run(argv, grow_dir, script)
     elseif action == "preflight" then do_preflight(settings)
     elseif action == "deps" then do_deps(settings)
     elseif action == "status" then do_status(settings.root)
-    elseif action == "rollback" or action == "uninstall" then do_recovery(settings, action)
+    elseif action == "rollback" or action == "resume" or action == "uninstall" then do_recovery(settings, action)
     elseif action == "verify" then
         assert(settings.root ~= "/" or C.geteuid() ~= 0, "run verify as your regular user, not root")
         report(verify.verify_root(settings.root), "post-install verification failed")
@@ -485,7 +529,7 @@ function M.run(argv, grow_dir, script)
     elseif action == "delivery" then
         local _, _, receipt = selected_stage(settings)
         io.write(manifest.encode({
-            format = 1, backend = "source-install", rootstock = "arch-systemd",
+            format = 1, backend = "source-install", rootstock = receipt.rootstock or "arch-systemd",
             version = receipt.version, components = receipt.components,
         }))
     elseif action == "fetch" then

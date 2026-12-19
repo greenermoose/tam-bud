@@ -411,7 +411,11 @@ function M.check_sources(opts)
         end
     end
 
-    local packages = preflight.cultivar_dependencies(tamlinux_dir, product) or {}
+    local alpine = (opts.rootstock or preflight.detect_rootstock("/")) == "alpine-openrc"
+    if alpine and source ~= "internet" then
+        source_error("Alpine packages", label, "use --source internet", "this source carries Arch packages only")
+    end
+    local packages = preflight.cultivar_dependencies(tamlinux_dir, product, alpine and "alpine-openrc" or nil) or {}
     local files_checked = 0
     local pkgs_verified = 0
 
