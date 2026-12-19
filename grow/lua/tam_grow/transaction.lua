@@ -294,6 +294,7 @@ function Installation:retain(stage, digest)
     local source = fs.join(stage, "payload")
     local receipt = manifest.verified_stage(stage, digest)
     manifest.require_supported(receipt.version)
+    preflight.require_rootstock(self.root, receipt)
     M.secure_directory(self.root, fs.relpath(self.manifests, self.root), true)
     M.secure_directory(self.root, fs.relpath(self.integration, self.root), true)
     local cultivar, integration = split_files(receipt.files)
@@ -391,7 +392,7 @@ function Installation:preview(stage, digest, root_info)
     assert(stage, "preview requires a source stage")
     local receipt = manifest.verified_stage(stage, digest)
     manifest.require_supported(receipt.version)
-    assert(not receipt.rootstock and preflight.detect_rootstock(self.root) ~= "alpine-openrc", preflight.alpine_pending)
+    preflight.require_rootstock(self.root, receipt)
     local problems = preflight.runtime_problems(self.root)
     assert(#problems == 0, "runtime preflight found problems:\n  " .. table.concat(problems, "\n  "))
     local current = self:current()
@@ -603,7 +604,7 @@ function M.install_plan(path, opts)
     approve_entries(stage, uid)
     local receipt = manifest.verified_stage(stage, digest)
     manifest.require_supported(receipt.version)
-    assert(not receipt.rootstock and preflight.detect_rootstock(root) ~= "alpine-openrc", preflight.alpine_pending)
+    preflight.require_rootstock(root, receipt)
     assert(receipt.version == target.version and manifest.encode(receipt.components) == manifest.encode(target.components),
         "the staged version or Git revisions differ from approval")
     local problems = preflight.runtime_problems(root)
@@ -615,7 +616,8 @@ function M.install_plan(path, opts)
         local pending = files.read_json(system.pending)
         local old
         if kind == "clean" then
-            assert(not current.previous and (not current.current or current.current == digest),
+            -- A rolled back first installation leaves only a previous version.
+            assert(not current.current or (current.current == digest and not current.previous),
                 "the approved target already has a different source install")
         else
             old = identity(rollback.manifest)

@@ -461,6 +461,7 @@ function M.build(repos, work, grow_dir, explicit, ref, selected, opts)
         for _, tree in ipairs(trees) do M.clone_tree(tree, stage) end
         if stock == "alpine-openrc" then
             layout.alpine_interpreters(stage)
+            layout.drop_systemd(stage)
         else
             layout.adopt_component_units(stage)
             layout.finish_session_units(stage)

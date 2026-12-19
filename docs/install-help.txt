@@ -363,4 +363,20 @@ and rc-service elogind start. Log in again on a text console as a regular
 user. BusyBox login opens no seat, so util-linux-login must be installed.
 Check with loginctl show-session self: expect Active=yes and Seat=seat0.
 If the desktop finds no graphics driver, install mesa-dri-gallium.
-Guided installation is pending.
+
+Guided installation is not ready for Alpine. From a tam-bud checkout,
+with every component checkout beside it, run as a regular user:
+
+  lua5.5 -E grow/main.lua build --repos .. --work ~/growwork
+  lua5.5 -E grow/main.lua preflight --repos .. --work ~/growwork
+
+Log out of any desktop. On a text console, as root, install the stage
+named at the end of the build. Its directory name is the digest:
+
+  lua5.5 -E grow/main.lua install --root / --stage STAGE --digest DIGEST
+  lua5.5 -E grow/main.lua verify --root /
+
+To return to the previous version, or to undo an installation that was
+interrupted, run as root:
+
+  lua5.5 -E grow/main.lua rollback --root /

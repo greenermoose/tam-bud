@@ -1,12 +1,16 @@
 WHATNOW
 
-Updated: 2026-12-19, with W72
+Updated: 2026-12-19, with W73
 
 STATE
 
-  0.91.2 in Develop (W72): Grow checks Alpine packages, OpenRC and the
-  session APIs. Guided installation refuses Alpine for now. tam grow
-  build stages every component on Alpine. Next: prove installation.
+  0.91.3 in Develop (W73): Grow installs, verifies, rolls back and
+  uninstalls on Alpine, rehearsed in a throwaway copy in RAM. rollback
+  undoes an interrupted installation on both rootstocks. Guided Grow
+  still refuses Alpine. Next: guided Grow, then a real installation.
+
+  W72. 0.91.2: Grow checks Alpine packages, OpenRC and the session APIs,
+  and tam grow build stages every component on Alpine.
 
   W71. Command 0.90.4 / Corpus 0.166.4 walk and fix the source-path
   installation instructions across README, docs/install-help.txt,

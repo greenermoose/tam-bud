@@ -68,7 +68,8 @@ function M.write_bytes(fd, bytes, length)
 end
 
 function M.tempdir(parent, prefix, fn)
-    local path = assert(fs.mkdtemp(prefix, parent))
+    local path, reason = fs.mkdtemp(prefix, parent)
+    assert(path, ("cannot create a directory in %s: %s"):format(tostring(parent), tostring(reason)))
     local ok, result = pcall(fn, path)
     local removed, detail = fs.rmtree(path)
     if not ok then error(result, 0) end

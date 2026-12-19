@@ -35,6 +35,19 @@ S.test("Alpine staging selects Lua 5.5 without rewriting versioned interpreters"
     end)
 end)
 
+S.test("Alpine staging leaves out files only systemd or pacman reads", function()
+    T.with_tempdir(function(root)
+        file(root .. "/usr/lib/systemd/user/tam-pane-session.target", "[Unit]\n")
+        file(root .. "/usr/lib/environment.d/10-tamlinux-path.conf", "PATH=/x\n")
+        file(root .. "/usr/share/libalpm/hooks/tamlinux.hook", "[Trigger]\n")
+        file(root .. layout.current .. "/share/systemd/user/tam-sleep-watch.service", "[Unit]\n")
+        file(root .. "/usr/lib/sysctl.d/70-tamlinux.conf", "kernel.sysrq=244\n")
+        layout.drop_systemd(root)
+        layout.drop_systemd(root)
+        T.eq(run({ "find", root, "-type", "f", "-printf", "/%P\n" }), "/usr/lib/sysctl.d/70-tamlinux.conf\n")
+    end)
+end)
+
 S.test("the packaged Lua launcher resolves the installed desktop battery", function()
     T.with_tempdir(function(root)
         local launcher = [=[#!/usr/bin/env lua

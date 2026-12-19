@@ -1,0 +1,43 @@
+W73 INSTALL AND ROLL BACK ON ALPINE
+
+Date: 2026-12-19
+AI harness: Claude Code 2.1.353
+AI model: claude-opus-5-5
+
+GUIDANCE
+
+  Fred: "yes, start on Grow's Alpine install and rollback"
+
+DONE
+
+  - 0.91.3: tam grow install, verify, rollback and uninstall accept
+    Alpine. A cultivar installs only on the rootstock it was built for.
+  - Alpine stages leave out files that only systemd or pacman reads.
+  - Preflight reports a BusyBox login, which opens no desktop seat, and
+    checks package ownership of a built stage on Alpine.
+  - rollback now undoes an interrupted installation. It used to refuse,
+    or ask for the wrong version, on Arch as well.
+  - A first installation that was undone can be installed again. The
+    installer used to refuse this on Arch as well.
+  - Rehearsed on Alpine 3.25.1 on a MacBookPro9,2, as root of a
+    throwaway copy in RAM: install, upgrade, rollback, a killed first
+    install, two killed upgrades recovered by rollback and by resume,
+    refusal of an edited file, and uninstall. All checks passed.
+  - make test, test-grow and check-repo pass on Arch.
+
+FAILED
+
+  - Earlier rehearsals stopped on mistakes in the test script and on the
+    two recovery faults above.
+
+HANDOFF
+
+  - Not tested: pkexec, the check for a running desktop, booting an
+    installed Alpine, and offline help.
+  - Guided Grow, delivery, chop, pack-media and check-sources still
+    refuse Alpine.
+  - A killed live install leaves its private copy, about 183 MB, in
+    /root/tam-grow-*. Nothing removes it.
+  - Install took 59 s and rollback 46 s there. Arch was not timed.
+  - Uninstall leaves empty directories. The listing was cut at 30 lines,
+    so the rest of the comparison was not reviewed.

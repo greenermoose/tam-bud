@@ -162,7 +162,10 @@ function M.session_problems(system)
             problems[#problems + 1] = ("packaged %s binary is not executable: %s"):format(name, binary)
         end
     end
-    local native = fs.is_file(fs.join(system.root, "usr/lib/systemd/user/tam-pane-session.target"))
+    local alpine = preflight.detect_rootstock(system.root) == "alpine-openrc"
+    local session = alpine and fs.join(system.runtime, "share/tamlinux/session/session-owner.lua")
+        or fs.join(system.root, "usr/lib/systemd/user/tam-pane-session.target")
+    local native = fs.is_file(session)
     if native then
         for _, name in ipairs({ "tam-app", "xdg-desktop-portal-tamlinux", "tam-capture-portal-picker" }) do
             local path = fs.join(system.runtime, "bin", name)
@@ -179,7 +182,9 @@ function M.session_problems(system)
         local config = os.getenv("XDG_CONFIG_HOME")
         if not config or config == "" then config = fs.join(assert(os.getenv("HOME")), ".config") end
         local settings = { "tamlinux/session/tam-pane.lua" }
-        if not native then problems[#problems + 1] = "missing tam-pane session target" end
+        if not native then
+            problems[#problems + 1] = alpine and "missing session owner: " .. session or "missing tam-pane session target"
+        end
         for _, relative in ipairs(settings) do
             local target = fs.join(config, relative)
             if accessible(target, read_ok) and read(target):find("/nix/store/", 1, true) then

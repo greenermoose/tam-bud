@@ -43,8 +43,7 @@ local function selected_stage(settings)
     local digest = fs.basename(stage)
     local receipt = manifest.verified_stage(stage, digest)
     local expected = build.revisions(settings.repos, settings.cultivar_repo, settings.cultivar_ref, settings.cultivar)
-    assert((receipt.rootstock or "arch-systemd") == (preflight.detect_rootstock(settings.root) or "arch-systemd"),
-        "staged rootstock differs from target")
+    preflight.require_rootstock(settings.root, receipt)
     assert(manifest.encode(receipt.components) == manifest.encode(expected),
         "run build before installing the selected revisions")
     return stage, digest, receipt
@@ -69,6 +68,29 @@ local function package_requirements(settings)
         preflight.pane_packages(packages)
 end
 
+local function stage_ownership(settings, problems)
+    if not fs.lexists(fs.join(settings.work, "build")) then return false end
+    local _, _, receipt = selected_stage(settings)
+    local system = transaction.new(settings.root)
+    local ok, reason = pcall(system.check_ownership, system, receipt.files)
+    if not ok then problems[#problems + 1] = tostring(reason) end
+    return true
+end
+
+local function report_passed(settings, built, message)
+    print(message)
+    if built then print("Destination ownership checks passed for the selected stage.")
+    else print("Run tam grow build to stage the files, then repeat preflight to check destination ownership.") end
+    local ok_hw, diag = pcall(preflight.hardware_diagnostics, {
+        root = settings.root,
+        sysfs_root = os.getenv("TAM_HARDWARE_SYSFS_ROOT") or "",
+    })
+    if ok_hw and diag then
+        local formatted = preflight.format_hardware_diagnostics(diag)
+        if formatted then print(formatted) end
+    end
+end
+
 local function do_preflight(settings)
     if preflight.detect_rootstock(settings.root) == "void-runit" then
         report(preflight.runtime_problems(settings.root), "preflight found problems")
@@ -89,19 +111,14 @@ local function do_preflight(settings)
             problems[#problems + 1] = "Missing apk packages: " .. table.concat(missing, " ")
             problems[#problems + 1] = "Check matching main and community repositories in /etc/apk/repositories."
         end
+        local built = stage_ownership(settings, problems)
         report(problems, "Alpine preflight found problems")
-        print("Alpine build and OpenRC prerequisites passed.")
+        report_passed(settings, built, "Alpine build and OpenRC prerequisites passed.")
         return
     end
     local required, packages = package_requirements(settings)
     for _, reason in ipairs(required) do problems[#problems + 1] = reason end
-    local built = fs.lexists(fs.join(settings.work, "build"))
-    if built then
-        local _, _, receipt = selected_stage(settings)
-        local system = transaction.new(settings.root)
-        local ok, reason = pcall(system.check_ownership, system, receipt.files)
-        if not ok then problems[#problems + 1] = tostring(reason) end
-    end
+    local built = stage_ownership(settings, problems)
     for _, reason in ipairs(preflight.runtime_problems(settings.root)) do problems[#problems + 1] = reason end
     if #problems ~= 0 then
         local ok, missing = pcall(preflight.missing_pacman_packages, settings.root, settings.arch_packages, packages)
@@ -111,17 +128,7 @@ local function do_preflight(settings)
         end
         error(message, 0)
     end
-    print("Native build and runtime prerequisites passed.")
-    if built then print("Destination ownership checks passed for the selected stage.")
-    else print("Run tam grow build to stage the files, then repeat preflight to check destination ownership.") end
-    local ok_hw, diag = pcall(preflight.hardware_diagnostics, {
-        root = settings.root,
-        sysfs_root = os.getenv("TAM_HARDWARE_SYSFS_ROOT") or "",
-    })
-    if ok_hw and diag then
-        local formatted = preflight.format_hardware_diagnostics(diag)
-        if formatted then print(formatted) end
-    end
+    report_passed(settings, built, "Native build and runtime prerequisites passed.")
 end
 
 local function run(argv)
@@ -179,8 +186,8 @@ local function do_status(root)
     end
 end
 
-function M.privileged_command(script, args)
-    local argv = { "/usr/bin/pkexec", "/usr/bin/lua", "-E", script }
+function M.privileged_command(script, args, root)
+    local argv = { "/usr/bin/pkexec", preflight.lua_command(root or "/"), "-E", script }
     for _, item in ipairs(args) do argv[#argv + 1] = item end
     return argv
 end
@@ -274,8 +281,10 @@ end
 
 local function do_recovery(settings, action)
     local target = settings.digest
-    if action == "rollback" then
-        local active = transaction.new(settings.root):current()
+    local system = transaction.new(settings.root)
+    -- An interrupted installation records its own rollback target.
+    if action == "rollback" and not fs.lexists(system.pending) then
+        local active = system:current()
         assert(active.current, "no active Tamlinux scion to roll back")
         target = assert(target or active.previous, "no previous cultivar digest recorded for rollback")
         if target == active.current then
@@ -425,7 +434,7 @@ function M.run(argv, grow_dir, script)
         arch_packages = fs.join(grow_dir, "arch-packages"), rootstock_file = fs.join(grow_dir, "arch-rootstock"),
     }
     if preflight.detect_rootstock(settings.root) == "alpine-openrc" then
-        local unsupported = { grow = true, install = true, delivery = true, chop = true,
+        local unsupported = { delivery = true, chop = true,
             ["pack-media"] = true, ["check-sources"] = true }
         assert(not unsupported[action], preflight.alpine_pending)
     end
@@ -471,7 +480,8 @@ function M.run(argv, grow_dir, script)
     elseif action == "verify" then
         assert(settings.root ~= "/" or C.geteuid() ~= 0, "run verify as your regular user, not root")
         report(verify.verify_root(settings.root), "post-install verification failed")
-        print("Tamlinux scion verification passed (permissions, cursor, version notes, terminal, browser, user units, prerequisites).")
+        print(("Tamlinux scion verification passed (permissions, cursor, version notes, terminal, browser, %s, prerequisites).")
+            :format(preflight.detect_rootstock(settings.root) == "alpine-openrc" and "OpenRC session" or "user units"))
     elseif action == "delivery" then
         local _, _, receipt = selected_stage(settings)
         io.write(manifest.encode({

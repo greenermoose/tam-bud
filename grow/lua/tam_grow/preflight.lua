@@ -418,13 +418,27 @@ function M.openrc_problems(root)
             problems[#problems + 1] = "missing Alpine executable /" .. path
         end
     end
+    local login = fs.realpath(fs.join(root, "bin/login"))
+    if not login or fs.basename(login) == "busybox" then
+        problems[#problems + 1] = "/bin/login opens no desktop seat (apk package: util-linux-login)"
+    end
     if not fs.is_file(fs.join(root, "lib/apk/db/installed")) then
         problems[#problems + 1] = "missing Alpine apk database"
     end
     return problems
 end
 
-M.alpine_pending = "Alpine OpenRC: run tam grow deps and preflight. Guided installation needs an Alpine delivery."
+M.alpine_pending = "Alpine OpenRC: tam grow can check, build, install, verify and roll back. This action is not ready for Alpine."
+
+function M.lua_command(root)
+    return M.detect_rootstock(root) == "alpine-openrc" and "/usr/bin/lua5.5" or "/usr/bin/lua"
+end
+
+-- Receipts without a rootstock are Arch builds. They predate the field.
+function M.require_rootstock(root, receipt)
+    local built, target = receipt.rootstock or "arch-systemd", M.detect_rootstock(root) or "arch-systemd"
+    assert(built == target, ("this cultivar was built for %s, but the target is %s"):format(built, target))
+end
 
 function M.runtime_problems(root)
     local rootstock = M.detect_rootstock(root)

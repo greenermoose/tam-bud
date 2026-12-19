@@ -84,7 +84,15 @@ S.test("Alpine uses the target apk records and checks OpenRC before installation
         T.eq(preflight.ownership_problems(root, { "usr/bin/foo", "usr/bin/bar" }),
             { "source destination /usr/bin/foo is owned by apk package busybox" })
         T.contains(table.concat(preflight.openrc_problems(root), " "), "/etc/init.d/elogind")
-        for _, action in ipairs({ "guide", "install", "chop", "pack-media" }) do
+        local function login() return table.concat(preflight.openrc_problems(root), " "):find("util-linux-login", 1, true) end
+        file(root .. "/bin/busybox", "", "755")
+        T.eq(P.run({ "ln", "-s", "busybox", root .. "/bin/login" }).code, 0)
+        T.ok(login())
+        T.eq(P.run({ "rm", root .. "/bin/login" }).code, 0)
+        file(root .. "/bin/login", "", "755")
+        T.ok(not login())
+        T.eq(preflight.lua_command(root), "/usr/bin/lua5.5")
+        for _, action in ipairs({ "guide", "delivery", "chop", "pack-media", "check-sources" }) do
             local r = P.run({ arg[-1] or "lua", "-E", "grow/main.lua", action, "--root", root })
             T.eq(r.code, 1, r.stdout .. r.stderr)
             T.contains(r.stderr, preflight.alpine_pending)
@@ -327,6 +335,11 @@ S.test("read-only preview validates retained rollback and Make installation", fu
         for _ = 1, 2 do good(install()) end
         local current = { kind = "source", manifest = digest }
         T.eq(json.decode(good(preview())).rollback, current)
+        good(f.install("rollback"))
+        T.eq(exists(integration), false)
+        T.eq(json.decode(good(preview())).rollback, { kind = "clean" })
+        good(install())
+        T.eq(P.read(integration), "one")
 
         local _, preview_second, keep_second = stage("0.8.2", "two")
         local second = json.decode(good(preview_second()))

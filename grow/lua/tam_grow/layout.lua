@@ -223,6 +223,20 @@ function M.alpine_interpreters(stage)
     end
 end
 
+-- OpenRC and elogind read none of these directories.
+local systemd_only = {
+    "/usr/lib/systemd", "/usr/lib/environment.d", "/usr/share/libalpm", M.current .. "/share/systemd",
+}
+function M.drop_systemd(stage)
+    for _, path in ipairs(systemd_only) do
+        local directory = stage .. path
+        if fs.lexists(directory) then
+            assert(fs.is_dir(directory) and not fs.is_link(directory), "Expected a staged directory: " .. path)
+            assert(fs.rmtree(directory))
+        end
+    end
+end
+
 local function trim(text)
     return (text:match("^%s*(.-)%s*$"))
 end
