@@ -4,8 +4,8 @@ Updated: 2026-12-19, with W80
 
 STATE
 
-  0.91.10 in Develop (W80): tam grow help reads the installation help
-  on an installed system without a network.
+  0.91.10 in Tamlinux 0.8.8 (Test; W80): tam grow help reads the
+  installation help on an installed system without a network.
 
   W79. 0.91.9: the Alpine guide prints the NetworkManager
   steps that the network menu and Wi-Fi need.
