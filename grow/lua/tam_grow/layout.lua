@@ -207,6 +207,10 @@ function M.alpine_interpreters(stage)
         if data:sub(1, 2) ~= "#!" and not path:match("%.lua$") then return end
         local updated = data:gsub("/usr/bin/lua%f[^%w_.-]", "/usr/bin/lua5.5")
             :gsub("^#!/usr/bin/env lua\n", "#!/usr/bin/lua5.5\n")
+        -- Shell commands also start the interpreter by its bare name.
+        if data:match("^#![^\n]*/b?a?sh%f[^%w]") then
+            updated = updated:gsub("%f[%w_./-]lua ([-\"$])", "/usr/bin/lua5.5 %1")
+        end
         if data ~= updated then write(path, updated) end
     end
     for _, dir in ipairs({ "/bin", "/share/tamlinux" }) do

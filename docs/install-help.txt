@@ -358,5 +358,9 @@ and community for the same Alpine release. Check tam grow deps against
 a Bear Swamp checkout with Alpine dependencies. Build tam-moon's bit
 and ffi modules before running the Lua 5.5 build tools. The elogind-dev
 package supplies the libsystemd compatibility headers and linker flags.
-For a desktop trial, OpenRC must start D-Bus and elogind. Use an active
-local text login with an assigned seat. Guided installation is pending.
+For a desktop trial, run setup-devd udev as root, then rc-service dbus start
+and rc-service elogind start. Log in again on a text console as a regular
+user. BusyBox login opens no seat, so util-linux-login must be installed.
+Check with loginctl show-session self: expect Active=yes and Seat=seat0.
+If the desktop finds no graphics driver, install mesa-dri-gallium.
+Guided installation is pending.

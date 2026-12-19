@@ -24,8 +24,11 @@ S.test("Alpine staging selects Lua 5.5 without rewriting versioned interpreters"
         file(config, 'tp.spawn("/usr/bin/lua owner.lua ready")\n')
         local plugin = root .. layout.current .. "/share/tamlinux/plugins/fred.clock/fetch.lua"
         file(plugin, "#!/usr/bin/lua\n", "755")
+        local shell = root .. layout.current .. "/bin/theme"
+        file(shell, '#!/bin/bash\nx=$(lua -E - "$y")\nexec lua "$d/engine.lua" set "$@"\n', "755")
         layout.alpine_interpreters(root)
         layout.alpine_interpreters(root)
+        T.eq(P.read(shell), '#!/bin/bash\nx=$(/usr/bin/lua5.5 -E - "$y")\nexec /usr/bin/lua5.5 "$d/engine.lua" set "$@"\n')
         T.eq(P.read(plugin), "#!/usr/bin/lua5.5\n")
         T.eq(P.read(bin), "#!/usr/bin/lua5.5\n")
         T.eq(P.read(config), 'tp.spawn("/usr/bin/lua5.5 owner.lua ready")\n')

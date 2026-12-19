@@ -26,6 +26,9 @@ DONE
     interpreters across the whole staged Alpine cultivar.
   - tam grow build staged all 20 components on Alpine 3.25.1 in 170 s
     on a MacBookPro9,2, as a regular user in a RAM-only environment.
+  - 0.91.2: shell commands that start Lua by its bare name are rewritten
+    too. The staged cultivar then ran a full desktop on Alpine.
+  - make test, check-repo and test-grow pass on Arch.
 
 FAILED
 
@@ -34,4 +37,5 @@ FAILED
 
 HANDOFF
 
-  - Prove a desktop login, then installation, on Alpine.
+  - Prove installation on Alpine. The installer still names /usr/bin/lua,
+    pkexec and systemd files, and guided Grow still refuses Alpine.
