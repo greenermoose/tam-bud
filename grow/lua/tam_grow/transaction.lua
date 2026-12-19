@@ -101,8 +101,20 @@ local function sync_shells(root, present)
 end
 
 -- BusyBox getty on Alpine reads only /etc/issue and knows no \S{...} codes.
-local issue_path, welcome_path = "etc/issue", "usr/lib/issue.d/70-tamlinux.issue"
+local welcome_path, profile_path = "usr/lib/issue.d/70-tamlinux.issue", "etc/profile.d/tamlinux.sh"
 local alpine_issue = "^Welcome to Alpine Linux [%w._-]+\nKernel \\r on \\m %(\\l%)\n+$"
+-- Alpine's message of the day. The login profile greets people instead.
+local alpine_motd = [[
+Welcome to Alpine!
+
+The Alpine Wiki contains a large amount of how-to guides and general
+information about administrating Alpine systems.
+See <https://wiki.alpinelinux.org/>.
+
+You can setup the system with the command: setup-alpine
+
+You may change this message by editing /etc/motd.
+]]
 
 local function busybox_issue(text)
     local lines = {}
@@ -112,18 +124,36 @@ local function busybox_issue(text)
     return table.concat(lines, "\n") .. "\n"
 end
 
--- Replace only Alpine's own text or a welcome written here, and record both
+local console_texts = {
+    {
+        name = "issue",
+        native = function(text) return text:find(alpine_issue) end,
+        wanted = function(root)
+            local source = fs.join(root, welcome_path)
+            return fs.lexists(source) and busybox_issue(assert(fs.read_file(source)))
+        end,
+    },
+    {
+        name = "motd",
+        native = function(text) return text:gsub("\n+$", "\n") == alpine_motd end,
+        wanted = function(root)
+            local profile = fs.join(root, profile_path)
+            return fs.lexists(profile) and assert(fs.read_file(profile)):find("/last_login", 1, true) and ""
+        end,
+    },
+}
+
+-- Replace only Alpine's own text or a text written here, and record both
 -- before writing so an interrupted switch can be finished or undone.
-local function sync_issue(root, state, present)
-    local path, record_path = fs.join(root, issue_path), fs.join(state, "issue.json")
+local function sync_console_text(root, state, present, kind)
+    local path, record_path = fs.join(root, "etc/" .. kind.name), fs.join(state, kind.name .. ".json")
     local record = files.read_json(record_path)
     local info = fs.lstat(path)
     local text = info and info.is_file and assert(fs.read_file(path))
     local ours = record and text and (text == record.welcome or text == record.before)
-    local source = fs.join(root, welcome_path)
-    if present and fs.lexists(source) then
-        if not text or not (ours or text == (record and record.original) or text:find(alpine_issue)) then return end
-        local welcome = busybox_issue(assert(fs.read_file(source)))
+    local welcome = present and kind.wanted(root)
+    if welcome then
+        if not text or not (ours or text == (record and record.original) or kind.native(text)) then return end
         if text == welcome then return end
         files.write_json(record_path, { original = ours and record.original or text, before = text, welcome = welcome })
         files.write(path, info.perm, welcome)
@@ -478,7 +508,7 @@ function Installation:switch_files(old, new)
     self:select_runtime(self:runtime_id(new))
     sync_shells(self.root, new ~= nil)
     if preflight.detect_rootstock(self.root) == "alpine-openrc" then
-        sync_issue(self.root, self.state, new ~= nil)
+        for _, kind in ipairs(console_texts) do sync_console_text(self.root, self.state, new ~= nil, kind) end
     end
     self:log(2, ("Switch complete (%.2fs)."):format(fs.monotonic() - t0))
 end

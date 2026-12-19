@@ -411,6 +411,52 @@ S.test("the Alpine login prompt shows the welcome and gets its own text back", f
     end)
 end)
 
+S.test("the Alpine message of the day gives way to the greeting and comes back", function()
+    local original = [[
+Welcome to Alpine!
+
+The Alpine Wiki contains a large amount of how-to guides and general
+information about administrating Alpine systems.
+See <https://wiki.alpinelinux.org/>.
+
+You can setup the system with the command: setup-alpine
+
+You may change this message by editing /etc/motd.
+
+]]
+    local greeting = require("tam_grow.layout").profile_script
+    local function alpine(text, fn)
+        fixture(function(f)
+            f.rootstock = "alpine-openrc"
+            f.write(f.root .. "/lib/apk/db/installed", "P:busybox\n", "644")
+            f.write(f.root .. "/usr/lib/os-release", "ID=alpine\n", "644")
+            local motd = f.root .. "/etc/motd"
+            f.write(motd, text, "644")
+            fn(f, motd, function(name, profile)
+                return f.retain(name, { ["etc/profile.d/tamlinux.sh"] = profile })
+            end)
+        end)
+    end
+    alpine(original, function(f, motd, retain)
+        local old = retain("old", "# no greeting\n")
+        f.start(nil, old)
+        T.eq(P.read(motd), original)
+        local new = retain("new", greeting)
+        f.start(old, new)
+        T.eq(P.read(motd), "")
+        f.start(new, old)
+        T.eq(P.read(motd), original)
+        f.start(old, new)
+        T.eq(f.probe("uninstall").error, nil)
+        T.eq(P.read(motd), original)
+        T.eq(exists(f.root .. "/var/lib/tamlinux/motd.json"), false)
+    end)
+    alpine(original .. "Lab machine 4\n", function(f, motd, retain)
+        f.start(nil, retain("new", greeting))
+        T.eq(P.read(motd), original .. "Lab machine 4\n")
+    end)
+end)
+
 S.test("a cultivar installs only on the rootstock it was built for", function()
     T.with_tempdir(function(dir)
         local root = dir .. "/root"

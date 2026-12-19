@@ -48,6 +48,54 @@ case $- in
     command -v hi >/dev/null 2>&1 || alias hi='tam hi'
     command -v hello >/dev/null 2>&1 || alias hello='tam hi'
     command -v start >/dev/null 2>&1 || alias start='tam go'
+    # Greet once per console or SSH login, not in terminals, su or scripts.
+    # A .hushlogin file in the home directory turns this off.
+    (
+      parent=
+      read -r parent 2>/dev/null </proc/$PPID/comm
+      case $parent in
+        login) remote= ;;
+        sshd*) remote=1 ;;
+        *) exit ;;
+      esac
+      [ -d "${HOME:-}" ] && [ ! -e "$HOME/.hushlogin" ] || exit
+      LC_ALL=C; export LC_ALL
+      umask 077
+      name=$(id -un) host=
+      read -r host 2>/dev/null </proc/sys/kernel/hostname
+      desktop=
+      if [ -z "$remote" ] && [ "$(id -u)" != 0 ] && command -v tam-desktop >/dev/null 2>&1; then desktop=1; fi
+      state=${XDG_STATE_HOME:-$HOME/.local/state}/tamlinux record= last= known=
+      record=$state/last_login
+      if [ -d "$state" ]; then known=1; fi
+      if [ -f "$record" ]; then read -r last 2>/dev/null <"$record"; fi
+      case $last in *[!0-9]* | ???????????*) last= ;; esac
+      saved=
+      if mkdir -p "$state" 2>/dev/null && date +%s 2>/dev/null >"$record.$$" &&
+        mv -f "$record.$$" "$record" 2>/dev/null; then saved=1; fi
+      when=
+      if [ -n "$last" ]; then
+        year=
+        [ "$(date -d "@$last" +%Y 2>/dev/null)" = "$(date +%Y)" ] || year=', %Y'
+        when=$(date -d "@$last" "+%A, %B %-d$year at %-I:%M %p" 2>/dev/null)
+      fi
+      if [ -n "$when" ]; then
+        printf '\nWelcome back, %s. Your last login was %s.\n' "$name" "$when"
+        if [ -n "$desktop" ]; then echo 'Type tam-desktop to start the desktop, or hi for the tour.'
+        else echo 'Type hi for the tour, or tam help to see what else you can do.'; fi
+      else
+        if [ -n "$saved" ] && [ -z "$known" ]; then
+          printf '\nHello, %s. This is your first login on %s.\n\n' "$name" "$host"
+        else
+          printf '\nHello, %s. Welcome to Tamlinux on %s.\n\n' "$name" "$host"
+        fi
+        echo '  hi            take a short tour'
+        if [ -n "$desktop" ]; then echo '  tam-desktop   start the desktop'; fi
+        echo '  tam help      see what else you can do'
+        echo '  exit          log out'
+      fi
+      echo
+    )
     ;;
 esac
 ]=]

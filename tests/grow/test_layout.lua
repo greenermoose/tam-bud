@@ -37,6 +37,53 @@ S.test("the login profile offers hi at an interactive prompt when the name is fr
     end)
 end)
 
+S.test("the login profile greets a first login and remembers it", function()
+    T.with_tempdir(function(root)
+        local profile, bin = root .. "/tamlinux.sh", root .. "/bin"
+        file(profile, layout.profile_script)
+        file(bin .. "/tam-desktop", "#!/bin/sh\n", "755")
+        for _, parent in ipairs({ "login", "sshd-session", "tmux" }) do
+            run({ "ln", "-s", "/usr/bin/bash", root .. "/" .. parent })
+        end
+        local function greet(home, parent, flags)
+            run({ "mkdir", "-p", home })
+            return run({ root .. "/" .. (parent or "login"), "--norc", "--noprofile", "-c",
+                "/usr/bin/bash --norc --noprofile --posix " .. (flags or "-i") .. " -c \". '" .. profile .. "'\"; :" },
+                { env = { PATH = "/usr/bin:/bin:" .. bin, HOME = home, TERM = "dumb", TZ = "UTC" }, clear_env = true })
+        end
+        local name = run({ "id", "-un" }):match("%S+")
+        local home = root .. "/new"
+        local record = home .. "/.local/state/tamlinux/last_login"
+        local first = greet(home)
+        T.contains(first, "Hello, " .. name .. ". This is your first login on ")
+        T.contains(first, "hi            take a short tour")
+        T.contains(first, "exit          log out")
+        T.eq(P.read(record):match("^%d+\n$") ~= nil, true)
+        T.eq(run({ "stat", "-c", "%a", record }), "600\n")
+        T.contains(greet(home), "Welcome back, " .. name .. ". Your last login was ")
+        P.write(record, "1000000000\n")
+        T.contains(greet(home), "Your last login was Sunday, September 9, 2001 at 1:46 AM.")
+        P.write(record, "$(touch " .. root .. "/oops)\n")
+        T.contains(greet(home), "Hello, " .. name .. ". Welcome to Tamlinux on ")
+        T.eq(P.run({ "test", "-e", root .. "/oops" }).code, 1)
+        T.eq(greet(home, "sshd-session"):find("tam-desktop", 1, true), nil)
+        T.eq(greet(home, "tmux"), "")
+        T.eq(greet(home, "login", ""), "")
+        P.write(home .. "/.hushlogin", "")
+        T.eq(greet(home), "")
+
+        local known = root .. "/known"
+        run({ "mkdir", "-p", known .. "/.local/state/tamlinux/tam" })
+        T.contains(greet(known), "Hello, " .. name .. ". Welcome to Tamlinux on ")
+        local sealed = root .. "/sealed"
+        run({ "mkdir", "-m", "555", sealed })
+        if run({ "id", "-u" }) ~= "0\n" then
+            T.contains(greet(sealed), "Hello, " .. name .. ". Welcome to Tamlinux on ")
+        end
+        run({ "chmod", "755", sealed })
+    end)
+end)
+
 S.test("Alpine staging selects Lua 5.5 without rewriting versioned interpreters", function()
     T.with_tempdir(function(root)
         local bin = root .. layout.current .. "/bin/launch"

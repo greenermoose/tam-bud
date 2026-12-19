@@ -1,10 +1,13 @@
 WHATNOW
 
-Updated: 2026-12-19, with W77
+Updated: 2026-12-19, with W78
 
 STATE
 
-  0.91.7 in Develop (W77): hi, hello and start work in every login
+  0.91.8 in Develop (W78): a greeting after login, which remembers the
+  last one, replaces Alpine's message of the day.
+
+  W77. 0.91.7: hi, hello and start work in every login
   shell, including Alpine's ash.
 
   W76. 0.91.6: an update finds a newer cultivar when an

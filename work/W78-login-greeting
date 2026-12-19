@@ -1,0 +1,36 @@
+W78 GREET PEOPLE AFTER LOGIN
+
+Date: 2026-12-19
+AI harness: Claude Code 2.1.353
+AI model: claude-opus-5-5
+
+GUIDANCE
+
+  Fred: "We should edit this message so you see a welcome to Tamlinux
+  message instead. Think about how the before login and after login
+  messages should look for a first-time user and for the second login on
+  a Tamlinux system. It would be nice if your computer remembered that
+  you had already logged in and welcomed you back on subsequent logins."
+  Fred approved the proposed wording.
+
+DONE
+
+  - 0.91.8: /etc/profile.d/tamlinux.sh greets each console or SSH login.
+    A first login lists what to type next. Later ones say welcome back
+    and when the last login was.
+  - It keeps one time in ~/.local/state/tamlinux/last_login.
+  - Terminals, tmux, su, root's desktop hint and scripts are left out.
+    ~/.hushlogin turns the greeting off.
+  - An account that already used Tamlinux but has no recorded login is
+    welcomed without calling it a first login.
+  - On Alpine, Grow empties /etc/motd if nobody changed it, and restores
+    it on uninstall or when an older version without the greeting returns.
+
+FAILED
+
+  - Nothing.
+
+HANDOFF
+
+  - tam-clam as a login shell does not read /etc/profile, so it shows no
+    greeting.
