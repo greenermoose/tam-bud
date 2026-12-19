@@ -43,15 +43,26 @@ local function selected_stage(settings)
     local digest = fs.basename(stage)
     local receipt = manifest.verified_stage(stage, digest)
     local expected = build.revisions(settings.repos, settings.cultivar_repo, settings.cultivar_ref, settings.cultivar)
+    assert((receipt.rootstock or "arch-systemd") == (preflight.detect_rootstock(settings.root) or "arch-systemd"),
+        "staged rootstock differs from target")
     assert(manifest.encode(receipt.components) == manifest.encode(expected),
         "run build before installing the selected revisions")
     return stage, digest, receipt
 end
 
 local function package_requirements(settings)
+    local alpine = preflight.detect_rootstock(settings.root) == "alpine-openrc"
     local checkout = build.cultivar_repo_path(settings.repos, settings.cultivar_repo)
-    if not fs.exists(fs.join(checkout, ".git")) then return {}, nil end
+    if not fs.exists(fs.join(checkout, ".git")) then
+        assert(not alpine, "Alpine requires a cultivar checkout with apk dependencies")
+        return {}, nil
+    end
     local product = build.resolve_cultivar_ref(checkout, settings.cultivar, settings.cultivar_ref)
+    if alpine then
+        local packages = preflight.cultivar_dependencies(checkout, product, "alpine-openrc")
+        assert(packages and #packages > 0, "no Alpine packages for the selected cultivar")
+        return {}, packages
+    end
     local packages = preflight.cultivar_dependencies(checkout, product)
         or preflight.declared_packages(settings.arch_packages)
     return preflight.cultivar_rootstock_problems(checkout, product),
@@ -62,8 +73,27 @@ local function do_preflight(settings)
     if preflight.detect_rootstock(settings.root) == "void-runit" then
         report(preflight.runtime_problems(settings.root), "preflight found problems")
     end
+    local stock = preflight.detect_rootstock(settings.root)
+    local problems = preflight.build_problems(build.environment, stock)
+    if stock == "alpine-openrc" then
+        for _, message in ipairs(preflight.openrc_problems(settings.root)) do
+            problems[#problems + 1] = message
+        end
+        local ok, missing = pcall(function()
+            local _, packages = package_requirements(settings)
+            return preflight.missing_apk_packages(settings.root, packages)
+        end)
+        if not ok then
+            problems[#problems + 1] = tostring(missing)
+        elseif #missing > 0 then
+            problems[#problems + 1] = "Missing apk packages: " .. table.concat(missing, " ")
+            problems[#problems + 1] = "Check matching main and community repositories in /etc/apk/repositories."
+        end
+        report(problems, "Alpine preflight found problems")
+        print("Alpine build and OpenRC prerequisites passed.")
+        return
+    end
     local required, packages = package_requirements(settings)
-    local problems = preflight.build_problems(build.environment)
     for _, reason in ipairs(required) do problems[#problems + 1] = reason end
     local built = fs.lexists(fs.join(settings.work, "build"))
     if built then
@@ -105,7 +135,10 @@ local function do_deps(settings)
     end
     local required, packages = package_requirements(settings)
     assert(#required == 0, table.concat(required, "; "))
-    local missing = preflight.missing_pacman_packages(settings.root, settings.arch_packages, packages)
+    local alpine = preflight.detect_rootstock(settings.root) == "alpine-openrc"
+    local missing = alpine and preflight.missing_apk_packages(settings.root, packages)
+        or preflight.missing_pacman_packages(settings.root, settings.arch_packages, packages)
+    local argv = alpine and { "/sbin/apk", "add", "--" } or { "/usr/bin/pacman", "-S", "--needed", "--" }
     if settings.json_output then
         assert(not settings.apply, "--json only lists packages; omit --apply")
         io.write(manifest.encode({ missing = json.array(missing) }))
@@ -113,13 +146,16 @@ local function do_deps(settings)
         print("All declared rootstock ecosystem packages are installed.")
     elseif settings.apply then
         assert(settings.root == "/", "--apply only installs packages on the live root /")
-        local argv = { "/usr/bin/pacman", "-S", "--needed", "--" }
         for _, option in ipairs(missing) do argv[#argv + 1] = option end
         if C.geteuid() ~= 0 then table.insert(argv, 1, "/usr/bin/pkexec") end
         run(argv)
     else
         print("Missing rootstock ecosystem packages:\n  " .. table.concat(missing, " "))
-        print("Install with:\n  pkexec /usr/bin/pacman -S --needed " .. table.concat(missing, " "))
+        if alpine then
+            print("Check Alpine main and community repositories. Install as root with:\n  apk add " .. table.concat(missing, " "))
+        else
+            print("Install with:\n  pkexec /usr/bin/pacman -S --needed " .. table.concat(missing, " "))
+        end
     end
 end
 
@@ -388,6 +424,11 @@ function M.run(argv, grow_dir, script)
         verbosity = verbosity,
         arch_packages = fs.join(grow_dir, "arch-packages"), rootstock_file = fs.join(grow_dir, "arch-rootstock"),
     }
+    if preflight.detect_rootstock(settings.root) == "alpine-openrc" then
+        local unsupported = { grow = true, install = true, delivery = true, chop = true,
+            ["pack-media"] = true, ["check-sources"] = true }
+        assert(not unsupported[action], preflight.alpine_pending)
+    end
     if action == "grow" or action == "build" then
         if action == "grow" then do_preflight(settings) end
         build.build(settings.repos, settings.work, grow_dir, settings.cultivar_repo, settings.cultivar_ref, settings.cultivar,

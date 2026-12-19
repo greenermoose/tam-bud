@@ -4,17 +4,17 @@
 standalone `/usr/bin/tam` and `/usr/share/doc/tamlinux/` on a bare
 rootstock.
 
-- **Current version:** `0.90.4` (branch `dev`)
+- **Current version:** `0.91.0` (branch `dev`)
 - **Progress:** 1 phase in progress (PH01: bootstrap and Guide split)
 - **Versioning:** `VERSION` tracks the program, not repository layout or
   documentation changes. `test` and `main` move only on Fred's word.
 
-**Current Command Version:** `0.90.4`.
+**Current Command Version:** `0.91.0`.
 **Current Corpus Version:** `0.166.4`.
 
 | Branch | Command / corpus |
 | --- | --- |
-| `dev` | 0.90.4 / 0.166.4 |
+| `dev` | 0.91.0 / 0.166.4 |
 
 ## Bear Swamp installation
 
@@ -58,6 +58,7 @@ has reached the Mac newcomer trial.
 | **0.74.0 command** | Command and bootstrap move to tam-bud | Done (released in Tamlinux 0.7.27) |
 | **0.74.1 command** | Report Release as unavailable before tam-bud has a Run branch | Done |
 | **0.75.0 command** | Migrate scion grow engine, layout builder, and rootstock tools into tam-bud behind `tam grow` / `tam install` | Done |
+| **0.91.0 command** | Alpine apk dependencies, OpenRC readiness and native session API link checks | Develop |
 | **0.90.4 command** | Fix `pack-media` `README-OFFLINE.txt` template (`repos/*.bundle`, `tam-moon` and `libtam` bootstrap steps) and synchronize `README` and `docs/install-help.txt` for all three Arch source paths | Test in Tamlinux 0.8.7 |
 | **0.90.3 command** | Fix B9: when `/sys/module/nouveau/parameters/atomic` cannot be read without root, `tam look` and `tam grow preflight` inspect `/proc/cmdline` and `modprobe.d` and warn with accurate initramfs wording and remedy | Test in Tamlinux 0.8.7 |
 | **0.90.2 command** | Build `libtam` and `tam-moon` with `MAKE_TIMER=` so the tam-idol 1.8.1 Make timer, which needs `ffi` and `bit`, does not stop Grow before `tam-moon` is staged | Tested in Tamlinux 0.8.6 |

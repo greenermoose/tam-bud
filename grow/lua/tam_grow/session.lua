@@ -100,15 +100,19 @@ end
 
 local function default_dependencies()
     return {
-        reload_units = function() run_checked({ "/usr/bin/systemctl", "--user", "daemon-reload" }, 15) end,
+        reload_units = function()
+            if fs.is_file("/sbin/openrc") and not fs.is_dir("/run/systemd/system") then return end
+            run_checked({ "/usr/bin/systemctl", "--user", "daemon-reload" }, 15)
+        end,
         -- This helper is owned by the stem selected in the cultivar, and
         -- older stems retain their own interpreter and default-setting rules.
         apply_defaults = function(path)
             local handle = assert(io.open(path, "r"))
             local shebang = handle:read("*l")
             handle:close()
-            if shebang == "#!/usr/bin/env lua" or shebang == "#!/usr/bin/lua" then
-                run_checked({ "/usr/bin/lua", "-E", path })
+            if shebang == "#!/usr/bin/env lua" or shebang == "#!/usr/bin/lua" or shebang == "#!/usr/bin/lua5.5" then
+                local lua = fs.is_file("/sbin/openrc") and "/usr/bin/lua5.5" or "/usr/bin/lua"
+                run_checked({ lua, "-E", path })
             elseif shebang == "#!/usr/bin/env luajit" or shebang == "#!/usr/bin/luajit" then
                 run_checked({ "/usr/bin/luajit", "-E", path })
             else

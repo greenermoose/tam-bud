@@ -198,6 +198,28 @@ function M.render_commands(directory, current)
     end
 end
 
+-- Alpine ships the versioned interpreter. Keep this substitution inside
+-- the staged cultivar so it never changes the system's Lua selection.
+function M.alpine_interpreters(stage)
+    local prefix = stage .. M.current
+    local function render(path)
+        local data = read(path)
+        if data:sub(1, 2) ~= "#!" and not path:match("%.lua$") then return end
+        local updated = data:gsub("/usr/bin/lua%f[^%w_.-]", "/usr/bin/lua5.5")
+            :gsub("^#!/usr/bin/env lua\n", "#!/usr/bin/lua5.5\n")
+        if data ~= updated then write(path, updated) end
+    end
+    for _, dir in ipairs({ "/bin", "/share/tamlinux/session" }) do
+        local directory = prefix .. dir
+        if fs.is_dir(directory) then
+            for _, name in ipairs(assert(fs.listdir(directory))) do
+                local path = directory .. "/" .. name
+                if assert(fs.lstat(path)).is_file then render(path) end
+            end
+        end
+    end
+end
+
 local function trim(text)
     return (text:match("^%s*(.-)%s*$"))
 end

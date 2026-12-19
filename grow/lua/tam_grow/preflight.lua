@@ -1,4 +1,4 @@
--- Read pinned Arch prerequisites and inspect the target without changing it.
+-- Read pinned rootstock prerequisites and inspect the target without changing it.
 local bit = require("bit")
 local ffi = require("ffi")
 local fs = require("tam.posix")
@@ -264,13 +264,39 @@ local function which(name, path)
     end
 end
 
-function M.build_problems(env)
+local alpine_packages = {
+    lua = "lua5.5", dbus = "dbus-dev", ["systemd-libs"] = "elogind-dev",
+    libpipewire = "pipewire-dev", libpng = "libpng-dev", ncurses = "ncurses-dev",
+    zlib = "zlib-dev", libglvnd = "mesa-dev", mesa = "mesa-dev",
+    libinput = "libinput-dev", wayland = "wayland-dev", glib2 = "glib-dev", file = "file-dev",
+}
+
+local session_probe = [[
+#include <systemd/sd-bus.h>
+#include <systemd/sd-login.h>
+#include <systemd/sd-device.h>
+int main(void) {
+    sd_bus *bus = 0;
+    sd_device *dev = 0;
+    char *session = 0;
+    return sd_bus_open_system(&bus) + sd_pid_get_session(0, &session)
+        + sd_device_new_from_devnum(&dev, 'c', 0);
+}
+]]
+
+function M.build_problems(env, rootstock)
+    local alpine = rootstock == "alpine-openrc"
+    local function hint(item, package)
+        if alpine then return item .. " (apk package: " .. (alpine_packages[package] or package) .. ")" end
+        return item .. " (Arch package: " .. package .. ")"
+    end
     local tools, problems = {}, {}
     for _, entry in ipairs(build_commands) do
         local name, package = table.unpack(entry)
+        if alpine and name == "lua" then name = "lua5.5" end
         tools[name] = which(name, env.PATH)
         if not tools[name] then
-            problems[#problems + 1] = ("%s (Arch package: %s)"):format(name, package)
+            problems[#problems + 1] = hint(name, package)
         end
     end
     for _, entry in ipairs(build_headers) do
@@ -281,7 +307,7 @@ function M.build_problems(env)
         elseif tools["pkg-config"] then
             local probe = proc.run({ tools["pkg-config"], "--cflags", module }, { env = env, capture = true })
             if probe.code ~= 0 then
-                problems[#problems + 1] = ("pkg-config:%s (Arch package: %s)"):format(module, package)
+                problems[#problems + 1] = hint("pkg-config:" .. module, package)
             else
                 flags = flag_words(probe.stdout)
             end
@@ -292,7 +318,18 @@ function M.build_problems(env)
             for _, flag in ipairs({ "-fsyntax-only", "-x", "c", "-" }) do argv[#argv + 1] = flag end
             local probe = proc.run(argv, { env = env, capture = true, stdin = "#include <" .. header .. ">\n" })
             if probe.code ~= 0 then
-                problems[#problems + 1] = ("header %s (Arch package: %s)"):format(header, package)
+                problems[#problems + 1] = hint("header " .. header, package)
+            end
+        end
+    end
+    if alpine and tools.cc and tools["pkg-config"] then
+        local flags = proc.run({ tools["pkg-config"], "--cflags", "--libs", "libsystemd" },
+            { env = env, capture = true })
+        if flags.code == 0 then
+            local link = proc.run({ tools.cc, "-x", "c", "-", "-o", "/dev/null",
+                table.unpack(flag_words(flags.stdout)) }, { env = env, capture = true, stdin = session_probe })
+            if link.code ~= 0 then
+                problems[#problems + 1] = hint("cannot link sd-bus, sd-login and sd-device", "systemd-libs")
             end
         end
     end
@@ -327,14 +364,71 @@ function M.detect_rootstock(root)
     end
     for line in lines(assert(fs.read_file(fs.join(root, "usr/lib/os-release")))) do
         if line == "ID=arch" or line == 'ID="arch"' then return "arch-systemd" end
+        if line == "ID=alpine" or line == 'ID="alpine"' then return "alpine-openrc" end
         if line == "ID=void" or line == 'ID="void"' then return "void-runit" end
     end
 end
 
 M.void_runtime_problem = "Void Linux detected. Guided Grow still requires the XBPS and runit backends for void-runit."
 
+-- Read apk's installed database for the target, including offline roots.
+-- F records name directories and R records name files within that directory.
+local function apk_database(root, wanted)
+    local path = fs.join(root, "lib/apk/db/installed")
+    local db <close> = assert(io.open(path, "r"))
+    local installed, owners = {}, {}
+    local package, directory
+    for line in db:lines() do
+        local field = line:sub(1, 2)
+        if field == "P:" then
+            package, directory = line:sub(3), nil
+            installed[package] = true
+        elseif wanted and field == "F:" then
+            directory = line:sub(3)
+        elseif wanted and field == "R:" then
+            assert(directory and package, "invalid apk file record")
+            local name = directory .. "/" .. line:sub(3)
+            if wanted[name] then
+                owners[name] = owners[name] or {}
+                owners[name][package] = true
+            end
+        end
+    end
+    return installed, owners
+end
+
+function M.missing_apk_packages(root, packages)
+    local installed = apk_database(root)
+    local missing = {}
+    for _, name in ipairs(packages) do
+        assert(name:match("^[%w][%w+._-]*$"), "invalid apk package name")
+        if not installed[name] then missing[#missing + 1] = name end
+    end
+    return missing
+end
+
+function M.openrc_problems(root)
+    local problems = {}
+    local prefix = root == "/" and "/" or root .. "/"
+    for _, path in ipairs({ "sbin/apk", "sbin/openrc", "sbin/rc-service", "etc/init.d/dbus",
+        "etc/init.d/elogind", "usr/bin/dbus-run-session", "usr/bin/loginctl", "usr/bin/lua5.5" }) do
+        local resolved = fs.realpath(fs.join(root, path))
+        if not resolved or resolved:sub(1, #prefix) ~= prefix
+            or not fs.is_file(resolved) or fs.C.access(resolved, exec_ok) ~= 0 then
+            problems[#problems + 1] = "missing Alpine executable /" .. path
+        end
+    end
+    if not fs.is_file(fs.join(root, "lib/apk/db/installed")) then
+        problems[#problems + 1] = "missing Alpine apk database"
+    end
+    return problems
+end
+
+M.alpine_pending = "Alpine OpenRC: run tam grow deps and preflight. Guided installation needs an Alpine delivery."
+
 function M.runtime_problems(root)
     local rootstock = M.detect_rootstock(root)
+    if rootstock == "alpine-openrc" then return M.openrc_problems(root) end
     if rootstock == "void-runit" then return { M.void_runtime_problem } end
     if rootstock ~= "arch-systemd" then return { "runtime preflight requires x86_64 Arch Linux with systemd" } end
 
@@ -372,6 +466,11 @@ end
 
 function M.destination_owners(root, destinations)
     local paths, owners = {}, {}
+    if M.detect_rootstock(root) == "alpine-openrc" then
+        for _, path in ipairs(destinations) do paths[path] = true end
+        local _, apk_owners = apk_database(root, paths)
+        return apk_owners
+    end
     for _, path in ipairs(destinations) do paths["/" .. path] = true end
     for _, line in ipairs(pacman_query(root, { "-Ql" })) do
         local package, path = line:match("^([^ ]*) (/.*)$")
@@ -388,9 +487,10 @@ end
 
 function M.ownership_problems(root, destinations)
     local problems = {}
+    local label = M.detect_rootstock(root) == "alpine-openrc" and "apk" or "Arch"
     for path, packages in pairs(M.destination_owners(root, destinations)) do
         for package in pairs(packages) do
-            problems[#problems + 1] = ("source destination /%s is owned by Arch package %s"):format(path, package)
+            problems[#problems + 1] = ("source destination /%s is owned by %s package %s"):format(path, label, package)
         end
     end
     table.sort(problems)

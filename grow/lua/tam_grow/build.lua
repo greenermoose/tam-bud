@@ -278,7 +278,8 @@ function M.build(repos, work, grow_dir, explicit, ref, selected, opts)
     repos = assert(fs.realpath(repos))
     local repo = M.cultivar_repo_path(repos, explicit)
     local pins = M.revisions(repos, repo, ref, selected, opts)
-    local problems = preflight.build_problems(M.environment)
+    local stock = preflight.detect_rootstock("/")
+    local problems = preflight.build_problems(M.environment, stock)
     assert(#problems == 0, "missing build prerequisites:\n  " .. table.concat(problems, "\n  "))
     local version = assert(git_text(repo, pins.tamlinux, "VERSION"))
     manifest.require_supported(version)
@@ -286,6 +287,7 @@ function M.build(repos, work, grow_dir, explicit, ref, selected, opts)
     local changelog = git(repo, "show", pins.tamlinux .. ":CHANGELOG.md")
     local notes = M.render_version_notes(changelog, version)
     local arch = trim(proc.run({ "/usr/bin/uname", "-m" }, { capture = true, check = true }).stdout)
+    if stock == "alpine-openrc" then arch = arch .. "-alpine-openrc" end
     assert(fs.makedirs(work))
     work = assert(fs.realpath(work))
     local cache = fs.join(work, "cache")
@@ -319,9 +321,10 @@ function M.build(repos, work, grow_dir, explicit, ref, selected, opts)
             env.PATH = fs.join(moon_tree, payload, "bin") .. ":" .. env.PATH
         end
         local argv = { "/usr/bin/make", "-C", src, jobs }
+        if stock == "alpine-openrc" then argv[#argv + 1] = "LUA=lua5.5" end
         if not moon_tree then
             -- The Make timer needs tam-moon's ffi and bit modules. Components
-            -- built before tam-moon is staged (libtam, tam-moon itself, and
+            -- built before tam-moon is staged (tam-moon itself and
             -- every component of an older cultivar) run their untimed fallback.
             argv[#argv + 1] = "MAKE_TIMER="
         end
@@ -335,16 +338,6 @@ function M.build(repos, work, grow_dir, explicit, ref, selected, opts)
         return src
     end
 
-    local libtam_key = M.cache_key(cache_schema, "libtam", pins.libtam, arch)
-    local library = record("libtam", libtam_key, function(temporary, target)
-        local src, root = from_source("libtam", temporary), fs.join(temporary, "dest")
-        run_make(src, temporary, nil, "install", "install-dbus", "install-display", "install-session",
-            "install-kms", "install-keymap", "install-tam-session", "install-wire",
-            "PREFIX=" .. target, "DESTDIR=" .. root)
-        return fs.join(root, target:sub(2))
-    end)
-    local link = "LIBTAM_PREFIX=" .. library
-
     if pins["tam-moon"] then
         local moon_key = M.cache_key(cache_schema, "tam-moon", pins["tam-moon"], arch, payload)
         moon_tree = record("tam-moon", moon_key, function(temporary)
@@ -354,6 +347,16 @@ function M.build(repos, work, grow_dir, explicit, ref, selected, opts)
         end)
         trees[#trees + 1] = moon_tree
     end
+
+    local libtam_key = M.cache_key(cache_schema, "libtam", pins.libtam, arch, pins["tam-moon"] or "untimed")
+    local library = record("libtam", libtam_key, function(temporary, target)
+        local src, root = from_source("libtam", temporary), fs.join(temporary, "dest")
+        run_make(src, temporary, nil, "install", "install-dbus", "install-display", "install-session",
+            "install-kms", "install-keymap", "install-tam-session", "install-wire",
+            "PREFIX=" .. target, "DESTDIR=" .. root)
+        return fs.join(root, target:sub(2))
+    end)
+    local link = "LIBTAM_PREFIX=" .. library
 
     local atom_key = M.cache_key(cache_schema, "tam-atom", pins["tam-atom"], libtam_key, arch, payload)
     local atom = record("tam-atom", atom_key, function(temporary)
@@ -456,8 +459,12 @@ function M.build(repos, work, grow_dir, explicit, ref, selected, opts)
         local stage = fs.join(temporary, "payload")
         assert(fs.mkdir(stage))
         for _, tree in ipairs(trees) do M.clone_tree(tree, stage) end
-        layout.adopt_component_units(stage)
-        layout.finish_session_units(stage)
+        if stock == "alpine-openrc" then
+            layout.alpine_interpreters(stage)
+        else
+            layout.adopt_component_units(stage)
+            layout.finish_session_units(stage)
+        end
         local libtam_lua = fs.join(library, "share/tamlinux/lua")
         if fs.is_dir(libtam_lua) then
             M.clone_tree(libtam_lua, fs.join(stage, "usr/share/tamlinux/lua"))
@@ -471,6 +478,7 @@ function M.build(repos, work, grow_dir, explicit, ref, selected, opts)
         local receipt = { version = version, components = pins, files = manifest.inventory(stage) }
         -- Keep older stage digests stable. Their receipts predate this flag.
         receipt.native_pane = true
+        if stock == "alpine-openrc" then receipt.rootstock = stock end
         local bytes = manifest.encode(receipt)
         local digest = sha256.hex(bytes)
         local ready, stages = fs.join(temporary, "ready"), fs.join(work, "stages")

@@ -343,3 +343,20 @@ in the virtual machine or use an x86_64 computer.
 Asked to build as a regular user? Run make as builder and repeat the final
 install line with BUILD_USER=builder. If you ran make as root, remove the
 trial container and start again.
+
+6. ALPINE LINUX WITH OPENRC (development)
+
+On the live USB, check the wired device name and flags with ip link.
+For eth0 on a DHCP network, bring up loopback with ip link set lo up,
+then ip link set eth0 up. Wait for LOWER_UP. If NO-CARRIER persists,
+check the cable and switch port. Run udhcpc -i eth0 once if the link
+has no address or DHCP client. Check ip route and name resolution.
+Live settings in RAM disappear at reboot.
+
+A USB-only /etc/apk/repositories can lack development packages. Use main
+and community for the same Alpine release. Check tam grow deps against
+a Bear Swamp checkout with Alpine dependencies. Build tam-moon's bit
+and ffi modules before running the Lua 5.5 build tools. The elogind-dev
+package supplies the libsystemd compatibility headers and linker flags.
+For a desktop trial, OpenRC must start D-Bus and elogind. Use an active
+local text login with an assigned seat. Guided installation is pending.

@@ -1,0 +1,32 @@
+W72 CHECK ALPINE AND OPENRC BEFORE A BUILD
+
+Date: 2026-12-19
+AI harness: Codex 0.179.0, then Claude Code 2.1.353
+AI model: gpt-6.3-astra, then claude-opus-5-5
+
+GUIDANCE
+
+  Fred: "Approved. Proceed."
+  Fred: "codex ran out of tokens. Review its latest session, take over
+  its work claim, and continue working on Tamlinux 0.8.8."
+
+DONE
+
+  - 0.91.0: tam grow deps and preflight recognize alpine-openrc, read
+    the apk database, check OpenRC and link the sd-bus, sd-login and
+    sd-device calls against elogind.
+  - Alpine builds use separate cache keys, Lua 5.5 interpreter paths and
+    a rootstock field in the stage receipt.
+  - tam-moon now builds before libtam.
+  - Guided install, delivery, chop and media packing refuse Alpine with
+    one clear message until that path is proved.
+  - make test, check-repo and test-grow pass on Arch. deps and preflight
+    pass on Alpine 3.25.1.
+
+FAILED
+
+  - Nothing.
+
+HANDOFF
+
+  - A complete tam grow build and an installation on Alpine remain.

@@ -333,7 +333,7 @@ function Installation:check(before, after, resuming)
 end
 
 function Installation:check_ownership(all)
-    if not fs.lexists(fs.join(self.root, "var/lib/pacman")) then return end
+    if not fs.lexists(fs.join(self.root, "var/lib/pacman")) and preflight.detect_rootstock(self.root) ~= "alpine-openrc" then return end
     local _, integration = split_files(all)
     local placed = sorted_keys(integration)
     for _, link in ipairs(links) do placed[#placed + 1] = link[1] end
@@ -391,6 +391,7 @@ function Installation:preview(stage, digest, root_info)
     assert(stage, "preview requires a source stage")
     local receipt = manifest.verified_stage(stage, digest)
     manifest.require_supported(receipt.version)
+    assert(not receipt.rootstock and preflight.detect_rootstock(self.root) ~= "alpine-openrc", preflight.alpine_pending)
     local problems = preflight.runtime_problems(self.root)
     assert(#problems == 0, "runtime preflight found problems:\n  " .. table.concat(problems, "\n  "))
     local current = self:current()
@@ -602,6 +603,7 @@ function M.install_plan(path, opts)
     approve_entries(stage, uid)
     local receipt = manifest.verified_stage(stage, digest)
     manifest.require_supported(receipt.version)
+    assert(not receipt.rootstock and preflight.detect_rootstock(root) ~= "alpine-openrc", preflight.alpine_pending)
     assert(receipt.version == target.version and manifest.encode(receipt.components) == manifest.encode(target.components),
         "the staged version or Git revisions differ from approval")
     local problems = preflight.runtime_problems(root)

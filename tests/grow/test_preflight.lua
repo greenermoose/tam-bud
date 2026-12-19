@@ -75,6 +75,24 @@ S.test("Void bootstrap stops before the Arch install path", function()
     end)
 end)
 
+S.test("Alpine uses the target apk records and checks OpenRC before installation", function()
+    T.with_tempdir(function(root)
+        file(root .. "/usr/lib/os-release", 'ID="alpine"\n')
+        file(root .. "/lib/apk/db/installed", "P:busybox\nF:usr/bin\nR:foo\n\nP:dbus\n")
+        T.eq(preflight.detect_rootstock(root), "alpine-openrc")
+        T.eq(preflight.missing_apk_packages(root, { "dbus", "elogind", "busybox" }), { "elogind" })
+        T.eq(preflight.ownership_problems(root, { "usr/bin/foo", "usr/bin/bar" }),
+            { "source destination /usr/bin/foo is owned by apk package busybox" })
+        T.contains(table.concat(preflight.openrc_problems(root), " "), "/etc/init.d/elogind")
+        for _, action in ipairs({ "guide", "install", "chop", "pack-media" }) do
+            local r = P.run({ arg[-1] or "lua", "-E", "grow/main.lua", action, "--root", root })
+            T.eq(r.code, 1, r.stdout .. r.stderr)
+            T.contains(r.stderr, preflight.alpine_pending)
+            T.not_contains(r.stdout, "Arch packages:")
+        end
+    end)
+end)
+
 local function providers(f, skip, include_minimum)
     local packages, paths = {}, {}
     for _, entry in ipairs(preflight.runtime_commands) do

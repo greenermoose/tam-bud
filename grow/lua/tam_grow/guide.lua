@@ -229,7 +229,7 @@ function M.probe_system(opts)
     local rootstock = preflight.detect_rootstock(root)
     local build_problems = opts.build_problems
     if rootstock ~= "void-runit" and not build_problems then
-        local ok_bp, bp = pcall(preflight.build_problems, build.environment)
+        local ok_bp, bp = pcall(preflight.build_problems, build.environment, rootstock)
         build_problems = ok_bp and bp or { tostring(bp) }
     end
     local runtime_problems = opts.runtime_problems
@@ -238,7 +238,7 @@ function M.probe_system(opts)
         runtime_problems = ok_rp and rp or { tostring(rp) }
     end
     local missing_packages = opts.missing_packages
-    if rootstock ~= "void-runit" and not missing_packages then
+    if rootstock ~= "void-runit" and rootstock ~= "alpine-openrc" and not missing_packages then
         local packages
         if opts.repos then
             local checkout = build.cultivar_repo_path(opts.repos, opts.cultivar_repo)
@@ -346,6 +346,11 @@ function M.format_probes(report)
             :format(#report.build_problems, table.concat(report.build_problems, "; ", 1, math.min(#report.build_problems, 4)))
     end
 
+    if report.rootstock == "alpine-openrc" then
+        for _, problem in ipairs(report.runtime_problems) do lines[#lines + 1] = "  " .. problem end
+        lines[#lines + 1] = "  " .. preflight.alpine_pending
+        return table.concat(lines, "\n") .. "\n"
+    end
     if #report.missing_packages == 0 then
         lines[#lines + 1] = "  Arch packages:    all declared ecosystem packages installed"
     else
@@ -975,6 +980,7 @@ function M.run(opts)
         error(preflight.void_runtime_problem, 0)
     end
 
+    if report.rootstock == "alpine-openrc" then error(preflight.alpine_pending, 0) end
     local detected = M.detect_sources(report, opts)
     local source_choice = M.choose_source(detected, opts, io_in, io_out)
     if not source_choice then

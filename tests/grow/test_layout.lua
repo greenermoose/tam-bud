@@ -16,6 +16,19 @@ local function file(path, bytes, mode)
     run({ "chmod", mode or "644", path })
 end
 
+S.test("Alpine staging selects Lua 5.5 without rewriting versioned interpreters", function()
+    T.with_tempdir(function(root)
+        local bin = root .. layout.current .. "/bin/launch"
+        local config = root .. layout.current .. "/share/tamlinux/session/tam-pane.lua"
+        file(bin, "#!/usr/bin/env lua\n", "755")
+        file(config, 'tp.spawn("/usr/bin/lua owner.lua ready")\n')
+        layout.alpine_interpreters(root)
+        layout.alpine_interpreters(root)
+        T.eq(P.read(bin), "#!/usr/bin/lua5.5\n")
+        T.eq(P.read(config), 'tp.spawn("/usr/bin/lua5.5 owner.lua ready")\n')
+    end)
+end)
+
 S.test("the packaged Lua launcher resolves the installed desktop battery", function()
     T.with_tempdir(function(root)
         local launcher = [=[#!/usr/bin/env lua
