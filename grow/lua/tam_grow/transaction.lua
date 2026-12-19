@@ -551,7 +551,7 @@ function M.check_console(opts)
 end
 
 function M.host()
-    return (command({ "/usr/bin/uname", "-n" }):match("^%s*(.-)%s*$"))
+    return (command({ "/bin/uname", "-n" }):match("^%s*(.-)%s*$"))
 end
 
 local function root_info(root, active_uid)

@@ -121,7 +121,7 @@ end
 local function copy_tree(source, destination)
     assert(not fs.lexists(destination), "Staged directory already exists: " .. destination)
     assert(fs.makedirs(fs.dirname(destination)))
-    local result = proc.run({ "/usr/bin/cp", "-RL", "--preserve=mode,timestamps", "--", source, destination },
+    local result = proc.run({ "/bin/cp", "-RL", "--preserve=mode,timestamps", "--", source, destination },
         { capture = true })
     assert(result.code == 0, result.stderr)
 end
@@ -209,12 +209,11 @@ function M.alpine_interpreters(stage)
             :gsub("^#!/usr/bin/env lua\n", "#!/usr/bin/lua5.5\n")
         if data ~= updated then write(path, updated) end
     end
-    for _, dir in ipairs({ "/bin", "/share/tamlinux/session" }) do
+    for _, dir in ipairs({ "/bin", "/share/tamlinux" }) do
         local directory = prefix .. dir
         if fs.is_dir(directory) then
-            for _, name in ipairs(assert(fs.listdir(directory))) do
-                local path = directory .. "/" .. name
-                if assert(fs.lstat(path)).is_file then render(path) end
+            for _, entry in ipairs(fs.walk_files(directory, { include_links = true })) do
+                if assert(fs.lstat(entry.path)).is_file then render(entry.path) end
             end
         end
     end

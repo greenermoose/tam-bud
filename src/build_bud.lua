@@ -107,7 +107,7 @@ local function main()
         assert(posix.copy_file(posix.join(tam_build, "tam"), command, true))
 
         proc.run({
-            "/usr/bin/lua", posix.join(ROOT, "tools/assemble-corpus.lua"),
+            "/usr/bin/lua5.5", posix.join(ROOT, "tools/assemble-corpus.lua"),
             "--output", posix.join(out, "usr/share/doc/tamlinux"),
         }, { env = env, check = true })
 

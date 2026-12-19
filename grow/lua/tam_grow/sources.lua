@@ -93,7 +93,7 @@ end
 
 local function copy_file(src, dst)
     assert(fs.makedirs(fs.dirname(dst)))
-    local result = proc.run({ "/usr/bin/cp", "-f", "--preserve=timestamps", "--", src, dst },
+    local result = proc.run({ "/bin/cp", "-f", "--preserve=timestamps", "--", src, dst },
         { env = base_env(), capture = true })
     assert(result.code == 0, ("copy failed (%s -> %s): %s"):format(src, dst, trim(result.stderr)))
 end

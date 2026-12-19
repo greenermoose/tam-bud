@@ -22,11 +22,16 @@ DONE
     one clear message until that path is proved.
   - make test, check-repo and test-grow pass on Arch. deps and preflight
     pass on Alpine 3.25.1.
+  - 0.91.1: call cp and uname in /bin and Lua as lua5.5, and rewrite Lua
+    interpreters across the whole staged Alpine cultivar.
+  - tam grow build staged all 20 components on Alpine 3.25.1 in 170 s
+    on a MacBookPro9,2, as a regular user in a RAM-only environment.
 
 FAILED
 
-  - Nothing.
+  - The first two builds stopped on /usr/bin/uname and GNU find options.
+    Alpine keeps /bin and /usr/bin separate by default.
 
 HANDOFF
 
-  - A complete tam grow build and an installation on Alpine remain.
+  - Prove a desktop login, then installation, on Alpine.

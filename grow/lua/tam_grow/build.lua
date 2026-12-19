@@ -286,7 +286,7 @@ function M.build(repos, work, grow_dir, explicit, ref, selected, opts)
     local cultivar = assert(git_text(repo, pins.tamlinux, "CULTIVAR"))
     local changelog = git(repo, "show", pins.tamlinux .. ":CHANGELOG.md")
     local notes = M.render_version_notes(changelog, version)
-    local arch = trim(proc.run({ "/usr/bin/uname", "-m" }, { capture = true, check = true }).stdout)
+    local arch = trim(proc.run({ "/bin/uname", "-m" }, { capture = true, check = true }).stdout)
     if stock == "alpine-openrc" then arch = arch .. "-alpine-openrc" end
     assert(fs.makedirs(work))
     work = assert(fs.realpath(work))
