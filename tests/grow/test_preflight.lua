@@ -58,6 +58,18 @@ local function fixture(fn)
     end)
 end
 
+S.test("only the clean Chromium profile replaces the GTK portal requirement", function()
+    fixture(function(f)
+        local packages = { "chromium", "xdg-desktop-portal-gtk" }
+        T.eq(preflight.missing_pacman_packages(f.root, nil, packages), packages)
+        file(f.root .. "/usr/share/chromium-tamlinux/profile", "native\n")
+        T.eq(preflight.missing_pacman_packages(f.root, nil, packages), { "chromium-tamlinux" })
+        f.package("chromium-tamlinux", "1-1")
+        T.eq(preflight.missing_pacman_packages(f.root, nil, packages), {})
+        T.not_contains(f.runtime(), "missing Arch package dependency: xdg-desktop-portal-gtk")
+    end)
+end)
+
 S.test("Void bootstrap stops before the Arch install path", function()
     T.with_tempdir(function(root)
         local release = root .. "/usr/lib/os-release"

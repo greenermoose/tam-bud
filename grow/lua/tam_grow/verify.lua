@@ -167,7 +167,12 @@ function M.session_problems(system)
         or fs.join(system.root, "usr/lib/systemd/user/tam-pane-session.target")
     local native = fs.is_file(session)
     if native then
-        for _, name in ipairs({ "tam-app", "xdg-desktop-portal-tamlinux", "tam-capture-portal-picker" }) do
+        local commands = { "tam-app", "xdg-desktop-portal-tamlinux", "tam-capture-portal-picker" }
+        if not alpine and preflight.native_browser(system.root) then
+            commands[#commands + 1] = "tam-file-portal-picker"
+            commands[#commands + 1] = "tam-input"
+        end
+        for _, name in ipairs(commands) do
             local path = fs.join(system.runtime, "bin", name)
             if not accessible(path, execute_ok) then
                 problems[#problems + 1] = "missing native session executable: " .. path

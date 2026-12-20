@@ -1,0 +1,26 @@
+W81 SELECT NATIVE BROWSER PREREQUISITES FOR THE MARKED ARCH PROFILE
+
+Date: 2026-12-19
+AI harness: codex 0.179.0
+AI model: gpt-6.3-astra
+
+GUIDANCE
+
+  Fred: "Write up your thoughts and save them in an appropriate place in
+  each affected repo."
+  Fred: "Implement the plan."
+
+DONE
+
+  0.92.0 switches Grow checks only when the local browser marker is
+  present. Targeted preflight and verification tests passed.
+  Recorded keyboard ownership in arch/keyboard-input.md.
+
+FAILED
+
+  Clean desktop acceptance remains open. No deployment.
+
+HANDOFF
+
+  Verify a clean Arch install and repeat package checks after adding each
+  input method.

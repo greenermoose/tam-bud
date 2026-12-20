@@ -2,7 +2,7 @@
 
 **Plan status:** Active
 **Reviewed:** 2026-12-16
-**Scope:** Living integration contract for command 0.91.10 and corpus 0.166.4.
+**Scope:** Living integration contract for command 0.92.0 and corpus 0.166.4.
 **Authority:** The developer's current decisions; [roadmap](../../ROADMAP.md),
 [plan index](README), [corpus 0.31.0 work plan](knowledge-system-0.31.0.md),
 the [upgrade/stage-switching plan](upgrade.md), [corpus build plan](corpus-build.md),
@@ -454,6 +454,7 @@ record remains explicit in that plan and the index; it is not silently closed.
   without interactive consent.
 
 ## Decision record
+n- **2026-12-19** — Command 0.92.0 (minor). Grow checks the local Chromium package, native portal and input method for the clean Arch profile. Existing installations keep their current checks.
 
 - **2026-12-14** — Command 0.84.12 (patch). P35 review fixes.
   `source_snapshot.lua` runs its `git checkout` with a private

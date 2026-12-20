@@ -1,8 +1,11 @@
 WHATNOW
 
-Updated: 2026-12-19, with W80
+Updated: 2026-12-19, with W81
 
 STATE
+
+  W81 on dev. Select native browser prerequisites for the marked Arch
+  profile. See arch/keyboard-input.md.
 
   0.91.10 in Tamlinux 0.8.8 (Test; W80): tam grow help reads the
   installation help on an installed system without a network.

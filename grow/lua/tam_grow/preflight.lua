@@ -212,8 +212,25 @@ local function pacman_query(root, arguments, missing)
     return output
 end
 
+-- The signed-input Chromium recipe supplies this marker and the portal policy.
+function M.native_browser(root)
+    return fs.read_file(fs.join(root, "usr/share/chromium-tamlinux/profile")) == "native\n"
+end
+
+local function browser_packages(root, specs)
+    if not M.native_browser(root) then return specs end
+    local result = {}
+    for _, spec in ipairs(specs) do
+        if spec ~= "xdg-desktop-portal-gtk" then
+            result[#result + 1] = spec == "chromium" and "chromium-tamlinux" or spec
+        end
+    end
+    return result
+end
+
 function M.missing_pacman_packages(root, path, packages)
     local specs = packages or (path and fs.is_file(path) and M.declared_packages(path)) or {}
+    specs = browser_packages(root, specs)
     if #specs == 0 then return {} end
     local arguments, missing = { "-T", "--" }, {}
     for _, spec in ipairs(specs) do arguments[#arguments + 1] = spec end
@@ -493,6 +510,13 @@ function M.runtime_problems(root)
 
     local requirements, seen, problems = {}, {}, {}
     local required_files = runtime_files
+    if M.native_browser(root) then
+        required_files = {}
+        for _, entry in ipairs(runtime_files) do
+            if entry[2] ~= "xdg-desktop-portal-gtk" then required_files[#required_files + 1] = entry end
+        end
+        required_files[#required_files + 1] = { "etc/xdg/xdg-desktop-portal/tam-pane-portals.conf", "chromium-tamlinux" }
+    end
     for _, group in ipairs({ runtime_commands, required_files }) do
         for _, entry in ipairs(group) do
             local package = entry[2]
