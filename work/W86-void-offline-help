@@ -1,0 +1,45 @@
+W86 VOID OFFLINE HELP
+
+Date: 2026-12-20
+AI harness: Claude Code
+AI model: claude-opus-5-5
+Continues: W85
+Version: corpus 0.166.5 (command 0.94.1 unchanged)
+
+GUIDANCE
+
+  Fred: "codex ran out of tokens as it was orchestrating the work for
+  Tamlinux 0.8.9. Review what it was doing, take over its work claims,
+  and get Tamlinux 0.8.9 done."
+
+  Plan 79 Slice 9: cover each blocker and its recovery before bootstrap
+  and in tam grow help void, and check the installed help disconnected.
+
+DONE
+
+  docs/install-help.txt topic 7, VOID LINUX WITH RUNIT: glibc or musl
+  (musl Chromium GPU process limit), routes not ready on Void, XBPS
+  bootstrap (base-devel git lua55 lua55-devel), guided install as root
+  with BUILD_USER, XBPS ownership refusal, runit desktop services and
+  the seat check, the NetworkManager handover and its exact undo (W85),
+  entries the guide cannot restore, lid, rollback and removal.
+  The Void bootstrap paragraph and Volume 0 install.html no longer
+  tell readers to stop at the retired readiness message.
+
+CHECKS
+
+  tests/grow/test_help.lua under unshare -rn (no network): OK, with new
+  assertions for topic 7, its undo line, musl and the refusal text.
+  A hand-staged copy of the installed grow directory printed topic 7
+  byte-for-byte with tam grow help void, without a network.
+  tools/check-repo.lua passed.
+
+LIMITS
+
+  Package names and commands come from the W84 container evidence and
+  the product dependency map. The booted runit steps (sv status, seat,
+  lid) are first observed in Slice 10 rehearsal; correct this topic then.
+
+NEXT
+
+  Plan 79 Slice 10: rehearse from empty caches using this help.

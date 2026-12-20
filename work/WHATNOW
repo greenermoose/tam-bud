@@ -1,8 +1,11 @@
 WHATNOW
 
-Updated: 2026-12-20, with W85
+Updated: 2026-12-20, with W86
 
 STATE
+
+  W86 on dev. Corpus 0.166.5 adds offline Void help (tam grow help void,
+  install-help topic 7) and retires the Void readiness stop in Volume 0.
 
   W85 on dev. Command 0.94.1 fixes the Void NetworkManager handover:
   D-Bus setup prints once, and the undo restores the exact dhcpcd and
@@ -137,10 +140,9 @@ NEXT
 
   1. Document any new installation blockers in Volume 0 and
      docs/install-help.txt. The Mac newcomer trial carries to 0.8.11.
-  1a. K87, for 0.8.9: add offline Void help (tam grow help void) and
-     verify booted runit desktop behavior. Guided Grow and XBPS/runit
-     backends landed in W84 (command 0.94.0); W85 (0.94.1) fixed the
-     network handover undo.
+  1a. K87, for 0.8.9: verify booted runit desktop behavior (Plan 79
+     Slice 10) and correct help topic 7 from what it shows. Grow (W84,
+     W85) and offline help (W86) are on dev.
   1b. bugs/B9: fixed in command 0.90.3 on dev (unreadable nouveau atomic
      warning and fallback checks). Live hardware confirmation remains for
      Tamlinux 0.8.7 fleet verification.

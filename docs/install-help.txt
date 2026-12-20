@@ -156,8 +156,8 @@ command builds but Guide assembly fails to load libpcre2-8.so, install
 pcre2-devel. The bud build was verified with base-devel, lua, git,
 dbus-devel, ncurses-devel, zlib-devel, tar, gzip, grep, sed, findutils,
 diffutils, gawk and pcre2-devel on a Void base with certificates. Run make
-with the matching pinned libtam checkout alongside tam-bud. Stop at the
-Void readiness message until this build includes the XBPS and runit backends.
+with the matching pinned libtam checkout alongside tam-bud. Then follow
+topic 7, VOID LINUX WITH RUNIT.
 
 Before bud code runs on a bare Arch Linux console
 Install the Arch build prerequisites (base-devel, git, lua, pkgconf, ncurses,
@@ -473,3 +473,108 @@ If the installation stops, it prints what to do next. To undo an
 interrupted installation, or to return to the previous version, run as root:
 
   lua5.5 -E tam-bud/grow/main.lua rollback --root /
+
+7. VOID LINUX WITH RUNIT (development)
+
+Choose glibc or musl
+
+Grow installs on both x86_64 (glibc) and x86_64-musl Void. Choose glibc
+for daily use. On musl, Chromium's sandbox stops its graphics process at
+every start. Pages still draw, but without graphics acceleration. To see
+which one you have, run ldd --version: glibc prints GNU libc.
+
+What Grow does not do on Void yet
+
+Only the Internet source works. The offline kit and the direct link carry
+Arch packages. tam chop, tam grow pack-media and tam grow serve refuse
+with "this Grow action is not ready for Void".
+
+Install with the guide
+
+Connect to the Internet first, over Ethernet if you can. As root, update
+XBPS and the system, then install the tools Grow needs to start and add
+a regular user:
+
+  xbps-install -Su xbps
+  xbps-install -Su
+  xbps-install -S base-devel git lua55 lua55-devel
+  useradd -m builder
+  passwd builder
+
+As builder, in /home/builder:
+
+  git clone https://github.com/greenermoose/tam-moon.git
+  git clone https://github.com/greenermoose/libtam.git
+  git clone https://github.com/greenermoose/tam-bud.git
+  make -C tam-moon LUA=lua5.5 MAKE_TIMER=
+  make -C tam-moon LUA=lua5.5 MAKE_TIMER= install
+
+Log out of any desktop. On a text console, as root, in /home/builder:
+
+  make -C tam-moon LUA=lua5.5 MAKE_TIMER= install
+  make -C tam-bud install BUILD_USER=builder
+
+Choose internet, read the plan and enter y. The guide fetches and builds
+as builder, installs packages with xbps-install as root and then
+verifies. Packages that XBPS installs stay yours: removing Tamlinux
+leaves them. Grow refuses to replace a file that an XBPS package owns.
+If it stops for that reason, it names the file and the package.
+
+Turn on the desktop services
+
+The guide ends with the commands that enable the services the desktop
+needs, only for those that are off. They link udevd, dbus, elogind and
+polkitd into /var/service, for example:
+
+  ln -s /etc/sv/elogind /var/service/
+
+runit starts each one within a few seconds. Check with sv status elogind.
+Then log in again on a text console as a regular user and check with
+loginctl show-session self: expect Active=yes and Seat=seat0. Run
+tam-desktop. The login prompt shows the Tamlinux welcome from /etc/issue.
+Void has no /etc/motd, and Grow does not add one.
+
+Wi-Fi and the network menu on Void
+
+The network menu uses NetworkManager. The guide installs it and prints
+the commands that turn it on. Run them on the computer itself, because
+an SSH connection can drop. They
+
+  - add you to the network group, which may save networks. Log out and
+    in again afterwards,
+  - remove the dhcpcd and wpa_supplicant links from /var/service, if
+    they are there, because they fight NetworkManager for the devices,
+  - link NetworkManager into /var/service.
+
+The guide also prints the commands that go back to the network services
+you had. Copy them before you run the others. For example, if you had
+both:
+
+  rm -f /var/service/NetworkManager
+  ln -s /etc/sv/dhcpcd /var/service/dhcpcd
+  ln -s /etc/sv/wpa_supplicant /var/service/wpa_supplicant
+
+If /var/service/dhcpcd or /var/service/wpa_supplicant is a folder, or a
+link the guide cannot copy exactly, the guide prints no network commands.
+Read that service's settings in /etc/sv, enter them in NetworkManager
+with nmcli, then remove the entry from /var/service yourself.
+
+If no network works after a change, plug in Ethernet and run as root:
+
+  ln -s /etc/sv/dhcpcd /var/service/
+
+Closing the lid turns off the screen but does not suspend
+
+elogind ignores the lid for 30 seconds after the computer starts or
+wakes. Wait, then close the lid again.
+
+If the installation stops
+
+It prints what to do next. To undo an interrupted installation, or to
+return to the previous version, run as root:
+
+  lua5.5 -E tam-bud/grow/main.lua rollback --root /
+
+To remove Tamlinux, run tam grow uninstall as root. Plain Void starts
+as before, with its own /etc/issue and the services in /var/service as
+you left them.
