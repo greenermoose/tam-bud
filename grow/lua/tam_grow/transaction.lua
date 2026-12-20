@@ -655,6 +655,7 @@ function M.install_plan(path, opts)
     local target = plan.target
     local root = target.root
     assert(fs.is_dir(root) and fs.realpath(root) == root, "the approved target must be a canonical root directory")
+    assert(preflight.detect_rootstock(root) ~= "void-runit", preflight.void_runtime_problem)
     local stat = assert(fs.stat(root))
     local bound = target.rootIdentity
     assert(plan.host == M.host() and bound[1] == stat.dev and bound[2] == stat.ino
@@ -720,6 +721,7 @@ function M.run(action, options)
     end
     local path = assert(options.root, "an isolated root or an approved install plan is required")
     local root = assert(fs.realpath(path))
+    assert(preflight.detect_rootstock(root) ~= "void-runit", preflight.void_runtime_problem)
     local recovery_actions = { resume = true, rollback = true, uninstall = true }
     local recovery = root == "/" and options.live_recovery and recovery_actions[action]
     assert(fs.is_dir(root) and not fs.is_link(path)

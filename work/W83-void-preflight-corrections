@@ -1,0 +1,52 @@
+W83 VOID XBPS PREFLIGHT AND TRANSACTION GUARD CORRECTIONS
+
+Date: 2026-12-20
+AI harness: Antigravity (agy) 1.6.1
+AI model: gemini-neon-medium
+
+GUIDANCE
+
+  Fred: "/plan Correct Slice 5 of Tamlinux 0.8.9, Plan 79, K87. The
+  coordinator reviewed your work and reproduced three XBPS ownership
+  failures. Read W48 and the detailed correction prompt in Plan 79.
+  Address all four findings, add regression tests, repeat native parity
+  on both libc variants and verify Arch and Alpine regressions. Preserve
+  legitimate metapackages. Commit the corrections and dated evidence,
+  leave shared handoffs to the coordinator, and stop for review."
+
+DONE
+
+  - Command 0.93.1: hardened Void XBPS preflight, ownership checks, and
+    transaction guards in grow/lua/tam_grow/{preflight,transaction}.lua:
+    - parse_dict() rejects duplicate <key> entries inside the same
+      <dict> so a later empty array cannot overwrite an earlier entry;
+    - xbps_database() confines all metadata reads strictly inside the
+      canonical target root, validating var/db/xbps parent directories,
+      pkgdb-0.38.plist, and .<pkg>-files.plist against symlinks,
+      non-regular files, and path-traversal package keys, and reading
+      files with O_RDONLY | O_NOFOLLOW | O_CLOEXEC;
+    - missing .<pkg>-files.plist fails closed unless verified XBPS
+      metadata confirms a fileless metapackage (installed_size == 0,
+      no metafile-sha256, no conf_files), preserving legitimate
+      metapackages such as linux-headers while stopping on missing
+      required lists or uncertain ownership;
+    - transaction.install_plan() and transaction.run() enforce
+      preflight.void_runtime_problem immediately after resolving the
+      canonical target root, blocking both --plan and --root routes
+      before any target changes.
+  - Added regression tests in tests/grow/test_preflight.lua covering
+    duplicate plist keys, missing required file lists vs. metapackages,
+    external symlinks on file lists/pkgdb/parent directories, traversal
+    package keys, and transaction install refusal via both --plan and
+    --root without modifying the target.
+  - Verified make test-command (including test-grow and check-repo),
+    Arch and Alpine regressions, native xbps-query/xbps-alternatives
+    parity on both Void glibc and musl roots, and staged-root checks.
+
+FAILED
+
+  - None.
+
+HANDOFF
+
+  - Ready for coordinator review before Slice 8.

@@ -485,6 +485,7 @@ local function parse_plist(text, source)
 
     local function parse_dict()
         local out = setmetatable({}, dict_mt)
+        local seen = {}
         while true do
             local name, closing, self_closing = read_tag()
             if closing then
@@ -493,6 +494,8 @@ local function parse_plist(text, source)
             end
             if name ~= "key" then fail("expected <key> inside <dict>, got <" .. name .. ">") end
             local key = self_closing and "" or read_text_until("key")
+            if seen[key] then fail("duplicate key '" .. key .. "' in <dict>") end
+            seen[key] = true
             local val_tag, val_closing, val_self = read_tag()
             if val_closing then fail("missing value for key '" .. key .. "' in <dict>") end
             out[key] = parse_value(val_tag, val_self)
@@ -557,16 +560,84 @@ local function normalize_xbps_path(raw, source)
     return rel ~= "" and rel or nil
 end
 
+local function require_target_xbps_dir(root_real, root_prefix, db_dir)
+    local current = root_real
+    for _, part in ipairs({ "var", "db", "xbps" }) do
+        current = fs.join(current, part)
+        local linfo = fs.lstat(current)
+        if not linfo then
+            error("cannot read the local XBPS database at " .. db_dir, 0)
+        end
+        if linfo.is_link or not linfo.is_dir then
+            error("cannot read the local XBPS database at " .. db_dir
+                .. ": unsafe symlink or non-directory " .. current, 0)
+        end
+        local resolved = fs.realpath(current)
+        if not resolved or resolved:sub(1, #root_prefix) ~= root_prefix then
+            error("cannot read the local XBPS database at " .. db_dir
+                .. ": path resolves outside target root " .. current, 0)
+        end
+    end
+    if fs.C.access(current, bit.bor(read_ok, exec_ok)) ~= 0 then
+        error("cannot read the local XBPS database at " .. db_dir, 0)
+    end
+    return current
+end
+
+local function read_target_xbps_file(root_prefix, path, err_prefix)
+    local linfo = fs.lstat(path)
+    if not linfo then return nil, "missing" end
+    if linfo.is_link or not linfo.is_file then
+        error(err_prefix .. ": unsafe symlink or non-regular file " .. path, 0)
+    end
+    local resolved = fs.realpath(path)
+    if not resolved or resolved:sub(1, #root_prefix) ~= root_prefix then
+        error(err_prefix .. ": path resolves outside target root " .. path, 0)
+    end
+    if fs.C.access(resolved, read_ok) ~= 0 then
+        error(err_prefix, 0)
+    end
+    local fd = fs.C.open(path, bit.bor(fs.O_RDONLY, fs.O_NOFOLLOW, fs.O_CLOEXEC))
+    if fd < 0 then
+        error(err_prefix, 0)
+    end
+    local chunks = {}
+    local buf = ffi.new("char[65536]")
+    local ok, err = pcall(function()
+        while true do
+            local n = tonumber(fs.C.read(fd, buf, 65536))
+            if n < 0 then
+                if ffi.errno() ~= fs.EINTR then error(fs.strerror(), 0) end
+            elseif n == 0 then
+                break
+            else
+                chunks[#chunks + 1] = ffi.string(buf, n)
+            end
+        end
+    end)
+    fs.C.close(fd)
+    if not ok then
+        error(err_prefix .. ": " .. tostring(err), 0)
+    end
+    return table.concat(chunks)
+end
+
 -- Read XBPS's installed package database and file/alternative ownership for
 -- the target root without invoking host xbps-query.
 local function xbps_database(root, wanted)
     local db_dir = fs.join(root, "var/db/xbps")
-    local pkgdb_path = fs.join(db_dir, "pkgdb-0.38.plist")
-    if not (fs.is_dir(db_dir) and fs.C.access(db_dir, bit.bor(read_ok, exec_ok)) == 0
-        and fs.is_file(pkgdb_path) and fs.C.access(pkgdb_path, read_ok) == 0) then
+    local root_real = fs.realpath(root)
+    if not root_real or not fs.is_dir(root_real) then
         error("cannot read the local XBPS database at " .. db_dir, 0)
     end
-    local raw_pkgdb = fs.read_file(pkgdb_path)
+    local root_prefix = root_real == "/" and "/" or (root_real .. "/")
+    local safe_db_dir = require_target_xbps_dir(root_real, root_prefix, db_dir)
+    local pkgdb_path = fs.join(safe_db_dir, "pkgdb-0.38.plist")
+    local raw_pkgdb = read_target_xbps_file(root_prefix, pkgdb_path,
+        "cannot read the local XBPS database at " .. db_dir)
+    if raw_pkgdb == nil then
+        error("cannot read the local XBPS database at " .. db_dir, 0)
+    end
     local db, dict_mt, array_mt = parse_plist(raw_pkgdb, pkgdb_path)
     if getmetatable(db) ~= dict_mt then
         error("malformed XBPS plist " .. pkgdb_path .. ": top-level element must be <dict>", 0)
@@ -592,7 +663,7 @@ local function xbps_database(root, wanted)
     local installed, owners = {}, {}
     for pkg_key, entry in pairs(db) do
         if pkg_key ~= "_XBPS_ALTERNATIVES_" then
-            if type(pkg_key) ~= "string" or pkg_key == "" or getmetatable(entry) ~= dict_mt then
+            if type(pkg_key) ~= "string" or not pkg_key:match("^[%w][%w+._-]*$") or getmetatable(entry) ~= dict_mt then
                 error("malformed XBPS plist " .. pkgdb_path .. ": invalid package entry for " .. tostring(pkg_key), 0)
             end
             if type(entry.state) ~= "string" or entry.state == "" then
@@ -600,6 +671,17 @@ local function xbps_database(root, wanted)
             end
             if entry.pkgname ~= nil and (type(entry.pkgname) ~= "string" or entry.pkgname ~= pkg_key) then
                 error("malformed XBPS plist " .. pkgdb_path .. ": mismatched pkgname for package " .. pkg_key, 0)
+            end
+            if entry.installed_size ~= nil and (type(entry.installed_size) ~= "number"
+                or entry.installed_size < 0 or math.floor(entry.installed_size) ~= entry.installed_size) then
+                error("malformed XBPS plist " .. pkgdb_path .. ": invalid installed_size for package " .. pkg_key, 0)
+            end
+            if entry["metafile-sha256"] ~= nil and (type(entry["metafile-sha256"]) ~= "string"
+                or entry["metafile-sha256"] == "") then
+                error("malformed XBPS plist " .. pkgdb_path .. ": invalid metafile-sha256 for package " .. pkg_key, 0)
+            end
+            if entry.conf_files ~= nil and getmetatable(entry.conf_files) ~= array_mt then
+                error("malformed XBPS plist " .. pkgdb_path .. ": conf_files must be <array> for package " .. pkg_key, 0)
             end
             if entry.state == "installed" then
                 installed[pkg_key] = entry
@@ -616,12 +698,11 @@ local function xbps_database(root, wanted)
         end
 
         for pkg, entry in pairs(installed) do
-            local files_path = fs.join(db_dir, "." .. pkg .. "-files.plist")
-            if fs.lexists(files_path) then
-                if not (fs.is_file(files_path) and fs.C.access(files_path, read_ok) == 0) then
-                    error("cannot read XBPS file list " .. files_path, 0)
-                end
-                local flist, fdict_mt, farray_mt = parse_plist(fs.read_file(files_path), files_path)
+            local files_path = fs.join(safe_db_dir, "." .. pkg .. "-files.plist")
+            local raw_files = read_target_xbps_file(root_prefix, files_path,
+                "cannot read XBPS file list " .. files_path)
+            if raw_files ~= nil then
+                local flist, fdict_mt, farray_mt = parse_plist(raw_files, files_path)
                 if getmetatable(flist) ~= fdict_mt then
                     error("malformed XBPS plist " .. files_path .. ": top-level element must be <dict>", 0)
                 end
@@ -638,6 +719,13 @@ local function xbps_database(root, wanted)
                             record_owner(normalize_xbps_path(item.file, files_path), pkg)
                         end
                     end
+                end
+            else
+                local is_metapackage = entry.installed_size == 0
+                    and entry["metafile-sha256"] == nil
+                    and (entry.conf_files == nil or #entry.conf_files == 0)
+                if not is_metapackage then
+                    error("missing required XBPS file list " .. files_path .. " for installed package " .. pkg, 0)
                 end
             end
 

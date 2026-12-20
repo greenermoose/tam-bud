@@ -1,8 +1,16 @@
 WHATNOW
 
-Updated: 2026-12-20, with W82
+Updated: 2026-12-20, with W83
 
 STATE
+
+  W83 on dev. Command 0.93.1 hardens Void XBPS preflight, ownership
+  checks, and transaction guards: rejects duplicate plist keys, confines
+  XBPS metadata reads (parent directories, pkgdb, file lists) inside the
+  target root with O_NOFOLLOW, distinguishes legitimate fileless
+  metapackages from missing required file lists or uncertain ownership,
+  and enforces the void-runit guard on transaction install --plan as
+  well as --root.
 
   W82 on dev. Command 0.93.0 adds target XBPS preflight and ownership
   checks for void-runit (files, conf_files, links, active alternatives,

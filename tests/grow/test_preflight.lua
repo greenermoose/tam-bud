@@ -173,6 +173,7 @@ S.test("Void XBPS queries target pkgdb, files, conf_files, links, alternatives, 
   <dict>
     <key>pkgname</key><string>bash</string>
     <key>state</key><string>installed</string>
+    <key>installed_size</key><integer>1024</integer>
     <key>alternatives</key>
     <dict>
       <key>sh</key>
@@ -185,6 +186,7 @@ S.test("Void XBPS queries target pkgdb, files, conf_files, links, alternatives, 
   <dict>
     <key>pkgname</key><string>lua55</string>
     <key>state</key><string>installed</string>
+    <key>installed_size</key><integer>2048</integer>
     <key>alternatives</key>
     <dict>
       <key>lua</key>
@@ -197,6 +199,7 @@ S.test("Void XBPS queries target pkgdb, files, conf_files, links, alternatives, 
   <dict>
     <key>pkgname</key><string>linux-headers</string>
     <key>state</key><string>installed</string>
+    <key>installed_size</key><integer>0</integer>
   </dict>
   <key>half-pkg</key>
   <dict>
@@ -232,6 +235,22 @@ S.test("Void XBPS queries target pkgdb, files, conf_files, links, alternatives, 
   <key>files</key>
   <array>
     <dict><key>file</key><string>/usr/bin/dash</string></dict>
+  </array>
+</dict>
+]],
+            bash = [[
+<dict>
+  <key>files</key>
+  <array>
+    <dict><key>file</key><string>/usr/bin/bash</string></dict>
+  </array>
+</dict>
+]],
+            lua55 = [[
+<dict>
+  <key>files</key>
+  <array>
+    <dict><key>file</key><string>/usr/bin/lua5.5</string></dict>
   </array>
 </dict>
 ]],
@@ -272,7 +291,7 @@ S.test("Void XBPS database fails closed on missing, unreadable, or malformed met
         { name = "non-dict root", pkgdb = plist_doc("<array><string>bad</string></array>") },
         { name = "missing state", pkgdb = plist_doc("<dict><key>foo</key><dict><key>pkgname</key><string>foo</string></dict></dict>") },
         { name = "mismatched pkgname", pkgdb = plist_doc("<dict><key>foo</key><dict><key>pkgname</key><string>bar</string><key>state</key><string>installed</string></dict></dict>") },
-        { name = "invalid alternative", pkgdb = plist_doc("<dict><key>foo</key><dict><key>state</key><string>installed</string><key>alternatives</key><dict><key>sh</key><array><string>broken</string></array></dict></dict></dict>"), owners = true },
+        { name = "invalid alternative", pkgdb = plist_doc("<dict><key>foo</key><dict><key>state</key><string>installed</string><key>installed_size</key><integer>0</integer><key>alternatives</key><dict><key>sh</key><array><string>broken</string></array></dict></dict></dict>"), owners = true },
     }
     for _, case in ipairs(cases) do
         T.with_tempdir(function(root)
@@ -348,8 +367,8 @@ S.test("Void preflight exercises staged roots, collisions, wrong rootstock, and 
         -- 1. Missing packages report xbps-install -Sy.
         make_void_root(root, [[
 <dict>
-  <key>base-devel</key><dict><key>state</key><string>installed</string></dict>
-  <key>runit-void</key><dict><key>state</key><string>installed</string></dict>
+  <key>base-devel</key><dict><key>state</key><string>installed</string><key>installed_size</key><integer>0</integer></dict>
+  <key>runit-void</key><dict><key>state</key><string>installed</string><key>installed_size</key><integer>0</integer></dict>
 </dict>
 ]])
         local r_miss = P.run({ (arg and arg[-1]) or "lua", "-E", "grow/main.lua", "preflight",
@@ -387,15 +406,273 @@ S.test("Void preflight exercises staged roots, collisions, wrong rootstock, and 
         assert(os.remove(root .. "/var/db/xbps/.base-devel-files.plist"))
         file(root .. "/var/db/xbps/pkgdb-0.38.plist", plist_doc([[
 <dict>
-  <key>base-devel</key><dict><key>state</key><string>installed</string></dict>
-  <key>diffutils</key><dict><key>state</key><string>installed</string></dict>
-  <key>lua55</key><dict><key>state</key><string>installed</string></dict>
-  <key>runit-void</key><dict><key>state</key><string>installed</string></dict>
-  <key>xdg-desktop-portal</key><dict><key>state</key><string>installed</string></dict>
+  <key>base-devel</key><dict><key>state</key><string>installed</string><key>installed_size</key><integer>0</integer></dict>
+  <key>diffutils</key><dict><key>state</key><string>installed</string><key>installed_size</key><integer>0</integer></dict>
+  <key>lua55</key><dict><key>state</key><string>installed</string><key>installed_size</key><integer>0</integer></dict>
+  <key>runit-void</key><dict><key>state</key><string>installed</string><key>installed_size</key><integer>0</integer></dict>
+  <key>xdg-desktop-portal</key><dict><key>state</key><string>installed</string><key>installed_size</key><integer>0</integer></dict>
 </dict>
 ]]))
         T.eq(preflight.missing_xbps_packages(root, preflight.cultivar_dependencies(repo, "HEAD", "void-runit")), {})
         T.eq(pcall(system.check_ownership, system, receipt.files), true)
+    end)
+end)
+
+S.test("Void XBPS ownership rejects duplicate plist keys, missing required file lists, and external symlinks", function()
+    -- 1. Duplicate plist keys in file list and pkgdb fail closed.
+    T.with_tempdir(function(root)
+        local demo_pkgdb = [[
+<dict>
+  <key>demo</key>
+  <dict>
+    <key>pkgname</key><string>demo</string>
+    <key>state</key><string>installed</string>
+    <key>installed_size</key><integer>500</integer>
+  </dict>
+</dict>
+]]
+        local demo_files = [[
+<dict>
+  <key>files</key>
+  <array>
+    <dict><key>file</key><string>/usr/bin/demo</string></dict>
+  </array>
+</dict>
+]]
+        make_void_root(root, demo_pkgdb, { demo = demo_files })
+        T.eq(preflight.ownership_problems(root, { "usr/bin/demo" }), {
+            "source destination /usr/bin/demo is owned by xbps package demo",
+        })
+
+        -- Appending a second files key with an empty array must fail closed, not return zero problems.
+        file(root .. "/var/db/xbps/.demo-files.plist", plist_doc([[
+<dict>
+  <key>files</key>
+  <array>
+    <dict><key>file</key><string>/usr/bin/demo</string></dict>
+  </array>
+  <key>files</key>
+  <array/>
+</dict>
+]]))
+        local ok_dup, err_dup = pcall(preflight.ownership_problems, root, { "usr/bin/demo" })
+        T.eq(ok_dup, false)
+        T.contains(tostring(err_dup), "duplicate key 'files'")
+
+        -- Duplicate package key in pkgdb-0.38.plist also fails closed.
+        file(root .. "/var/db/xbps/pkgdb-0.38.plist", plist_doc([[
+<dict>
+  <key>demo</key><dict><key>state</key><string>installed</string><key>installed_size</key><integer>500</integer></dict>
+  <key>demo</key><dict><key>state</key><string>installed</string><key>installed_size</key><integer>0</integer></dict>
+</dict>
+]]))
+        local ok_dup_db, err_dup_db = pcall(preflight.missing_xbps_packages, root, { "demo" })
+        T.eq(ok_dup_db, false)
+        T.contains(tostring(err_dup_db), "duplicate key 'demo'")
+    end)
+
+    -- 2. Missing required file lists fail closed while legitimate fileless metapackages pass.
+    T.with_tempdir(function(root)
+        -- installed_size > 0 without .demo-files.plist fails closed.
+        make_void_root(root, [[
+<dict>
+  <key>demo</key>
+  <dict>
+    <key>pkgname</key><string>demo</string>
+    <key>state</key><string>installed</string>
+    <key>installed_size</key><integer>500</integer>
+  </dict>
+</dict>
+]])
+        local ok_miss, err_miss = pcall(preflight.ownership_problems, root, { "usr/bin/demo" })
+        T.eq(ok_miss, false)
+        T.contains(tostring(err_miss), "missing required XBPS file list")
+
+        -- installed_size == 0 with metafile-sha256 present requires a file list.
+        file(root .. "/var/db/xbps/pkgdb-0.38.plist", plist_doc([[
+<dict>
+  <key>demo</key>
+  <dict>
+    <key>pkgname</key><string>demo</string>
+    <key>state</key><string>installed</string>
+    <key>installed_size</key><integer>0</integer>
+    <key>metafile-sha256</key><string>deadbeef</string>
+  </dict>
+</dict>
+]]))
+        local ok_meta, err_meta = pcall(preflight.ownership_problems, root, { "usr/bin/demo" })
+        T.eq(ok_meta, false)
+        T.contains(tostring(err_meta), "missing required XBPS file list")
+
+        -- installed_size == 0 with non-empty conf_files requires a file list.
+        file(root .. "/var/db/xbps/pkgdb-0.38.plist", plist_doc([[
+<dict>
+  <key>demo</key>
+  <dict>
+    <key>pkgname</key><string>demo</string>
+    <key>state</key><string>installed</string>
+    <key>installed_size</key><integer>0</integer>
+    <key>conf_files</key><array><string>/etc/demo.conf</string></array>
+  </dict>
+</dict>
+]]))
+        local ok_conf, err_conf = pcall(preflight.ownership_problems, root, { "etc/demo.conf" })
+        T.eq(ok_conf, false)
+        T.contains(tostring(err_conf), "missing required XBPS file list")
+
+        -- Omitted installed_size (uncertain ownership) without file list fails closed.
+        file(root .. "/var/db/xbps/pkgdb-0.38.plist", plist_doc([[
+<dict>
+  <key>demo</key>
+  <dict>
+    <key>pkgname</key><string>demo</string>
+    <key>state</key><string>installed</string>
+  </dict>
+</dict>
+]]))
+        local ok_unc, err_unc = pcall(preflight.ownership_problems, root, { "usr/bin/demo" })
+        T.eq(ok_unc, false)
+        T.contains(tostring(err_unc), "missing required XBPS file list")
+
+        -- Legitimate metapackage (installed_size == 0, no metafile-sha256, no conf_files) passes.
+        file(root .. "/var/db/xbps/pkgdb-0.38.plist", plist_doc([[
+<dict>
+  <key>linux-headers</key>
+  <dict>
+    <key>pkgname</key><string>linux-headers</string>
+    <key>state</key><string>installed</string>
+    <key>installed_size</key><integer>0</integer>
+  </dict>
+</dict>
+]]))
+        T.eq(preflight.ownership_problems(root, { "usr/bin/tam" }), {})
+    end)
+
+    -- 3. Symlinks for file lists, pkgdb, or parent directories cannot escape the target root.
+    T.with_tempdir(function(tmp)
+        local outside = tmp .. "/outside"
+        local root = tmp .. "/void-root"
+        local valid_pkgdb = plist_doc([[
+<dict>
+  <key>demo</key>
+  <dict>
+    <key>pkgname</key><string>demo</string>
+    <key>state</key><string>installed</string>
+    <key>installed_size</key><integer>500</integer>
+  </dict>
+</dict>
+]])
+        local valid_flist = plist_doc([[
+<dict>
+  <key>files</key>
+  <array>
+    <dict><key>file</key><string>/usr/bin/demo</string></dict>
+  </array>
+</dict>
+]])
+        file(outside .. "/pkgdb-0.38.plist", valid_pkgdb)
+        file(outside .. "/.demo-files.plist", valid_flist)
+
+        -- 3a. Symlinked .demo-files.plist pointing outside target root.
+        make_void_root(root)
+        P.write(root .. "/var/db/xbps/pkgdb-0.38.plist", valid_pkgdb)
+        cmd({ "ln", "-s", outside .. "/.demo-files.plist", root .. "/var/db/xbps/.demo-files.plist" })
+        local ok_fl, err_fl = pcall(preflight.ownership_problems, root, { "usr/bin/demo" })
+        T.eq(ok_fl, false)
+        T.contains(tostring(err_fl), "unsafe symlink")
+
+        -- 3b. Symlinked pkgdb-0.38.plist pointing outside target root.
+        assert(os.remove(root .. "/var/db/xbps/.demo-files.plist"))
+        assert(os.remove(root .. "/var/db/xbps/pkgdb-0.38.plist"))
+        cmd({ "ln", "-s", outside .. "/pkgdb-0.38.plist", root .. "/var/db/xbps/pkgdb-0.38.plist" })
+        local ok_db, err_db = pcall(preflight.missing_xbps_packages, root, { "demo" })
+        T.eq(ok_db, false)
+        T.contains(tostring(err_db), "unsafe symlink")
+
+        -- 3c. Symlinked var/db/xbps directory pointing outside target root.
+        P.remove_tree(root .. "/var/db/xbps")
+        cmd({ "ln", "-s", outside, root .. "/var/db/xbps" })
+        local ok_dir, err_dir = pcall(preflight.missing_xbps_packages, root, { "demo" })
+        T.eq(ok_dir, false)
+        T.contains(tostring(err_dir), "unsafe symlink")
+
+        -- 3d. Symlinked var/db parent directory pointing outside target root.
+        file(outside .. "/xbps/pkgdb-0.38.plist", valid_pkgdb)
+        P.remove_tree(root .. "/var/db")
+        cmd({ "ln", "-s", outside, root .. "/var/db" })
+        local ok_pdir, err_pdir = pcall(preflight.missing_xbps_packages, root, { "demo" })
+        T.eq(ok_pdir, false)
+        T.contains(tostring(err_pdir), "unsafe symlink")
+
+        -- 3e. Symlinked var top-level directory pointing outside target root.
+        file(outside .. "/db/xbps/pkgdb-0.38.plist", valid_pkgdb)
+        P.remove_tree(root .. "/var")
+        cmd({ "ln", "-s", outside, root .. "/var" })
+        local ok_var, err_var = pcall(preflight.missing_xbps_packages, root, { "demo" })
+        T.eq(ok_var, false)
+        T.contains(tostring(err_var), "unsafe symlink")
+
+        -- 3f. Path-traversal package key in pkgdb fails closed.
+        P.remove_tree(root .. "/var")
+        file(root .. "/var/db/xbps/pkgdb-0.38.plist", plist_doc([[
+<dict>
+  <key>../outside</key>
+  <dict><key>state</key><string>installed</string><key>installed_size</key><integer>0</integer></dict>
+</dict>
+]]))
+        local ok_trav, err_trav = pcall(preflight.ownership_problems, root, { "usr/bin/demo" })
+        T.eq(ok_trav, false)
+        T.contains(tostring(err_trav), "invalid package entry")
+    end)
+end)
+
+S.test("Void refuses transaction install via both --plan and --root without modifying target", function()
+    T.with_tempdir(function(tmp)
+        local fs = require("tam.posix")
+        local root = tmp .. "/void-root"
+        local operator = tmp .. "/operator"
+        make_void_root(root)
+        local canonical_root = assert(fs.realpath(root))
+        local stat = assert(fs.stat(canonical_root))
+        local host = cmd({ "uname", "-n" }):gsub("\n+$", "")
+
+        -- Build a valid void-runit stage so require_rootstock equality passes.
+        local stage = tmp .. "/stage-void"
+        file(stage .. "/payload/etc/profile.d/tamlinux.sh", "# profile\n")
+        local digest = seal(stage, { version = "0.8.9", rootstock = "void-runit", components = {} })
+        cmd({ "mkdir", "-p", operator })
+        cmd({ "chmod", "755", operator })
+        local plan_stage = operator .. "/" .. digest
+        assert(os.rename(stage, plan_stage))
+        local plan_file = operator .. "/plan.json"
+        file(plan_file, json.encode({
+            host = host,
+            target = {
+                version = "0.8.9",
+                components = {},
+                manifest = digest,
+                root = canonical_root,
+                rootIdentity = { stat.dev, stat.ino },
+                rollback = { kind = "clean" },
+            },
+        }), "644")
+
+        -- 1. --plan route refuses void-runit after resolving plan.target.root.
+        local r_plan = P.run({ (arg and arg[-1]) or "lua", "-E", "grow/main.lua",
+            "transaction", "install", "--plan", plan_file })
+        T.eq(r_plan.code, 1, r_plan.stdout .. r_plan.stderr)
+        T.contains(r_plan.stderr, preflight.void_runtime_problem)
+        T.eq(exists(canonical_root .. "/var/lib/tamlinux"), false)
+        T.eq(exists(canonical_root .. "/etc/profile.d/tamlinux.sh"), false)
+
+        -- 2. --root route refuses void-runit without touching target.
+        local r_root = P.run({ (arg and arg[-1]) or "lua", "-E", "grow/main.lua",
+            "transaction", "install", "--root", canonical_root,
+            "--stage", plan_stage, "--digest", digest })
+        T.eq(r_root.code, 1, r_root.stdout .. r_root.stderr)
+        T.contains(r_root.stderr, preflight.void_runtime_problem)
+        T.eq(exists(canonical_root .. "/var/lib/tamlinux"), false)
+        T.eq(exists(canonical_root .. "/etc/profile.d/tamlinux.sh"), false)
     end)
 end)
 
