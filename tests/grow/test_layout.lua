@@ -116,6 +116,39 @@ S.test("Alpine staging leaves out files only systemd or pacman reads", function(
     end)
 end)
 
+S.test("Void runit tam-pane-session selects lua5.5 for session-ready and launcher", function()
+    T.with_tempdir(function(root)
+        local bin = root .. layout.current .. "/bin"
+        local launcher = [=[#!/bin/sh
+commands="$bin_dir"
+[ -x "$commands/tam-theme-init" ] || commands="$HOME/.local/bin"
+export TAMLINUX_BIN="${TAMLINUX_BIN:-$commands}"
+config="${XDG_CONFIG_HOME:-$HOME/.config}/tamlinux/session/tam-pane.lua"
+init=
+if [ ! -d /run/systemd/system ]; then
+  if [ -x /sbin/openrc ]; then
+    init=openrc
+  elif [ -x /usr/bin/runit ] || [ -d /etc/runit ]; then
+    init=runit
+  fi
+fi
+if [ -n "$init" ]; then
+  export TAM_SESSION_INIT="$init"
+  exec /usr/bin/dbus-run-session -- /usr/bin/lua5.5 "$session_dir/session-owner.lua" run "$compositor" -c "$config"
+fi
+exec /usr/bin/lua "$session_dir/session-owner.lua" run "$compositor" -c "$config"
+]=]
+        file(bin .. "/tam-pane-session", launcher, "755")
+        layout.render_commands(bin, layout.current)
+        layout.alpine_interpreters(root)
+        local rendered = P.read(bin .. "/tam-pane-session")
+        T.contains(rendered, '/usr/bin/lua5.5 -E "' .. layout.current .. '/lib/tamlinux/grow/main.lua" session-ready --session pane || exit $?')
+        T.contains(rendered, 'export TAMLINUX_BIN="/usr/bin/tamlinux"')
+        T.contains(rendered, 'elif [ -x /usr/bin/runit ] || [ -d /etc/runit ]; then')
+        T.eq(rendered:find("/usr/bin/lua ", 1, true), nil)
+    end)
+end)
+
 S.test("the packaged Lua launcher resolves the installed desktop battery", function()
     T.with_tempdir(function(root)
         local launcher = [=[#!/usr/bin/env lua

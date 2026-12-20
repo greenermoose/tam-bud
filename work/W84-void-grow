@@ -1,0 +1,85 @@
+W84 VOID GUIDED GROW
+
+Date: 2026-12-20
+AI harness: Antigravity (agy 1.6.1)
+AI model: Gemini Helium (High)
+Branch: dev
+Version: command 0.94.0
+
+GUIDANCE
+
+  "Do Slice 8 of Tamlinux 0.8.9, Plan 79, K87. Slices 5 and 6 have passed
+  coordinator review. Read W47-W49 and follow the detailed Slice 8 prompt
+  in Plan 79. Implement guided Grow installation, update, recovery,
+  rollback, verification and removal for Void with XBPS and runit.
+  Preserve the corrected ownership checks and verify native service
+  restoration. Test both libc variants in disposable environments, plus
+  Arch and Alpine regressions. Leave slowhp untouched and shared handoffs
+  to the coordinator. Commit your work and stop for review."
+
+DONE
+
+  Enabled guided Grow installation, update, recovery, rollback,
+  verification, and removal for Void Linux (void-runit) with XBPS and
+  runit while keeping chop, pack-media, and serve blocked (void_pending).
+
+  - grow/lua/tam_grow/preflight.lua: added void_pending,
+    runit_service_commands (udevd/dbus/elogind/polkitd), and
+    runit_network_commands (dhcpcd/wpa_supplicant handover to
+    NetworkManager). Preserved all XBPS plist ownership, duplicate-key,
+    metapackage, and target-containment protections.
+  - grow/lua/tam_grow/session.lua: added non_systemd_init(root) matching
+    tam-twig and tam-stem (systemd wins over OpenRC/runit), skipped
+    systemctl --user daemon-reload on runit and OpenRC, and selected
+    /usr/bin/lua5.5 for apply_defaults on both non-systemd rootstocks.
+  - grow/lua/tam_grow/build.lua and layout.lua: extended void-runit build
+    cache suffix, LUA=lua5.5, versioned interpreter rewrite,
+    drop_systemd, and receipt.rootstock stamping.
+  - grow/lua/tam_grow/transaction.lua: removed blanket void-runit stops
+    while retaining require_rootstock, runtime_problems, and
+    check_ownership on every switch/preview/resume/rollback/uninstall.
+    Replaced only stock Void /etc/issue (preserving agetty codes and
+    restoring byte-for-byte on uninstall); never touched /etc/motd.
+  - grow/lua/tam_grow/verify.lua, sources.lua, guide.lua, main.lua:
+    checked session-owner.lua on Void, enforced Internet-only sources,
+    added Void guide wording, BUILD_USER=NAME requirement, xbps-install
+    -Sy package installation, runit service/network handover steps
+    (group network and dhcpcd revert command), and refused chop,
+    pack-media, and serve with void_pending.
+  - tests/grow/: updated/added tests across test_preflight,
+    test_session_settings, test_layout, test_sources, test_guide,
+    test_transaction, and test_verify.
+  - Bumped command version 0.93.1 -> 0.94.0 in VERSION, src/version.h,
+    tests/run.lua, docs/plans/development.md, and ROADMAP.md.
+
+CHECKS
+
+  - Host Arch: make test-command and check-repo passed (42.54s; Ollama
+    live ask skipped). Grow suites: 139/141 passed (2 interactive bash
+    tests in test_layout.lua fail under non-TTY runner, unchanged from
+    W83).
+  - Alpine 3.25 container: preflight, session, verify, Alpine/Void guide
+    tests, and full transaction lifecycle (install/update/rollback/
+    uninstall with /etc/issue and /etc/motd restoration) passed.
+  - Void glibc (2.41, 463 XBPS pkgs) and Void musl (1.2.6, 462 XBPS
+    pkgs) disposable containers:
+    - xbps-alternatives -l parity: 17 groups / 45 links matched 100%
+      on both variants, including live lua55 -> lua53 -> lua55 switch.
+    - chop, pack-media, and serve refused with void_pending.
+    - Public fetch and check-sources against tamlinux 8f77f7e (22 repos,
+      66 packages) passed on both variants.
+    - Guided --dry-run, cancel, and preflight as build user passed.
+    - Full live / lifecycle passed: install, verify as regular user,
+      dash login profile check, /etc/issue replacement and byte-for-byte
+      restoration, /etc/motd untouched, lua5.5 rewrite, update,
+      interrupted resume and rollback, clean rollback, direct XBPS
+      install (tree) and collision refusal, /var/service preserved
+      identically, network handover and dhcpcd revert, and uninstall.
+
+LIMITS
+
+  - Disposable containers have no PID 1 runit, real hardware, or booted
+    desktop session (covered by later slices).
+  - Offline Void installation help (tam grow help void) is separate.
+  - The 2 interactive bash --posix -i tests in test_layout.lua still fail
+    under this non-TTY runner.

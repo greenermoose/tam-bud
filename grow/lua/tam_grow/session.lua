@@ -98,10 +98,20 @@ local function run_checked(argv, timeout)
         or ("command failed (exit %d): %s"):format(result.code, argv[1]))
 end
 
-local function default_dependencies()
+local function non_systemd_init(root)
+    root = root or "/"
+    local prefix = root == "/" and "/" or (root .. "/")
+    if fs.is_dir(prefix .. "run/systemd/system") then return false end
+    return fs.is_file(prefix .. "sbin/openrc")
+        or fs.is_file(prefix .. "usr/bin/runit")
+        or fs.is_dir(prefix .. "etc/runit")
+end
+
+local function default_dependencies(root)
+    root = root or "/"
     return {
         reload_units = function()
-            if fs.is_file("/sbin/openrc") and not fs.is_dir("/run/systemd/system") then return end
+            if non_systemd_init(root) then return end
             run_checked({ "/usr/bin/systemctl", "--user", "daemon-reload" }, 15)
         end,
         -- This helper is owned by the stem selected in the cultivar, and
@@ -111,7 +121,7 @@ local function default_dependencies()
             local shebang = handle:read("*l")
             handle:close()
             if shebang == "#!/usr/bin/env lua" or shebang == "#!/usr/bin/lua" or shebang == "#!/usr/bin/lua5.5" then
-                local lua = fs.is_file("/sbin/openrc") and "/usr/bin/lua5.5" or "/usr/bin/lua"
+                local lua = non_systemd_init(root) and "/usr/bin/lua5.5" or "/usr/bin/lua"
                 run_checked({ lua, "-E", path })
             elseif shebang == "#!/usr/bin/env luajit" or shebang == "#!/usr/bin/luajit" then
                 run_checked({ "/usr/bin/luajit", "-E", path })
@@ -121,6 +131,9 @@ local function default_dependencies()
         end,
     }
 end
+
+M.non_systemd_init = non_systemd_init
+M.default_dependencies = default_dependencies
 
 function M.new(environ, dependencies)
     local home = assert(environ.HOME, "HOME is required")

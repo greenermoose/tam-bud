@@ -460,8 +460,10 @@ end)
 S.test("a cultivar installs only on the rootstock it was built for", function()
     T.with_tempdir(function(dir)
         local root = dir .. "/root"
-        run({ "mkdir", "-p", root .. "/usr/lib", root .. "/lib/apk/db" })
+        run({ "mkdir", "-p", root .. "/usr/lib", root .. "/lib/apk/db", root .. "/var/db/xbps" })
         P.write(root .. "/lib/apk/db/installed", "P:busybox\n")
+        P.write(root .. "/var/db/xbps/pkgdb-0.38.plist",
+            '<?xml version="1.0" encoding="UTF-8"?>\n<plist version="1.0"><dict></dict></plist>\n')
         local function stage(name, rootstock)
             local path = dir .. "/" .. name
             run({ "mkdir", "-p", path .. "/payload/" .. manifest.payload_current .. "/bin" })
@@ -470,7 +472,7 @@ S.test("a cultivar installs only on the rootstock it was built for", function()
                 files = manifest.inventory(path .. "/payload") })
             return { root = root, stage = path, digest = assert(sha256.file(path .. "/manifest.json")), verbosity = 0 }
         end
-        local arch, alpine = stage("arch"), stage("alpine", "alpine-openrc")
+        local arch, alpine, void = stage("arch"), stage("alpine", "alpine-openrc"), stage("void", "void-runit")
         local function refused(options, expected)
             local ok, detail = pcall(transaction.run, "install", options)
             T.eq(ok, false)
@@ -478,14 +480,122 @@ S.test("a cultivar installs only on the rootstock it was built for", function()
             T.eq(transaction.run("status", { root = root }).current, json.null)
         end
         refused(alpine, "built for alpine-openrc, but the target is arch-systemd")
+        refused(void, "built for void-runit, but the target is arch-systemd")
         P.write(root .. "/usr/lib/os-release", "ID=alpine\n")
         refused(arch, "built for arch-systemd, but the target is alpine-openrc")
+        refused(void, "built for void-runit, but the target is alpine-openrc")
         transaction.run("install", alpine)
         T.eq(transaction.run("status", { root = root }).current, alpine.digest)
         transaction.run("rollback", { root = root, verbosity = 0 })
         T.eq(transaction.run("status", { root = root }).current, json.null)
         T.eq(fs.lexists(root .. "/usr/bin/tamlinux"), false)
         T.eq(require("tam_grow.main").privileged_command("/x", {}, root), { "/usr/bin/pkexec", "/usr/bin/lua5.5", "-E", "/x" })
+
+        P.write(root .. "/usr/lib/os-release", 'ID="void"\n')
+        refused(arch, "built for arch-systemd, but the target is void-runit")
+        refused(alpine, "built for alpine-openrc, but the target is void-runit")
+        transaction.run("install", void)
+        T.eq(transaction.run("status", { root = root }).current, void.digest)
+        transaction.run("rollback", { root = root, verbosity = 0 })
+        T.eq(transaction.run("status", { root = root }).current, json.null)
+        T.eq(fs.lexists(root .. "/usr/bin/tamlinux"), false)
+        T.eq(require("tam_grow.main").privileged_command("/x", {}, root), { "/usr/bin/pkexec", "/usr/bin/lua5.5", "-E", "/x" })
+    end)
+end)
+
+S.test("Void replaces only stock /etc/issue, ignores /etc/motd, and blocks external XBPS collisions", function()
+    local original = "Void \\r (\\n) (\\l)\n"
+    local relative = "usr/lib/issue.d/70-tamlinux.issue"
+    local function banner(version)
+        return "\nWelcome to Tamlinux " .. version .. "!\nRootstock: \\S{PRETTY_NAME}\nKernel: \\r\n"
+    end
+    local function empty_pkgdb()
+        return '<?xml version="1.0" encoding="UTF-8"?>\n<plist version="1.0"><dict></dict></plist>\n'
+    end
+    local function setup_void(issue_text, motd_text, fn)
+        fixture(function(f)
+            f.rootstock = "void-runit"
+            f.write(f.root .. "/usr/lib/os-release", 'ID="void"\n', "644")
+            f.write(f.root .. "/var/db/xbps/pkgdb-0.38.plist", empty_pkgdb(), "644")
+            local issue = f.root .. "/etc/issue"
+            local motd = f.root .. "/etc/motd"
+            local record = f.root .. "/var/lib/tamlinux/issue.json"
+            f.write(issue, issue_text, "644")
+            if motd_text ~= nil then f.write(motd, motd_text, "644") end
+            local function pair()
+                local first = f.retain("first", {
+                    [f.payload .. "/bin/tam"] = "1",
+                    [relative] = banner("0.8.9"),
+                    ["etc/profile.d/tamlinux.sh"] = "# profile 1\n",
+                })
+                f.start(nil, first)
+                return first, f.retain("second", {
+                    [f.payload .. "/bin/tam"] = "2",
+                    [relative] = banner("0.8.10"),
+                    ["etc/profile.d/tamlinux.sh"] = "# profile 2\n",
+                })
+            end
+            fn(f, issue, motd, record, pair)
+        end)
+    end
+
+    -- Lifecycle: install, update, interrupted resume, rollback, uninstall.
+    setup_void(original, nil, function(f, issue, motd, record, pair)
+        local first, second = pair()
+        T.eq(P.read(issue), banner("0.8.9"))
+        T.eq(exists(motd), false)
+        f.start(first, second)
+        T.eq(P.read(issue), banner("0.8.10"))
+        f.start(second, first)
+        T.eq(P.read(issue), banner("0.8.9"))
+        -- Interrupted switch between writing issue.json and updating /etc/issue can finish cleanly.
+        files.write_json(record, { original = original, before = banner("0.8.9"), welcome = banner("0.8.10") })
+        f.start(first, second)
+        T.eq(P.read(issue), banner("0.8.10"))
+        f.start(second, first)
+        T.eq(P.read(issue), banner("0.8.9"))
+
+        -- Direct XBPS change outside Grow taking ownership of profile.d blocks switches.
+        f.write(f.root .. "/var/db/xbps/pkgdb-0.38.plist", [[<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0"><dict><key>ext-pkg</key><dict>
+  <key>pkgname</key><string>ext-pkg</string>
+  <key>state</key><string>installed</string>
+  <key>installed_size</key><integer>42</integer>
+</dict></dict></plist>
+]], "644")
+        f.write(f.root .. "/var/db/xbps/.ext-pkg-files.plist", [[<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0"><dict><key>files</key><array>
+  <dict><key>file</key><string>/etc/profile.d/tamlinux.sh</string></dict>
+</array></dict></plist>
+]], "644")
+        local ok_upd, err_upd = pcall(f.start, first, second)
+        T.eq(ok_upd, false)
+        T.contains(tostring(err_upd), "owned by xbps package ext-pkg")
+        T.eq(P.read(f.root .. "/etc/profile.d/tamlinux.sh"), "# profile 1\n")
+
+        T.contains(tostring(f.probe("uninstall").error), "owned by xbps package ext-pkg")
+
+        -- Non-colliding external XBPS package leaves Grow free to uninstall cleanly.
+        f.write(f.root .. "/var/db/xbps/.ext-pkg-files.plist", [[<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0"><dict><key>files</key><array>
+  <dict><key>file</key><string>/usr/bin/ext-tool</string></dict>
+</array></dict></plist>
+]], "644")
+        T.eq(f.probe("uninstall").error, nil)
+        T.eq(P.read(issue), original)
+        T.eq(exists(record), false)
+        T.eq(exists(motd), false)
+    end)
+
+    -- Custom /etc/issue and custom /etc/motd stay untouched.
+    setup_void("Custom Void banner\n", "Custom Void MOTD\n", function(f, issue, motd, record, pair)
+        pair()
+        T.eq(P.read(issue), "Custom Void banner\n")
+        T.eq(P.read(motd), "Custom Void MOTD\n")
+        T.eq(exists(record), false)
+        T.eq(f.probe("uninstall").error, nil)
+        T.eq(P.read(issue), "Custom Void banner\n")
+        T.eq(P.read(motd), "Custom Void MOTD\n")
     end)
 end)
 

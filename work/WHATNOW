@@ -1,8 +1,20 @@
 WHATNOW
 
-Updated: 2026-12-20, with W83
+Updated: 2026-12-20, with W84
 
 STATE
+
+  W84 on dev. Command 0.94.0 enables guided Grow installation, update,
+  recovery, rollback, verification, and removal for Void Linux
+  (void-runit) with XBPS and runit while keeping chop, pack-media, and
+  serve blocked (void_pending). Fixes session.lua for runit (no
+  systemctl --user daemon-reload, uses /usr/bin/lua5.5), manages stock
+  Void /etc/issue (leaving /etc/motd and /var/service untouched), prints
+  runit service and NetworkManager handover/revert commands, and keeps
+  all W83 XBPS ownership and target-containment protections active.
+  Verified on host Arch, Alpine 3.25, and both Void glibc and musl
+  disposable containers (including 100% xbps-alternatives parity across
+  17 groups / 45 links and full lifecycle with direct XBPS changes).
 
   W83 on dev. Command 0.93.1 hardens Void XBPS preflight, ownership
   checks, and transaction guards: rejects duplicate plist keys, confines
@@ -121,9 +133,9 @@ NEXT
 
   1. Document any new installation blockers in Volume 0 and
      docs/install-help.txt. Follow the Mac newcomer trial in tam-zest.
-  1a. K87, for 0.8.9: add XBPS package resolution and ownership checks,
-     then make guided Grow and desktop verification run under runit and
-     elogind. Not part of 0.8.6.
+  1a. K87, for 0.8.9: add offline Void help (tam grow help void) and
+     verify booted runit desktop behavior. Guided Grow and XBPS/runit
+     backends landed in W84 (command 0.94.0).
   1b. bugs/B9: fixed in command 0.90.3 on dev (unreadable nouveau atomic
      warning and fallback checks). Live hardware confirmation remains for
      Tamlinux 0.8.7 fleet verification.

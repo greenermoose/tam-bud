@@ -228,7 +228,7 @@ function M.probe_system(opts)
 
     local rootstock = preflight.detect_rootstock(root)
     local build_problems = opts.build_problems
-    if rootstock ~= "void-runit" and not build_problems then
+    if not build_problems then
         local ok_bp, bp = pcall(preflight.build_problems, build.environment, rootstock)
         build_problems = ok_bp and bp or { tostring(bp) }
     end
@@ -239,8 +239,9 @@ function M.probe_system(opts)
     end
     local missing_packages = opts.missing_packages
     local packages_pending = false
-    if rootstock ~= "void-runit" and not missing_packages then
+    if not missing_packages then
         local alpine = rootstock == "alpine-openrc"
+        local void = rootstock == "void-runit"
         local packages
         if opts.repos then
             local checkout = build.cultivar_repo_path(opts.repos, opts.cultivar_repo)
@@ -248,14 +249,19 @@ function M.probe_system(opts)
                 local ok_ref, product_ref = pcall(build.resolve_cultivar_ref, checkout, opts.cultivar, opts.cultivar_ref)
                 if ok_ref then
                     local ok_deps, deps = pcall(preflight.cultivar_dependencies, checkout, product_ref,
-                        alpine and rootstock or nil)
-                    if ok_deps and deps then packages = alpine and deps or preflight.pane_packages(deps) end
+                        (alpine or void) and rootstock or nil)
+                    if ok_deps and deps then packages = (alpine or void) and deps or preflight.pane_packages(deps) end
                 end
             end
         end
         if alpine then
             -- Alpine has no built-in list. Wait for the fetched cultivar.
             local ok_miss, miss = pcall(preflight.missing_apk_packages, root, packages or {})
+            packages_pending = not packages or not ok_miss
+            missing_packages = ok_miss and miss or {}
+        elseif void then
+            -- Void has no built-in list. Wait for the fetched cultivar.
+            local ok_miss, miss = pcall(preflight.missing_xbps_packages, root, packages or {})
             packages_pending = not packages or not ok_miss
             missing_packages = ok_miss and miss or {}
         else
@@ -345,11 +351,6 @@ function M.format_probes(report)
         if formatted then lines[#lines + 1] = formatted end
     end
 
-    if report.rootstock == "void-runit" then
-        lines[#lines + 1] = "  Install readiness: " .. preflight.void_runtime_problem
-        return table.concat(lines, "\n") .. "\n"
-    end
-
     if #report.build_problems == 0 then
         lines[#lines + 1] = "  Build tools:      ready"
     else
@@ -357,7 +358,8 @@ function M.format_probes(report)
             :format(#report.build_problems, table.concat(report.build_problems, "; ", 1, math.min(#report.build_problems, 4)))
     end
 
-    local label = report.rootstock == "alpine-openrc" and "Alpine packages: " or "Arch packages:   "
+    local label = report.rootstock == "alpine-openrc" and "Alpine packages: "
+        or (report.rootstock == "void-runit" and "Void packages:   " or "Arch packages:   ")
     if report.packages_pending then
         lines[#lines + 1] = "  " .. label .. " checked after the sources are fetched"
     elseif #report.missing_packages == 0 then
@@ -397,7 +399,8 @@ local function default_probe_media(opts)
 end
 
 local function default_probe_internet(report)
-    local mirrors = report.rootstock == "alpine-openrc" and "Alpine" or "Arch"
+    local mirrors = report.rootstock == "alpine-openrc" and "Alpine"
+        or (report.rootstock == "void-runit" and "Void" or "Arch")
     local undecided = nil
     for _, iface in ipairs(report.network or {}) do
         if iface.state == "up" then
@@ -415,9 +418,9 @@ end
 
 function M.detect_sources(report, opts)
     opts = opts or {}
-    local alpine = report.rootstock == "alpine-openrc"
+    local internet_only = report.rootstock == "alpine-openrc" or report.rootstock == "void-runit"
     local local_ok, local_detail
-    if alpine then
+    if internet_only then
         local_ok, local_detail = false, "carries Arch packages only"
     elseif opts.probe_local then
         local_ok, local_detail = opts.probe_local()
@@ -425,7 +428,7 @@ function M.detect_sources(report, opts)
         local_ok, local_detail = default_probe_local(opts)
     end
     local media_ok, media_detail, media_dir
-    if alpine then
+    if internet_only then
         media_ok, media_detail = false, "carries Arch packages only"
     elseif opts.probe_media then
         media_ok, media_detail, media_dir = opts.probe_media()
@@ -548,19 +551,22 @@ function M.format_preview(plan)
     end
 
     local alpine = plan.rootstock == "alpine-openrc"
+    local void = plan.rootstock == "void-runit"
+    local distro = alpine and "Alpine" or (void and "Void" or "Arch")
     if plan.packages_pending then
-        lines[#lines + 1] = "  Packages to install: the cultivar's Alpine packages, listed after the sources are fetched"
+        lines[#lines + 1] = ("  Packages to install: the cultivar's %s packages, listed after the sources are fetched"):format(distro)
     elseif #plan.missing_packages > 0 then
         lines[#lines + 1] = ("  Packages to install (%d): %s"):format(#plan.missing_packages, table.concat(plan.missing_packages, " "))
     else
-        lines[#lines + 1] = "  Packages to install: none (all declared " .. (alpine and "Alpine" or "Arch") .. " ecosystem packages present)"
+        lines[#lines + 1] = "  Packages to install: none (all declared " .. distro .. " ecosystem packages present)"
     end
 
     lines[#lines + 1] = "  Proposed system changes:"
     lines[#lines + 1] = "    - Stage versioned cultivar tree under /usr/lib/tamlinux/versions/<digest>"
     lines[#lines + 1] = "    - Point /usr/lib/tamlinux/current, /usr/bin/tam, /usr/bin/tamlinux, and /usr/share/doc/tamlinux to the new scion"
-    lines[#lines + 1] = "    - Install /etc/profile.d/tamlinux.sh and " .. (alpine and "shared desktop files" or "native systemd user session units")
+    lines[#lines + 1] = "    - Install /etc/profile.d/tamlinux.sh and " .. ((alpine or void) and "shared desktop files" or "native systemd user session units")
     if alpine then lines[#lines + 1] = "    - Show the Tamlinux welcome before and after login, unless you have changed /etc/issue or /etc/motd" end
+    if void then lines[#lines + 1] = "    - Show the Tamlinux welcome at the login prompt, unless you have changed /etc/issue" end
 
     if plan.active_scion then
         lines[#lines + 1] = ("  Recovery point: active scion Tamlinux %s (%s) — roll back anytime with 'tam grow rollback'")
@@ -570,6 +576,8 @@ function M.format_preview(plan)
             :format(plan.container)
     elseif alpine then
         lines[#lines + 1] = "  Recovery point: Alpine without Tamlinux. Undo with 'tam grow uninstall'. Installed packages stay."
+    elseif void then
+        lines[#lines + 1] = "  Recovery point: Void without Tamlinux. Undo with 'tam grow uninstall'. Installed packages stay."
     else
         lines[#lines + 1] = "  Recovery point: bare Arch rootstock (no active scion) — create a Snapper snapshot first if desired; undo with 'tam chop' or 'tam grow uninstall'"
     end
@@ -602,6 +610,8 @@ function M.recovery_guidance(step_index, step_name, err, plan)
         lines[#lines + 1] = "    - Ecosystem package installation did not finish."
         if plan.rootstock == "alpine-openrc" then
             lines[#lines + 1] = "    - Check that /etc/apk/repositories lists main and community for this release, run 'apk update', then re-run 'make install'."
+        elseif plan.rootstock == "void-runit" then
+            lines[#lines + 1] = "    - Check XBPS repositories and run 'xbps-install -S', then re-run 'make install'."
         else
             lines[#lines + 1] = "    - Re-run 'tam grow deps --apply' or check pacman/mirror state, then re-run 'make install'."
         end
@@ -684,7 +694,7 @@ local function check_user_writable(user, path, label, opts)
     end
     local runner = (opts and opts.run_cmd) or proc.run
     assert(opts and opts.run_cmd or fs.is_file(runuser_command()),
-        "guided installation needs runuser (Alpine: apk add util-linux-login)")
+        "guided installation needs runuser (Alpine: apk add util-linux-login; Void: xbps-install -Sy util-linux)")
     local res = runner({ runuser_command(), "-u", user.name, "--", "/usr/bin/test", "-w", target, "-a", "-x", target },
         { env = base_env, capture = true })
     if res.code ~= 0 then
@@ -696,8 +706,9 @@ function M.validate_build_user(plan, opts)
     opts = opts or {}
     local euid = opts.euid ~= nil and opts.euid or tonumber(C.geteuid())
     local raw = plan.build_user and trim(plan.build_user) or ""
-    if plan.rootstock == "alpine-openrc" and plan.root == "/" and euid ~= 0 then
-        error("on Alpine, run the guided installation as root with a regular build user: make install BUILD_USER=NAME", 0)
+    if (plan.rootstock == "alpine-openrc" or plan.rootstock == "void-runit") and plan.root == "/" and euid ~= 0 then
+        local distro = plan.rootstock == "void-runit" and "Void" or "Alpine"
+        error(("on %s, run the guided installation as root with a regular build user: make install BUILD_USER=NAME"):format(distro), 0)
     end
     if euid == 0 then
         if raw == "" then
@@ -779,6 +790,10 @@ local function install_missing_packages(plan, io_out, opts)
         assert(plan.source == "internet", "Alpine packages come from the Internet source only")
         argv = { "/sbin/apk", "add", "--" }
         for _, pkg in ipairs(missing) do argv[#argv + 1] = pkg end
+    elseif plan.rootstock == "void-runit" then
+        assert(plan.source == "internet", "Void packages come from the Internet source only")
+        argv = { "/usr/bin/xbps-install", "-Sy", "--" }
+        for _, pkg in ipairs(missing) do argv[#argv + 1] = pkg end
     elseif plan.source == "media" then
         local media = assert(plan.media, "--media DIR is required for media package installation")
         local pkg_dir = fs.join(media, "pkg")
@@ -820,7 +835,8 @@ local function install_missing_packages(plan, io_out, opts)
     local runner = (opts and opts.run_cmd) or proc.run
     local res = runner(argv)
     assert(res.code == 0, ("%s exited with status %d"):format(
-        plan.rootstock == "alpine-openrc" and "apk" or "pacman", res.code))
+        plan.rootstock == "alpine-openrc" and "apk"
+            or (plan.rootstock == "void-runit" and "xbps-install" or "pacman"), res.code))
 end
 
 function M.run_confirmed(plan, hooks, io_out, opts)
@@ -900,7 +916,8 @@ function M.run_confirmed(plan, hooks, io_out, opts)
                 end
                 -- Re-check missing packages after fetch so cultivar dependencies.json is used.
                 local alpine = plan.rootstock == "alpine-openrc"
-                if build_user and (alpine or plan.root == "/") then
+                local void = plan.rootstock == "void-runit"
+                if build_user and (alpine or void or plan.root == "/") then
                     plan.missing_packages = missing_packages_as_build_user(build_user, plan, opts)
                 elseif alpine then
                     local checkout = build.cultivar_repo_path(plan.repos, plan.cultivar_repo)
@@ -908,6 +925,12 @@ function M.run_confirmed(plan, hooks, io_out, opts)
                     local deps = assert(preflight.cultivar_dependencies(checkout, product, plan.rootstock),
                         "the cultivar declares no Alpine packages")
                     plan.missing_packages = preflight.missing_apk_packages(plan.root, deps)
+                elseif void then
+                    local checkout = build.cultivar_repo_path(plan.repos, plan.cultivar_repo)
+                    local product = build.resolve_cultivar_ref(checkout, plan.cultivar, plan.cultivar_ref)
+                    local deps = assert(preflight.cultivar_dependencies(checkout, product, plan.rootstock),
+                        "the cultivar declares no Void packages")
+                    plan.missing_packages = preflight.missing_xbps_packages(plan.root, deps)
                 elseif plan.root == "/" then
                     local checkout = build.cultivar_repo_path(plan.repos, plan.cultivar_repo)
                     if fs.exists(fs.join(checkout, ".git")) then
@@ -959,7 +982,7 @@ function M.run_confirmed(plan, hooks, io_out, opts)
                 if plan.root ~= "/" then
                     transaction.run("install", { root = plan.root, stage = stage, digest = digest })
                 elseif euid ~= 0 then
-                    local argv = { "/usr/bin/pkexec", "/usr/bin/lua", "-E", plan.script,
+                    local argv = { "/usr/bin/pkexec", preflight.lua_command(plan.root), "-E", plan.script,
                         "install", "--stage", stage, "--digest", digest, "--root", "/" }
                     local runner = opts.run_cmd or proc.run
                     local res = runner(argv)
@@ -1020,6 +1043,19 @@ function M.run_confirmed(plan, hooks, io_out, opts)
                 table.concat(network, "\n  "), "\n")
         end
         io_out:write("\nThen log in on a text console as a regular user and run tam-desktop.\n")
+    elseif plan.rootstock == "void-runit" and not plan.container then
+        local commands = preflight.runit_service_commands(plan.root)
+        if #commands > 0 then
+            io_out:write("\nBefore the first desktop, enable its runit services as root:\n  ", table.concat(commands, "\n  "), "\n")
+        end
+        local network = preflight.runit_network_commands(plan.root)
+        if #network > 0 then
+            io_out:write("\nFor the network menu and Wi-Fi, let NetworkManager run every connection. As root, on the\n"
+                .. "computer itself (SSH can drop for a moment), with your user name in place of NAME:\n  usermod -aG network NAME\n  ",
+                table.concat(network, "\n  "),
+                "\nTo revert to wired dhcpcd:\n  rm -f /var/service/NetworkManager && ln -s /etc/sv/dhcpcd /var/service/\n")
+        end
+        io_out:write("\nThen log in on a text console as a regular user and run tam-desktop.\n")
     end
     io_out:flush()
     return true
@@ -1034,14 +1070,12 @@ function M.run(opts)
     io_out:write(M.format_probes(report))
     io_out:flush()
 
-    if report.rootstock == "void-runit" then
-        error(preflight.void_runtime_problem, 0)
-    end
-
     local detected = M.detect_sources(report, opts)
     local source_choice = M.choose_source(detected, opts, io_in, io_out)
-    if source_choice and report.rootstock == "alpine-openrc" and source_choice.id ~= "internet" then
-        error("the " .. source_choice.id .. " source carries Arch packages only; on Alpine use --source internet", 0)
+    if source_choice and (report.rootstock == "alpine-openrc" or report.rootstock == "void-runit")
+        and source_choice.id ~= "internet" then
+        local distro = report.rootstock == "void-runit" and "Void" or "Alpine"
+        error(("the %s source carries Arch packages only; on %s use --source internet"):format(source_choice.id, distro), 0)
     end
     if not source_choice then
         io_out:write("Installation cancelled. No changes were made to the system.\n")

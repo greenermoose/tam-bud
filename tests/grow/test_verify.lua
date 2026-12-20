@@ -89,6 +89,16 @@ S.test("Alpine checks the OpenRC session files instead of a systemd target", fun
     end)
 end)
 
+S.test("Void checks the runit session files instead of a systemd target", function()
+    installation(function(root, payload)
+        file(root .. "/usr/lib/os-release", 'ID="void"\n')
+        local system = transaction.new(root)
+        T.eq(verify.session_problems(system), {})
+        file(payload .. "/share/tamlinux/session/session-owner.lua", "\n")
+        T.contains(table.concat(verify.session_problems(system), "\n"), "missing native session executable")
+    end)
+end)
+
 S.test("man lookup with a login profile and no MANPATH", function()
     if P.run({ "which", "man" }).code ~= 0 or P.run({ "test", "-f", "/etc/profile" }).code ~= 0 then
         T.skip("requires man-db and /etc/profile")

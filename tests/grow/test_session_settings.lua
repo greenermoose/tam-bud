@@ -240,6 +240,34 @@ S.test("apply_defaults dispatches lua and executable scripts by shebang", functi
     end)
 end)
 
+S.test("non-systemd detection handles OpenRC, runit, and systemd precedence", function()
+    T.with_tempdir(function(base)
+        local arch = base .. "/arch"
+        run({ "mkdir", "-p", arch .. "/run/systemd/system" })
+        T.eq(session.non_systemd_init(arch), false)
+
+        local openrc = base .. "/openrc"
+        file(openrc .. "/sbin/openrc", "", "755")
+        T.eq(session.non_systemd_init(openrc), true)
+
+        local void_bin = base .. "/void-bin"
+        file(void_bin .. "/usr/bin/runit", "", "755")
+        T.eq(session.non_systemd_init(void_bin), true)
+
+        local void_etc = base .. "/void-etc"
+        run({ "mkdir", "-p", void_etc .. "/etc/runit" })
+        T.eq(session.non_systemd_init(void_etc), true)
+
+        -- Running systemd wins even when runit or OpenRC files are present.
+        run({ "mkdir", "-p", void_bin .. "/run/systemd/system" })
+        T.eq(session.non_systemd_init(void_bin), false)
+
+        -- Reloading units on Void runit is a no-op (never invokes systemctl).
+        local deps = session.default_dependencies(void_etc)
+        deps.reload_units()
+    end)
+end)
+
 S.test("CLI accepts the optional session flag", function()
     local orig_new, orig_ready = session.new, session.ready
     local calls = 0

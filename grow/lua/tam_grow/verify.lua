@@ -162,13 +162,14 @@ function M.session_problems(system)
             problems[#problems + 1] = ("packaged %s binary is not executable: %s"):format(name, binary)
         end
     end
-    local alpine = preflight.detect_rootstock(system.root) == "alpine-openrc"
-    local session = alpine and fs.join(system.runtime, "share/tamlinux/session/session-owner.lua")
+    local stock = preflight.detect_rootstock(system.root)
+    local non_systemd = stock == "alpine-openrc" or stock == "void-runit"
+    local session = non_systemd and fs.join(system.runtime, "share/tamlinux/session/session-owner.lua")
         or fs.join(system.root, "usr/lib/systemd/user/tam-pane-session.target")
     local native = fs.is_file(session)
     if native then
         local commands = { "tam-app", "xdg-desktop-portal-tamlinux", "tam-capture-portal-picker" }
-        if not alpine and preflight.native_browser(system.root) then
+        if not non_systemd and preflight.native_browser(system.root) then
             commands[#commands + 1] = "tam-file-portal-picker"
             commands[#commands + 1] = "tam-input"
         end
@@ -188,7 +189,7 @@ function M.session_problems(system)
         if not config or config == "" then config = fs.join(assert(os.getenv("HOME")), ".config") end
         local settings = { "tamlinux/session/tam-pane.lua" }
         if not native then
-            problems[#problems + 1] = alpine and "missing session owner: " .. session or "missing tam-pane session target"
+            problems[#problems + 1] = non_systemd and "missing session owner: " .. session or "missing tam-pane session target"
         end
         for _, relative in ipairs(settings) do
             local target = fs.join(config, relative)

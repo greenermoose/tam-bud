@@ -403,6 +403,7 @@ function M.detect_rootstock(root)
     end
 end
 
+M.void_pending = "Void runit: this Grow action is not ready for Void."
 M.void_runtime_problem = "Void Linux detected. Guided Grow still requires the XBPS and runit backends for void-runit."
 
 local xml_entities = { lt = "<", gt = ">", amp = "&", quot = '"', apos = "'" }
@@ -816,6 +817,44 @@ function M.runit_problems(root)
         problems[#problems + 1] = tostring(err)
     end
     return problems
+end
+
+-- Commands that enable the runit services a desktop needs. Grow prints them
+-- and leaves /var/service changes to the person installing.
+function M.runit_service_commands(root)
+    local function enabled(service)
+        return fs.lexists(fs.join(root, "var/service/" .. service))
+    end
+    local commands = {}
+    if fs.is_file(fs.join(root, "etc/sv/udevd/run")) and not enabled("udevd") then
+        commands[#commands + 1] = "ln -s /etc/sv/udevd /var/service/"
+    end
+    for _, service in ipairs({ "dbus", "elogind", "polkitd" }) do
+        if not enabled(service) then
+            commands[#commands + 1] = ("ln -s /etc/sv/%s /var/service/"):format(service)
+        end
+    end
+    return commands
+end
+
+-- The network menu uses NetworkManager, which D-Bus-activates wpa_supplicant
+-- and conflicts with standalone dhcpcd or wpa_supplicant services.
+function M.runit_network_commands(root)
+    if fs.lexists(fs.join(root, "var/service/NetworkManager")) then return {} end
+    local commands, conflicts = {}, {}
+    for _, service in ipairs({ "dhcpcd", "wpa_supplicant" }) do
+        if fs.lexists(fs.join(root, "var/service/" .. service)) then
+            conflicts[#conflicts + 1] = "/var/service/" .. service
+        end
+    end
+    if #conflicts > 0 then
+        commands[#commands + 1] = "rm -f " .. table.concat(conflicts, " ")
+    end
+    if not fs.lexists(fs.join(root, "var/service/dbus")) then
+        commands[#commands + 1] = "ln -s /etc/sv/dbus /var/service/"
+    end
+    commands[#commands + 1] = "ln -s /etc/sv/NetworkManager /var/service/"
+    return commands
 end
 
 -- Read apk's installed database for the target, including offline roots.

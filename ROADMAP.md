@@ -4,17 +4,17 @@
 standalone `/usr/bin/tam` and `/usr/share/doc/tamlinux/` on a bare
 rootstock.
 
-- **Current version:** `0.93.1` (branch `dev`)
+- **Current version:** `0.94.0` (branch `dev`)
 - **Progress:** 1 phase in progress (PH01: bootstrap and Guide split)
 - **Versioning:** `VERSION` tracks the program, not repository layout or
   documentation changes. `test` and `main` move only on Fred's word.
 
-**Current Command Version:** `0.93.1`.
+**Current Command Version:** `0.94.0`.
 **Current Corpus Version:** `0.166.4`.
 
 | Branch | Command / corpus |
 | --- | --- |
-| `dev` | 0.93.1 / 0.166.4 |
+| `dev` | 0.94.0 / 0.166.4 |
 
 ## Bear Swamp installation
 
@@ -54,6 +54,7 @@ closed the M1 trial for 0.8.7 with carries to 0.8.9.
 | **0.74.0 command** | Command and bootstrap move to tam-bud | Done (released in Tamlinux 0.7.27) |
 | **0.74.1 command** | Report Release as unavailable before tam-bud has a Run branch | Done |
 | **0.75.0 command** | Migrate scion grow engine, layout builder, and rootstock tools into tam-bud behind `tam grow` / `tam install` | Done |
+| **0.94.0 command** | Guided Grow installation, update, recovery, rollback, verification, and removal for Void (`void-runit`, XBPS and runit), including versioned Lua 5.5 and no systemd user reload in `session.lua`, preserving all XBPS ownership checks | Develop |
 | **0.93.1 command** | Harden Void XBPS preflight and ownership checks: reject duplicate plist keys, confine XBPS metadata reads inside target root, require file lists for non-metapackages, and enforce Void guard on `transaction install --plan` | Develop |
 | **0.93.0 command** | Void XBPS target preflight, plist ownership checks (files, conf_files, links, alternatives), and runit/libexec/font readiness | Develop |
 | **0.92.0 command** | Detect and verify the optional native Chromium profile on Arch | Develop |

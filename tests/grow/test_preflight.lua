@@ -112,18 +112,49 @@ S.test("Void keeps unsupported actions blocked and never suggests pacman", funct
         T.contains(problems, "missing Void file /usr/share/fonts/noto/NotoSans-Regular.ttf")
         T.contains(problems, "missing Void file /usr/share/fonts/NerdFonts/ttf/symbols/SymbolsNerdFontMono-Regular.ttf")
         T.contains(problems, "cannot read the local XBPS database")
-        for _, action in ipairs({ "deps", "guide", "build", "grow", "install", "verify",
-            "rollback", "resume", "uninstall", "fetch", "check-sources", "pack-media", "chop", "delivery" }) do
+        for _, action in ipairs({ "chop", "pack-media", "serve" }) do
             local result = P.run({ (arg and arg[-1]) or "lua", "-E", "grow/main.lua", action, "--root", root })
             T.eq(result.code, 1, action .. ": " .. result.stdout .. result.stderr)
-            T.contains(result.stderr, preflight.void_runtime_problem)
+            T.contains(result.stderr, preflight.void_pending)
             T.not_contains(result.stdout .. result.stderr, "pacman -S")
             T.not_contains(result.stdout, "Arch packages:")
             T.not_contains(result.stdout, "Proceed with Tamlinux installation?")
         end
-        local tx = P.run({ (arg and arg[-1]) or "lua", "-E", "grow/main.lua", "transaction", "install", "--root", root })
-        T.eq(tx.code, 1, tx.stdout .. tx.stderr)
-        T.contains(tx.stderr, preflight.void_runtime_problem)
+    end)
+end)
+
+S.test("Void runit service and network commands preserve existing state", function()
+    T.with_tempdir(function(root)
+        file(root .. "/etc/sv/udevd/run", "#!/bin/sh\n", "755")
+        file(root .. "/etc/sv/dbus/run", "#!/bin/sh\n", "755")
+        file(root .. "/etc/sv/elogind/run", "#!/bin/sh\n", "755")
+        file(root .. "/etc/sv/polkitd/run", "#!/bin/sh\n", "755")
+        file(root .. "/etc/sv/NetworkManager/run", "#!/bin/sh\n", "755")
+        T.eq(preflight.runit_service_commands(root), {
+            "ln -s /etc/sv/udevd /var/service/",
+            "ln -s /etc/sv/dbus /var/service/",
+            "ln -s /etc/sv/elogind /var/service/",
+            "ln -s /etc/sv/polkitd /var/service/",
+        })
+        T.eq(preflight.runit_network_commands(root), {
+            "ln -s /etc/sv/dbus /var/service/",
+            "ln -s /etc/sv/NetworkManager /var/service/",
+        })
+        cmd({ "mkdir", "-p", root .. "/var/service" })
+        cmd({ "ln", "-s", "/etc/sv/udevd", root .. "/var/service/udevd" })
+        cmd({ "ln", "-s", "/etc/sv/dbus", root .. "/var/service/dbus" })
+        cmd({ "ln", "-s", "/etc/sv/dhcpcd", root .. "/var/service/dhcpcd" })
+        cmd({ "ln", "-s", "/etc/sv/wpa_supplicant", root .. "/var/service/wpa_supplicant" })
+        T.eq(preflight.runit_service_commands(root), {
+            "ln -s /etc/sv/elogind /var/service/",
+            "ln -s /etc/sv/polkitd /var/service/",
+        })
+        T.eq(preflight.runit_network_commands(root), {
+            "rm -f /var/service/dhcpcd /var/service/wpa_supplicant",
+            "ln -s /etc/sv/NetworkManager /var/service/",
+        })
+        cmd({ "ln", "-s", "/etc/sv/NetworkManager", root .. "/var/service/NetworkManager" })
+        T.eq(preflight.runit_network_commands(root), {})
     end)
 end)
 
@@ -626,53 +657,131 @@ S.test("Void XBPS ownership rejects duplicate plist keys, missing required file 
     end)
 end)
 
-S.test("Void refuses transaction install via both --plan and --root without modifying target", function()
+S.test("Void transaction install enforces rootstock, runtime, and W48 ownership checks via --plan and --root", function()
     T.with_tempdir(function(tmp)
         local fs = require("tam.posix")
         local root = tmp .. "/void-root"
         local operator = tmp .. "/operator"
-        make_void_root(root)
+        local function seed_void_runtime(r)
+            make_void_root(r)
+            for _, rel in ipairs({
+                "usr/bin/xbps-install", "usr/bin/xbps-query", "usr/bin/runit", "usr/bin/sv",
+                "etc/sv/dbus/run", "etc/sv/elogind/run", "etc/sv/polkitd/run", "etc/sv/NetworkManager/run",
+                "usr/bin/dbus-run-session", "usr/bin/loginctl", "usr/bin/lua5.5",
+                "usr/libexec/xdg-desktop-portal", "usr/libexec/xdg-desktop-portal-gtk",
+            }) do
+                file(r .. "/" .. rel, "#!/bin/sh\n", "755")
+            end
+            for _, rel in ipairs({
+                "usr/share/icons/Adwaita/cursors/left_ptr",
+                "usr/share/fonts/noto/NotoSans-Regular.ttf",
+                "usr/share/fonts/TTF/DejaVuSansMono.ttf",
+                "usr/share/fonts/NerdFonts/ttf/symbols/SymbolsNerdFontMono-Regular.ttf",
+            }) do
+                file(r .. "/" .. rel, "data", "644")
+            end
+        end
+        seed_void_runtime(root)
         local canonical_root = assert(fs.realpath(root))
         local stat = assert(fs.stat(canonical_root))
         local host = cmd({ "uname", "-n" }):gsub("\n+$", "")
 
-        -- Build a valid void-runit stage so require_rootstock equality passes.
-        local stage = tmp .. "/stage-void"
-        file(stage .. "/payload/etc/profile.d/tamlinux.sh", "# profile\n")
-        local digest = seal(stage, { version = "0.8.9", rootstock = "void-runit", components = {} })
-        cmd({ "mkdir", "-p", operator })
-        cmd({ "chmod", "755", operator })
-        local plan_stage = operator .. "/" .. digest
-        assert(os.rename(stage, plan_stage))
-        local plan_file = operator .. "/plan.json"
-        file(plan_file, json.encode({
-            host = host,
-            target = {
-                version = "0.8.9",
-                components = {},
-                manifest = digest,
-                root = canonical_root,
-                rootIdentity = { stat.dev, stat.ino },
-                rollback = { kind = "clean" },
-            },
-        }), "644")
+        local function make_plan(version, rootstock, rel, body)
+            local stage = tmp .. "/stage-" .. version .. "-" .. (rootstock or "arch")
+            file(stage .. "/payload/" .. rel, body)
+            local digest = seal(stage, { version = version, rootstock = rootstock, components = {} })
+            cmd({ "mkdir", "-p", operator })
+            cmd({ "chmod", "755", operator })
+            local plan_stage = operator .. "/" .. digest
+            if not exists(plan_stage) then assert(os.rename(stage, plan_stage)) end
+            local plan_file = operator .. "/plan-" .. digest:sub(1, 8) .. ".json"
+            file(plan_file, json.encode({
+                host = host,
+                target = {
+                    version = version,
+                    components = {},
+                    manifest = digest,
+                    root = canonical_root,
+                    rootIdentity = { stat.dev, stat.ino },
+                    rollback = { kind = "clean" },
+                },
+            }), "644")
+            return digest, plan_stage, plan_file
+        end
 
-        -- 1. --plan route refuses void-runit after resolving plan.target.root.
-        local r_plan = P.run({ (arg and arg[-1]) or "lua", "-E", "grow/main.lua",
-            "transaction", "install", "--plan", plan_file })
-        T.eq(r_plan.code, 1, r_plan.stdout .. r_plan.stderr)
-        T.contains(r_plan.stderr, preflight.void_runtime_problem)
+        local lua_bin = (arg and arg[-1]) or "lua"
+
+        -- 1. Wrong rootstock refused via both --plan and --root without modifying target.
+        local arch_digest, arch_stage, arch_plan = make_plan("0.8.9", "arch-systemd", "etc/profile.d/tamlinux.sh", "# arch\n")
+        local r_wrong_plan = P.run({ lua_bin, "-E", "grow/main.lua", "transaction", "install", "--plan", arch_plan })
+        T.eq(r_wrong_plan.code, 1)
+        T.contains(r_wrong_plan.stderr, "built for arch-systemd, but the target is void-runit")
         T.eq(exists(canonical_root .. "/var/lib/tamlinux"), false)
+        local r_wrong_root = P.run({ lua_bin, "-E", "grow/main.lua", "transaction", "install",
+            "--root", canonical_root, "--stage", arch_stage, "--digest", arch_digest })
+        T.eq(r_wrong_root.code, 1)
+        T.contains(r_wrong_root.stderr, "built for arch-systemd, but the target is void-runit")
+        T.eq(exists(canonical_root .. "/var/lib/tamlinux/active.json"), false)
         T.eq(exists(canonical_root .. "/etc/profile.d/tamlinux.sh"), false)
 
-        -- 2. --root route refuses void-runit without touching target.
-        local r_root = P.run({ (arg and arg[-1]) or "lua", "-E", "grow/main.lua",
-            "transaction", "install", "--root", canonical_root,
-            "--stage", plan_stage, "--digest", digest })
-        T.eq(r_root.code, 1, r_root.stdout .. r_root.stderr)
-        T.contains(r_root.stderr, preflight.void_runtime_problem)
-        T.eq(exists(canonical_root .. "/var/lib/tamlinux"), false)
+        -- 2. Missing required file list and duplicate plist key fail closed via --plan before creating target state dir.
+        local void_digest, void_stage, void_plan = make_plan("0.8.9", "void-runit", "etc/profile.d/tamlinux.sh", "# void\n")
+        P.remove_tree(canonical_root .. "/var/lib/tamlinux")
+        file(canonical_root .. "/var/db/xbps/pkgdb-0.38.plist", plist_doc([[
+<dict>
+  <key>demo</key>
+  <dict><key>pkgname</key><string>demo</string><key>state</key><string>installed</string><key>installed_size</key><integer>10</integer></dict>
+</dict>
+]]))
+        local r_miss_plan = P.run({ lua_bin, "-E", "grow/main.lua", "transaction", "install", "--plan", void_plan })
+        T.eq(r_miss_plan.code, 1)
+        T.contains(r_miss_plan.stderr, "missing required XBPS file list")
+        T.eq(exists(canonical_root .. "/var/lib/tamlinux/active.json"), false)
         T.eq(exists(canonical_root .. "/etc/profile.d/tamlinux.sh"), false)
+        P.remove_tree(canonical_root .. "/var/lib/tamlinux")
+
+        file(canonical_root .. "/var/db/xbps/pkgdb-0.38.plist", plist_doc([[
+<dict>
+  <key>demo</key><dict><key>state</key><string>installed</string><key>installed_size</key><integer>0</integer></dict>
+  <key>demo</key><dict><key>state</key><string>installed</string><key>installed_size</key><integer>0</integer></dict>
+</dict>
+]]))
+        local r_dup_plan = P.run({ lua_bin, "-E", "grow/main.lua", "transaction", "install", "--plan", void_plan })
+        T.eq(r_dup_plan.code, 1)
+        T.contains(r_dup_plan.stderr, "duplicate key")
+        T.eq(exists(canonical_root .. "/var/lib/tamlinux"), false)
+
+        -- 3. Valid void-runit stage with colliding XBPS file refused via both --plan and --root (no active state or file written).
+        file(canonical_root .. "/var/db/xbps/pkgdb-0.38.plist", plist_doc([[
+<dict>
+  <key>demo</key>
+  <dict><key>pkgname</key><string>demo</string><key>state</key><string>installed</string><key>installed_size</key><integer>10</integer></dict>
+</dict>
+]]))
+        file(canonical_root .. "/var/db/xbps/.demo-files.plist", plist_doc([[
+<dict><key>files</key><array><dict><key>file</key><string>/etc/profile.d/tamlinux.sh</string></dict></array></dict>
+]]))
+        local r_col_plan = P.run({ lua_bin, "-E", "grow/main.lua", "transaction", "install", "--plan", void_plan })
+        T.eq(r_col_plan.code, 1)
+        T.contains(r_col_plan.stderr, "owned by xbps package demo")
+        T.eq(exists(canonical_root .. "/var/lib/tamlinux/active.json"), false)
+        T.eq(exists(canonical_root .. "/etc/profile.d/tamlinux.sh"), false)
+        local r_col_root = P.run({ lua_bin, "-E", "grow/main.lua", "transaction", "install",
+            "--root", canonical_root, "--stage", void_stage, "--digest", void_digest })
+        T.eq(r_col_root.code, 1)
+        T.contains(r_col_root.stderr, "owned by xbps package demo")
+        T.eq(exists(canonical_root .. "/var/lib/tamlinux/active.json"), false)
+        T.eq(exists(canonical_root .. "/etc/profile.d/tamlinux.sh"), false)
+
+        -- 4. Clean valid void-runit target installs cleanly via --plan.
+        file(canonical_root .. "/var/db/xbps/pkgdb-0.38.plist", plist_doc([[
+<dict>
+  <key>linux-headers</key><dict><key>pkgname</key><string>linux-headers</string><key>state</key><string>installed</string><key>installed_size</key><integer>0</integer></dict>
+</dict>
+]]))
+        local r_ok = P.run({ lua_bin, "-E", "grow/main.lua", "transaction", "install", "--plan", void_plan })
+        T.eq(r_ok.code, 0, r_ok.stdout .. r_ok.stderr)
+        T.eq(P.read(canonical_root .. "/etc/profile.d/tamlinux.sh"), "# void\n")
     end)
 end)
 

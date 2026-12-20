@@ -341,4 +341,27 @@ S.test("pack_media README-OFFLINE.txt documents .bundle repos and tam-moon boots
     end)
 end)
 
+S.test("check_sources on void-runit refuses local and media sources", function()
+    T.with_tempdir(function(root)
+        local fx = make_fixture(root)
+        local tamlinux_dir = fx.src_repos .. "/tamlinux"
+        local deps_json = '{"schema":1,"cultivars":{"Bear Swamp":{"rootstocks":{"arch-systemd":{"groups":{"build_tools":["git","make"]}},"void-runit":{"groups":{"build_tools":["git","lua55"]}}}}}}\n'
+        P.write(tamlinux_dir .. "/dependencies.json", deps_json)
+        run({ "git", "-C", tamlinux_dir, "add", "dependencies.json" })
+        run({ "git", "-C", tamlinux_dir, "commit", "-qm", "add void deps" })
+
+        for _, src in ipairs({ "local", "media" }) do
+            local ok, err = pcall(sources.check_sources, {
+                source = src,
+                repos = fx.src_repos,
+                media = root .. "/media",
+                rootstock = "void-runit",
+            })
+            T.eq(ok, false)
+            T.contains(tostring(err), "Void packages")
+            T.contains(tostring(err), "Arch packages only")
+        end
+    end)
+end)
+
 return S

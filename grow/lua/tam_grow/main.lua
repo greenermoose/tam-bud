@@ -157,15 +157,17 @@ local function run(argv)
 end
 
 local function do_deps(settings)
-    if preflight.detect_rootstock(settings.root) == "void-runit" then
-        report(preflight.runtime_problems(settings.root), "cannot install dependencies")
-    end
     local required, packages = package_requirements(settings)
     assert(#required == 0, table.concat(required, "; "))
-    local alpine = preflight.detect_rootstock(settings.root) == "alpine-openrc"
+    local stock = preflight.detect_rootstock(settings.root)
+    local alpine = stock == "alpine-openrc"
+    local void = stock == "void-runit"
     local missing = alpine and preflight.missing_apk_packages(settings.root, packages)
-        or preflight.missing_pacman_packages(settings.root, settings.arch_packages, packages)
-    local argv = alpine and { "/sbin/apk", "add", "--" } or { "/usr/bin/pacman", "-S", "--needed", "--" }
+        or (void and preflight.missing_xbps_packages(settings.root, packages)
+        or preflight.missing_pacman_packages(settings.root, settings.arch_packages, packages))
+    local argv = alpine and { "/sbin/apk", "add", "--" }
+        or (void and { "/usr/bin/xbps-install", "-Sy", "--" }
+        or { "/usr/bin/pacman", "-S", "--needed", "--" })
     if settings.json_output then
         assert(not settings.apply, "--json only lists packages; omit --apply")
         io.write(manifest.encode({ missing = json.array(missing) }))
@@ -180,6 +182,8 @@ local function do_deps(settings)
         print("Missing rootstock ecosystem packages:\n  " .. table.concat(missing, " "))
         if alpine then
             print("Check Alpine main and community repositories. Install as root with:\n  apk add " .. table.concat(missing, " "))
+        elseif void then
+            print("Install as root with:\n  xbps-install -Sy " .. table.concat(missing, " "))
         else
             print("Install with:\n  pkexec /usr/bin/pacman -S --needed " .. table.concat(missing, " "))
         end
@@ -423,10 +427,6 @@ function M.run(argv, grow_dir, script)
     if parsed.help then help(transaction_mode); return end
     if transaction_mode then
         assert(#position == 2, "expected a source transaction action")
-        local tx_root = parsed.root and fs.realpath(parsed.root)
-        if tx_root and preflight.detect_rootstock(tx_root) == "void-runit" then
-            error(preflight.void_runtime_problem, 0)
-        end
         local result = transaction.run(position[2], {
             plan = parsed.plan, root = parsed.root, stage = parsed.stage,
             digest = parsed.digest, live_recovery = parsed["live-recovery"],
@@ -444,6 +444,8 @@ function M.run(argv, grow_dir, script)
         return
     end
     if position[1] == "serve" then
+        local serve_root = assert(fs.realpath(parsed.root or "/"))
+        assert(preflight.detect_rootstock(serve_root) ~= "void-runit", preflight.void_pending)
         local sub = position[2] or "status"
         if sub == "start" then
             local info = serve.start({
@@ -510,8 +512,8 @@ function M.run(argv, grow_dir, script)
         local unsupported = { chop = true, ["pack-media"] = true }
         assert(not unsupported[action], preflight.alpine_pending)
     elseif stock == "void-runit" then
-        local supported = { preflight = true, status = true }
-        assert(supported[action], preflight.void_runtime_problem)
+        local unsupported = { chop = true, ["pack-media"] = true }
+        assert(not unsupported[action], preflight.void_pending)
     end
     if action == "grow" or action == "build" then
         if action == "grow" then do_preflight(settings) end
@@ -555,8 +557,10 @@ function M.run(argv, grow_dir, script)
     elseif action == "verify" then
         assert(settings.root ~= "/" or C.geteuid() ~= 0, "run verify as your regular user, not root")
         report(verify.verify_root(settings.root), "post-install verification failed")
+        local label = stock == "alpine-openrc" and "OpenRC session"
+            or (stock == "void-runit" and "runit session" or "user units")
         print(("Tamlinux scion verification passed (permissions, cursor, version notes, terminal, browser, %s, prerequisites).")
-            :format(preflight.detect_rootstock(settings.root) == "alpine-openrc" and "OpenRC session" or "user units"))
+            :format(label))
     elseif action == "delivery" then
         local _, _, receipt = selected_stage(settings)
         io.write(manifest.encode({

@@ -256,7 +256,7 @@ function M.render_commands(directory, current)
     end
 end
 
--- Alpine ships the versioned interpreter. Keep this substitution inside
+-- Alpine and Void ship the versioned interpreter. Keep this substitution inside
 -- the staged cultivar so it never changes the system's Lua selection.
 function M.alpine_interpreters(stage)
     local prefix = stage .. M.current

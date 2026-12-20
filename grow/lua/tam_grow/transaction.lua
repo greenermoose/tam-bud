@@ -101,8 +101,10 @@ local function sync_shells(root, present)
 end
 
 -- BusyBox getty on Alpine reads only /etc/issue and knows no \S{...} codes.
+-- Void uses util-linux agetty, which expands \S{...} directly.
 local welcome_path, profile_path = "usr/lib/issue.d/70-tamlinux.issue", "etc/profile.d/tamlinux.sh"
 local alpine_issue = "^Welcome to Alpine Linux [%w._-]+\nKernel \\r on \\m %(\\l%)\n+$"
+local void_issue = "^Void \\r %(\\n%) %(\\l%)\n+$"
 -- Alpine's message of the day. The login profile greets people instead.
 local alpine_motd = [[
 Welcome to Alpine!
@@ -127,14 +129,20 @@ end
 local console_texts = {
     {
         name = "issue",
-        native = function(text) return text:find(alpine_issue) end,
-        wanted = function(root)
+        native = function(text, stock)
+            if stock == "void-runit" then return text:find(void_issue) end
+            return text:find(alpine_issue)
+        end,
+        wanted = function(root, stock)
             local source = fs.join(root, welcome_path)
-            return fs.lexists(source) and busybox_issue(assert(fs.read_file(source)))
+            if not fs.lexists(source) then return nil end
+            local text = assert(fs.read_file(source))
+            return stock == "void-runit" and text or busybox_issue(text)
         end,
     },
     {
         name = "motd",
+        only = "alpine-openrc",
         native = function(text) return text:gsub("\n+$", "\n") == alpine_motd end,
         wanted = function(root)
             local profile = fs.join(root, profile_path)
@@ -143,17 +151,18 @@ local console_texts = {
     },
 }
 
--- Replace only Alpine's own text or a text written here, and record both
+-- Replace only the rootstock's own text or a text written here, and record both
 -- before writing so an interrupted switch can be finished or undone.
-local function sync_console_text(root, state, present, kind)
+local function sync_console_text(root, state, present, kind, stock)
+    if kind.only and kind.only ~= stock then return end
     local path, record_path = fs.join(root, "etc/" .. kind.name), fs.join(state, kind.name .. ".json")
     local record = files.read_json(record_path)
     local info = fs.lstat(path)
     local text = info and info.is_file and assert(fs.read_file(path))
     local ours = record and text and (text == record.welcome or text == record.before)
-    local welcome = present and kind.wanted(root)
+    local welcome = present and kind.wanted(root, stock)
     if welcome then
-        if not text or not (ours or text == (record and record.original) or kind.native(text)) then return end
+        if not text or not (ours or text == (record and record.original) or kind.native(text, stock)) then return end
         if text == welcome then return end
         files.write_json(record_path, { original = ours and record.original or text, before = text, welcome = welcome })
         files.write(path, info.perm, welcome)
@@ -508,8 +517,9 @@ function Installation:switch_files(old, new)
     end
     self:select_runtime(self:runtime_id(new))
     sync_shells(self.root, new ~= nil)
-    if preflight.detect_rootstock(self.root) == "alpine-openrc" then
-        for _, kind in ipairs(console_texts) do sync_console_text(self.root, self.state, new ~= nil, kind) end
+    local stock = preflight.detect_rootstock(self.root)
+    if stock == "alpine-openrc" or stock == "void-runit" then
+        for _, kind in ipairs(console_texts) do sync_console_text(self.root, self.state, new ~= nil, kind, stock) end
     end
     self:log(2, ("Switch complete (%.2fs)."):format(fs.monotonic() - t0))
 end
@@ -655,7 +665,6 @@ function M.install_plan(path, opts)
     local target = plan.target
     local root = target.root
     assert(fs.is_dir(root) and fs.realpath(root) == root, "the approved target must be a canonical root directory")
-    assert(preflight.detect_rootstock(root) ~= "void-runit", preflight.void_runtime_problem)
     local stat = assert(fs.stat(root))
     local bound = target.rootIdentity
     assert(plan.host == M.host() and bound[1] == stat.dev and bound[2] == stat.ino
@@ -721,7 +730,6 @@ function M.run(action, options)
     end
     local path = assert(options.root, "an isolated root or an approved install plan is required")
     local root = assert(fs.realpath(path))
-    assert(preflight.detect_rootstock(root) ~= "void-runit", preflight.void_runtime_problem)
     local recovery_actions = { resume = true, rollback = true, uninstall = true }
     local recovery = root == "/" and options.live_recovery and recovery_actions[action]
     assert(fs.is_dir(root) and not fs.is_link(path)

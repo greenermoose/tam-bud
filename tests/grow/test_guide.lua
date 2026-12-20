@@ -556,6 +556,91 @@ S.test("Alpine offers only the Internet source and requires root", function()
     end)
 end)
 
+local function void_plan(tmp)
+    write_file(tmp .. "/root/usr/lib/os-release", 'ID="void"\nPRETTY_NAME="Void Linux"\n')
+    write_file(tmp .. "/root/var/db/xbps/pkgdb-0.38.plist",
+        '<?xml version="1.0" encoding="UTF-8"?>\n<plist version="1.0"><dict></dict></plist>\n')
+    write_file(tmp .. "/root/etc/sv/dbus/run", "#!/bin/sh\n")
+    write_file(tmp .. "/root/etc/sv/elogind/run", "#!/bin/sh\n")
+    write_file(tmp .. "/root/etc/sv/polkitd/run", "#!/bin/sh\n")
+    write_file(tmp .. "/root/etc/sv/NetworkManager/run", "#!/bin/sh\n")
+    assert(fs.makedirs(tmp .. "/root/var/service"))
+    assert(fs.symlink("/etc/sv/dhcpcd", tmp .. "/root/var/service/dhcpcd"))
+    return {
+        source = "internet", repos = tmp, work = tmp, root = tmp .. "/root", rootstock = "void-runit",
+        cultivar = "Bear Swamp", cultivar_ref = "HEAD", script = "/tmp/grow/main.lua", build_user = "builder",
+    }
+end
+
+S.test("Void uses lua5.5 for the build user and xbps-install for packages", function()
+    T.with_tempdir(function(tmp)
+        local plan = void_plan(tmp)
+        local calls = {}
+        local opts = {
+            euid = 0, check_writable = function() return true end,
+            lookup_user = function() return { name = "builder", uid = 1000, gid = 1000, home = "/home/builder" } end,
+            run_cmd = function(argv)
+                calls[#calls + 1] = table.concat(argv, " ")
+                return { code = 0, stdout = '{"missing": ["elogind"]}', stderr = "" }
+            end,
+        }
+        local _, io_out = make_io({})
+        local ok, err = pcall(guide.run_confirmed, plan, { apply = function() end }, io_out, opts)
+        T.eq(ok, false)
+        T.contains(tostring(err), "requires target root /")
+        T.contains(tostring(err), "xbps-install -S")
+        T.eq(#calls, 3)
+        for _, call in ipairs(calls) do T.contains(call, "/usr/bin/lua5.5 -E /tmp/grow/main.lua") end
+        T.contains(calls[3], "deps --json --root " .. plan.root)
+
+        calls = {}
+        plan.root = "/"
+        guide.run_confirmed(plan, { fetch = function() end, build = function() end,
+            apply = function() end, verify = function() end }, io_out, opts)
+        T.eq(calls[2], "/usr/bin/xbps-install -Sy -- elogind")
+        T.contains(io_out.text(), "usermod -aG network NAME")
+        T.contains(io_out.text(), "ln -s /etc/sv/NetworkManager /var/service/")
+        T.contains(io_out.text(), "ln -s /etc/sv/dhcpcd /var/service/")
+        T.contains(io_out.text(), "run tam-desktop")
+    end)
+end)
+
+S.test("Void offers only the Internet source and requires root", function()
+    T.with_tempdir(function(tmp)
+        void_plan(tmp)
+        local function attempt(extra)
+            local io_in, io_out = make_io({})
+            local opts = {
+                root = tmp .. "/root", repos = tmp .. "/none", work = tmp, sysfs_root = tmp .. "/sys", dry_run = true,
+                look_report = { system = {}, cpu = {}, os = { machine = "x86_64" } },
+                build_problems = {}, runtime_problems = {},
+                probe_local = function() return true, "tunnel" end, probe_internet = function() return true, "up" end,
+                io_in = io_in, io_out = io_out,
+            }
+            for key, value in pairs(extra) do opts[key] = value end
+            local ok, result = pcall(guide.run, opts)
+            return ok, result, io_out.text()
+        end
+        local ok, result, text = attempt({ yes = true })
+        T.ok(ok, tostring(result))
+        T.eq(result.plan.source, "internet")
+        T.contains(text, "Void packages:")
+        T.contains(text, "listed after the sources are fetched")
+        T.not_contains(text, "pacman")
+        T.not_contains(text, "Arch rootstock")
+        T.not_contains(text, "systemd")
+        ok, result = attempt({ source = "media" })
+        T.eq(ok, false)
+        T.contains(tostring(result), "Arch packages only")
+        ok, result = attempt({ source = "local" })
+        T.eq(ok, false)
+        T.contains(tostring(result), "Arch packages only")
+        ok, result = pcall(guide.validate_build_user, { rootstock = "void-runit", root = "/" }, { euid = 1000 })
+        T.eq(ok, false)
+        T.contains(tostring(result), "make install BUILD_USER=NAME")
+    end)
+end)
+
 S.test("build-user package list failures stop at step 2 instead of falling back", function()
     T.with_tempdir(function(tmp)
         local cases = {
