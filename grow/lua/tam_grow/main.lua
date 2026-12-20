@@ -52,16 +52,19 @@ local function selected_stage(settings)
 end
 
 local function package_requirements(settings)
-    local alpine = preflight.detect_rootstock(settings.root) == "alpine-openrc"
+    local stock = preflight.detect_rootstock(settings.root)
+    local alpine = stock == "alpine-openrc"
+    local void = stock == "void-runit"
     local checkout = build.cultivar_repo_path(settings.repos, settings.cultivar_repo)
     if not fs.exists(fs.join(checkout, ".git")) then
         assert(not alpine, "Alpine requires a cultivar checkout with apk dependencies")
+        assert(not void, "Void requires a cultivar checkout with xbps dependencies")
         return {}, nil
     end
     local product = build.resolve_cultivar_ref(checkout, settings.cultivar, settings.cultivar_ref)
-    if alpine then
-        local packages = preflight.cultivar_dependencies(checkout, product, "alpine-openrc")
-        assert(packages and #packages > 0, "no Alpine packages for the selected cultivar")
+    if alpine or void then
+        local packages = preflight.cultivar_dependencies(checkout, product, stock)
+        assert(packages and #packages > 0, ("no %s packages for the selected cultivar"):format(alpine and "Alpine" or "Void"))
         return {}, packages
     end
     local packages = preflight.cultivar_dependencies(checkout, product)
@@ -94,9 +97,6 @@ local function report_passed(settings, built, message)
 end
 
 local function do_preflight(settings)
-    if preflight.detect_rootstock(settings.root) == "void-runit" then
-        report(preflight.runtime_problems(settings.root), "preflight found problems")
-    end
     local stock = preflight.detect_rootstock(settings.root)
     local problems = preflight.build_problems(build.environment, stock)
     if stock == "alpine-openrc" then
@@ -116,6 +116,24 @@ local function do_preflight(settings)
         local built = stage_ownership(settings, problems)
         report(problems, "Alpine preflight found problems")
         report_passed(settings, built, "Alpine build and OpenRC prerequisites passed.")
+        return
+    elseif stock == "void-runit" then
+        for _, message in ipairs(preflight.runit_problems(settings.root)) do
+            problems[#problems + 1] = message
+        end
+        local ok, missing = pcall(function()
+            local _, packages = package_requirements(settings)
+            return preflight.missing_xbps_packages(settings.root, packages)
+        end)
+        if not ok then
+            problems[#problems + 1] = tostring(missing)
+        elseif #missing > 0 then
+            problems[#problems + 1] = "Missing xbps packages: " .. table.concat(missing, " ")
+            problems[#problems + 1] = "Install missing Void packages as root with:\n  xbps-install -Sy " .. table.concat(missing, " ")
+        end
+        local built = stage_ownership(settings, problems)
+        report(problems, "Void preflight found problems")
+        report_passed(settings, built, "Void build and runit prerequisites passed.")
         return
     end
     local required, packages = package_requirements(settings)
@@ -405,6 +423,10 @@ function M.run(argv, grow_dir, script)
     if parsed.help then help(transaction_mode); return end
     if transaction_mode then
         assert(#position == 2, "expected a source transaction action")
+        local tx_root = parsed.root and fs.realpath(parsed.root)
+        if tx_root and preflight.detect_rootstock(tx_root) == "void-runit" then
+            error(preflight.void_runtime_problem, 0)
+        end
         local result = transaction.run(position[2], {
             plan = parsed.plan, root = parsed.root, stage = parsed.stage,
             digest = parsed.digest, live_recovery = parsed["live-recovery"],
@@ -483,9 +505,13 @@ function M.run(argv, grow_dir, script)
         verbosity = verbosity,
         arch_packages = fs.join(grow_dir, "arch-packages"), rootstock_file = fs.join(grow_dir, "arch-rootstock"),
     }
-    if preflight.detect_rootstock(settings.root) == "alpine-openrc" then
+    local stock = preflight.detect_rootstock(settings.root)
+    if stock == "alpine-openrc" then
         local unsupported = { chop = true, ["pack-media"] = true }
         assert(not unsupported[action], preflight.alpine_pending)
+    elseif stock == "void-runit" then
+        local supported = { preflight = true, status = true }
+        assert(supported[action], preflight.void_runtime_problem)
     end
     if action == "grow" or action == "build" then
         if action == "grow" then do_preflight(settings) end

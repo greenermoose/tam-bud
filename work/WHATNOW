@@ -1,8 +1,13 @@
 WHATNOW
 
-Updated: 2026-12-19, with W81
+Updated: 2026-12-20, with W82
 
 STATE
+
+  W82 on dev. Command 0.93.0 adds target XBPS preflight and ownership
+  checks for void-runit (files, conf_files, links, active alternatives,
+  versioned lua5.5, diffutils cmp, /usr/libexec portals, DejaVu/Noto
+  and Void symbols fonts) while keeping unsupported actions blocked.
 
   W81 on dev. Select native browser prerequisites for the marked Arch
   profile. See arch/keyboard-input.md.

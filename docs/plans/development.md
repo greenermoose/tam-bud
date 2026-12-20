@@ -454,6 +454,8 @@ record remains explicit in that plan and the index; it is not silently closed.
   without interactive consent.
 
 ## Decision record
+
+- **2026-12-20** — Command 0.93.0 (minor): target XBPS preflight and ownership checks for Void (`void-runit`). Parses `<root>/var/db/xbps/pkgdb-0.38.plist` and `.<pkg>-files.plist` strictly in Lua (covering `files`, `conf_files`, `links`, active `alternatives`, and metapackages without file lists, while skipping `dirs` and failing closed on malformed metadata), checks Void build tools (`lua5.5`, `diffutils` `cmp`, `libsystemd` link probe) and runtime prerequisites (runit tools/services, `/usr/libexec/xdg-desktop-portal*`, DejaVu/Noto/Void symbols fonts), and keeps unsupported Grow actions blocked on `void-runit`.
 n- **2026-12-19** — Command 0.92.0 (minor). Grow checks the local Chromium package, native portal and input method for the clean Arch profile. Existing installations keep their current checks.
 
 - **2026-12-14** — Command 0.84.12 (patch). P35 review fixes.

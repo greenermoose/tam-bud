@@ -288,6 +288,15 @@ local alpine_packages = {
     libinput = "libinput-dev", wayland = "wayland-dev", glib2 = "glib-dev", file = "file-dev",
 }
 
+local void_packages = {
+    binutils = "base-devel", gcc = "base-devel", make = "base-devel",
+    lua = "lua55", diffutils = "diffutils",
+    dbus = "dbus-devel", ["systemd-libs"] = "elogind-devel",
+    libpipewire = "pipewire-devel", libpng = "libpng-devel", ncurses = "ncurses-devel",
+    zlib = "zlib-devel", libglvnd = "libglvnd-devel", mesa = "MesaLib-devel",
+    libinput = "libinput-devel", wayland = "wayland-devel", glib2 = "glib-devel", file = "file-devel",
+}
+
 local session_probe = [[
 #include <systemd/sd-bus.h>
 #include <systemd/sd-login.h>
@@ -303,17 +312,25 @@ int main(void) {
 
 function M.build_problems(env, rootstock)
     local alpine = rootstock == "alpine-openrc"
+    local void = rootstock == "void-runit"
     local function hint(item, package)
         if alpine then return item .. " (apk package: " .. (alpine_packages[package] or package) .. ")" end
+        if void then return item .. " (xbps package: " .. (void_packages[package] or package) .. ")" end
         return item .. " (Arch package: " .. package .. ")"
     end
     local tools, problems = {}, {}
     for _, entry in ipairs(build_commands) do
         local name, package = table.unpack(entry)
-        if alpine and name == "lua" then name = "lua5.5" end
+        if (alpine or void) and name == "lua" then name = "lua5.5" end
         tools[name] = which(name, env.PATH)
         if not tools[name] then
             problems[#problems + 1] = hint(name, package)
+        end
+    end
+    if void then
+        tools.cmp = which("cmp", env.PATH)
+        if not tools.cmp then
+            problems[#problems + 1] = hint("cmp", "diffutils")
         end
     end
     for _, entry in ipairs(build_headers) do
@@ -339,7 +356,7 @@ function M.build_problems(env, rootstock)
             end
         end
     end
-    if alpine and tools.cc and tools["pkg-config"] then
+    if (alpine or void) and tools.cc and tools["pkg-config"] then
         local flags = proc.run({ tools["pkg-config"], "--cflags", "--libs", "libsystemd" },
             { env = env, capture = true })
         if flags.code == 0 then
@@ -387,6 +404,331 @@ function M.detect_rootstock(root)
 end
 
 M.void_runtime_problem = "Void Linux detected. Guided Grow still requires the XBPS and runit backends for void-runit."
+
+local xml_entities = { lt = "<", gt = ">", amp = "&", quot = '"', apos = "'" }
+
+local function unescape_xml(text, source)
+    return (text:gsub("&([^;]+);", function(entity)
+        local named = xml_entities[entity]
+        if named then return named end
+        local hex = entity:match("^#x([%da-fA-F]+)$")
+        if hex then return utf8.char(tonumber(hex, 16)) end
+        local dec = entity:match("^#(%d+)$")
+        if dec then return utf8.char(tonumber(dec, 10)) end
+        error("malformed XML entity in " .. source .. ": &" .. entity .. ";", 0)
+    end))
+end
+
+local function parse_plist(text, source)
+    if type(text) ~= "string" or text == "" then
+        error("malformed XBPS plist " .. source .. ": empty file", 0)
+    end
+    local pos, len = 1, #text
+    local dict_mt, array_mt = {}, {}
+
+    local function fail(detail)
+        error("malformed XBPS plist " .. source .. ": " .. detail, 0)
+    end
+
+    local function skip_ws_and_misc()
+        while pos <= len do
+            local _, ws_end = text:find("^[ \t\r\n]+", pos)
+            if ws_end then
+                pos = ws_end + 1
+            elseif text:sub(pos, pos + 3) == "<!--" then
+                local close = text:find("-->", pos + 4, true)
+                if not close then fail("unterminated XML comment") end
+                pos = close + 3
+            elseif text:sub(pos, pos + 1) == "<?" then
+                local close = text:find("?>", pos + 2, true)
+                if not close then fail("unterminated XML processing instruction") end
+                pos = close + 2
+            elseif text:sub(pos, pos + 8) == "<!DOCTYPE" then
+                local close = text:find(">", pos + 9, true)
+                if not close then fail("unterminated DOCTYPE") end
+                pos = close + 1
+            else
+                break
+            end
+        end
+    end
+
+    local function read_tag()
+        skip_ws_and_misc()
+        if pos > len then fail("unexpected end of file") end
+        if text:sub(pos, pos) ~= "<" then fail("expected XML tag") end
+        local gt = text:find(">", pos + 1, true)
+        if not gt then fail("unterminated XML tag") end
+        local raw = text:sub(pos + 1, gt - 1)
+        pos = gt + 1
+        local closing = raw:sub(1, 1) == "/"
+        local self_closing = not closing and raw:sub(-1) == "/"
+        local body = raw
+        if closing then body = body:sub(2) end
+        if self_closing then body = body:sub(1, -2) end
+        local name = body:match("^([%a_][%w_%-]*)")
+        if not name then fail("invalid XML tag <" .. raw .. ">") end
+        return name, closing, self_closing
+    end
+
+    local function read_text_until(expected)
+        local close_tag = "</" .. expected .. ">"
+        local stop = text:find(close_tag, pos, true)
+        if not stop then fail("missing closing tag " .. close_tag) end
+        local raw = text:sub(pos, stop - 1)
+        if raw:find("<", 1, true) then fail("unexpected nested tag inside <" .. expected .. ">") end
+        pos = stop + #close_tag
+        return unescape_xml(raw, source)
+    end
+
+    local parse_value
+
+    local function parse_dict()
+        local out = setmetatable({}, dict_mt)
+        while true do
+            local name, closing, self_closing = read_tag()
+            if closing then
+                if name ~= "dict" then fail("unexpected closing tag </" .. name .. "> inside <dict>") end
+                return out
+            end
+            if name ~= "key" then fail("expected <key> inside <dict>, got <" .. name .. ">") end
+            local key = self_closing and "" or read_text_until("key")
+            local val_tag, val_closing, val_self = read_tag()
+            if val_closing then fail("missing value for key '" .. key .. "' in <dict>") end
+            out[key] = parse_value(val_tag, val_self)
+        end
+    end
+
+    local function parse_array()
+        local out = setmetatable({}, array_mt)
+        while true do
+            local name, closing, self_closing = read_tag()
+            if closing then
+                if name ~= "array" then fail("unexpected closing tag </" .. name .. "> inside <array>") end
+                return out
+            end
+            out[#out + 1] = parse_value(name, self_closing)
+        end
+    end
+
+    parse_value = function(name, self_closing)
+        if name == "dict" then
+            return self_closing and setmetatable({}, dict_mt) or parse_dict()
+        elseif name == "array" then
+            return self_closing and setmetatable({}, array_mt) or parse_array()
+        elseif name == "string" or name == "date" or name == "data" then
+            return self_closing and "" or read_text_until(name)
+        elseif name == "integer" or name == "real" then
+            if self_closing then fail("empty <" .. name .. "/> value") end
+            local raw = trim(read_text_until(name))
+            local num = tonumber(raw)
+            if not num then fail("invalid <" .. name .. "> value: " .. raw) end
+            return num
+        elseif name == "true" then
+            if not self_closing then fail("<true> must be self-closing") end
+            return true
+        elseif name == "false" then
+            if not self_closing then fail("<false> must be self-closing") end
+            return false
+        else
+            fail("unsupported plist tag <" .. name .. ">")
+        end
+    end
+
+    local root_tag, root_closing, root_self = read_tag()
+    if root_closing or root_self or root_tag ~= "plist" then
+        fail("expected <plist> root element")
+    end
+    local val_tag, val_closing, val_self = read_tag()
+    if val_closing then fail("empty <plist> element") end
+    local value = parse_value(val_tag, val_self)
+    local end_tag, end_closing = read_tag()
+    if not end_closing or end_tag ~= "plist" then fail("expected </plist>") end
+    skip_ws_and_misc()
+    if pos <= len then fail("unexpected trailing data after </plist>") end
+    return value, dict_mt, array_mt
+end
+
+local function normalize_xbps_path(raw, source)
+    if type(raw) ~= "string" or raw:sub(1, 1) ~= "/" then
+        error("malformed XBPS path in " .. source, 0)
+    end
+    local rel = raw:gsub("/+", "/"):gsub("^/+", ""):gsub("/+$", "")
+    return rel ~= "" and rel or nil
+end
+
+-- Read XBPS's installed package database and file/alternative ownership for
+-- the target root without invoking host xbps-query.
+local function xbps_database(root, wanted)
+    local db_dir = fs.join(root, "var/db/xbps")
+    local pkgdb_path = fs.join(db_dir, "pkgdb-0.38.plist")
+    if not (fs.is_dir(db_dir) and fs.C.access(db_dir, bit.bor(read_ok, exec_ok)) == 0
+        and fs.is_file(pkgdb_path) and fs.C.access(pkgdb_path, read_ok) == 0) then
+        error("cannot read the local XBPS database at " .. db_dir, 0)
+    end
+    local raw_pkgdb = fs.read_file(pkgdb_path)
+    local db, dict_mt, array_mt = parse_plist(raw_pkgdb, pkgdb_path)
+    if getmetatable(db) ~= dict_mt then
+        error("malformed XBPS plist " .. pkgdb_path .. ": top-level element must be <dict>", 0)
+    end
+
+    local alternatives_index = db._XBPS_ALTERNATIVES_
+    if alternatives_index ~= nil then
+        if getmetatable(alternatives_index) ~= dict_mt then
+            error("malformed XBPS plist " .. pkgdb_path .. ": _XBPS_ALTERNATIVES_ must be <dict>", 0)
+        end
+        for group, providers in pairs(alternatives_index) do
+            if getmetatable(providers) ~= array_mt then
+                error("malformed XBPS plist " .. pkgdb_path .. ": alternative group '" .. tostring(group) .. "' must be <array>", 0)
+            end
+            for _, provider in ipairs(providers) do
+                if type(provider) ~= "string" or provider == "" then
+                    error("malformed XBPS plist " .. pkgdb_path .. ": invalid alternative provider in group '" .. tostring(group) .. "'", 0)
+                end
+            end
+        end
+    end
+
+    local installed, owners = {}, {}
+    for pkg_key, entry in pairs(db) do
+        if pkg_key ~= "_XBPS_ALTERNATIVES_" then
+            if type(pkg_key) ~= "string" or pkg_key == "" or getmetatable(entry) ~= dict_mt then
+                error("malformed XBPS plist " .. pkgdb_path .. ": invalid package entry for " .. tostring(pkg_key), 0)
+            end
+            if type(entry.state) ~= "string" or entry.state == "" then
+                error("malformed XBPS plist " .. pkgdb_path .. ": missing state for package " .. pkg_key, 0)
+            end
+            if entry.pkgname ~= nil and (type(entry.pkgname) ~= "string" or entry.pkgname ~= pkg_key) then
+                error("malformed XBPS plist " .. pkgdb_path .. ": mismatched pkgname for package " .. pkg_key, 0)
+            end
+            if entry.state == "installed" then
+                installed[pkg_key] = entry
+            end
+        end
+    end
+
+    if wanted then
+        local function record_owner(rel, pkg)
+            if rel and wanted[rel] then
+                owners[rel] = owners[rel] or {}
+                owners[rel][pkg] = true
+            end
+        end
+
+        for pkg, entry in pairs(installed) do
+            local files_path = fs.join(db_dir, "." .. pkg .. "-files.plist")
+            if fs.lexists(files_path) then
+                if not (fs.is_file(files_path) and fs.C.access(files_path, read_ok) == 0) then
+                    error("cannot read XBPS file list " .. files_path, 0)
+                end
+                local flist, fdict_mt, farray_mt = parse_plist(fs.read_file(files_path), files_path)
+                if getmetatable(flist) ~= fdict_mt then
+                    error("malformed XBPS plist " .. files_path .. ": top-level element must be <dict>", 0)
+                end
+                for _, section in ipairs({ "files", "conf_files", "links" }) do
+                    local items = flist[section]
+                    if items ~= nil then
+                        if getmetatable(items) ~= farray_mt then
+                            error("malformed XBPS plist " .. files_path .. ": " .. section .. " must be <array>", 0)
+                        end
+                        for _, item in ipairs(items) do
+                            if getmetatable(item) ~= fdict_mt then
+                                error("malformed XBPS plist " .. files_path .. ": invalid entry in " .. section, 0)
+                            end
+                            record_owner(normalize_xbps_path(item.file, files_path), pkg)
+                        end
+                    end
+                end
+            end
+
+            if entry.alternatives ~= nil then
+                if getmetatable(entry.alternatives) ~= dict_mt then
+                    error("malformed XBPS plist " .. pkgdb_path .. ": alternatives for " .. pkg .. " must be <dict>", 0)
+                end
+                for group, specs in pairs(entry.alternatives) do
+                    if getmetatable(specs) ~= array_mt then
+                        error("malformed XBPS plist " .. pkgdb_path .. ": alternatives group '" .. tostring(group) .. "' for " .. pkg .. " must be <array>", 0)
+                    end
+                    local active = alternatives_index and alternatives_index[group] and alternatives_index[group][1]
+                    if not active or active == pkg then
+                        for _, spec in ipairs(specs) do
+                            if type(spec) ~= "string" then
+                                error("malformed XBPS plist " .. pkgdb_path .. ": invalid alternative spec for " .. pkg, 0)
+                            end
+                            local link_part, target_part = spec:match("^([^:]+):(.+)$")
+                            if not link_part or not target_part or target_part:sub(1, 1) ~= "/" then
+                                error("malformed XBPS plist " .. pkgdb_path .. ": invalid alternative entry '" .. spec .. "' for " .. pkg, 0)
+                            end
+                            local full = link_part:sub(1, 1) == "/" and link_part
+                                or (fs.dirname(target_part) .. "/" .. link_part)
+                            record_owner(normalize_xbps_path(full, pkgdb_path), pkg)
+                        end
+                    end
+                end
+            end
+        end
+    end
+
+    return installed, owners
+end
+
+function M.missing_xbps_packages(root, packages)
+    local installed = xbps_database(root)
+    local missing = {}
+    for _, name in ipairs(packages) do
+        assert(type(name) == "string" and name:match("^[%w][%w+._-]*$"), "invalid xbps package name")
+        if not installed[name] then missing[#missing + 1] = name end
+    end
+    return missing
+end
+
+local void_runtime_executables = {
+    "usr/bin/xbps-install",
+    "usr/bin/xbps-query",
+    "usr/bin/runit",
+    "usr/bin/sv",
+    "etc/sv/dbus/run",
+    "etc/sv/elogind/run",
+    "etc/sv/polkitd/run",
+    "etc/sv/NetworkManager/run",
+    "usr/bin/dbus-run-session",
+    "usr/bin/loginctl",
+    "usr/bin/lua5.5",
+    "usr/libexec/xdg-desktop-portal",
+    "usr/libexec/xdg-desktop-portal-gtk",
+}
+
+local void_runtime_files = {
+    { "usr/share/icons/Adwaita/cursors/left_ptr", "adwaita-icon-theme" },
+    { "usr/share/fonts/noto/NotoSans-Regular.ttf", "noto-fonts-ttf" },
+    { "usr/share/fonts/TTF/DejaVuSansMono.ttf", "dejavu-fonts-ttf" },
+    { "usr/share/fonts/NerdFonts/ttf/symbols/SymbolsNerdFontMono-Regular.ttf", "nerd-fonts-symbols-ttf" },
+}
+
+function M.runit_problems(root)
+    local problems = {}
+    local prefix = root == "/" and "/" or root .. "/"
+    for _, path in ipairs(void_runtime_executables) do
+        local resolved = fs.realpath(fs.join(root, path))
+        if not resolved or resolved:sub(1, #prefix) ~= prefix
+            or not fs.is_file(resolved) or fs.C.access(resolved, exec_ok) ~= 0 then
+            problems[#problems + 1] = "missing Void executable /" .. path
+        end
+    end
+    for _, entry in ipairs(void_runtime_files) do
+        local path, package = table.unpack(entry)
+        local resolved = fs.realpath(fs.join(root, path))
+        if not resolved or resolved:sub(1, #prefix) ~= prefix
+            or not fs.is_file(resolved) or fs.C.access(resolved, read_ok) ~= 0 then
+            problems[#problems + 1] = ("missing Void file /%s (xbps package: %s)"):format(path, package)
+        end
+    end
+    local ok, err = pcall(xbps_database, root)
+    if not ok then
+        problems[#problems + 1] = tostring(err)
+    end
+    return problems
+end
 
 -- Read apk's installed database for the target, including offline roots.
 -- F records name directories and R records name files within that directory.
@@ -493,7 +835,8 @@ function M.openrc_network_commands(root)
 end
 
 function M.lua_command(root)
-    return M.detect_rootstock(root) == "alpine-openrc" and "/usr/bin/lua5.5" or "/usr/bin/lua"
+    local stock = M.detect_rootstock(root)
+    return (stock == "alpine-openrc" or stock == "void-runit") and "/usr/bin/lua5.5" or "/usr/bin/lua"
 end
 
 -- Receipts without a rootstock are Arch builds. They predate the field.
@@ -505,7 +848,7 @@ end
 function M.runtime_problems(root)
     local rootstock = M.detect_rootstock(root)
     if rootstock == "alpine-openrc" then return M.openrc_problems(root) end
-    if rootstock == "void-runit" then return { M.void_runtime_problem } end
+    if rootstock == "void-runit" then return M.runit_problems(root) end
     if rootstock ~= "arch-systemd" then return { "runtime preflight requires x86_64 Arch Linux with systemd" } end
 
     local requirements, seen, problems = {}, {}, {}
@@ -549,10 +892,18 @@ end
 
 function M.destination_owners(root, destinations)
     local paths, owners = {}, {}
-    if M.detect_rootstock(root) == "alpine-openrc" then
+    local stock = M.detect_rootstock(root)
+    if stock == "alpine-openrc" then
         for _, path in ipairs(destinations) do paths[path] = true end
         local _, apk_owners = apk_database(root, paths)
         return apk_owners
+    elseif stock == "void-runit" then
+        for _, path in ipairs(destinations) do
+            local rel = path:gsub("^/+", ""):gsub("/+$", "")
+            if rel ~= "" then paths[rel] = true end
+        end
+        local _, xbps_owners = xbps_database(root, paths)
+        return xbps_owners
     end
     for _, path in ipairs(destinations) do paths["/" .. path] = true end
     for _, line in ipairs(pacman_query(root, { "-Ql" })) do
@@ -570,7 +921,8 @@ end
 
 function M.ownership_problems(root, destinations)
     local problems = {}
-    local label = M.detect_rootstock(root) == "alpine-openrc" and "apk" or "Arch"
+    local stock = M.detect_rootstock(root)
+    local label = stock == "alpine-openrc" and "apk" or (stock == "void-runit" and "xbps" or "Arch")
     for path, packages in pairs(M.destination_owners(root, destinations)) do
         for package in pairs(packages) do
             problems[#problems + 1] = ("source destination /%s is owned by %s package %s"):format(path, label, package)

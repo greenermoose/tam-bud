@@ -397,7 +397,8 @@ function Installation:check(before, after, resuming)
 end
 
 function Installation:check_ownership(all)
-    if not fs.lexists(fs.join(self.root, "var/lib/pacman")) and preflight.detect_rootstock(self.root) ~= "alpine-openrc" then return end
+    local stock = preflight.detect_rootstock(self.root)
+    if not fs.lexists(fs.join(self.root, "var/lib/pacman")) and stock ~= "alpine-openrc" and stock ~= "void-runit" then return end
     local _, integration = split_files(all)
     local placed = sorted_keys(integration)
     for _, link in ipairs(links) do placed[#placed + 1] = link[1] end

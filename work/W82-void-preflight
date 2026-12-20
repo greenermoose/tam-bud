@@ -1,0 +1,46 @@
+W82 VOID XBPS PREFLIGHT AND OWNERSHIP CHECKS
+
+Date: 2026-12-20
+AI harness: Antigravity (agy) 1.6.1
+AI model: gemini-neon-medium
+
+GUIDANCE
+
+  Fred: "/plan Do Slice 5 of Tamlinux 0.8.9, Plan 79, K87. Slice 4 has
+  passed coordinator review with documented limits. Read W46 and the
+  Slice 2 and 4 reports. Implement Void dependency groups and target
+  XBPS preflight and ownership checks in tamlinux and tam-bud. Follow
+  the detailed Slice 5 prompt in Plan 79. Another agent is doing Slice
+  6 concurrently. Keep claims disjoint, leave slowhp untouched, commit
+  your work and stop for coordinator review."
+
+DONE
+
+  - Command 0.93.0: implemented target XBPS plist parsing and Void
+    preflight/ownership checks in grow/lua/tam_grow/{preflight,main,transaction}.lua:
+    - strict Apple XML plist parser for <root>/var/db/xbps/pkgdb-0.38.plist
+      and .<pkg>-files.plist (fails closed on missing, unreadable, or
+      malformed metadata);
+    - filters installed packages (state == "installed"), skips
+      _XBPS_ALTERNATIVES_ as a package while attributing active
+      alternative symlinks, handles metapackages without files plists,
+      and detects collisions across files, conf_files, links, and
+      alternatives while ignoring shared dirs;
+    - checks Void build tools (lua5.5, diffutils cmp, libsystemd link
+      probe) and runtime prerequisites (xbps/runit tools, /etc/sv/*,
+      /usr/libexec/xdg-desktop-portal*, DejaVu/Noto/Void symbols fonts);
+    - keeps all unsupported Grow actions blocked on void-runit.
+  - Added Void preflight, XBPS ownership, malformed-metadata, staged-root,
+    and blocked-action tests in tests/grow/test_preflight.lua.
+  - Verified native xbps-query/xbps-alternatives parity on cached Void
+    x86_64 glibc and x86_64-musl containers (live / and staged --root)
+    and ran Arch and Alpine regression suites.
+
+FAILED
+
+  - None.
+
+HANDOFF
+
+  - Slice 8 unlocks Void guide, sources, build, session, transaction,
+    and verify.

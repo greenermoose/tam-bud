@@ -70,20 +70,332 @@ S.test("only the clean Chromium profile replaces the GTK portal requirement", fu
     end)
 end)
 
-S.test("Void bootstrap stops before the Arch install path", function()
+local function plist_doc(body)
+    return '<?xml version="1.0" encoding="UTF-8"?>\n'
+        .. '<!DOCTYPE plist PUBLIC "-//Apple Computer//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n'
+        .. '<plist version="1.0">\n' .. body .. '\n</plist>\n'
+end
+
+local function make_void_root(root, pkgdb_body, files_plists)
+    file(root .. "/usr/lib/os-release", 'ID="void"\r\nPRETTY_NAME="Void Linux"\r\n')
+    for _, path in ipairs({
+        "usr/bin/xbps-install", "usr/bin/xbps-query", "usr/bin/runit", "usr/bin/sv",
+        "etc/sv/dbus/run", "etc/sv/elogind/run", "etc/sv/polkitd/run", "etc/sv/NetworkManager/run",
+        "usr/bin/dbus-run-session", "usr/bin/loginctl", "usr/bin/lua5.5",
+        "usr/libexec/xdg-desktop-portal", "usr/libexec/xdg-desktop-portal-gtk",
+    }) do
+        file(root .. "/" .. path, "#!/bin/sh\n", "755")
+    end
+    for _, path in ipairs({
+        "usr/share/icons/Adwaita/cursors/left_ptr",
+        "usr/share/fonts/noto/NotoSans-Regular.ttf",
+        "usr/share/fonts/TTF/DejaVuSansMono.ttf",
+        "usr/share/fonts/NerdFonts/ttf/symbols/SymbolsNerdFontMono-Regular.ttf",
+    }) do
+        file(root .. "/" .. path, "data\n", "644")
+    end
+    file(root .. "/var/db/xbps/pkgdb-0.38.plist", plist_doc(pkgdb_body or "<dict/>"))
+    for pkg, body in pairs(files_plists or {}) do
+        file(root .. "/var/db/xbps/." .. pkg .. "-files.plist", plist_doc(body))
+    end
+end
+
+S.test("Void keeps unsupported actions blocked and never suggests pacman", function()
     T.with_tempdir(function(root)
-        local release = root .. "/usr/lib/os-release"
-        file(release, 'ID="void"\r\nPRETTY_NAME="Void Linux"\r\n')
+        file(root .. "/usr/lib/os-release", 'ID="void"\r\nPRETTY_NAME="Void Linux"\r\n')
         T.eq(preflight.detect_rootstock(root), "void-runit")
-        T.eq(preflight.runtime_problems(root), { preflight.void_runtime_problem })
-        for _, action in ipairs({ "preflight", "deps", "guide" }) do
+        T.eq(preflight.lua_command(root), "/usr/bin/lua5.5")
+        local problems = table.concat(preflight.runtime_problems(root), "\n")
+        T.contains(problems, "missing Void executable /usr/libexec/xdg-desktop-portal")
+        T.contains(problems, "missing Void executable /usr/bin/lua5.5")
+        T.contains(problems, "missing Void file /usr/share/fonts/TTF/DejaVuSansMono.ttf")
+        T.contains(problems, "missing Void file /usr/share/fonts/noto/NotoSans-Regular.ttf")
+        T.contains(problems, "missing Void file /usr/share/fonts/NerdFonts/ttf/symbols/SymbolsNerdFontMono-Regular.ttf")
+        T.contains(problems, "cannot read the local XBPS database")
+        for _, action in ipairs({ "deps", "guide", "build", "grow", "install", "verify",
+            "rollback", "resume", "uninstall", "fetch", "check-sources", "pack-media", "chop", "delivery" }) do
             local result = P.run({ (arg and arg[-1]) or "lua", "-E", "grow/main.lua", action, "--root", root })
-            T.eq(result.code, 1, result.stdout .. result.stderr)
+            T.eq(result.code, 1, action .. ": " .. result.stdout .. result.stderr)
             T.contains(result.stderr, preflight.void_runtime_problem)
             T.not_contains(result.stdout .. result.stderr, "pacman -S")
             T.not_contains(result.stdout, "Arch packages:")
             T.not_contains(result.stdout, "Proceed with Tamlinux installation?")
         end
+        local tx = P.run({ (arg and arg[-1]) or "lua", "-E", "grow/main.lua", "transaction", "install", "--root", root })
+        T.eq(tx.code, 1, tx.stdout .. tx.stderr)
+        T.contains(tx.stderr, preflight.void_runtime_problem)
+    end)
+end)
+
+S.test("Void build preflight checks lua5.5, diffutils cmp, and xbps package hints", function()
+    local problems = preflight.build_problems({ PATH = "/does-not-exist" }, "void-runit")
+    T.contains(problems, "cc (xbps package: base-devel)")
+    T.contains(problems, "lua5.5 (xbps package: lua55)")
+    T.contains(problems, "cmp (xbps package: diffutils)")
+    T.contains(problems, "pkg-config (xbps package: pkgconf)")
+end)
+
+S.test("Void XBPS queries target pkgdb, files, conf_files, links, alternatives, and metapackages", function()
+    T.with_tempdir(function(root)
+        local pkgdb = [[
+<dict>
+  <key>_XBPS_ALTERNATIVES_</key>
+  <dict>
+    <key>sh</key>
+    <array>
+      <string>dash</string>
+      <string>bash</string>
+    </array>
+    <key>lua</key>
+    <array>
+      <string>lua55</string>
+    </array>
+  </dict>
+  <key>base-files</key>
+  <dict>
+    <key>pkgname</key><string>base-files</string>
+    <key>state</key><string>installed</string>
+  </dict>
+  <key>dash</key>
+  <dict>
+    <key>pkgname</key><string>dash</string>
+    <key>state</key><string>installed</string>
+    <key>alternatives</key>
+    <dict>
+      <key>sh</key>
+      <array>
+        <string>sh:/usr/bin/dash</string>
+        <string>/usr/share/man/man1/sh.1:/usr/share/man/man1/dash.1</string>
+      </array>
+    </dict>
+  </dict>
+  <key>bash</key>
+  <dict>
+    <key>pkgname</key><string>bash</string>
+    <key>state</key><string>installed</string>
+    <key>alternatives</key>
+    <dict>
+      <key>sh</key>
+      <array>
+        <string>sh:/usr/bin/bash</string>
+      </array>
+    </dict>
+  </dict>
+  <key>lua55</key>
+  <dict>
+    <key>pkgname</key><string>lua55</string>
+    <key>state</key><string>installed</string>
+    <key>alternatives</key>
+    <dict>
+      <key>lua</key>
+      <array>
+        <string>lua:/usr/bin/lua5.5</string>
+      </array>
+    </dict>
+  </dict>
+  <key>linux-headers</key>
+  <dict>
+    <key>pkgname</key><string>linux-headers</string>
+    <key>state</key><string>installed</string>
+  </dict>
+  <key>half-pkg</key>
+  <dict>
+    <key>pkgname</key><string>half-pkg</string>
+    <key>state</key><string>unpacked</string>
+  </dict>
+</dict>
+]]
+        local files_plists = {
+            ["base-files"] = [[
+<dict>
+  <key>dirs</key>
+  <array>
+    <dict><key>file</key><string>/usr/bin</string></dict>
+    <dict><key>file</key><string>/etc</string></dict>
+  </array>
+  <key>files</key>
+  <array>
+    <dict><key>file</key><string>/usr/bin/void-tool</string></dict>
+  </array>
+  <key>conf_files</key>
+  <array>
+    <dict><key>file</key><string>/etc/issue</string></dict>
+  </array>
+  <key>links</key>
+  <array>
+    <dict><key>file</key><string>/bin</string><key>target</key><string>/usr/bin</string></dict>
+  </array>
+</dict>
+]],
+            dash = [[
+<dict>
+  <key>files</key>
+  <array>
+    <dict><key>file</key><string>/usr/bin/dash</string></dict>
+  </array>
+</dict>
+]],
+        }
+        make_void_root(root, pkgdb, files_plists)
+        T.eq(preflight.runit_problems(root), {})
+        T.eq(preflight.missing_xbps_packages(root, {
+            "base-files", "dash", "linux-headers", "half-pkg", "missing-pkg",
+        }), { "half-pkg", "missing-pkg" })
+        local ok_alt, err_alt = pcall(preflight.missing_xbps_packages, root, { "_XBPS_ALTERNATIVES_" })
+        T.eq(ok_alt, false)
+        T.contains(tostring(err_alt), "invalid xbps package name")
+
+        T.eq(preflight.ownership_problems(root, {
+            "usr/bin/void-tool",
+            "etc/issue",
+            "bin",
+            "usr/bin/sh",
+            "usr/share/man/man1/sh.1",
+            "usr/bin/lua",
+            "usr/bin",
+            "usr/bin/tam",
+        }), {
+            "source destination /bin is owned by xbps package base-files",
+            "source destination /etc/issue is owned by xbps package base-files",
+            "source destination /usr/bin/lua is owned by xbps package lua55",
+            "source destination /usr/bin/sh is owned by xbps package dash",
+            "source destination /usr/bin/void-tool is owned by xbps package base-files",
+            "source destination /usr/share/man/man1/sh.1 is owned by xbps package dash",
+        })
+    end)
+end)
+
+S.test("Void XBPS database fails closed on missing, unreadable, or malformed metadata", function()
+    local cases = {
+        { name = "empty pkgdb", pkgdb = "" },
+        { name = "truncated XML", pkgdb = "<plist version=\"1.0\"><dict><key>a</key>" },
+        { name = "non-dict root", pkgdb = plist_doc("<array><string>bad</string></array>") },
+        { name = "missing state", pkgdb = plist_doc("<dict><key>foo</key><dict><key>pkgname</key><string>foo</string></dict></dict>") },
+        { name = "mismatched pkgname", pkgdb = plist_doc("<dict><key>foo</key><dict><key>pkgname</key><string>bar</string><key>state</key><string>installed</string></dict></dict>") },
+        { name = "invalid alternative", pkgdb = plist_doc("<dict><key>foo</key><dict><key>state</key><string>installed</string><key>alternatives</key><dict><key>sh</key><array><string>broken</string></array></dict></dict></dict>"), owners = true },
+    }
+    for _, case in ipairs(cases) do
+        T.with_tempdir(function(root)
+            make_void_root(root)
+            P.write(root .. "/var/db/xbps/pkgdb-0.38.plist", case.pkgdb)
+            local ok, err
+            if case.owners then
+                ok, err = pcall(preflight.ownership_problems, root, { "usr/bin/sh" })
+            else
+                ok, err = pcall(preflight.missing_xbps_packages, root, { "foo" })
+            end
+            T.eq(ok, false, case.name .. " should fail closed")
+            T.contains(tostring(err), "malformed XBPS plist")
+        end)
+    end
+    T.with_tempdir(function(root)
+        make_void_root(root, "<dict><key>foo</key><dict><key>state</key><string>installed</string></dict></dict>")
+        P.write(root .. "/var/db/xbps/.foo-files.plist", "<plist version=\"1.0\"><dict><key>files</key><string>not-array</string></dict></plist>")
+        local ok, err = pcall(preflight.ownership_problems, root, { "usr/bin/foo" })
+        T.eq(ok, false)
+        T.contains(tostring(err), "malformed XBPS plist")
+    end)
+end)
+
+S.test("Void preflight exercises staged roots, collisions, wrong rootstock, and planned registry", function()
+    T.with_tempdir(function(tmp)
+        local root = tmp .. "/void-root"
+        local repo = tmp .. "/tamlinux"
+        local work = tmp .. "/work"
+        cmd({ "git", "init", "-q", repo })
+        cmd({ "git", "-C", repo, "config", "user.email", "test@example.com" })
+        cmd({ "git", "-C", repo, "config", "user.name", "Test" })
+        file(repo .. "/VERSION", "0.8.9\n")
+        file(repo .. "/CULTIVAR", "Bear Swamp\n")
+        file(repo .. "/rootstocks.json", [[
+{
+  "schema": 1,
+  "rootstocks": {
+    "void-runit": { "status": "planned" }
+  },
+  "cultivars": {
+    "Bear Swamp": { "rootstocks": ["arch-systemd", "alpine-openrc"] }
+  }
+}
+]])
+        file(repo .. "/dependencies.json", [[
+{
+  "schema": 1,
+  "cultivars": {
+    "Bear Swamp": {
+      "rootstocks": {
+        "void-runit": {
+          "package_manager": "xbps",
+          "groups": {
+            "build_tools": ["base-devel", "diffutils", "lua55"],
+            "runtime": ["runit-void", "xdg-desktop-portal"]
+          }
+        }
+      }
+    }
+  }
+}
+]])
+        file(repo .. "/components.lock", "")
+        cmd({ "git", "-C", repo, "add", "VERSION", "CULTIVAR", "rootstocks.json", "dependencies.json", "components.lock" })
+        cmd({ "git", "-C", repo, "commit", "-q", "-m", "void cultivar fixture" })
+
+        -- Registry still reports void-runit as planned.
+        local reg_problems = preflight.cultivar_rootstock_problems(repo, "HEAD", "void-runit")
+        T.ok(#reg_problems >= 1)
+        T.contains(reg_problems[1], "planned")
+
+        -- 1. Missing packages report xbps-install -Sy.
+        make_void_root(root, [[
+<dict>
+  <key>base-devel</key><dict><key>state</key><string>installed</string></dict>
+  <key>runit-void</key><dict><key>state</key><string>installed</string></dict>
+</dict>
+]])
+        local r_miss = P.run({ (arg and arg[-1]) or "lua", "-E", "grow/main.lua", "preflight",
+            "--root", root, "--cultivar-repo", repo, "--work", work })
+        T.eq(r_miss.code, 1)
+        T.contains(r_miss.stderr, "Missing xbps packages: diffutils lua55 xdg-desktop-portal")
+        T.contains(r_miss.stderr, "xbps-install -Sy diffutils lua55 xdg-desktop-portal")
+
+        -- 2. Stage built for wrong rootstock (arch-systemd) is refused.
+        local tx = require("tam_grow.transaction")
+        local ok_wrong, err_wrong = pcall(preflight.require_rootstock, root, { rootstock = "arch-systemd" })
+        T.eq(ok_wrong, false)
+        T.contains(tostring(err_wrong), "built for arch-systemd, but the target is void-runit")
+        T.eq(pcall(preflight.require_rootstock, root, { rootstock = "void-runit" }), true)
+
+        -- 3. Valid void-runit stage with a colliding destination is refused by XBPS ownership check.
+        local stage_ok = work .. "/stages/void"
+        file(stage_ok .. "/payload/etc/profile.d/tamlinux.sh", "# profile\n")
+        local ok_digest = seal(stage_ok, { version = "0.8.9", rootstock = "void-runit", components = {} })
+        local receipt = manifest.verified_stage(stage_ok, ok_digest)
+        file(root .. "/var/db/xbps/.base-devel-files.plist", plist_doc([[
+<dict>
+  <key>conf_files</key>
+  <array>
+    <dict><key>file</key><string>/etc/profile.d/tamlinux.sh</string></dict>
+  </array>
+</dict>
+]]))
+        local system = tx.new(root)
+        local ok_coll, err_coll = pcall(system.check_ownership, system, receipt.files)
+        T.eq(ok_coll, false)
+        T.contains(tostring(err_coll), "source destination /etc/profile.d/tamlinux.sh is owned by xbps package base-devel")
+
+        -- 4. Clean Void stage with all declared packages installed passes ownership and package checks.
+        assert(os.remove(root .. "/var/db/xbps/.base-devel-files.plist"))
+        file(root .. "/var/db/xbps/pkgdb-0.38.plist", plist_doc([[
+<dict>
+  <key>base-devel</key><dict><key>state</key><string>installed</string></dict>
+  <key>diffutils</key><dict><key>state</key><string>installed</string></dict>
+  <key>lua55</key><dict><key>state</key><string>installed</string></dict>
+  <key>runit-void</key><dict><key>state</key><string>installed</string></dict>
+  <key>xdg-desktop-portal</key><dict><key>state</key><string>installed</string></dict>
+</dict>
+]]))
+        T.eq(preflight.missing_xbps_packages(root, preflight.cultivar_dependencies(repo, "HEAD", "void-runit")), {})
+        T.eq(pcall(system.check_ownership, system, receipt.files), true)
     end)
 end)
 
