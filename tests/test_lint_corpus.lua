@@ -496,6 +496,8 @@ S.test("l2 retired level values flagged", function()
     check('<meta name="level" content="advanced">', {
         finding("META", 'unknown level "advanced" (expected novice, learner, or expert)'),
     }, 1)
+    -- "intermediate" is a normal English word (e.g. intermediate file), so
+    -- VOCAB no longer flags it; the META rule still rejects it as a level value.
     check('<meta name="level" content="intermediate">', {
         finding("META", 'unknown level "intermediate" (expected novice, learner, or expert)'),
     }, 1)
@@ -505,6 +507,60 @@ S.test("l3 level meta without content attribute flagged", function()
     check('<meta name="level" string="true">novice, learner, expert</meta>', {
         finding("META", "level meta must use a content attribute"),
     }, 1)
+end)
+
+-- M: new reliability checks
+S.test("m1 escaped attribute quotes flagged", function()
+    check('<p id=\\"bad\\">x</p>', {
+        finding("ATTR", "escaped quote in HTML attribute; use normal quotes"),
+    }, 1)
+end)
+
+S.test("m2 skills map level mismatch flagged", function()
+    local page = '<table><tr id="accounts.expert"><td>Accounts</td><td>Expert (3)</td><td>Do thing</td><td><a href="security/accounts.html?level=2">Accounts</a></td></tr></table>'
+    local result = run_lint(page, { path = "skills/index.html" })
+    T.eq(result.returncode, 1)
+    assert(result.stdout:find("SKILLS%-MAP", 1, false) == nil)
+    assert(result.stdout:find("row declares level 3 but links ?level=2", 1, true))
+end)
+
+S.test("m3 skills map matching level passes", function()
+    local page = '<table><tr id="accounts.expert"><td>Accounts</td><td>Expert (3)</td><td>Do thing</td><td><a href="security/accounts.html?level=3">Accounts</a></td></tr></table>'
+    local result = run_lint(page, { path = "skills/index.html" })
+    T.eq(result.stdout, "")
+    T.eq(result.returncode, 0)
+end)
+
+S.test("m4 retired source path flagged", function()
+    check('<p>See <code>desktop/session/hypr/tamlinux/bindings/media.lua</code>.</p>', {
+        finding("SOURCE-PATH", "retired source path or helper; cite the current owning repository path"),
+    }, 1)
+end)
+
+S.test("m5 banned vocabulary flagged", function()
+    check('<p>This is for beginners.</p>', {
+        finding("VOCAB", "use novice (or a plain description) instead of beginner"),
+    }, 1)
+end)
+
+S.test("m6 intermediate as normal prose is allowed", function()
+    check('<p>LLVM IR is an intermediate representation.</p>', {}, 0)
+end)
+
+S.test("m7 captured-sample wording flagged", function()
+    check('<p>The files are samples of a real recovery-test log.</p>', {
+        finding("SAMPLE-LABEL", "sample output must not be described as a real log or machine capture"),
+    }, 1)
+end)
+
+S.test("m8 empty explore block flagged", function()
+    check('<h3>Explore</h3>\n<p>Inspect the thing using standard verification utilities:</p>\n<h3>Next</h3>', {
+        finding("EXPLORE", "Explore section has no command or sandbox; add a real read-only example or remove it"),
+    }, 1)
+end)
+
+S.test("m9 explore block with command passes", function()
+    check('<h3>Explore</h3>\n<p>Inspect it:</p>\n<pre><code>uname -r</code></pre>\n<h3>Next</h3>', {}, 0)
 end)
 
 if arg and arg[0] and arg[0]:match("test_lint_corpus%.lua$") then

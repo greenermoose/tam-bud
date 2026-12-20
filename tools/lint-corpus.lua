@@ -61,6 +61,10 @@ local META_NAME = re.compile([=[(?<![\w-])name\s*=\s*["']([^"']*)["']]=], re.I)
 local META_CONTENT = re.compile([=[(?<![\w-])content\s*=\s*["']([^"']*)["']]=], re.I)
 local TOPIC_SLUG = re.compile([[^[a-z0-9][a-z0-9-]*$]])
 local SUMMARY_MAX = 160
+local SKILLS_ROW = re.compile([[<tr\b([^>]*)>(.*?)</tr>]], bit.bor(re.I, re.S))
+local RETIRED_SOURCE = re.compile([[desktop/session/hypr/tamlinux/bindings/|tam-hyprland-focus-app|scheduled to be renamed\b]], re.I)
+local CAPTURED_SAMPLE = re.compile([[samples of a real [^<.]{0,80}log|Captured on [A-Z][^<.]{0,60}, 20\d\d]], re.I)
+
 
 local TAG = re.compile([[<(/?)([A-Za-z][A-Za-z0-9]*)(?:[^>"']|"[^"]*"|'[^']*')*>|<![^>]*>]])
 local TITLE = re.compile([[<title>(.*?)</title>]], bit.bor(re.I, re.S))
@@ -570,10 +574,13 @@ end
 function Page:check()
     self:check_raw()
     self:check_text()
+    self:check_banned_terms()
+    self:check_explore_blocks()
     self:check_self_links()
     self:check_quiz_italics()
     self:check_glossary_title()
     self:check_first_mentions()
+    self:check_skills_map()
     local parser = PedagogyParser.new(self)
     html.parse(self.text, parser)
     parser:finish()
@@ -583,6 +590,25 @@ end
 local VALID_LEVELS = { novice = true, learner = true, expert = true }
 
 function Page:check_raw()
+    -- Escaped quotes in attributes (id=\"...") are a literal backslash in HTML.
+    local needle = "=" .. string.char(92) .. '"'
+    local pos = 1
+    while true do
+        local i = self.text:find(needle, pos, true)
+        if not i then break end
+        -- only flag when preceded by an attribute name
+        local before = self.text:sub(math.max(1, i-20), i-1)
+        if before:match("[A-Za-z_%-]+$") then
+            self:add(i-1, "ATTR", "escaped quote in HTML attribute; use normal quotes")
+        end
+        pos = i + 1
+    end
+    for m in RETIRED_SOURCE:finditer(self.text) do
+        self:add(m:start(), "SOURCE-PATH", "retired source path, helper, or stale rename note; cite the current owning source")
+    end
+    for m in CAPTURED_SAMPLE:finditer(self.text) do
+        self:add(m:start(), "SAMPLE-LABEL", "sample output must not be described as a real log or machine capture")
+    end
     -- Only supplied tags are checked: older fixtures may omit the canonical
     -- meta block, and the corpus build enforces that every real page has it.
     for m in META_TAG:finditer(self.text) do
@@ -656,6 +682,77 @@ function Page:check_raw()
         for m in SUPER_MOD:finditer(self.text) do
             self:add(m:start(), "SUPER-MOD",
                 "call the desktop modifier Meta (D217); SUPER only in meta-key history")
+        end
+    end
+end
+
+function Page:check_banned_terms()
+    -- Reader-facing vocabulary drift. "beginner" was retired as a level name;
+    -- "progressive depths" was retired for the level model. "intermediate" is a
+    -- normal English word (intermediate file/representation), so only flag the
+    -- level-name form in meta/content labels, not general prose.
+    local text = self.text
+    local is_legacy_meta = self.rel == "knowledge/desktop/navigation/transition.html"
+        or self.rel == "knowledge/networking/setup/how-networks-fit-together.html"
+    for m in re.compile([[\b[Bb]eginners?\b]]):finditer(text) do
+        local ctx = text:sub(math.max(1, m:start()-60), m:start()+80):lower()
+        local is_meta = ctx:find('<meta name="keywords"', 1, true)
+        if not (is_legacy_meta and is_meta) then
+            self:add(m:start(), "VOCAB", "use novice (or a plain description) instead of beginner")
+        end
+    end
+    for m in re.compile([[\bprogressive depths\b]], re.I):finditer(text) do
+        self:add(m:start(), "VOCAB", "use progressive reading levels, not depths")
+    end
+end
+
+function Page:check_explore_blocks()
+    -- An Explore section should give a real command or sandbox the reader can run.
+    local text = self.text
+    local lower = text:lower()
+    local pos = 1
+    while true do
+        local hs = lower:find("<h3>explore</h3>", pos, true)
+        if not hs then break end
+        local after = hs + #"<h3>Explore</h3>"
+        -- find the next section boundary
+        local candidates = {}
+        for _, pat in ipairs({"<h2", "<h3", "<section", "</section", "</body"}) do
+            local j = lower:find(pat, after, true)
+            if j then candidates[#candidates+1] = j end
+        end
+        local he = #text + 1
+        for i=1,#candidates do if candidates[i] < he then he = candidates[i] end end
+        local block = text:sub(after, he-1)
+        if not block:find("<tam%-cmd", 1, false) and not block:find("<tam%-sandbox", 1, false)
+            and not block:find("<pre", 1, false) and not block:find("<code", 1, false) then
+            local body = trim(block:gsub("<[^>]+>", " "):gsub("%s+", " "))
+            if body ~= "" then
+                self:add(hs - 1, "EXPLORE", "Explore section has no command or sandbox; add a real read-only example or remove it")
+            end
+        end
+        pos = after
+    end
+end
+
+function Page:check_skills_map()
+    if not self.rel:match("skills/index%.html$") then return end
+    for m in SKILLS_ROW:finditer(self.text) do
+        local row = m:group(0)
+        local cells = {}
+        for cell in row:gmatch("<td[^>]*>(.-)</td>") do
+            cells[#cells+1] = trim(cell:gsub("<[^>]+>", " "):gsub("%s+", " "))
+        end
+        if #cells >= 4 then
+            local level_text = cells[2] or ""
+            local level_num = level_text:match("%((%d)%)")
+            local href = row:match('href="([^"]+)"') or row:match("href='([^']+)'")
+            if level_num and href then
+                local q = href:match("%?level=([123])")
+                if q and q ~= level_num then
+                    self:add(m:start(), "SKILLS-MAP", string.format("row declares level %s but links ?level=%s", level_num, q))
+                end
+            end
         end
     end
 end
