@@ -839,22 +839,28 @@ end
 
 -- The network menu uses NetworkManager, which D-Bus-activates wpa_supplicant
 -- and conflicts with standalone dhcpcd or wpa_supplicant services.
+-- runit_service_commands enables D-Bus. Returns the handover commands and
+-- the commands that restore the links found, or nil and a reason when an
+-- entry is not a plain symlink that the undo can recreate exactly.
 function M.runit_network_commands(root)
-    if fs.lexists(fs.join(root, "var/service/NetworkManager")) then return {} end
-    local commands, conflicts = {}, {}
+    if fs.lexists(fs.join(root, "var/service/NetworkManager")) then return {}, {} end
+    local commands, revert, conflicts = {}, { "rm -f /var/service/NetworkManager" }, {}
     for _, service in ipairs({ "dhcpcd", "wpa_supplicant" }) do
-        if fs.lexists(fs.join(root, "var/service/" .. service)) then
+        local path = fs.join(root, "var/service/" .. service)
+        if fs.lexists(path) then
+            local target = fs.is_link(path) and fs.readlink(path)
+            if not target or not target:match("^[%w/._%-]+$") then
+                return nil, ("/var/service/%s is not a plain service link"):format(service)
+            end
             conflicts[#conflicts + 1] = "/var/service/" .. service
+            revert[#revert + 1] = ("ln -s %s /var/service/%s"):format(target, service)
         end
     end
     if #conflicts > 0 then
         commands[#commands + 1] = "rm -f " .. table.concat(conflicts, " ")
     end
-    if not fs.lexists(fs.join(root, "var/service/dbus")) then
-        commands[#commands + 1] = "ln -s /etc/sv/dbus /var/service/"
-    end
     commands[#commands + 1] = "ln -s /etc/sv/NetworkManager /var/service/"
-    return commands
+    return commands, revert
 end
 
 -- Read apk's installed database for the target, including offline roots.

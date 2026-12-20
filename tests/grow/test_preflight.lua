@@ -123,38 +123,74 @@ S.test("Void keeps unsupported actions blocked and never suggests pacman", funct
     end)
 end)
 
-S.test("Void runit service and network commands preserve existing state", function()
+S.test("Void runit service commands enable only missing services", function()
     T.with_tempdir(function(root)
         file(root .. "/etc/sv/udevd/run", "#!/bin/sh\n", "755")
-        file(root .. "/etc/sv/dbus/run", "#!/bin/sh\n", "755")
-        file(root .. "/etc/sv/elogind/run", "#!/bin/sh\n", "755")
-        file(root .. "/etc/sv/polkitd/run", "#!/bin/sh\n", "755")
-        file(root .. "/etc/sv/NetworkManager/run", "#!/bin/sh\n", "755")
+        for _, s in ipairs({ "dbus", "elogind", "polkitd", "NetworkManager" }) do
+            file(root .. "/etc/sv/" .. s .. "/run", "#!/bin/sh\n", "755")
+        end
         T.eq(preflight.runit_service_commands(root), {
             "ln -s /etc/sv/udevd /var/service/",
             "ln -s /etc/sv/dbus /var/service/",
             "ln -s /etc/sv/elogind /var/service/",
             "ln -s /etc/sv/polkitd /var/service/",
         })
-        T.eq(preflight.runit_network_commands(root), {
-            "ln -s /etc/sv/dbus /var/service/",
-            "ln -s /etc/sv/NetworkManager /var/service/",
-        })
         cmd({ "mkdir", "-p", root .. "/var/service" })
         cmd({ "ln", "-s", "/etc/sv/udevd", root .. "/var/service/udevd" })
         cmd({ "ln", "-s", "/etc/sv/dbus", root .. "/var/service/dbus" })
-        cmd({ "ln", "-s", "/etc/sv/dhcpcd", root .. "/var/service/dhcpcd" })
-        cmd({ "ln", "-s", "/etc/sv/wpa_supplicant", root .. "/var/service/wpa_supplicant" })
         T.eq(preflight.runit_service_commands(root), {
             "ln -s /etc/sv/elogind /var/service/",
             "ln -s /etc/sv/polkitd /var/service/",
         })
-        T.eq(preflight.runit_network_commands(root), {
-            "rm -f /var/service/dhcpcd /var/service/wpa_supplicant",
-            "ln -s /etc/sv/NetworkManager /var/service/",
-        })
-        cmd({ "ln", "-s", "/etc/sv/NetworkManager", root .. "/var/service/NetworkManager" })
-        T.eq(preflight.runit_network_commands(root), {})
+    end)
+end)
+
+S.test("Void network handover undo restores the links it found", function()
+    local nm = "ln -s /etc/sv/NetworkManager /var/service/"
+    local unnm = "rm -f /var/service/NetworkManager"
+    local cases = {
+        { name = "neither", links = {}, apply = { nm }, revert = { unnm } },
+        { name = "dhcpcd", links = { dhcpcd = "/etc/sv/dhcpcd" },
+            apply = { "rm -f /var/service/dhcpcd", nm },
+            revert = { unnm, "ln -s /etc/sv/dhcpcd /var/service/dhcpcd" } },
+        { name = "wpa", links = { wpa_supplicant = "/etc/sv/wpa_supplicant" },
+            apply = { "rm -f /var/service/wpa_supplicant", nm },
+            revert = { unnm, "ln -s /etc/sv/wpa_supplicant /var/service/wpa_supplicant" } },
+        { name = "both", links = { dhcpcd = "/etc/sv/dhcpcd", wpa_supplicant = "/etc/sv/wpa_supplicant" },
+            apply = { "rm -f /var/service/dhcpcd /var/service/wpa_supplicant", nm },
+            revert = { unnm, "ln -s /etc/sv/dhcpcd /var/service/dhcpcd",
+                "ln -s /etc/sv/wpa_supplicant /var/service/wpa_supplicant" } },
+        { name = "custom target", links = { dhcpcd = "/etc/sv/dhcpcd-eth0" },
+            apply = { "rm -f /var/service/dhcpcd", nm },
+            revert = { unnm, "ln -s /etc/sv/dhcpcd-eth0 /var/service/dhcpcd" } },
+        { name = "existing NetworkManager", links = { NetworkManager = "/etc/sv/NetworkManager",
+            dhcpcd = "/etc/sv/dhcpcd" }, apply = {}, revert = {} },
+    }
+    for _, case in ipairs(cases) do
+        T.with_tempdir(function(root)
+            cmd({ "mkdir", "-p", root .. "/var/service" })
+            for service, target in pairs(case.links) do
+                cmd({ "ln", "-s", target, root .. "/var/service/" .. service })
+            end
+            local apply, revert = preflight.runit_network_commands(root)
+            T.eq(apply, case.apply, case.name)
+            T.eq(revert, case.revert, case.name)
+            for _, line in ipairs(apply) do T.not_contains(line, "dbus", case.name) end
+        end)
+    end
+end)
+
+S.test("Void network handover stops when a service entry is not a plain link", function()
+    T.with_tempdir(function(root)
+        cmd({ "mkdir", "-p", root .. "/var/service/dhcpcd" })
+        local apply, reason = preflight.runit_network_commands(root)
+        T.eq(apply, nil)
+        T.contains(reason, "/var/service/dhcpcd")
+    end)
+    T.with_tempdir(function(root)
+        cmd({ "mkdir", "-p", root .. "/var/service" })
+        cmd({ "ln", "-s", "/etc/sv/wpa supplicant", root .. "/var/service/wpa_supplicant" })
+        T.eq((preflight.runit_network_commands(root)), nil)
     end)
 end)
 

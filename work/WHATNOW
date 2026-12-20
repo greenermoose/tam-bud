@@ -1,8 +1,12 @@
 WHATNOW
 
-Updated: 2026-12-20, with W84
+Updated: 2026-12-20, with W85
 
 STATE
+
+  W85 on dev. Command 0.94.1 fixes the Void NetworkManager handover:
+  D-Bus setup prints once, and the undo restores the exact dhcpcd and
+  wpa_supplicant links found. Non-link entries stop safely.
 
   W84 on dev. Command 0.94.0 enables guided Grow installation, update,
   recovery, rollback, verification, and removal for Void Linux
@@ -132,10 +136,11 @@ STATE
 NEXT
 
   1. Document any new installation blockers in Volume 0 and
-     docs/install-help.txt. Follow the Mac newcomer trial in tam-zest.
+     docs/install-help.txt. The Mac newcomer trial carries to 0.8.11.
   1a. K87, for 0.8.9: add offline Void help (tam grow help void) and
      verify booted runit desktop behavior. Guided Grow and XBPS/runit
-     backends landed in W84 (command 0.94.0).
+     backends landed in W84 (command 0.94.0); W85 (0.94.1) fixed the
+     network handover undo.
   1b. bugs/B9: fixed in command 0.90.3 on dev (unreadable nouveau atomic
      warning and fallback checks). Live hardware confirmation remains for
      Tamlinux 0.8.7 fleet verification.

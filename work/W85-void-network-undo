@@ -1,0 +1,37 @@
+W85 VOID NETWORK UNDO
+
+Date: 2026-12-20
+AI harness: Claude Code
+AI model: claude-opus-5-5
+Continues: W84
+Version: command 0.94.1
+
+GUIDANCE
+
+  Fred: "codex ran out of tokens as it was orchestrating the work for
+  Tamlinux 0.8.9. Review what it was doing, take over its work claims,
+  and get Tamlinux 0.8.9 done."
+
+DONE
+
+  Coordinator review of W84 confirmed the gaps found in the private W55
+  review: with D-Bus off, both the service and network lists printed
+  its enable line, and the network undo always relinked dhcpcd even
+  when the person had only wpa_supplicant (or a custom target).
+
+  preflight.runit_network_commands now returns the handover and the
+  undo. The undo removes NetworkManager and recreates each removed link
+  with its exact target. An entry that is not a plain link, or whose
+  target needs shell quoting, stops the handover; the guide points to
+  tam grow help void. D-Bus is enabled only by runit_service_commands.
+
+CHECKS
+
+  tests/grow/test_{preflight,guide,transaction,session_settings,
+  verify,sources}.lua: 94 tests OK under a PTY on bosgame. New cases:
+  neither, dhcpcd, wpa_supplicant, both, custom target, existing
+  NetworkManager, directory entry and a target with a space.
+
+NEXT
+
+  Slice 9 adds the network recovery text to tam grow help void.

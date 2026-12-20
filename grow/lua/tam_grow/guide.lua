@@ -1048,12 +1048,15 @@ function M.run_confirmed(plan, hooks, io_out, opts)
         if #commands > 0 then
             io_out:write("\nBefore the first desktop, enable its runit services as root:\n  ", table.concat(commands, "\n  "), "\n")
         end
-        local network = preflight.runit_network_commands(plan.root)
-        if #network > 0 then
+        local network, revert = preflight.runit_network_commands(plan.root)
+        if not network then
+            io_out:write("\nThe network menu needs NetworkManager, but ", revert, ",\n"
+                .. "so run tam grow help void before you turn it on.\n")
+        elseif #network > 0 then
             io_out:write("\nFor the network menu and Wi-Fi, let NetworkManager run every connection. As root, on the\n"
                 .. "computer itself (SSH can drop for a moment), with your user name in place of NAME:\n  usermod -aG network NAME\n  ",
                 table.concat(network, "\n  "),
-                "\nTo revert to wired dhcpcd:\n  rm -f /var/service/NetworkManager && ln -s /etc/sv/dhcpcd /var/service/\n")
+                "\nTo go back to the network services you have now:\n  ", table.concat(revert, "\n  "), "\n")
         end
         io_out:write("\nThen log in on a text console as a regular user and run tam-desktop.\n")
     end
