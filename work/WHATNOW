@@ -3,10 +3,10 @@ WHATNOW
 Updated: 2026-12-21, with W90
 
 STATE
-  W90 on dev. Command 0.94.4 and corpus 0.166.8: on Void, the guide's
-  next steps and topic 7 say to restart after the desktop services and
-  the NetworkManager handover, before the first tam-desktop (the
-  "cannot take GPU" stop on slowhp).
+  W90 on dev; 0.94.4 / 0.166.8 in Tamlinux 0.8.9 (Test). On Void, the
+  guide's next steps and topic 7 say to restart after the desktop
+  services and the NetworkManager handover, before the first tam-desktop
+  (the "cannot take GPU" stop on slowhp).
 
   W89 on dev. Corpus 0.166.7 adds Void topic 7 notes: a stale route
   right after a network switch, leaving the network group, and the
@@ -53,7 +53,7 @@ STATE
   W81 on dev. Select native browser prerequisites for the marked Arch
   profile. See arch/keyboard-input.md.
 
-  0.91.10 in Tamlinux 0.8.8 (Test; W80): tam grow help reads the
+  0.91.10 was in Tamlinux 0.8.8 (Test; W80): tam grow help reads the
   installation help on an installed system without a network.
 
   W79. 0.91.9: the Alpine guide prints the NetworkManager
