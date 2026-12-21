@@ -70,7 +70,7 @@ ifeq ($(origin TERMINFO_LIBS),undefined)
 endif
 
 ifeq ($(origin LUA),undefined)
-  LUA := $(if $(shell command -v lua 2>/dev/null),lua,lua5.5)
+  LUA := $(if $(shell command -v lua5.5 2>/dev/null),lua5.5,lua)
 endif
 TIMING ?= 1
 export TIMING

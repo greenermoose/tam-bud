@@ -14,7 +14,7 @@ local ROOT = posix.realpath(root_guess) or posix.abspath(root_guess)
 local BUILD_ENV = {
     PATH = "/usr/bin:/bin",
     LC_ALL = "C.UTF-8",
-    PKG_CONFIG_LIBDIR = "/usr/lib/pkgconfig:/usr/share/pkgconfig",
+    PKG_CONFIG_LIBDIR = "/usr/lib64/pkgconfig:/usr/lib/pkgconfig:/usr/share/pkgconfig",
     GIT_NO_LAZY_FETCH = "1",
 }
 
@@ -85,7 +85,7 @@ local function main()
         if version:match("^%s*(.-)%s*$") ~= manifest.libtam_version then
             error("libtam source version does not match source-build.json")
         end
-        proc.run({ "/usr/bin/make", "-C", libtam_src, jobs, "install", "PREFIX=" .. libtam_prefix }, {
+        proc.run({ "/usr/bin/make", "-C", libtam_src, jobs, "install", "LUA=/usr/bin/lua5.5", "PREFIX=" .. libtam_prefix }, {
             env = env,
             check = true,
         })
@@ -94,7 +94,7 @@ local function main()
         local tam_build = posix.join(tmp, "tam-build")
         proc.run({
             "/usr/bin/make", "-C", ROOT, jobs, "command",
-            "BUILD=" .. tam_build,
+            "BUILD=" .. tam_build, "LUA=/usr/bin/lua5.5",
             "LIBTAM_PREFIX=" .. libtam_prefix,
             "CULTIVAR_ROOT=/usr/lib/tamlinux/current",
             "DATADIR=/usr/lib/tamlinux/current/share/tamlinux/knowledge",

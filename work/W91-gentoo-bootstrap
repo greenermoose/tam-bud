@@ -1,0 +1,26 @@
+W91 GENTOO BOOTSTRAP
+
+Date: 2026-12-21
+AI harness: Codex 0.179.0
+AI model: gpt-6.2-sol
+
+GUIDANCE
+
+  Fred: "Do the next work slice toward Tamlinux 0.8.10."
+
+DONE
+
+  - Bootstrapped from Gentoo OpenRC stage3 with Lua 5.5.1 alongside 5.4.
+  - Select Lua 5.5 explicitly for bootstrap and nested builds, and search
+    native lib64 pkg-config metadata before lib.
+  - Stock Lua and tam-moon passed ffi and bit checks with -E.
+
+FAILED
+
+  - The original nested libtam build used Lua 5.4 and could not load bit.
+  - Native pkg-config metadata resides in lib64 on Gentoo amd64.
+
+HANDOFF
+
+  - Continue with the complete pinned cultivar build and verify Gentoo
+    library placement and pkg-config discovery for Grow.

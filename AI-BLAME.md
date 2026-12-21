@@ -34,3 +34,6 @@ Claude Code 2.1.346 with claude-sonnet-5-5 let
 [Grow accept the LuaJIT session owner](work/W47-grow-lua-session-owner).
 
 Codex 0.177.3 with gpt-6.2-sol assisted with the [test fixture fix](work/W48-isolate-install-guard).
+
+Codex 0.179.0 with gpt-6.2-sol assisted with the
+[Gentoo bootstrap](work/W91-gentoo-bootstrap).
