@@ -159,6 +159,13 @@ diffutils, gawk and pcre2-devel on a Void base with certificates. Run make
 with the matching pinned libtam checkout alongside tam-bud. Then follow
 topic 7, VOID LINUX WITH RUNIT.
 
+Bootstrapping the bud on Gentoo Linux (amd64 OpenRC)
+Supply dev-lang/tamlinux-lua-5.5.1 from the temporary Tamlinux overlay
+alongside Gentoo's Lua 5.4, install tam-moon with LUA=lua5.5 MAKE_TIMER=,
+and build tam-bud with LUA=lua5.5 and the matching pinned libtam checkout.
+See topic 8, GENTOO LINUX WITH OPENRC (development), for live boot, mirror
+misses, Lua, firmware, guided installation, desktop services and recovery.
+
 Before bud code runs on a bare Arch Linux console
 Install the Arch build prerequisites (base-devel, git, lua, pkgconf, ncurses,
 zlib; curl is included in Arch base and used by the local-link probe). On a
@@ -624,3 +631,201 @@ return to the previous version, run as root:
 To remove Tamlinux, run tam grow uninstall as root. Plain Void starts
 as before, with its own /etc/issue and the services in /var/service as
 you left them.
+
+8. GENTOO LINUX WITH OPENRC (development)
+
+This plain-text guide is readable before bootstrap (docs/install-help.txt)
+and after installation with tam grow help gentoo without a network. Clean
+virtual-machine and physical hardware trials are still untested.
+
+What Grow does not do on Gentoo yet
+
+Only the Internet source works (--source internet), with an optional
+--pkg-url mirror for Gentoo packages. --source local and --source media
+refuse because they carry Arch packages only. tam chop, tam grow pack-media
+and tam grow serve refuse with "this Grow action is not ready for Gentoo".
+
+Live boot and base system
+
+Boot the unmodified official Gentoo minimal installation CD
+(install-amd64-minimal) in UEFI mode; there is no custom Tamlinux ISO.
+Install the OpenRC desktop stage3 (default/linux/amd64/23.0/desktop, glibc,
+multilib) with the official binary kernel (sys-kernel/gentoo-kernel-bin;
+6.18.68 verified on emulated Penryn) and binary package host:
+
+  releases/amd64/binpackages/23.0/x86-64
+
+Keep baseline x86-64 flags (-march=x86-64 -mtune=generic). Older Penryn
+Core 2 Duo CPUs lack SSE4.2 and POPCNT, so x86-64-v2 binaries will not run.
+On a machine with 2 GiB of RAM, create and activate a 4 GiB swap partition
+or swapfile early, before emerging packages or running builds. When booting
+from external USB without writing NVRAM, use a removable EFI fallback path
+and enable dracut so the initramfs includes USB storage, keyboard, Apple HID
+and ext4 support.
+
+On an older MacBook5,1 (NVIDIA MCP79 / GeForce 9400M), keep these settings:
+
+  - Boot with forcedeth.msi=0 forcedeth.msix=0 (and keep them in the
+    installed bootloader command line) so Ethernet does not hang.
+  - Boot with nouveau.atomic=1 so tam-pane can use atomic modesetting.
+  - For GeForce 9400M 3D faults, set Mesa software rendering in
+    ~/.bash_profile (MESA_LOADER_DRIVER_OVERRIDE=kms_swrast,
+    LIBGL_ALWAYS_SOFTWARE=1, GALLIUM_DRIVER=llvmpipe). Chromium remains
+    unsupported on that GPU.
+
+Set both the root password and a regular user password, and confirm local
+text login works, before disabling bootstrap SSH.
+
+Portage USE flags and temporary overlay
+
+Configure these package.use flags before emerging the desktop dependencies:
+
+  media-video/pipewire sound-server pipewire-alsa
+  media-libs/mesa llvm wayland opengl
+  net-misc/networkmanager wifi
+  x11-libs/libxkbcommon tools
+  sys-kernel/installkernel dracut
+
+The pinned Gentoo snapshot and binary index omit three Bear Swamp packages.
+Keep the tamlinux checkout at a fixed revision, root-owned, and add
+/etc/portage/repos.conf/tamlinux.conf:
+
+  [tamlinux]
+  location = /opt/tamlinux/packaging/gentoo
+  auto-sync = no
+
+The temporary overlay supplies:
+
+  - dev-lang/tamlinux-lua-5.5.1 (stock Lua 5.5 alongside Gentoo Lua 5.4)
+  - app-misc/brightnessctl-0.5.1 (built without systemd; installs
+    /usr/lib/udev/rules.d/90-brightnessctl.rules for elogind hosts)
+  - www-client/tamlinux-chromium-bin-159.0.8154.112_p1 (native Wayland
+    Ozone; official www-client/chromium was removed in Gentoo Bug #982204,
+    and other binary ebuilds omit Wayland)
+
+Each overlay package retires once an equivalent official Gentoo package
+passes the same checks.
+
+Lua 5.5 alongside Gentoo Lua 5.4
+
+Gentoo ships Lua 5.4 (dev-lang/lua:5.4 and app-eselect/eselect-lua) as its
+default lua/luac slot. dev-lang/tamlinux-lua-5.5.1 installs lua5.5 and
+luac5.5 without replacing the default 5.4 slot. Pass LUA=lua5.5 to builds
+that accept it. Default module paths keep /usr/share/lua/5.5 and
+/usr/lib/lua/5.5 even with -E, so tam-moon's ffi.so and bit.so load under
+lua5.5 -E. Verify with:
+
+  lua5.5 -E -v
+  luac5.5 -v
+  pkg-config --cflags --libs lua5.5
+
+Mirror misses and strict offline checks
+
+Keep verify-signature = true enabled for binary packages even though the
+Packages index has no detached signature. When using a local or fleet
+mirror, pass --pkg-url URL (http://, https:// or file://). Grow maps it to:
+
+  PORTAGE_BINHOST=URL/releases/amd64/binpackages/23.0/x86-64
+  GENTOO_MIRRORS=URL/distfiles
+
+check-sources probes releases/amd64/binpackages/23.0/x86-64/Packages. If a
+mirror probe fails, Grow stops and names the missing item; it will not
+fall back upstream. Ask the mirror operator to replenish the verified file
+and retry. Note for Portage itself: GENTOO_MIRRORS alone still lets emerge
+try upstream when a distfile is missing or fails BLAKE2B verification. For
+strict mirror-only trials, block external network access while Portage runs.
+
+Firmware (Broadcom BCM4322 and host parameters)
+
+On a MacBook5,1 with Broadcom BCM4322 (14e4:432b), emerge
+sys-apps/b43-fwcutter and sys-firmware/b43-firmware (accept the Broadcom
+license in /etc/portage/package.license), then reload the driver:
+
+  modprobe -r b43 && modprobe b43
+
+The pinned Gentoo snapshot selects b43-firmware 5.100.138 with
+b43-fwcutter 019, whereas an older working Arch setup used 6.30.163.46
+(unkeyworded on Gentoo with a bug warning). BCM4322 under Gentoo is still
+untested on hardware. Keep forcedeth.msi=0 forcedeth.msix=0 and
+nouveau.atomic=1 on the installed bootloader command line where needed.
+
+Bootstrap and guided install
+
+Create a regular user (builder) for fetching, building and verifying. As
+builder, clone tam-moon, libtam, tam-bud and tamlinux into the same parent
+directory. If given a development revision or recorded delivery, check out
+that revision in tamlinux and the matching component pins from its
+components.lock. Then build and install tam-moon and build tam-bud:
+
+  make -C tam-moon LUA=lua5.5 MAKE_TIMER=
+  make -C tam-moon LUA=lua5.5 MAKE_TIMER= install
+  make -C tam-bud LUA=lua5.5
+
+On Gentoo multilib, Grow searches /usr/lib64/pkgconfig before
+/usr/lib/pkgconfig and /usr/share/pkgconfig, and Bear Swamp falls back from
+libsystemd to libelogind where Gentoo installs libelogind.pc only.
+
+Log out of any graphical session. On a text console, as root, in the parent
+directory holding the clones:
+
+  make -C tam-moon LUA=lua5.5 MAKE_TIMER= install
+  make -C tam-bud install LUA=lua5.5 BUILD_USER=builder
+
+Choose internet (pass --pkg-url URL to use a Gentoo mirror, or --jobs N to
+set build parallelism; Grow caps jobs automatically at 2 when MemTotal is
+2560 MiB or less). Build caches stay separated under
+<work>/cache/gentoo-openrc. Read the preview and enter y. Grow fetches and
+builds as builder, installs declared Portage packages with
+emerge --noreplace --getbinpkg --binpkg-respect-use=y --autounmask=n as
+root, places the scion and verifies. Portage-owned files are never
+overwritten; if a collision occurs, Grow names the file and package. Run
+tam grow verify as the regular user after installation.
+
+Desktop services, NetworkManager and first desktop
+
+The guide ends with the commands for OpenRC desktop services that are not
+already enabled. It handles dbus and elogind only (udev is already in
+sysinit on Gentoo, and polkit is D-Bus-activated with no init script):
+
+  rc-update add dbus default && rc-service dbus start
+  rc-update add elogind default && rc-service elogind start
+
+The network menu uses NetworkManager. When NetworkManager is not enabled,
+the guide lists the exact commands to stop and remove conflicting dhcpcd,
+wpa_supplicant or net.<iface> services (keeping net.lo), enable
+NetworkManager, and add your user to plugdev:
+
+  usermod -aG plugdev NAME
+
+Run those commands on the computer itself because SSH can drop briefly.
+Copy the revert commands the guide prints before running the handover. If a
+runlevel entry is not a plain symlink, the guide stops safely and directs
+you here: check /etc/runlevels/boot and /etc/runlevels/default, copy any
+custom settings into NetworkManager with nmcli, and switch manually.
+
+After enabling the desktop services and any NetworkManager handover,
+restart the computer so newly installed udev and seat rules take effect.
+Then log in on a text console as a regular user and run tam-desktop. The
+login prompt shows the Tamlinux welcome from /etc/issue unless you changed
+/etc/issue; /etc/motd is left alone.
+
+Recovery and removal
+
+Check state read-only with tam grow status and tam grow verify (as your
+regular user, never root on /). If an install or update stops partway,
+finish or undo the pending transaction as root:
+
+  lua5.5 -E tam-bud/grow/main.lua resume --root /
+  lua5.5 -E tam-bud/grow/main.lua rollback --root /
+
+To undo a NetworkManager handover, run the exact revert commands printed by
+the guide (stopping and removing NetworkManager from default, then re-adding
+and starting the prior dhcpcd, wpa_supplicant or net.<iface> services). To
+remove the plugdev group membership later, run as root and log in again:
+
+  gpasswd -d NAME plugdev
+
+To remove Tamlinux, run tam grow uninstall --root / as root. Installed
+Portage packages stay yours, stock /etc/issue is restored, and
+/etc/portage, /etc/fstab, /usr/local, OpenRC runlevels and user files stay
+untouched.

@@ -1,0 +1,53 @@
+W97 GENTOO OFFLINE HELP AND VOLUME 0 GUIDE
+
+Date: 2026-12-21
+AI harness: agy 1.6.1
+AI model: Gemini Helium (High)
+
+GUIDANCE
+
+  Fred: "/plan Do the next work slice toward Tamlinux 0.8.10"
+  Fred: "[Approved] implementation_plan.md"
+  Fred: "muse has released. proceed"
+
+DONE
+
+  - Added Gentoo bootstrap pointer and topic 8 (GENTOO LINUX WITH OPENRC)
+    to docs/install-help.txt covering live boot through desktop, mirror
+    misses (PORTAGE_BINHOST/GENTOO_MIRRORS, no upstream fallback, Portage
+    external-network caveat), Lua 5.5 coexistence, b43-firmware,
+    unsupported actions, OpenRC dbus/elogind services, reversible
+    NetworkManager handover, and recovery/removal. All lines fit 80 cols.
+  - Updated knowledge/tamlinux/install.html with a Gentoo OpenRC bootstrap
+    paragraph (marking clean VM and hardware installs untested) and fixed
+    stale rootstock-gate statements in the expert failure catalog and open
+    problems sections to match ab586e8.
+  - Updated tests/grow/test_help.lua (10 topics, Gentoo content/search/CLI
+    checks) and bumped corpus version 0.174.0 -> 0.174.1 in
+    knowledge/version, ROADMAP.md, and docs/plans/development.md.
+  - Verified:
+    - test_help.lua: 4/4 passed.
+    - make check-repo: exit 0.
+    - lua5.5 tools/lint-corpus.lua: exit 0.
+    - make corpus + make corpus-check (TAM_READER + TAM_ALOT_SRC):
+      2283 parsed, 2283 linted, 2283 rendered; cross-volume manifests OK.
+    - Pre-bootstrap lua5.5 -E grow/main.lua help / help gentoo / help 8:
+      exit 0, help gentoo matches help 8, topic list fits 15 lines.
+    - Disconnected staged layout check (sandboxed, no network):
+      tam grow help gentoo (197 lines, <= 80 cols), help zebra (exit 1),
+      and tam show tamlinux/install.html --pipe matched 0.174.1 edits.
+    - Disconnected scratch staging directory removed.
+
+FAILED
+
+  - make corpus-check without TAM_READER attempted to compile src/tam.c
+    and failed on missing tam.h in the user prefix; passed with installed
+    tam as TAM_READER.
+  - unshare -r -n failed with Function not implemented inside the
+    already network-isolated sandbox; verified staged layout inside the
+    sandbox without network access.
+
+HANDOFF
+
+  - Gentoo offline help and Volume 0 Guide are on dev (corpus 0.174.1,
+    command 0.96.0 unchanged). Next: private Gentoo VM base rehearsal.

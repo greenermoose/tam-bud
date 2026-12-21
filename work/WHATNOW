@@ -1,8 +1,17 @@
 WHATNOW
 
-Updated: 2026-12-21, with W96
+Updated: 2026-12-21, with W97
 
 STATE
+  W97 on dev. Corpus 0.174.1 (command 0.96.0 unchanged) adds offline Gentoo
+  OpenRC installation help (docs/install-help.txt topic 8 and bootstrap
+  pointer), updates knowledge/tamlinux/install.html with a Gentoo bootstrap
+  paragraph and corrected rootstock-gate statements matching ab586e8, and
+  expands tests/grow/test_help.lua (10 topics). Verified with test_help.lua
+  (4/4), make check-repo, lint-corpus.lua, make corpus + corpus-check
+  (2283/2283 + cross-volume manifests), pre-bootstrap help gentoo/8, and
+  disconnected staged tam grow help gentoo and install.html --pipe.
+
   W96 on dev. Command 0.96.0 (test-only; unchanged) adds comprehensive
   Gentoo/OpenRC transaction, interruption/recovery, rollback, uninstall,
   direct Portage change, native/service/user-data protection, 4-way
