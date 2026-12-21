@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Upgrading Tamlinux</title>
+<meta name="topic" content="upgrade">
+<meta name="summary" content="Cultivar, component and command versions, the Development to Release stages, checking for an upgrade, and rolling back">
+<meta name="keywords" content="upgrade, upgrading, switch, stage, stages, candidate, release, rollback, cultivar, version, tam upgrade, tam switch, development, test, run">
+<meta name="level" content="novice, learner, expert">
+<meta name="track" content="tamlinux">
+<meta name="parent" content="tamlinux/index.html">
+<meta name="kind" content="how-to">
+</head>
+<body>
+<nav aria-label="Breadcrumb"><p><a href="index.html">Guide</a> / <a href="tamlinux/index.html">Tamlinux</a> / Upgrading Tamlinux</p></nav>
+
+<p>Upgrading Tamlinux replaces the copy you run with a newer one you can check first and return from if it misbehaves. Two different things move when Tamlinux changes: the whole-system <a href="glossary/s/scion.html">scion</a> you installed, and the per-user source generations of the <code>tam</code> command and this Guide &mdash; and each has its own way back.</p>
+
+<section data-level="novice">
+<h2>Newer software without losing your way back</h2>
+<p>When Tamlinux improves, you do not patch your running copy file by file. A newer complete copy is prepared beside the old one, checked, and only then switched in. If the new copy misbehaves, the old one is still there to switch back to.</p>
+
+<h3>Why it matters</h3>
+<p>Software changes in pieces: the desktop, the <code>tam</code> command, this Guide, and the underlying libraries each have their own version numbers, and they do not all change at once. Knowing which number moved tells you what actually changed on your computer &mdash; and whether going back means rolling back the whole system or only the command you run.</p>
+
+<h3>How to think about it</h3>
+<p>Think of stages as levels of trust, not dates. Work in progress is labelled Development. A pinned candidate someone is actively trying is Test. The same candidate in daily use is Run. A candidate that met every goal of its version is Release. Promotion is fast-forward only: the same selected work moves up, it is not rebuilt or renamed along the way.</p>
+
+<h3>New words</h3>
+<dl>
+<dt><dfn><a href="glossary/c/cultivar.html">Cultivar</a></dfn></dt>
+<dd>The Tamlinux build an install is made from: a named version assembled from pinned sources, such as Bear Swamp 0.8.</dd>
+<dt>Candidate</dt>
+<dd>One pinned set of component revisions that can be tested. Its number is fixed when pinned and never reused; a fix is a new candidate with the next number.</dd>
+<dt>Stage</dt>
+<dd>How much trust a candidate has earned: Development, Test, Run, or Release. A version number alone never advances a stage.</dd>
+<dt><dfn><a href="glossary/r/rollback.html">Rollback</a></dfn></dt>
+<dd>Returning to an earlier working state through its recovery procedure &mdash; for a whole scion, or for the <code>tam</code> command generations, which are separate.</dd>
+</dl>
+</section>
+
+<section data-level="learner">
+<h2>Read the four version numbers, then check</h2>
+<p><strong>Goal:</strong> you will be able to read which versions your <code>tam</code> command reports, run the read-only upgrade check, and say which rollback applies to which change.</p>
+
+<h3>Background knowledge</h3>
+<ul>
+<li><a href="tamlinux/install.html">Installing Tamlinux</a> &mdash; how a scion is staged, verified, switched, and rolled back.</li>
+<li><a href="help/tam.html">The tam command family</a> &mdash; every subcommand, its options, and its exit codes.</li>
+</ul>
+
+<h3>Try the idea in a sandbox</h3>
+<tam-sandbox title="Try it: Read the four version numbers"
+  prompt="alex@tamlinux:~ $ " cwd="/home/alex" lesson="plain"
+  goal="Read the four independent version numbers tam reports">
+  <tam-cmd match="tam --version" goal="true">
+    <out>tam command 0.96.0 (dev ab586e8)</out>
+    <out>knowledge corpus 0.173.0 (dev 5b60aa9adfb6)</out>
+    <out>libtam 0.32.1</out>
+    <out>Tamlinux cultivar Bear Swamp 0.8.9</out>
+  </tam-cmd>
+  <tam-init>Try: tam --version</tam-init>
+  <tam-hint after="1">Four lines, four numbers: command, corpus, library, cultivar. They move independently.</tam-hint>
+  <tam-hint after="2">The last line names the whole-system copy; the first three name the command and Guide you are running.</tam-hint>
+  <tam-fallback>Try the command shown above (or type help).</tam-fallback>
+</tam-sandbox>
+<p>The sandbox output is fixed teaching data &mdash; a real <code>tam --version</code> reading from a developer machine on 2026-12-21. It does not inspect or alter your system. On your own machine the numbers will differ; four lines, in this order, must not.</p>
+
+<h3>What just happened</h3>
+<ol>
+<li><code>tam --version</code> changes nothing. It reports four independent versions: the <code>tam</code> command, the knowledge corpus (this Guide), the <code>libtam</code> library, and the Tamlinux cultivar (the whole-system scion).</li>
+<li>An upgrade of the <code>tam</code> command and corpus moves the first two numbers and leaves the cultivar untouched. A system upgrade replaces the cultivar and may move the others with it, because the new candidate pins the component revisions it was built from.</li>
+<li>Going back also splits: <code>tam switch --rollback</code> returns the command to its previous managed generation, offline, from local state. Returning a whole scion is Grow&rsquo;s rollback, described on the <a href="tamlinux/install.html">install page</a>.</li>
+</ol>
+
+<h3>Try it</h3>
+<p>On a machine with Tamlinux installed, run these two read-only commands:</p>
+<pre class="session" data-risk="read-only">$ tam --version</pre>
+<pre class="session" data-risk="read-only">$ tam upgrade --check</pre>
+<p>You should now see the four version lines from the first command. The check prints a Running line, the selected stage, and one result block per stage (Development, Test, Run, Release) naming each stage&rsquo;s command and corpus versions and whether an update is available; it exits 0 when every stage answered and 1 when any stage&rsquo;s check failed. With no network, expect a &ldquo;check failed&rdquo; line per stage instead &mdash; see If it goes wrong. Neither command changes anything.</p>
+
+<h3>If it goes wrong</h3>
+<dl>
+<dt>&ldquo;Selected stage: unknown&rdquo;</dt>
+<dd>Read-only, not an error. No stage is recorded for this command yet, so <code>tam upgrade --apply</code> would refuse and ask you to name a channel with <code>--channel</code>, or switch explicitly. The check itself still reports every stage.</dd>
+<dt>&ldquo;check failed (transport)&rdquo; for every stage</dt>
+<dd>The check resolves stage metadata over bounded HTTPS, so a machine with no route to the network cannot answer it. Measured in a network-restricted shell on 2026-12-21, all four stages failed this way and the command exited 1. The check and <code>tam switch --rollback</code> are different in this respect: rollback uses local state and no network.</dd>
+<dt>&ldquo;upgrade helper is missing beside this command&rdquo;</dt>
+<dd><code>tam upgrade</code> and <code>tam switch</code> are thin dispatchers: they exec a <code>tam-upgrade</code> helper installed beside the <code>tam</code> binary (or <code>../bin/tam-upgrade</code> in a source build). A command copied without its helper cannot upgrade or switch; reinstall the pair together.</dd>
+<dt>You want the previous whole system back, not the previous command</dt>
+<dd>That is a different rollback. <code>tam switch --rollback</code> manages per-user command generations under <code>~/.local</code>. Returning a scion is <code>tam grow rollback</code>, covered on the <a href="tamlinux/install.html">install page</a>; confusing the two changes the wrong thing, or nothing.</dd>
+</dl>
+
+<aside class="tamlinux">
+<p>On Tamlinux the two upgrades keep separate state on purpose. Whole-system scions are staged, verified against a manifest, and switched as one unit by Grow, with the previous scion and the 0.7.27 anchor retained. Command generations are per-user, live under <code>~/.local</code>, and can be reverted offline without touching the scion you booted.</p>
+</aside>
+
+<section class="quiz">
+<h3>Check yourself</h3>
+<p>Decide your answer before you reveal it.</p>
+<details class="q"><summary><i>tam --version shows a new corpus number but the same cultivar. What changed, and what did not?</i></summary>
+<p>The Guide you are reading changed; the whole-system scion did not. Corpus and command numbers move independently of the cultivar, which only moves when a new candidate is staged and switched in by Grow.</p></details>
+<details class="q"><summary><i>The upgrade check fails for every stage in a disconnected shell. Is the machine broken, and can you still roll the command back?</i></summary>
+<p>The check needs the network to resolve stage metadata, so transport failures there say nothing about the local generations. <code>tam switch --rollback</code> uses local state and no network, so that direction still works &mdash; interactively, after a confirmation.</p></details>
+</section>
+</section>
+
+<section data-level="expert">
+<h2>Reference: versions, stages, and the upgrade verbs</h2>
+<p>On Tamlinux, <code>tam upgrade</code> and <code>tam switch</code> manage source generations of the <code>tam</code> command and corpus; Grow manages whole-system scions. The semantics below are from <code>src/upgrade.c</code>, <code>src/tam.c</code>, and <code>bin/tam-upgrade</code> at tam-bud commit <code>30f0237c9af26fbf01fcad86eb12e0a9e09c1829</code>, and the stage table from <code>VERSIONING.md</code> in the tamlinux repository at commit <code>64cb862a8a6cfcfd6f2fb072fa0ddac582beba66</code>:</p>
+<table>
+<tr><th>Number</th><th>Meaning</th><th>Rule in the source</th></tr>
+<tr><td><code>tam --version</code> line 1</td><td>The <code>tam</code> command version, with its source revision</td><td><code>TAM_COMMAND_VERSION</code> in <code>src/version.h</code></td></tr>
+<tr><td>Line 2</td><td>The knowledge corpus version of the Guide this command serves</td><td><code>knowledge/version</code>; read by the helper as <code>TAM_UPGRADE_RUNNING_CORPUS</code></td></tr>
+<tr><td>Line 3</td><td>The <code>libtam</code> library version the command was built against</td><td>Shown by <code>tam --version</code>; pinned per generation in the activation preview</td></tr>
+<tr><td>Line 4</td><td>The Tamlinux cultivar: name and version of the whole-system scion</td><td><code>VERSION</code> and <code>CULTIVAR</code> in the tamlinux repository; component revisions pinned in <code>components.lock</code></td></tr>
+</table>
+<table>
+<tr><th>Stage</th><th>Branch it tracks</th><th>Meaning (who moves it)</th></tr>
+<tr><td>Development</td><td><code>dev</code></td><td>Work toward the next version; may be broken. Selected on the developer&rsquo;s Test instruction for a candidate, not by a reader upgrade</td></tr>
+<tr><td>Test</td><td><code>test</code></td><td>The exact candidate being tried. Promoted on the developer&rsquo;s Run instruction</td></tr>
+<tr><td>Run</td><td><code>main</code></td><td>Code in daily use</td></tr>
+<tr><td>Release</td><td>Tagged <code>X.Y.Z</code> (and <code>vX.Y.Z</code>) on <code>main</code></td><td>A candidate that met every goal of its minor version, tagged on the developer&rsquo;s Release instruction; the released version is the one that ran, with no final rebuild</td></tr>
+</table>
+<table>
+<tr><th>Command</th><th>Meaning</th><th>Rule in the source</th></tr>
+<tr><td><code>tam upgrade [--check|--apply] [--channel STAGE] [--json]</code></td><td>Bare or <code>--check</code>: read-only per-stage versions and update availability over bounded HTTPS. <code>--apply</code>: build and switch the tracked stage after an interactive confirmation preview</td><td><code>parse_upgrade_args()</code> and <code>M.main()</code> in <code>bin/tam-upgrade</code>; <code>--check</code> and <code>--apply</code> are mutually exclusive, as are <code>--json</code> and <code>--apply</code></td></tr>
+<tr><td><code>tam upgrade --apply --channel STAGE</code></td><td>Apply a named channel instead of the recorded stage; <code>develop</code> is accepted as an alias of <code>development</code></td><td><code>VALID_STAGES</code> in <code>bin/tam-upgrade</code></td></tr>
+<tr><td><code>tam switch STAGE [--version X.Y.Z --corpus-version A.B.C]</code></td><td>Explicitly select Development, Test, Run, or Release source. The version pair is valid only for Release, and <code>--corpus-version</code> requires <code>--version</code></td><td><code>parse_switch_args()</code>; refusals exit 2</td></tr>
+<tr><td><code>tam switch --rollback</code></td><td>Switch to the previous managed generation, or the packaged fallback, from local state with no network; requires an interactive terminal and confirmation</td><td><code>M.rollback()</code>, under a lock, in <code>bin/tam-upgrade</code></td></tr>
+<tr><td><code>tam grow rollback [--root DIR] [--digest HASH]</code></td><td>Return a whole scion to the previous installed copy (or a pending switch in reverse)</td><td><code>do_recovery()</code> in Grow&rsquo;s <code>main.lua</code>; see the <a href="tamlinux/install.html">install page</a></td></tr>
+</table>
+<p>Exit codes: argument refusals exit 2; a source change attempted without an interactive terminal, a failed check answer, and a refused downgrade exit 1; a declined confirmation prints &ldquo;Cancelled; installation unchanged&rdquo; and exits 0, because nothing was asked to change. The full <code>tam</code> exit-code contract is on the <a href="help/tam.html">tam command family page</a>.</p>
+
+<h2>Mechanism: dispatch, check, activate, revert</h2>
+<p><strong>Dispatch.</strong> <code>tam_cmd_upgrade()</code> and <code>tam_cmd_switch()</code> in <code>src/upgrade.c</code> set <code>TAM_UPGRADE_RUNNING_COMMAND</code>, <code>TAM_UPGRADE_RUNNING_REVISION</code>, <code>TAM_UPGRADE_RUNNING_DIRTY</code>, and (when found) <code>TAM_UPGRADE_RUNNING_CORPUS</code>, then exec the <code>tam-upgrade</code> helper beside <code>/proc/self/exe</code>, falling back to <code>../bin/tam-upgrade</code> in a source build; absent both, they report &ldquo;upgrade helper is missing beside this command&rdquo;. The helper is a self-contained pure Lua 5.5 script with no external library dependencies.</p>
+<p><strong>Check.</strong> <code>M.check_stages()</code> resolves each requested stage&rsquo;s branch metadata over bounded HTTPS (the repository API named by <code>M.API</code>), compares its command and corpus versions against the running ones passed in the environment, and reports each stage as available, unavailable, or an error with a code such as <code>transport</code>. It returns exit 1 if any stage errored. Nothing is downloaded beyond metadata and nothing is built.</p>
+<p><strong>Apply and switch.</strong> <code>tam upgrade --apply</code> follows the recorded stage (or <code>--channel</code>), refuses a target that would downgrade the running command or corpus, and refuses a same-version target at a different source revision &mdash; both refusals name <code>tam switch</code> as the explicit path. <code>M.activate()</code> then preflights the toolchain (Git, curl, a C toolchain, make, pkg-config, Lua 5.5 and headers), builds the pinned sources as your user, and shows a preview naming Current, Target (stage, revisions, libtam), Destination, and Rollback target before a confirmation. On confirmation it installs a new generation under <code>~/.local/opt/tam/generations/</code>, writes a receipt under <code>~/.local/state/tam-upgrade/receipts/</code>, and flips the <code>opt/tam/current</code> link; the previous generation named in the receipt is the rollback target, and before the first activation a verified packaged fallback must exist.</p>
+<p><strong>Revert.</strong> <code>tam switch --rollback</code> takes the upgrade lock, validates that <code>current</code> points inside the managed generations with a matching receipt, restores the receipt&rsquo;s previous target (verifying its <code>tam --version</code>), and otherwise falls back to the verified packaged command. It needs no network. Whole-system candidates move by the same stage logic at a larger grain: a Test installs an exact recorded delivery built from pinned revisions, a Run installs the same revisions the same way, and returning means Grow&rsquo;s switch back to the retained previous scion &mdash; the staging, manifest, and retain mechanics are on the <a href="tamlinux/install.html">install page</a> and are not restated here.</p>
+<p><strong>Where it runs.</strong> The command&rsquo;s own state is per-user: <code>~/.local/opt/tam/current</code> and the receipts beside it. The read-only commands that show it on your own machine are <code>tam --version</code> and <code>tam upgrade --check</code>; <code>tam grow status</code> shows the scion side.</p>
+
+<h2>Quantities: four numbers, four stages, bounded checks</h2>
+<p>Count first, then measure. <code>tam --version</code> prints <strong>4</strong> version lines (command, corpus, libtam, cultivar), each independent: a corpus-only move changes one line and no other. <code>M.STAGES</code> tracks <strong>3</strong> branches (Development/<code>dev</code>, Test/<code>test</code>, Run/<code>main</code>); Release is resolved separately from tags, giving the <strong>4</strong> stages the check reports. The check is bounded in <code>bin/tam-upgrade</code>: a metadata body of at most <strong>1 MiB</strong> (<code>M.MAX_BODY</code>, 1048576 bytes), headers of at most <strong>32 KiB</strong> (<code>M.MAX_HEADERS</code>), a <strong>3-second</strong> connect timeout (<code>M.CONNECT_TIMEOUT</code>) inside a <strong>30-second</strong> total check timeout (<code>M.TOTAL_TIMEOUT</code>), a source tree of at most <strong>100 MiB</strong> (<code>M.MAX_SOURCE_TREE</code>), and a <strong>30-minute</strong> source-operation deadline (<code>M.SOURCE_OPERATION_SECONDS</code>, 1800 seconds).</p>
+<p><strong>Measured.</strong> On 2026-12-21, on host <code>bosgame-tamlinux</code>, the installed <code>tam</code> (command 0.96.0, corpus 0.173.0, source <code>ab586e8</code>) printed the four <code>--version</code> lines shown in the learner section and exited 0; <code>tam upgrade --help</code> and <code>tam switch --help</code> each printed their usage text and exited 0. The same host&rsquo;s <code>tam upgrade --check</code>, run in a network-restricted shell, printed &ldquo;Selected stage: unknown&rdquo; and one &ldquo;check failed (transport)&rdquo; line for each of the four stages, and exited 1 &mdash; exactly the code <code>M.check_stages()</code> returns when any stage errors, and the four-stage count the constants predict. With a working network the same command prints each stage&rsquo;s versions instead; the shape (Running line, selected stage, one block per stage) must not change.</p>
+
+<h2>Trade-offs: tracked, explicit, pinned, and the two rollbacks</h2>
+<p><strong>Tracked stage against explicit switch.</strong> <code>tam upgrade --apply</code> follows the stage recorded for this command, so a plain apply moves you along the channel you are already on; it refuses when no stage is recorded rather than guessing. <code>tam switch STAGE</code> names the destination directly and records it. Tracked is the lower-effort path; explicit is the one that can also downgrade, same-version-different-revision, or change channel &mdash; each behind its own confirmation.</p>
+<p><strong>Pinned Release against selected Release.</strong> When the recorded stage is Release with a pinned pair, <code>tam upgrade --apply</code> prints &ldquo;Release is pinned to tam X / corpus Y; use tam switch release to select a different pair&rdquo; and exits 0 without changing anything. Tracking stays on the pair that was tested together; <code>tam switch release --version X.Y.Z --corpus-version A.B.C</code> is the deliberate way to choose a different tested pair, and the flags are refused for every other stage.</p>
+<p><strong>Online check against offline rollback.</strong> Checking needs bounded HTTPS and can fail with the network down, while <code>tam switch --rollback</code> reads only local receipts and the packaged fallback. The asymmetry is deliberate: deciding what exists elsewhere needs the elsewhere; undoing what is already here must not.</p>
+<p><strong>Command rollback against scion rollback.</strong> <code>tam switch --rollback</code> returns the per-user command to its previous managed generation (or the packaged fallback) and leaves the booted scion untouched. Grow&rsquo;s rollback returns the whole system to the retained previous scion (plus the 0.7.27 anchor as a further floor), under root approval from a console. Pick by what misbehaves: a bad command or Guide generation is the first; a bad system is the second. The <a href="systems/recovery/rollback.html">general recovery page</a> keeps software, data, and boot rollback separate for the same reason.</p>
+
+<h2>Failure catalog</h2>
+<p>Each entry gives the symptom, its cause, and the check that tells this cause apart from the others.</p>
+<ul>
+<li><strong>&ldquo;*&lt;stage&gt;: check failed (transport)&rdquo; for all four stages, exit 1.</strong> Cause: the check&rsquo;s bounded HTTPS metadata requests could not complete &mdash; no network route, or a restricted shell. Check: <code>tam --version</code> still answers locally, and <code>tam switch --rollback</code> needs no network; if both behave, the fault is the check&rsquo;s reach, not the installed generations.</li>
+<li><strong>&ldquo;argument --apply: not allowed with argument --check&rdquo;, exit 2.</strong> Cause: both modes were given. Check: the message names the pair; drop one. <code>--json</code> with <code>--apply</code> refuses the same way (&ldquo;--json cannot be combined with --apply&rdquo;).</li>
+<li><strong>&ldquo;source changes require an interactive terminal&rdquo;, exit 1.</strong> Cause: <code>--apply</code> or <code>tam switch STAGE</code> was run without a terminal on stdin. Check: run it from a terminal; there is no flag that overrides this, because the confirmation preview is part of the safety.</li>
+<li><strong>&ldquo;rollback requires an interactive terminal&rdquo;, exit 1.</strong> Cause: <code>tam switch --rollback</code> without a terminal. Check: same remedy; rollback is offline but still confirmed, with the prompt &ldquo;Switch to the previous managed generation or packaged fallback? This uses local state and no network.&rdquo;</li>
+<li><strong>&ldquo;no stage is recorded; provide --channel&rdquo;, exit 1.</strong> Cause: <code>tam upgrade --apply</code> with no recorded stage and no <code>--channel</code> (the check&rsquo;s &ldquo;Selected stage: unknown&rdquo; is this state, read-only). Check: name the channel, or switch explicitly once to record one.</li>
+<li><strong>&ldquo;Release is pinned to tam X / corpus Y&rdquo;, exit 0, nothing changed.</strong> Cause: the tracked stage is Release and a pair is pinned. Check: this is the tracked path declining, not failing; <code>tam switch release</code> with a version pair is the explicit selection it names.</li>
+<li><strong>&ldquo;target would downgrade a component&rdquo; / &ldquo;versions match but the source revision differs&rdquo;, exit 1.</strong> Cause: the tracked target is behind the running command or corpus, or at the same versions from a different revision. Check: <code>tam --version</code> against the check&rsquo;s per-stage lines separates the two; both name <code>tam switch</code> as the explicit, confirmed path.</li>
+<li><strong>&ldquo;version flags are valid only for Release, and --corpus-version requires --version&rdquo;, exit 2.</strong> Cause: <code>--version</code> or <code>--corpus-version</code> given to a non-Release stage switch, or the corpus flag alone. Check: the pair exists only to select a tested Release pair; other stages resolve their own current pair.</li>
+<li><strong>&ldquo;upgrade helper is missing beside this command&rdquo;, exit 1.</strong> Cause: <code>tam</code> was copied without its <code>tam-upgrade</code> helper (neither beside the binary nor at <code>../bin/tam-upgrade</code>). Check: reinstall command and helper together; no version of the check answers through a lone binary.</li>
+<li><strong>&ldquo;a working packaged tam fallback is required before first activation&rdquo;.</strong> Cause: the first <code>tam switch</code>/<code>--apply</code> on a machine with no managed generation and no verified packaged fallback to roll back to. Check: <code>tam --version</code> shows which command is running; install the packaged command first, then switch.</li>
+<li><strong>&ldquo;there is no managed source generation to roll back&rdquo;.</strong> Cause: <code>tam switch --rollback</code> with no <code>opt/tam/current</code> link &mdash; nothing managed exists yet. Check: distinct from a scion with no previous copy, which is &ldquo;no previous cultivar digest recorded for rollback&rdquo; on the <a href="tamlinux/install.html">install page</a>.</li>
+</ul>
+
+<h2>Advanced usage: decide with read-only commands first</h2>
+<p>Shown for reference, not as student practice. The read-only pair is enough to choose before anything downloads or builds:</p>
+<pre data-risk="read-only">$ tam --version
+tam command 0.96.0 (dev ab586e8)
+knowledge corpus 0.173.0 (dev 5b60aa9adfb6)
+libtam 0.32.1
+Tamlinux cultivar Bear Swamp 0.8.9
+$ tam upgrade --check</pre>
+<p>Compare the Running line&rsquo;s command and corpus numbers with the per-stage blocks: a stage whose numbers are ahead, with &ldquo;update available: True&rdquo;, is an upgrade the tracked path would take. The apply preview, shown only at an interactive prompt, then names Current, Target (with libtam revision), Destination, and Rollback target, and warns that it &ldquo;downloads pinned sources and runs their Makefiles as your user&rdquo;. Declining it prints &ldquo;Cancelled; installation unchanged&rdquo;. The measured check output in Quantities came from a network-restricted shell; on a connected machine expect the per-stage version blocks instead of the transport lines.</p>
+
+<h2>Check yourself</h2>
+<details class="q open">
+<summary><i>tam upgrade --check reports a newer Test stage, but tam upgrade --apply refuses with a downgrade message. How can both be true?</i></summary>
+<p>The check compares each stage to the running versions and only reports; apply follows the recorded stage, which may be a different channel whose target is behind the running command or corpus. The refusal names <code>tam switch</code>: changing channel is an explicit, confirmed act, not a side effect of applying.</p>
+</details>
+<details class="q open">
+<summary><i>After tam switch --rollback, the Guide version goes back but the booted desktop is unchanged. What rolled back, and what would roll the desktop back?</i></summary>
+<p>The per-user <code>tam</code> command and corpus generation rolled back, under <code>~/.local</code>; the scion is a separate, whole-system copy. Returning it is Grow&rsquo;s rollback to the retained previous scion, under root approval &mdash; see the install page&rsquo;s failure catalog for its messages.</p>
+</details>
+
+<h2>Sources, open problems and further reading</h2>
+<p>Primary sources for this page&rsquo;s claims, at tam-bud commit <code>30f0237c9af26fbf01fcad86eb12e0a9e09c1829</code>: <code>bin/tam-upgrade</code> for the stage list, bounds, check/apply/switch/rollback semantics and refusal messages; <code>src/upgrade.c</code> for the dispatch, the running-version environment, and the missing-helper report; <code>src/tam.c</code> for the <code>upgrade</code> and <code>switch</code> dispatch and usage text; and <code>VERSIONING.md</code> in the tamlinux repository at commit <code>64cb862a8a6cfcfd6f2fb072fa0ddac582beba66</code> for candidate numbering, the branch-to-stage table, and where the installed cultivar version lives. The Grow transaction this page links to is sourced in full on the <a href="tamlinux/install.html">install page</a>.</p>
+<h3>Open problems and the practical frontier</h3>
+<p>The version and stage model is settled: four independent numbers, four stages, fast-forward promotion of the same selected work, and two separate rollbacks. What remains open is practical. The check depends on bounded HTTPS to one repository API, so a disconnected machine cannot learn what exists &mdash; it can only roll back what it already has. A pinned Release pair deliberately stops the tracked path from moving, so staying current on Release is an explicit switch, not an apply. And the command generations reach only in the <code>tam</code> command and corpus: a component pinned wrongly in a cultivar candidate is fixed by a new candidate and a scion switch, never by <code>tam switch</code>. None of these awaits a new algorithm; each is a place a future helper could choose differently.</p>
+<h3>Improve it</h3>
+<p>This page is maintained in the public <a href="https://github.com/greenermoose/tam-bud">tam-bud repository</a>. Corrections and sourced additions are welcome as contributions there: a connected <code>tam upgrade --check</code> reading from your own machine, a refusal this catalog misses, or a correction when <code>bin/tam-upgrade</code> moves past the commit named above.</p>
+</section>
+
+<h2>Where next</h2>
+<ul>
+<li><a href="tamlinux/install.html">Installing Tamlinux</a> &mdash; the Grow staging, verification, and scion rollback this page links.</li>
+<li><a href="systems/recovery/rollback.html">Returning to an earlier working state</a> &mdash; software, data, and boot rollback kept separate.</li>
+<li><a href="help/tam.html">The tam command family</a> &mdash; the full subcommand, option, and exit-code reference.</li>
+</ul>
+
+<h2>Sources and further reading</h2>
+<p>See the <a href="bibliography/index.html">bibliography</a> for external sources and background reading.</p>
+</body>
+</html>
+

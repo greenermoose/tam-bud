@@ -1,6 +1,6 @@
 volume1_path	volume0_source_page	classification	notes
 algorithms/index.html	systems/index.html	neutral-keep	
-bibliography/index.html	desktop/index.html, desktop/navigation/hotkeys.html, desktop/navigation/index.html, desktop/navigation/meta-key.html, desktop/session/index.html, desktop/session/start.html, desktop/tasks/index.html, desktop/tasks/screenshots.html, glossary/b/bud.html, glossary/b/bundle.html, glossary/c/command.html, glossary/d/directory.html, glossary/f/file.html, glossary/f/filter.html, glossary/f/focus.html, glossary/m/meta.html, glossary/m/mode.html, glossary/o/owner.html, glossary/p/path.html, glossary/p/prompt.html, glossary/r/rootstock.html, glossary/s/scion.html, glossary/s/shell.html, glossary/s/stream.html, glossary/t/terminal.html, glossary/t/tiling.html, glossary/t/tty.html, help/commands.html, help/documentation.html, help/index.html, help/learning.html, help/manuals.html, help/placement.html, help/practice.html, help/tam.html, index.html, paths/first-steps.html, paths/index.html, security/index.html, security/permissions.html, systems/index.html, systems/storage/hierarchy.html, systems/storage/index.html, tamlinux/about.html, tamlinux/developer.html, tamlinux/index.html, tamlinux/install.html, terminal/index.html, terminal/shell/index.html, terminal/shell/pipelines.html, welcome.html	neutral-keep	
+bibliography/index.html	desktop/index.html, desktop/navigation/hotkeys.html, desktop/navigation/index.html, desktop/navigation/meta-key.html, desktop/session/index.html, desktop/session/start.html, desktop/tasks/index.html, desktop/tasks/screenshots.html, glossary/b/bud.html, glossary/b/bundle.html, glossary/c/command.html, glossary/d/directory.html, glossary/f/file.html, glossary/f/filter.html, glossary/f/focus.html, glossary/m/meta.html, glossary/m/mode.html, glossary/o/owner.html, glossary/p/path.html, glossary/p/prompt.html, glossary/r/rootstock.html, glossary/s/scion.html, glossary/s/shell.html, glossary/s/stream.html, glossary/t/terminal.html, glossary/t/tiling.html, glossary/t/tty.html, help/commands.html, help/documentation.html, help/index.html, help/learning.html, help/manuals.html, help/placement.html, help/practice.html, help/tam.html, index.html, paths/first-steps.html, paths/index.html, security/index.html, security/permissions.html, systems/index.html, systems/storage/hierarchy.html, systems/storage/index.html, tamlinux/about.html, tamlinux/developer.html, tamlinux/index.html, tamlinux/install.html, terminal/index.html, terminal/shell/index.html, terminal/shell/pipelines.html, tamlinux/upgrade.html, welcome.html	neutral-keep	
 desktop/appearance/index.html	desktop/index.html	neutral-keep	
 desktop/appearance/theming.html	desktop/navigation/index.html	neutral-keep	
 desktop/apps/editor.html	glossary/f/file.html, terminal/shell/index.html	neutral-keep	
@@ -206,7 +206,7 @@ glossary/c/ctap2.html	glossary/c/index.html	neutral-keep
 glossary/c/ctle.html	glossary/c/index.html	neutral-keep	
 glossary/c/ctr.html	glossary/c/index.html	neutral-keep	
 glossary/c/cts-hmac.html	glossary/c/index.html	neutral-keep	
-glossary/c/cultivar.html	glossary/c/index.html, glossary/s/scion.html, tamlinux/install.html	neutral-keep	
+glossary/c/cultivar.html	glossary/c/index.html, glossary/s/scion.html, tamlinux/install.html, tamlinux/upgrade.html	neutral-keep	
 glossary/c/cuneiform.html	glossary/c/index.html	neutral-keep	
 glossary/c/cups.html	glossary/c/index.html	neutral-keep	
 glossary/c/current.html	glossary/c/index.html	neutral-keep	
@@ -627,7 +627,7 @@ glossary/r/rob.html	glossary/r/index.html	neutral-keep
 glossary/r/robot.html	glossary/r/index.html	neutral-keep	
 glossary/r/rohs.html	glossary/r/index.html	neutral-keep	
 glossary/r/rollback-point.html	glossary/r/index.html	neutral-keep	
-glossary/r/rollback.html	glossary/b/bundle.html, glossary/r/index.html	neutral-keep	
+glossary/r/rollback.html	glossary/b/bundle.html, glossary/r/index.html, tamlinux/upgrade.html	neutral-keep	
 glossary/r/rom.html	glossary/r/index.html	neutral-keep	
 glossary/r/root-directory.html	glossary/r/index.html	neutral-keep	
 glossary/r/root-filesystem.html	glossary/r/index.html	neutral-keep	
@@ -942,5 +942,5 @@ glossary/c/cursor.html	glossary/c/index.html	neutral-keep
 glossary/o/openai-codex.html	glossary/o/index.html	neutral-keep
 glossary/m/muse.html	glossary/m/index.html	neutral-keep
 glossary/o/opencode.html	glossary/o/index.html	neutral-keep
-systems/recovery/rollback.html	desktop/session/start.html, glossary/b/bundle.html	neutral-keep	Grow recovery
+systems/recovery/rollback.html	desktop/session/start.html, glossary/b/bundle.html, tamlinux/upgrade.html	neutral-keep	Grow recovery
 glossary/c/compose-key.html	glossary/c/index.html	neutral-keep	
