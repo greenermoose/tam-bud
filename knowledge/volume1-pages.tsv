@@ -924,7 +924,7 @@ tamlinux/development/authoring.html	paths/first-steps.html	neutral-keep
 tamlinux/development/index.html	tamlinux/index.html	neutral-keep	
 tamlinux/development/package-versions.html	glossary/o/owner.html, glossary/r/rootstock.html	neutral-keep	
 tamlinux/development/patches.html	glossary/o/owner.html, glossary/r/rootstock.html	neutral-keep	
-tamlinux/development/tam.html	glossary/o/owner.html	neutral-keep	
+tamlinux/development/tam.html	glossary/o/owner.html, help/tam.html	neutral-keep	
 terminal/configuration.html	glossary/f/focus.html, terminal/index.html	neutral-keep	
 terminal/editors/index.html	terminal/index.html	neutral-keep	
 terminal/input/index.html	terminal/index.html	neutral-keep	
