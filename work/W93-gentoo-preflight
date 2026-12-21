@@ -1,0 +1,49 @@
+W93 GENTOO OPENRC PREFLIGHT, PORTAGE VDB OWNERSHIP, AND TRANSACTION GUARDS
+
+Date: 2026-12-21
+AI harness: Antigravity (agy) 1.6.1
+AI model: Gemini Helium (High)
+
+GUIDANCE
+
+  Developer: "/plan Do the next work slice toward Tamlinux 0.8.10"
+  Approved implementation plan for Plan 78 slice 9 (K90, P34 M11 item 4).
+
+DONE
+
+  - Command 0.95.0: implemented Gentoo/OpenRC detection, Portage VDB
+    ownership inspection, build/runtime preflight checks, and fail-closed
+    transaction/CLI guards in grow/lua/tam_grow/{preflight,transaction,main}.lua:
+    - detects ID=gentoo, ID="gentoo", and ID='gentoo' (real Gentoo 23.0
+      stage3 uses single quotes) and selects /usr/bin/lua5.5;
+    - extracts shared target-confined require_target_dir() and
+      read_target_file() helpers (lstat, symlink rejection, realpath
+      containment, O_NOFOLLOW) used by both XBPS and Portage;
+    - parses <root>/var/db/pkg/<category>/<pf>/CONTENTS strictly inside
+      the canonical target root, rejects symlinks, escaping paths,
+      malformed entries/PF names, missing/unreadable CONTENTS, and
+      in-progress -MERGING-/-UNMERGING-/.tmp transactions, handles
+      0-byte virtual CONTENTS, and maps merged-usr bin/sbin aliases;
+    - rejects wrong init (/run/systemd/system and installed
+      sys-apps/systemd) while allowing sys-apps/systemd-utils;
+    - checks Gentoo build tools (lua5.5, cmp, Portage package hints) and
+      falls back from libsystemd to libelogind for header and link probes;
+    - keeps chop, pack-media, and serve blocked with gentoo_pending and
+      all other mutating/backend-pending actions and transaction --root /
+      --plan routes blocked with gentoo_runtime_problem before writing;
+    - enables Portage ownership checking in Installation:check_ownership()
+      and stage_ownership during preflight.
+  - Added Gentoo tests in tests/grow/test_preflight.lua and bumped command
+    version to 0.95.0 across VERSION, src/version.h, tests/run.lua,
+    ROADMAP.md, and docs/plans/development.md.
+  - Verified against real Gentoo desktop OpenRC stage3 20261220T170102Z
+    VDB entries (read-only temp extraction).
+
+FAILED
+
+  - None.
+
+HANDOFF
+
+  - Next: OpenRC session separation in tam-stem/tam-twig/tam-bud and
+    Gentoo guide/sources/build/verify/transaction lifecycle work.

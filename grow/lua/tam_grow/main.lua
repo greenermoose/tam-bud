@@ -55,16 +55,19 @@ local function package_requirements(settings)
     local stock = preflight.detect_rootstock(settings.root)
     local alpine = stock == "alpine-openrc"
     local void = stock == "void-runit"
+    local gentoo = stock == "gentoo-openrc"
     local checkout = build.cultivar_repo_path(settings.repos, settings.cultivar_repo)
     if not fs.exists(fs.join(checkout, ".git")) then
         assert(not alpine, "Alpine requires a cultivar checkout with apk dependencies")
         assert(not void, "Void requires a cultivar checkout with xbps dependencies")
+        assert(not gentoo, "Gentoo requires a cultivar checkout with Portage dependencies")
         return {}, nil
     end
     local product = build.resolve_cultivar_ref(checkout, settings.cultivar, settings.cultivar_ref)
-    if alpine or void then
+    if alpine or void or gentoo then
         local packages = preflight.cultivar_dependencies(checkout, product, stock)
-        assert(packages and #packages > 0, ("no %s packages for the selected cultivar"):format(alpine and "Alpine" or "Void"))
+        local label = alpine and "Alpine" or (void and "Void" or "Gentoo")
+        assert(packages and #packages > 0, ("no %s packages for the selected cultivar"):format(label))
         return {}, packages
     end
     local packages = preflight.cultivar_dependencies(checkout, product)
@@ -134,6 +137,24 @@ local function do_preflight(settings)
         local built = stage_ownership(settings, problems)
         report(problems, "Void preflight found problems")
         report_passed(settings, built, "Void build and runit prerequisites passed.")
+        return
+    elseif stock == "gentoo-openrc" then
+        for _, message in ipairs(preflight.gentoo_openrc_problems(settings.root)) do
+            problems[#problems + 1] = message
+        end
+        local ok, missing = pcall(function()
+            local _, packages = package_requirements(settings)
+            return preflight.missing_portage_packages(settings.root, packages)
+        end)
+        if not ok then
+            problems[#problems + 1] = tostring(missing)
+        elseif #missing > 0 then
+            problems[#problems + 1] = "Missing Portage packages: " .. table.concat(missing, " ")
+            problems[#problems + 1] = "Install missing Gentoo packages as root with:\n  emerge --ask --noreplace --getbinpkg " .. table.concat(missing, " ")
+        end
+        local built = stage_ownership(settings, problems)
+        report(problems, "Gentoo preflight found problems")
+        report_passed(settings, built, "Gentoo build and OpenRC prerequisites passed.")
         return
     end
     local required, packages = package_requirements(settings)
@@ -427,6 +448,10 @@ function M.run(argv, grow_dir, script)
     if parsed.help then help(transaction_mode); return end
     if transaction_mode then
         assert(#position == 2, "expected a source transaction action")
+        local tx_root = parsed.root and fs.realpath(parsed.root)
+        if tx_root and preflight.detect_rootstock(tx_root) == "gentoo-openrc" then
+            error(preflight.gentoo_runtime_problem, 0)
+        end
         local result = transaction.run(position[2], {
             plan = parsed.plan, root = parsed.root, stage = parsed.stage,
             digest = parsed.digest, live_recovery = parsed["live-recovery"],
@@ -445,7 +470,9 @@ function M.run(argv, grow_dir, script)
     end
     if position[1] == "serve" then
         local serve_root = assert(fs.realpath(parsed.root or "/"))
-        assert(preflight.detect_rootstock(serve_root) ~= "void-runit", preflight.void_pending)
+        local serve_stock = preflight.detect_rootstock(serve_root)
+        assert(serve_stock ~= "void-runit", preflight.void_pending)
+        assert(serve_stock ~= "gentoo-openrc", preflight.gentoo_pending)
         local sub = position[2] or "status"
         if sub == "start" then
             local info = serve.start({
@@ -514,6 +541,11 @@ function M.run(argv, grow_dir, script)
     elseif stock == "void-runit" then
         local unsupported = { chop = true, ["pack-media"] = true }
         assert(not unsupported[action], preflight.void_pending)
+    elseif stock == "gentoo-openrc" then
+        local unsupported = { chop = true, ["pack-media"] = true }
+        assert(not unsupported[action], preflight.gentoo_pending)
+        local supported = { preflight = true, status = true }
+        assert(supported[action], preflight.gentoo_runtime_problem)
     end
     if action == "grow" or action == "build" then
         if action == "grow" then do_preflight(settings) end

@@ -442,7 +442,8 @@ end
 
 function Installation:check_ownership(all)
     local stock = preflight.detect_rootstock(self.root)
-    if not fs.lexists(fs.join(self.root, "var/lib/pacman")) and stock ~= "alpine-openrc" and stock ~= "void-runit" then return end
+    if not fs.lexists(fs.join(self.root, "var/lib/pacman"))
+        and stock ~= "alpine-openrc" and stock ~= "void-runit" and stock ~= "gentoo-openrc" then return end
     local _, integration = split_files(all)
     local placed = sorted_keys(integration)
     for _, link in ipairs(links) do placed[#placed + 1] = link[1] end
@@ -700,6 +701,7 @@ function M.install_plan(path, opts)
     local target = plan.target
     local root = target.root
     assert(fs.is_dir(root) and fs.realpath(root) == root, "the approved target must be a canonical root directory")
+    assert(preflight.detect_rootstock(root) ~= "gentoo-openrc", preflight.gentoo_runtime_problem)
     local stat = assert(fs.stat(root))
     local bound = target.rootIdentity
     assert(plan.host == M.host() and bound[1] == stat.dev and bound[2] == stat.ino
@@ -765,6 +767,7 @@ function M.run(action, options)
     end
     local path = assert(options.root, "an isolated root or an approved install plan is required")
     local root = assert(fs.realpath(path))
+    assert(preflight.detect_rootstock(root) ~= "gentoo-openrc", preflight.gentoo_runtime_problem)
     local recovery_actions = { resume = true, rollback = true, uninstall = true }
     local recovery = root == "/" and options.live_recovery and recovery_actions[action]
     assert(fs.is_dir(root) and not fs.is_link(path)

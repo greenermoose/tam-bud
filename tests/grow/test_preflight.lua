@@ -1376,4 +1376,313 @@ S.test("hardware diagnostics warn when nouveau atomic parameter is unreadable wi
     end)
 end)
 
+local function make_gentoo_root(root, os_release, packages)
+    file(root .. "/usr/lib/os-release", os_release or "NAME='Gentoo'\nID='gentoo'\nPRETTY_NAME='Gentoo Linux'\n")
+    file(root .. "/usr/lib/python-exec/python-exec2", "#!/bin/sh\n", "755")
+    cmd({ "mkdir", "-p", root .. "/usr/bin" })
+    cmd({ "ln", "-s", "../lib/python-exec/python-exec2", root .. "/usr/bin/emerge" })
+    for _, path in ipairs({
+        "usr/bin/openrc", "usr/bin/rc-service", "usr/bin/rc-update",
+        "etc/init.d/dbus", "etc/init.d/elogind",
+        "usr/bin/dbus-run-session", "usr/bin/loginctl", "usr/bin/lua5.5",
+        "usr/libexec/xdg-desktop-portal", "usr/libexec/xdg-desktop-portal-gtk",
+    }) do
+        file(root .. "/" .. path, "#!/bin/sh\n", "755")
+    end
+    file(root .. "/usr/share/icons/Adwaita/cursors/left_ptr", "cursor\n", "644")
+    cmd({ "mkdir", "-p", root .. "/var/db/pkg" })
+    for atom_pf, contents in pairs(packages or {}) do
+        local pkg_dir = root .. "/var/db/pkg/" .. atom_pf
+        cmd({ "mkdir", "-p", pkg_dir })
+        if contents ~= false then
+            file(pkg_dir .. "/CONTENTS", contents, "644")
+        end
+    end
+end
+
+S.test("Gentoo detects single/double/unquoted os-release and keeps unsupported actions blocked", function()
+    local cases = {
+        "ID='gentoo'\n",
+        'ID="gentoo"\n',
+        "ID=gentoo\r\n",
+    }
+    for _, text in ipairs(cases) do
+        T.with_tempdir(function(root)
+            file(root .. "/usr/lib/os-release", text)
+            T.eq(preflight.detect_rootstock(root), "gentoo-openrc")
+            T.eq(preflight.lua_command(root), "/usr/bin/lua5.5")
+        end)
+    end
+    T.with_tempdir(function(root)
+        make_gentoo_root(root, nil, {
+            ["sys-apps/openrc-0.64.4"] = "obj /usr/bin/openrc " .. ("a"):rep(32) .. " 1700000000\n",
+        })
+        for _, action in ipairs({ "chop", "pack-media", "serve" }) do
+            local r = P.run({ (arg and arg[-1]) or "lua", "-E", "grow/main.lua", action, "--root", root })
+            T.eq(r.code, 1, action .. ": " .. r.stdout .. r.stderr)
+            T.contains(r.stderr, preflight.gentoo_pending)
+            T.not_contains(r.stdout .. r.stderr, "pacman")
+            T.not_contains(r.stdout .. r.stderr, "apk add")
+            T.not_contains(r.stdout .. r.stderr, "xbps-install")
+        end
+        for _, action in ipairs({
+            "grow", "guide", "build", "install", "deps", "verify",
+            "rollback", "resume", "uninstall", "fetch", "check-sources", "delivery",
+        }) do
+            local r = P.run({ (arg and arg[-1]) or "lua", "-E", "grow/main.lua", action, "--root", root })
+            T.eq(r.code, 1, action .. ": " .. r.stdout .. r.stderr)
+            T.contains(r.stderr, preflight.gentoo_runtime_problem)
+            T.not_contains(r.stdout .. r.stderr, "pacman")
+            T.not_contains(r.stdout .. r.stderr, "apk add")
+            T.not_contains(r.stdout .. r.stderr, "xbps-install")
+        end
+    end)
+end)
+
+S.test("Gentoo rejects transaction install via both --root and --plan without writing", function()
+    T.with_tempdir(function(dir)
+        local root = dir .. "/root"
+        local stage = dir .. "/stage"
+        make_gentoo_root(root, nil, {
+            ["sys-apps/openrc-0.64.4"] = "",
+        })
+        local rel = manifest.payload_current .. "/bin/tam"
+        file(stage .. "/payload/" .. rel, "bin\n", "755")
+        local digest = seal(stage, { version = "0.8.10", rootstock = "gentoo-openrc" })
+
+        local r_root = P.run({ (arg and arg[-1]) or "lua", "-E", "grow/main.lua",
+            "transaction", "install", "--root", root, "--stage", stage, "--digest", digest })
+        T.eq(r_root.code, 1, r_root.stdout .. r_root.stderr)
+        T.contains(r_root.stderr, preflight.gentoo_runtime_problem)
+        T.eq(exists(root .. "/var/lib/tamlinux"), false)
+
+        local op = dir .. "/op"
+        cmd({ "mkdir", "-p", op .. "/" .. digest })
+        cmd({ "cp", "-a", stage .. "/.", op .. "/" .. digest .. "/" })
+        local plan_path = op .. "/plan.json"
+        local root_stat = assert(require("tam.posix").stat(root))
+        files.write_json(plan_path, {
+            host = require("tam_grow.transaction").host(),
+            target = {
+                root = root,
+                rootIdentity = { root_stat.dev, root_stat.ino },
+                version = "0.8.10",
+                components = {},
+                manifest = digest,
+                rollback = { kind = "clean" },
+            },
+        })
+        cmd({ "chmod", "600", plan_path })
+        local r_plan = P.run({ (arg and arg[-1]) or "lua", "-E", "grow/main.lua",
+            "transaction", "install", "--plan", plan_path })
+        T.eq(r_plan.code, 1, r_plan.stdout .. r_plan.stderr)
+        T.contains(r_plan.stderr, preflight.gentoo_runtime_problem)
+        T.eq(exists(root .. "/var/lib/tamlinux"), false)
+    end)
+end)
+
+S.test("Gentoo rejects wrong init while accepting sys-apps/systemd-utils", function()
+    -- Real OpenRC desktop stage3 ships sys-apps/systemd-utils.
+    T.with_tempdir(function(root)
+        make_gentoo_root(root, nil, {
+            ["sys-apps/openrc-0.64.4"] = "obj /usr/bin/openrc " .. ("a"):rep(32) .. " 1700000000\n",
+            ["sys-apps/systemd-utils-260.1-r1"] = "obj /usr/bin/udevadm " .. ("b"):rep(32) .. " 1700000000\n",
+        })
+        T.eq(preflight.gentoo_openrc_problems(root), {})
+    end)
+
+    -- Active /run/systemd/system must fail.
+    T.with_tempdir(function(root)
+        make_gentoo_root(root, nil, {
+            ["sys-apps/openrc-0.64.4"] = "",
+        })
+        cmd({ "mkdir", "-p", root .. "/run/systemd/system" })
+        local probs = table.concat(preflight.gentoo_openrc_problems(root), "\n")
+        T.contains(probs, "wrong init: systemd is active")
+    end)
+
+    -- Installed sys-apps/systemd must fail.
+    T.with_tempdir(function(root)
+        make_gentoo_root(root, nil, {
+            ["sys-apps/systemd-257-r1"] = "obj /usr/bin/systemctl " .. ("c"):rep(32) .. " 1700000000\n",
+        })
+        local probs = table.concat(preflight.gentoo_openrc_problems(root), "\n")
+        T.contains(probs, "wrong init: sys-apps/systemd is installed")
+    end)
+
+    -- Escaping symlink for /usr/bin/emerge must fail.
+    T.with_tempdir(function(root)
+        make_gentoo_root(root, nil, { ["sys-apps/openrc-0.64.4"] = "" })
+        cmd({ "rm", "-f", root .. "/usr/bin/emerge" })
+        cmd({ "ln", "-s", "/bin/sh", root .. "/usr/bin/emerge" })
+        local probs = table.concat(preflight.gentoo_openrc_problems(root), "\n")
+        T.contains(probs, "missing Gentoo executable /usr/bin/emerge")
+    end)
+end)
+
+S.test("Gentoo Portage ownership detects collisions, virtuals, spaces, symlinks, and merged-usr aliases", function()
+    T.with_tempdir(function(root)
+        local md5 = ("0123456789abcdef"):rep(2)
+        make_gentoo_root(root, nil, {
+            ["virtual/udev-217-r7"] = "",
+            ["app-misc/demo-1.2.3_p4-r1"] = table.concat({
+                "dir /etc",
+                "dir /etc/profile.d",
+                "obj /etc/profile.d/tamlinux.sh " .. md5 .. " 1700000000",
+                "obj /usr/share/doc/my file.txt " .. md5 .. " 1700000001",
+                "sym /usr/bin/tam -> ../lib/tamlinux/current/bin/tam 1700000002",
+                "obj /bin/alias-cmd " .. md5 .. " 1700000003",
+                "obj /sbin/sbin-cmd " .. md5 .. " 1700000006",
+                "fif /run/demo.fifo 1700000004",
+                "dev /dev/demo 1700000005",
+            }, "\n") .. "\n",
+            ["dev-lang/tamlinux-lua-5.5.1"] = "obj /usr/bin/lua5.5 " .. md5 .. " 1700000000\n",
+        })
+        cmd({ "ln", "-s", "usr/bin", root .. "/bin" })
+        cmd({ "ln", "-s", "/usr/bin", root .. "/sbin" })
+
+        local probs = preflight.ownership_problems(root, {
+            "etc/profile.d",
+            "etc/profile.d/tamlinux.sh",
+            "usr/share/doc/my file.txt",
+            "usr/bin/tam",
+            "usr/bin/alias-cmd",
+            "usr/bin/sbin-cmd",
+            "usr/bin/tam-new",
+        })
+        T.eq(probs, {
+            "source destination /etc/profile.d/tamlinux.sh is owned by Portage package app-misc/demo",
+            "source destination /usr/bin/alias-cmd is owned by Portage package app-misc/demo",
+            "source destination /usr/bin/sbin-cmd is owned by Portage package app-misc/demo",
+            "source destination /usr/bin/tam is owned by Portage package app-misc/demo",
+            "source destination /usr/share/doc/my file.txt is owned by Portage package app-misc/demo",
+        })
+
+        -- Transaction check_ownership enforces Portage ownership during stage preflight.
+        local tx = require("tam_grow.transaction").new(root)
+        local ok_own, err_own = pcall(tx.check_ownership, tx, { ["etc/profile.d/tamlinux.sh"] = { 420, ("a"):rep(64) } })
+        T.eq(ok_own, false)
+        T.contains(tostring(err_own), "owned by Portage package app-misc/demo")
+
+        -- missing_portage_packages checks exact category/PN atoms and validates syntax.
+        T.eq(preflight.missing_portage_packages(root, { "virtual/udev", "app-misc/demo", "dev-lang/tamlinux-lua", "sys-apps/openrc" }),
+            { "sys-apps/openrc" })
+        local ok_bad, err_bad = pcall(preflight.missing_portage_packages, root, { "../evil/pkg" })
+        T.eq(ok_bad, false)
+        T.contains(tostring(err_bad), "invalid Portage package atom")
+    end)
+end)
+
+S.test("Gentoo Portage VDB fails closed on missing, escaping, malformed, and mid-merge metadata", function()
+    local md5 = ("a"):rep(32)
+    -- Missing CONTENTS file.
+    T.with_tempdir(function(root)
+        make_gentoo_root(root, nil, { ["app-misc/no-contents-1.0"] = false })
+        local ok, err = pcall(preflight.ownership_problems, root, { "usr/bin/x" })
+        T.eq(ok, false)
+        T.contains(tostring(err), "missing required Portage CONTENTS")
+    end)
+
+    -- In-progress -MERGING- directory.
+    T.with_tempdir(function(root)
+        make_gentoo_root(root, nil, { ["app-misc/-MERGING-demo-1.0"] = "" })
+        local ok, err = pcall(preflight.ownership_problems, root, { "usr/bin/x" })
+        T.eq(ok, false)
+        T.contains(tostring(err), "incomplete Portage transaction")
+    end)
+
+    -- Escaping CONTENTS symlink.
+    T.with_tempdir(function(dir)
+        local root, outside = dir .. "/root", dir .. "/outside"
+        file(outside, "obj /usr/bin/x " .. md5 .. " 1700000000\n", "644")
+        make_gentoo_root(root, nil, { ["app-misc/demo-1.0"] = false })
+        cmd({ "ln", "-s", outside, root .. "/var/db/pkg/app-misc/demo-1.0/CONTENTS" })
+        local ok, err = pcall(preflight.ownership_problems, root, { "usr/bin/x" })
+        T.eq(ok, false)
+        T.contains(tostring(err), "unsafe symlink")
+    end)
+
+    -- Escaping var/db/pkg symlink.
+    T.with_tempdir(function(dir)
+        local root, outside = dir .. "/root", dir .. "/outside-pkg"
+        cmd({ "mkdir", "-p", outside })
+        make_gentoo_root(root, nil, {})
+        cmd({ "rmdir", root .. "/var/db/pkg" })
+        cmd({ "ln", "-s", outside, root .. "/var/db/pkg" })
+        local ok, err = pcall(preflight.ownership_problems, root, { "usr/bin/x" })
+        T.eq(ok, false)
+        T.contains(tostring(err), "unsafe symlink")
+    end)
+
+    -- Escaping category symlink and package dir symlink.
+    T.with_tempdir(function(dir)
+        local root, outside = dir .. "/root", dir .. "/outside-cat"
+        cmd({ "mkdir", "-p", outside })
+        make_gentoo_root(root, nil, {})
+        cmd({ "ln", "-s", outside, root .. "/var/db/pkg/app-misc" })
+        local ok, err = pcall(preflight.ownership_problems, root, { "usr/bin/x" })
+        T.eq(ok, false)
+        T.contains(tostring(err), "unsafe symlink")
+    end)
+
+    -- Escaping path (..) inside CONTENTS.
+    T.with_tempdir(function(root)
+        make_gentoo_root(root, nil, {
+            ["app-misc/demo-1.0"] = "obj /usr/../etc/shadow " .. md5 .. " 1700000000\n",
+        })
+        local ok, err = pcall(preflight.ownership_problems, root, { "etc/shadow" })
+        T.eq(ok, false)
+        T.contains(tostring(err), "escaping Portage path")
+    end)
+
+    -- Malformed CONTENTS line and malformed PF name.
+    T.with_tempdir(function(root)
+        make_gentoo_root(root, nil, {
+            ["app-misc/demo-1.0"] = "bogus /usr/bin/x\n",
+        })
+        local ok, err = pcall(preflight.ownership_problems, root, { "usr/bin/x" })
+        T.eq(ok, false)
+        T.contains(tostring(err), "malformed Portage CONTENTS")
+    end)
+    T.with_tempdir(function(root)
+        make_gentoo_root(root, nil, {
+            ["app-misc/unversioned"] = "",
+        })
+        local ok, err = pcall(preflight.ownership_problems, root, { "usr/bin/x" })
+        T.eq(ok, false)
+        T.contains(tostring(err), "malformed Portage package name")
+    end)
+end)
+
+S.test("Gentoo build_problems checks lua5.5, cmp, Portage hints, and libelogind fallback", function()
+    T.with_tempdir(function(bin)
+        local log = bin .. "/calls"
+        for _, name in ipairs({ "ar", "file", "git", "make", "tic", "wayland-scanner" }) do
+            file(bin .. "/" .. name, "#!/bin/sh\nexit 0\n", "755")
+        end
+        file(bin .. "/cc", "#!/bin/sh\nexit 0\n", "755")
+        file(bin .. "/pkg-config", [[#!/bin/sh
+echo "$*" >> "]] .. log .. [["
+for a in "$@"; do
+  case "$a" in
+    libsystemd) exit 1 ;;
+    libelogind) echo "-I/usr/include/elogind"; exit 0 ;;
+  esac
+done
+exit 0
+]], "755")
+        local problems = preflight.build_problems({ PATH = bin }, "gentoo-openrc")
+        local joined = table.concat(problems, "\n")
+        T.contains(joined, "lua5.5 (Portage package: dev-lang/tamlinux-lua)")
+        T.contains(joined, "cmp (Portage package: sys-apps/diffutils)")
+        T.not_contains(joined, "pkg-config:libsystemd")
+        T.not_contains(joined, "cannot link sd-bus")
+        T.not_contains(joined, "Arch package:")
+        local calls = P.read(log)
+        T.contains(calls, "--cflags libsystemd")
+        T.contains(calls, "--cflags libelogind")
+        T.contains(calls, "--cflags --libs libelogind")
+    end)
+end)
+
 return S

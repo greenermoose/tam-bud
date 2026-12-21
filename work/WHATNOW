@@ -1,8 +1,16 @@
 WHATNOW
 
-Updated: 2026-12-21, with W92
+Updated: 2026-12-21, with W93
 
 STATE
+  W93 on dev. Command 0.95.0 implements Gentoo/OpenRC detection
+  (including single-quoted ID='gentoo'), target-confined Portage VDB
+  (/var/db/pkg/<cat>/<pf>/CONTENTS) ownership and dependency checks,
+  wrong-init rejection (allowing sys-apps/systemd-utils), libelogind
+  fallback in Gentoo build probes, and fail-closed guards across
+  main.lua and transaction.lua (--root and --plan). Unsupported and
+  mutating Gentoo actions stay blocked until guided build/install lands.
+
   W92 on dev. Command 0.94.6 adds /usr/lib64/pkgconfig before
   /usr/lib/pkgconfig in Grow's PKG_CONFIG_LIBDIR for Gentoo multilib.
 

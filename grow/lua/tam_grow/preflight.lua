@@ -297,6 +297,17 @@ local void_packages = {
     libinput = "libinput-devel", wayland = "wayland-devel", glib2 = "glib-devel", file = "file-devel",
 }
 
+local gentoo_packages = {
+    binutils = "sys-devel/binutils", gcc = "sys-devel/gcc", make = "dev-build/make",
+    file = "sys-apps/file", git = "dev-vcs/git", lua = "dev-lang/tamlinux-lua",
+    pkgconf = "virtual/pkgconfig", ncurses = "sys-libs/ncurses",
+    wayland = "dev-libs/wayland", diffutils = "sys-apps/diffutils",
+    dbus = "sys-apps/dbus", ["systemd-libs"] = "sys-auth/elogind",
+    libpipewire = "media-video/pipewire", libpng = "media-libs/libpng",
+    zlib = "sys-libs/zlib", libglvnd = "media-libs/libglvnd", mesa = "media-libs/mesa",
+    libinput = "dev-libs/libinput", glib2 = "dev-libs/glib",
+}
+
 local session_probe = [[
 #include <systemd/sd-bus.h>
 #include <systemd/sd-login.h>
@@ -313,21 +324,23 @@ int main(void) {
 function M.build_problems(env, rootstock)
     local alpine = rootstock == "alpine-openrc"
     local void = rootstock == "void-runit"
+    local gentoo = rootstock == "gentoo-openrc"
     local function hint(item, package)
         if alpine then return item .. " (apk package: " .. (alpine_packages[package] or package) .. ")" end
         if void then return item .. " (xbps package: " .. (void_packages[package] or package) .. ")" end
+        if gentoo then return item .. " (Portage package: " .. (gentoo_packages[package] or package) .. ")" end
         return item .. " (Arch package: " .. package .. ")"
     end
     local tools, problems = {}, {}
     for _, entry in ipairs(build_commands) do
         local name, package = table.unpack(entry)
-        if (alpine or void) and name == "lua" then name = "lua5.5" end
+        if (alpine or void or gentoo) and name == "lua" then name = "lua5.5" end
         tools[name] = which(name, env.PATH)
         if not tools[name] then
             problems[#problems + 1] = hint(name, package)
         end
     end
-    if void then
+    if void or gentoo then
         tools.cmp = which("cmp", env.PATH)
         if not tools.cmp then
             problems[#problems + 1] = hint("cmp", "diffutils")
@@ -340,6 +353,9 @@ function M.build_problems(env, rootstock)
             flags = {}
         elseif tools["pkg-config"] then
             local probe = proc.run({ tools["pkg-config"], "--cflags", module }, { env = env, capture = true })
+            if probe.code ~= 0 and gentoo and module == "libsystemd" then
+                probe = proc.run({ tools["pkg-config"], "--cflags", "libelogind" }, { env = env, capture = true })
+            end
             if probe.code ~= 0 then
                 problems[#problems + 1] = hint("pkg-config:" .. module, package)
             else
@@ -356,9 +372,13 @@ function M.build_problems(env, rootstock)
             end
         end
     end
-    if (alpine or void) and tools.cc and tools["pkg-config"] then
+    if (alpine or void or gentoo) and tools.cc and tools["pkg-config"] then
         local flags = proc.run({ tools["pkg-config"], "--cflags", "--libs", "libsystemd" },
             { env = env, capture = true })
+        if flags.code ~= 0 and gentoo then
+            flags = proc.run({ tools["pkg-config"], "--cflags", "--libs", "libelogind" },
+                { env = env, capture = true })
+        end
         if flags.code == 0 then
             local link = proc.run({ tools.cc, "-x", "c", "-", "-o", "/dev/null",
                 table.unpack(flag_words(flags.stdout)) }, { env = env, capture = true, stdin = session_probe })
@@ -400,11 +420,14 @@ function M.detect_rootstock(root)
         if line == "ID=arch" or line == 'ID="arch"' then return "arch-systemd" end
         if line == "ID=alpine" or line == 'ID="alpine"' then return "alpine-openrc" end
         if line == "ID=void" or line == 'ID="void"' then return "void-runit" end
+        if line == "ID=gentoo" or line == 'ID="gentoo"' or line == "ID='gentoo'" then return "gentoo-openrc" end
     end
 end
 
 M.void_pending = "Void runit: this Grow action is not ready for Void."
 M.void_runtime_problem = "Void Linux detected. Guided Grow still requires the XBPS and runit backends for void-runit."
+M.gentoo_pending = "Gentoo OpenRC: this Grow action is not ready for Gentoo."
+M.gentoo_runtime_problem = "Gentoo Linux detected. Guided Grow still requires the Portage and OpenRC backends for gentoo-openrc."
 
 local xml_entities = { lt = "<", gt = ">", amp = "&", quot = '"', apos = "'" }
 
@@ -561,31 +584,31 @@ local function normalize_xbps_path(raw, source)
     return rel ~= "" and rel or nil
 end
 
-local function require_target_xbps_dir(root_real, root_prefix, db_dir)
+local function require_target_dir(root_real, root_prefix, parts, db_dir, err_prefix)
     local current = root_real
-    for _, part in ipairs({ "var", "db", "xbps" }) do
+    for _, part in ipairs(parts) do
         current = fs.join(current, part)
         local linfo = fs.lstat(current)
         if not linfo then
-            error("cannot read the local XBPS database at " .. db_dir, 0)
+            error(err_prefix .. db_dir, 0)
         end
         if linfo.is_link or not linfo.is_dir then
-            error("cannot read the local XBPS database at " .. db_dir
+            error(err_prefix .. db_dir
                 .. ": unsafe symlink or non-directory " .. current, 0)
         end
         local resolved = fs.realpath(current)
         if not resolved or resolved:sub(1, #root_prefix) ~= root_prefix then
-            error("cannot read the local XBPS database at " .. db_dir
+            error(err_prefix .. db_dir
                 .. ": path resolves outside target root " .. current, 0)
         end
     end
     if fs.C.access(current, bit.bor(read_ok, exec_ok)) ~= 0 then
-        error("cannot read the local XBPS database at " .. db_dir, 0)
+        error(err_prefix .. db_dir, 0)
     end
     return current
 end
 
-local function read_target_xbps_file(root_prefix, path, err_prefix)
+local function read_target_file(root_prefix, path, err_prefix)
     local linfo = fs.lstat(path)
     if not linfo then return nil, "missing" end
     if linfo.is_link or not linfo.is_file then
@@ -632,9 +655,10 @@ local function xbps_database(root, wanted)
         error("cannot read the local XBPS database at " .. db_dir, 0)
     end
     local root_prefix = root_real == "/" and "/" or (root_real .. "/")
-    local safe_db_dir = require_target_xbps_dir(root_real, root_prefix, db_dir)
+    local safe_db_dir = require_target_dir(root_real, root_prefix, { "var", "db", "xbps" }, db_dir,
+        "cannot read the local XBPS database at ")
     local pkgdb_path = fs.join(safe_db_dir, "pkgdb-0.38.plist")
-    local raw_pkgdb = read_target_xbps_file(root_prefix, pkgdb_path,
+    local raw_pkgdb = read_target_file(root_prefix, pkgdb_path,
         "cannot read the local XBPS database at " .. db_dir)
     if raw_pkgdb == nil then
         error("cannot read the local XBPS database at " .. db_dir, 0)
@@ -700,7 +724,7 @@ local function xbps_database(root, wanted)
 
         for pkg, entry in pairs(installed) do
             local files_path = fs.join(safe_db_dir, "." .. pkg .. "-files.plist")
-            local raw_files = read_target_xbps_file(root_prefix, files_path,
+            local raw_files = read_target_file(root_prefix, files_path,
                 "cannot read XBPS file list " .. files_path)
             if raw_files ~= nil then
                 local flist, fdict_mt, farray_mt = parse_plist(raw_files, files_path)
@@ -769,6 +793,259 @@ function M.missing_xbps_packages(root, packages)
         if not installed[name] then missing[#missing + 1] = name end
     end
     return missing
+end
+
+-- Extract PN from a Gentoo PMS PF directory name (PN-PV[-PR]).
+-- Returns nil when PF does not match a valid versioned package name.
+local function portage_pn(pf)
+    local base = pf:gsub("%-r%d+$", "")
+    local pn, ver = base:match("^(.+)%-(%d[%.%d]*%a?[_%a%d]*)$")
+    if not pn or not pn:match("^[%w_][%w+._-]*$") then return nil end
+    local tail = ver:match("^%d[%.%d]*%a?(.*)$")
+    if tail and tail ~= "" then
+        local pos = 1
+        while pos <= #tail do
+            local _, next_pos = tail:find("^_[%a]+%d*", pos)
+            if not next_pos then return nil end
+            local tag = tail:sub(pos + 1, next_pos):match("^(%a+)")
+            if tag ~= "alpha" and tag ~= "beta" and tag ~= "pre" and tag ~= "rc" and tag ~= "p" then
+                return nil
+            end
+            pos = next_pos + 1
+        end
+    end
+    return pn
+end
+
+local function normalize_portage_path(raw, source)
+    if type(raw) ~= "string" or raw:sub(1, 1) ~= "/" or raw:find("%z") then
+        error("malformed Portage path in " .. source, 0)
+    end
+    local rel = raw:gsub("/+", "/"):gsub("^/+", ""):gsub("/+$", "")
+    if rel == "" then return nil end
+    local wrapped = "/" .. rel .. "/"
+    if wrapped:find("/../", 1, true) or wrapped:find("/./", 1, true) then
+        error("escaping Portage path in " .. source .. ": " .. raw, 0)
+    end
+    return rel
+end
+
+local function merged_usr_alias(root_real, root_prefix, rel)
+    local top, rest = rel:match("^([^/]+)/(.+)$")
+    if top ~= "bin" and top ~= "sbin" then return nil end
+    local link = fs.join(root_real, top)
+    local linfo = fs.lstat(link)
+    if not linfo or not linfo.is_link then return nil end
+    local target = fs.readlink(link)
+    if target == "usr/bin" or target == "/usr/bin" then
+        return "usr/bin/" .. rest
+    end
+    local resolved = fs.realpath(link)
+    if resolved == fs.join(root_real, "usr/bin") and resolved:sub(1, #root_prefix) == root_prefix then
+        return "usr/bin/" .. rest
+    end
+    return nil
+end
+
+local function parse_portage_contents(text, source, record_owner)
+    for line in lines(text) do
+        if line ~= "" then
+            local kind = line:sub(1, 4)
+            if kind == "dir " then
+                normalize_portage_path(line:sub(5), source)
+            elseif kind == "obj " then
+                local path, hash, mtime = line:match("^obj (.+) (%x+) (%d+)$")
+                if not path or #hash < 32 or not mtime then
+                    error("malformed Portage CONTENTS " .. source .. ": " .. line, 0)
+                end
+                record_owner(normalize_portage_path(path, source))
+            elseif kind == "sym " then
+                local path, target, mtime = line:match("^sym (.+) %-> (.+) (%d+)$")
+                if not path or not target or #target == 0 or not mtime then
+                    error("malformed Portage CONTENTS " .. source .. ": " .. line, 0)
+                end
+                record_owner(normalize_portage_path(path, source))
+            elseif kind == "fif " or kind == "dev " then
+                local path, mtime = line:match("^[fd][ie][fv] (.+) (%d+)$")
+                if not path or not mtime then
+                    error("malformed Portage CONTENTS " .. source .. ": " .. line, 0)
+                end
+                record_owner(normalize_portage_path(path, source))
+            else
+                error("malformed Portage CONTENTS " .. source .. ": " .. line, 0)
+            end
+        end
+    end
+end
+
+-- Read Portage's installed VDB (/var/db/pkg/<cat>/<pf>/CONTENTS) for the
+-- target root without invoking host emerge, qfile, or equery.
+local function portage_database(root, wanted)
+    local db_dir = fs.join(root, "var/db/pkg")
+    local err_prefix = "cannot read the local Portage database at "
+    local root_real = fs.realpath(root)
+    if not root_real or not fs.is_dir(root_real) then
+        error(err_prefix .. db_dir, 0)
+    end
+    local root_prefix = root_real == "/" and "/" or (root_real .. "/")
+    local safe_db_dir = require_target_dir(root_real, root_prefix, { "var", "db", "pkg" }, db_dir, err_prefix)
+
+    local installed, owners = {}, {}
+    local categories = fs.listdir(safe_db_dir)
+    if not categories then
+        error(err_prefix .. db_dir, 0)
+    end
+    table.sort(categories)
+
+    for _, category in ipairs(categories) do
+        if not category:match("^[%w_][%w+._-]*$") then
+            error(err_prefix .. db_dir .. ": invalid category entry " .. tostring(category), 0)
+        end
+        local cat_dir = fs.join(safe_db_dir, category)
+        local cat_linfo = fs.lstat(cat_dir)
+        if not cat_linfo or cat_linfo.is_link or not cat_linfo.is_dir then
+            error(err_prefix .. db_dir .. ": unsafe symlink or non-directory " .. cat_dir, 0)
+        end
+        local cat_resolved = fs.realpath(cat_dir)
+        if not cat_resolved or cat_resolved:sub(1, #root_prefix) ~= root_prefix then
+            error(err_prefix .. db_dir .. ": path resolves outside target root " .. cat_dir, 0)
+        end
+        if fs.C.access(cat_resolved, bit.bor(read_ok, exec_ok)) ~= 0 then
+            error(err_prefix .. cat_dir, 0)
+        end
+
+        local entries = fs.listdir(cat_resolved)
+        if not entries then
+            error(err_prefix .. cat_dir, 0)
+        end
+        table.sort(entries)
+
+        for _, pf in ipairs(entries) do
+            if pf:sub(1, 9) == "-MERGING-" or pf:sub(1, 11) == "-UNMERGING-" or pf:sub(1, 4) == ".tmp" then
+                error("incomplete Portage transaction in " .. fs.join(cat_dir, pf), 0)
+            end
+            if not pf:match("^[%w_][%w+._-]*$") then
+                error(err_prefix .. db_dir .. ": invalid package entry " .. category .. "/" .. tostring(pf), 0)
+            end
+            local pkg_dir = fs.join(cat_resolved, pf)
+            local pkg_linfo = fs.lstat(pkg_dir)
+            if not pkg_linfo or pkg_linfo.is_link or not pkg_linfo.is_dir then
+                error(err_prefix .. db_dir .. ": unsafe symlink or non-directory " .. pkg_dir, 0)
+            end
+            local pkg_resolved = fs.realpath(pkg_dir)
+            if not pkg_resolved or pkg_resolved:sub(1, #root_prefix) ~= root_prefix then
+                error(err_prefix .. db_dir .. ": path resolves outside target root " .. pkg_dir, 0)
+            end
+            if fs.C.access(pkg_resolved, bit.bor(read_ok, exec_ok)) ~= 0 then
+                error(err_prefix .. pkg_dir, 0)
+            end
+            local pn = portage_pn(pf)
+            if not pn then
+                error("malformed Portage package name " .. category .. "/" .. pf, 0)
+            end
+            local atom = category .. "/" .. pn
+            installed[atom] = true
+
+            local contents_path = fs.join(pkg_resolved, "CONTENTS")
+            local contents_linfo = fs.lstat(contents_path)
+            if not contents_linfo then
+                error("missing required Portage CONTENTS file " .. contents_path .. " for installed package " .. atom, 0)
+            end
+            if contents_linfo.is_link or not contents_linfo.is_file then
+                error("cannot read Portage CONTENTS " .. contents_path .. ": unsafe symlink or non-regular file", 0)
+            end
+            local contents_resolved = fs.realpath(contents_path)
+            if not contents_resolved or contents_resolved:sub(1, #root_prefix) ~= root_prefix then
+                error("cannot read Portage CONTENTS " .. contents_path .. ": path resolves outside target root", 0)
+            end
+            if fs.C.access(contents_resolved, read_ok) ~= 0 then
+                error("cannot read Portage CONTENTS " .. contents_path, 0)
+            end
+
+            if wanted then
+                local raw_contents = read_target_file(root_prefix, contents_path,
+                    "cannot read Portage CONTENTS " .. contents_path)
+                if raw_contents == nil then
+                    error("missing required Portage CONTENTS file " .. contents_path .. " for installed package " .. atom, 0)
+                end
+                local function record_owner(rel)
+                    if not rel then return end
+                    if wanted[rel] then
+                        owners[rel] = owners[rel] or {}
+                        owners[rel][atom] = true
+                    end
+                    local alias = merged_usr_alias(root_real, root_prefix, rel)
+                    if alias and wanted[alias] then
+                        owners[alias] = owners[alias] or {}
+                        owners[alias][atom] = true
+                    end
+                end
+                parse_portage_contents(raw_contents, contents_path, record_owner)
+            end
+        end
+    end
+
+    return installed, owners
+end
+
+function M.missing_portage_packages(root, packages)
+    local installed = portage_database(root)
+    local missing = {}
+    for _, atom in ipairs(packages) do
+        assert(type(atom) == "string" and atom:match("^[%w_][%w+._-]*/[%w_][%w+._-]*$"),
+            "invalid Portage package atom")
+        if not installed[atom] then missing[#missing + 1] = atom end
+    end
+    return missing
+end
+
+local gentoo_runtime_executables = {
+    "usr/bin/emerge",
+    "usr/bin/openrc",
+    "usr/bin/rc-service",
+    "usr/bin/rc-update",
+    "etc/init.d/dbus",
+    "etc/init.d/elogind",
+    "usr/bin/dbus-run-session",
+    "usr/bin/loginctl",
+    "usr/bin/lua5.5",
+    "usr/libexec/xdg-desktop-portal",
+    "usr/libexec/xdg-desktop-portal-gtk",
+}
+
+local gentoo_runtime_files = {
+    { "usr/share/icons/Adwaita/cursors/left_ptr", "x11-themes/adwaita-icon-theme" },
+}
+
+function M.gentoo_openrc_problems(root)
+    local problems = {}
+    local root_real = fs.realpath(root)
+    local prefix = (root_real or root) == "/" and "/" or ((root_real or root) .. "/")
+    if fs.lexists(fs.join(root, "run/systemd/system")) then
+        problems[#problems + 1] = "wrong init: systemd is active (/run/systemd/system); Gentoo OpenRC required"
+    end
+    for _, path in ipairs(gentoo_runtime_executables) do
+        local resolved = fs.realpath(fs.join(root, path))
+        if not resolved or resolved:sub(1, #prefix) ~= prefix
+            or not fs.is_file(resolved) or fs.C.access(resolved, exec_ok) ~= 0 then
+            problems[#problems + 1] = "missing Gentoo executable /" .. path
+        end
+    end
+    for _, entry in ipairs(gentoo_runtime_files) do
+        local path, package = table.unpack(entry)
+        local resolved = fs.realpath(fs.join(root, path))
+        if not resolved or resolved:sub(1, #prefix) ~= prefix
+            or not fs.is_file(resolved) or fs.C.access(resolved, read_ok) ~= 0 then
+            problems[#problems + 1] = ("missing Gentoo file /%s (Portage package: %s)"):format(path, package)
+        end
+    end
+    local ok, installed_or_err = pcall(portage_database, root)
+    if not ok then
+        problems[#problems + 1] = tostring(installed_or_err)
+    elseif installed_or_err["sys-apps/systemd"] then
+        problems[#problems + 1] = "wrong init: sys-apps/systemd is installed; Gentoo OpenRC required"
+    end
+    return problems
 end
 
 local void_runtime_executables = {
@@ -969,7 +1246,8 @@ end
 
 function M.lua_command(root)
     local stock = M.detect_rootstock(root)
-    return (stock == "alpine-openrc" or stock == "void-runit") and "/usr/bin/lua5.5" or "/usr/bin/lua"
+    return (stock == "alpine-openrc" or stock == "void-runit" or stock == "gentoo-openrc")
+        and "/usr/bin/lua5.5" or "/usr/bin/lua"
 end
 
 -- Receipts without a rootstock are Arch builds. They predate the field.
@@ -982,6 +1260,7 @@ function M.runtime_problems(root)
     local rootstock = M.detect_rootstock(root)
     if rootstock == "alpine-openrc" then return M.openrc_problems(root) end
     if rootstock == "void-runit" then return M.runit_problems(root) end
+    if rootstock == "gentoo-openrc" then return M.gentoo_openrc_problems(root) end
     if rootstock ~= "arch-systemd" then return { "runtime preflight requires x86_64 Arch Linux with systemd" } end
 
     local requirements, seen, problems = {}, {}, {}
@@ -1037,6 +1316,13 @@ function M.destination_owners(root, destinations)
         end
         local _, xbps_owners = xbps_database(root, paths)
         return xbps_owners
+    elseif stock == "gentoo-openrc" then
+        for _, path in ipairs(destinations) do
+            local rel = path:gsub("^/+", ""):gsub("/+$", "")
+            if rel ~= "" then paths[rel] = true end
+        end
+        local _, portage_owners = portage_database(root, paths)
+        return portage_owners
     end
     for _, path in ipairs(destinations) do paths["/" .. path] = true end
     for _, line in ipairs(pacman_query(root, { "-Ql" })) do
@@ -1055,7 +1341,9 @@ end
 function M.ownership_problems(root, destinations)
     local problems = {}
     local stock = M.detect_rootstock(root)
-    local label = stock == "alpine-openrc" and "apk" or (stock == "void-runit" and "xbps" or "Arch")
+    local label = stock == "alpine-openrc" and "apk"
+        or (stock == "void-runit" and "xbps"
+        or (stock == "gentoo-openrc" and "Portage" or "Arch"))
     for path, packages in pairs(M.destination_owners(root, destinations)) do
         for package in pairs(packages) do
             problems[#problems + 1] = ("source destination /%s is owned by %s package %s"):format(path, label, package)
