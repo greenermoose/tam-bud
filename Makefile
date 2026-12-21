@@ -346,7 +346,7 @@ _corpus-and-test: _corpus-check
 
 corpus-tool-tests:
 ifeq ($(SKIP_UNIT_TESTS),)
-	@$(RUN_STAGE) "Corpus tooling unit tests" $(CORPUS_LUA) tools/lib/test.lua -q tools/lib/test_lib.lua tests/test_lint_corpus.lua tests/test_build_index.lua tests/test_component_coverage.lua tests/test_corpus_pipeline.lua tests/test_glossary_index.lua tests/test_corpus_metrics.lua tests/test_volume_manifests.lua
+	@$(RUN_STAGE) "Corpus tooling unit tests" $(CORPUS_LUA) tools/lib/test.lua -q tools/lib/test_lib.lua tests/test_lint_corpus.lua tests/test_build_index.lua tests/test_component_coverage.lua tests/test_corpus_pipeline.lua tests/test_glossary_index.lua tests/test_corpus_metrics.lua tests/test_volume_manifests.lua tests/test_keybinding_reference.lua
 else
 	@printf '%s\n' 'tam: tooling unit tests skipped (SKIP_UNIT_TESTS).'
 endif

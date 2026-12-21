@@ -964,6 +964,7 @@ S.test("corpus-and-test regenerates before checks", function()
             "test_glossary_index",
             "test_corpus_metrics",
             "test_volume_manifests",
+            "test_keybinding_reference",
         }) do
             posix.write_file(posix.join(root, "tests", base .. ".py"),
                 "from pathlib import Path\nimport unittest\n" ..

@@ -10,11 +10,11 @@ rootstock.
   documentation changes. `test` and `main` move only on Fred's word.
 
 **Current Command Version:** `0.96.0`.
-**Current Corpus Version:** `0.173.0`.
+**Current Corpus Version:** `0.174.0`.
 
 | Branch | Command / corpus |
 | --- | --- |
-| `dev` | 0.96.0 / 0.173.0 |
+| `dev` | 0.96.0 / 0.174.0 |
 
 ## Bear Swamp installation
 
@@ -166,6 +166,7 @@ closed the M1 trial for 0.8.7 with carries to 0.8.9.
 | **0.160.1 corpus** | Wordsmithed about page in knowledge corpus | Done (2026-12-08) | Wordsmithed about page in knowledge corpus |
 | **0.166.2 corpus** | Added ascii art to welcome page | Done (2026-12-17) | Added ascii art to welcome page |
 | **0.166.3 corpus** | More wordsmithing of welcome page | Done (2026-12-17) | More wordsmithing of welcome page |
+| **0.174.0 corpus** | Keybindings and configuration reference (P09/PH07 third slice, tam-alot W75): Volume 0 hotkeys expert gains a mechanically checked chord reference, load order and reset; Volume 1 config expert gains locations, publish-once defaults and settings-recovery; new `tools/check-keybinding-reference.lua` with unit tests | Develop |
 | **0.173.0 corpus** | Tags, workspaces and monitor sets (P09/PH07 second slice, tam-alot W74): Volume 1 workspaces page gains monitor-set novice/learner teaching and a measured expert desktop reading at tam-pane `b2214e4`; no tam-bud page changed; accepted by Fred 2026-12-21 | Develop |
 | **0.172.1 corpus** | W73 non-author review corrections: measured-block spacing, uninstall/lifecycle attributions, conditional anchor retention, split live-recovery mechanisms, Alpine/Void gate scope, learner status promise qualified | Develop |
 | **0.172.0 corpus** | Install deepened (P09/PH07 first slice, W73): learner and expert depth on verification and recovery from a failed or interrupted install, sourced from Grow at `c259d25`; blocker pages link back | Develop |

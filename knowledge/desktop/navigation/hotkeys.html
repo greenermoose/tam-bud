@@ -3,7 +3,7 @@
 <head>
 <title>Desktop hotkeys</title>
 <meta name="kind" content="tutorial">
-<meta name="skills" content="desktop.novice, desktop.learner">
+<meta name="skills" content="desktop.novice, desktop.learner, desktop.expert">
 <meta name="topic" content="hotkeys">
 <meta name="summary" content="Where Tamlinux keeps keybindings and how to look them up">
 <meta name="keywords" content="hotkeys, keybindings, Meta, shortcuts, bindings">
@@ -78,7 +78,7 @@
 </dl>
 
 <aside class="tamlinux">
-<p>Packaged chords live under binding <a href="glossary/f/file.html">files</a> such as <code>applications.lua</code>, <code>tiling.lua</code>, <code>utilities.lua</code>, <code>clipboard.lua</code>, <code>media.lua</code>, and optional <code>voxtype.lua</code>. See the expert section for paths.</p>
+<p>Packaged chords live in one versioned <a href="glossary/f/file.html">file</a>, <code>src/desktop/session/tam-pane.lua</code> in the <code>tam-twig</code> repository. See the expert section for paths, overrides, and reset.</p>
 </aside>
 
 <section class="quiz">
@@ -105,6 +105,51 @@ repository. It groups the bindings by role:</p>
 <li>Menus, capture, bar toggle, idle and night-light toggles, screen lock, journal, and calculator.</li>
 </ul>
 
+<p><strong>Counts.</strong> At tam-twig commit <code>844b0d2</code> the shipped defaults register 151 keyboard binds and 5 mouse binds (counting the push-to-talk <code>F9</code> press and its release binding separately, as the file does). Three generated families make up 57 of the keyboard binds: the tag loop (<code>Meta+1</code> to <code>Meta+9</code> views, moves, and toggles, 4 chords per tag), the resize steps (three step sizes across four punctuation keys), and the bar-panel chords (<code>Meta+Ctrl+1</code> to <code>Meta+Ctrl+9</code>). The table below names representative chords in the source syntax the file uses; this page's counts and chords are checked against the file by <code>tools/check-keybinding-reference.lua</code> in tam-bud, which runs the defaults under a stub and collects exactly what they register.</p>
+
+<table>
+<tr><th>Chord</th><th>Role</th><th>Group in the defaults file</th></tr>
+<tr><td><code>Meta+q</code></td><td>Close the focused window</td><td>Core window</td></tr>
+<tr><td><code>Meta+t</code></td><td>Toggle floating/tiling</td><td>Core window</td></tr>
+<tr><td><code>Meta+Shift+f</code></td><td>Full screen</td><td>Core window</td></tr>
+<tr><td><code>Meta+l</code></td><td>Cycle the workspace layout</td><td>Core window</td></tr>
+<tr><td><code>Meta+s</code></td><td>Toggle the scratchpad</td><td>Core window</td></tr>
+<tr><td><code>Meta+Left</code></td><td>Focus the window on the left (and Right, Up, Down)</td><td>Focus</td></tr>
+<tr><td><code>Meta+Shift+Left</code></td><td>Swap with the window on the left</td><td>Focus</td></tr>
+<tr><td><code>Alt+Tab</code></td><td>Focus the next window</td><td>Focus</td></tr>
+<tr><td><code>Meta+Next</code></td><td>Focus the next monitor (Page Down key)</td><td>Monitors</td></tr>
+<tr><td><code>Meta+Shift+Next</code></td><td>Move the window to the next monitor</td><td>Monitors</td></tr>
+<tr><td><code>Meta+1</code></td><td>View tag 1 (the file binds <code>Meta+code:10</code>; digits 1 to 9 map to code keys 10 to 18)</td><td>Tags</td></tr>
+<tr><td><code>Meta+Shift+1</code></td><td>Move the window to tag 1</td><td>Tags</td></tr>
+<tr><td><code>Ctrl+Alt+1</code></td><td>Move the window to tag 1 (second spelling)</td><td>Tags</td></tr>
+<tr><td><code>Meta+Ctrl+Shift+1</code></td><td>Toggle tag 1 in the view</td><td>Tags</td></tr>
+<tr><td><code>Meta+Tab</code></td><td>Return to the former tag</td><td>Tags</td></tr>
+<tr><td><code>Meta+comma</code></td><td>Resize the window left; <code>Meta+Shift+comma</code> a little, <code>Meta+Ctrl+comma</code> a lot</td><td>Resize</td></tr>
+<tr><td><code>Meta+slash</code></td><td>Monitor scaling up; <code>Meta+Ctrl+slash</code> down</td><td>Monitors</td></tr>
+<tr><td><code>Meta+c</code></td><td>Copy (terminal-aware: sends Control+Shift+C to a terminal)</td><td>Clipboard chords</td></tr>
+<tr><td><code>Meta+v</code></td><td>Paste</td><td>Clipboard chords</td></tr>
+<tr><td><code>Meta+x</code></td><td>Cut</td><td>Clipboard chords</td></tr>
+<tr><td><code>Meta+Ctrl+v</code></td><td>Clipboard manager</td><td>Clipboard chords</td></tr>
+<tr><td><code>Meta+Return</code></td><td>Terminal</td><td>Launchers</td></tr>
+<tr><td><code>Meta+Shift+Return</code></td><td>Browser</td><td>Launchers</td></tr>
+<tr><td><code>Meta+f</code></td><td>File manager</td><td>Launchers</td></tr>
+<tr><td><code>Meta+e</code></td><td>Micro editor (the terminal editor)</td><td>Launchers</td></tr>
+<tr><td><code>Meta+Shift+e</code></td><td>Editor</td><td>Launchers</td></tr>
+<tr><td><code>Meta+Space</code></td><td>Tamlinux menu</td><td>Menus</td></tr>
+<tr><td><code>Ctrl+F12</code></td><td>Apps menu</td><td>Menus</td></tr>
+<tr><td><code>Meta+k</code></td><td>Keybindings list</td><td>Menus</td></tr>
+<tr><td><code>Meta+Shift+r</code></td><td>Reload the session configuration</td><td>Utilities</td></tr>
+<tr><td><code>Meta+Ctrl+l</code></td><td>Lock the system</td><td>Utilities</td></tr>
+<tr><td><code>Print</code></td><td>Screenshot</td><td>Capture</td></tr>
+<tr><td><code>Meta+Print</code></td><td>Colour picker</td><td>Capture</td></tr>
+<tr><td><code>XF86AudioRaiseVolume</code></td><td>Volume up, also while locked</td><td>Hardware keys</td></tr>
+<tr><td><code>XF86MonBrightnessUp</code></td><td>Brightness up, also while locked</td><td>Hardware keys</td></tr>
+<tr><td><code>Meta+mouse:272</code></td><td>Dragging with Meta held moves the window</td><td>Mouse binds</td></tr>
+<tr><td><code>Meta+mouse:273</code></td><td>Meta + right-drag moves a window; on the desktop background it opens Start</td><td>Mouse binds</td></tr>
+<tr><td><code>Meta+Alt+mouse:273</code></td><td>Meta + Alt + right-drag resizes the window</td><td>Mouse binds</td></tr>
+<tr><td><code>Meta+mouse_up</code></td><td>Meta + wheel up returns to the former tag</td><td>Mouse binds</td></tr>
+</table>
+
 <h3>How it works</h3>
 <p>Product defaults ship in <code>src/desktop/session/tam-pane.lua</code> in
 the <code>tam-twig</code> repository. <code>tam-pane</code> loads that file as
@@ -115,21 +160,61 @@ Text-expansion macros and custom chord injection are managed through
 <code>tam-macro</code>. Do not treat a remembered live config alone as the
 product source of truth.</p>
 
+<p><strong>Load order.</strong> The defaults file first calls <code>tp.clear_binds()</code>, then registers every packaged chord, and only then includes the
+personal files, so Tamlinux owns the exact default map and personal choices
+layer over it. The includes, in order, are the active theme's
+<code>tam-pane.lua</code> under the state directory, then
+<code>~/.config/tamlinux/tam-pane/monitors.lua</code>, then the personal
+<code>~/.config/tam-pane/init.lua</code>, then generated
+<code>macros.lua</code> (an idle file is included before all of these, when
+idle power handling is present). (With <code>XDG_CONFIG_HOME</code> set, the config paths
+sit under that directory instead of <code>~/.config</code>.) The compositor
+replaces an existing binding when a later file binds the same chord with the
+same modifiers, so an override rebinds a packaged chord rather than adding a
+second action behind it (<code>bind_list_set</code> in tam-pane's
+<code>src/lua_bindings.c</code> at commit <code>b2214e4</code>).</p>
+
+<p><strong>Reset an override.</strong> Remove or rename the personal file
+that carries the chord, then press <code>Meta+Shift+r</code> to reload the
+session configuration. Reloading re-runs the packaged defaults from
+<code>tp.clear_binds()</code>, so the packaged chord is registered again and
+the removed override no longer replaces it. Check with Meta + K: the list
+shows the effective map for this session, packaged and personal together.</p>
+
+<p><strong>Trade-off: one file against per-topic files.</strong> A single
+versioned defaults file means one update replaces the whole map at once and
+the Guide can check this page mechanically (<code>make keybindings</code> in
+tam-alot runs the checker above). The cost is that a packaged change can
+retune every chord in one step; personal overrides survive because they are
+included after the defaults, not because they are merged in place.</p>
+
 <h3>Advanced usage</h3>
 <p>Related menus: <code>tam-menu-tmux-keybindings</code> (Meta + Shift + K) and
 <code>tam-menu-herdr-keybindings</code> (Meta + Ctrl + K). Capture opens with
-Meta + Ctrl + C via <code>tam-menu toggle capture</code>.</p>
+Meta + Ctrl + C via <code>tam-menu toggle capture</code>. The keybindings
+window has a print mode: <code>tam-menu-keybindings --print</code> writes the
+effective list to standard output instead of opening the window, which is
+the read-only check to run from a terminal.</p>
 
-<h3>Edge cases</h3>
+<h3>Failure catalog</h3>
 <ul>
+<li><strong>A chord does nothing.</strong> Cause: it is not in the effective map, or a personal override rebound it to another action. Check: open Meta + K and find the chord in the list the session will actually run; if it does something else there, an included personal file replaced it.</li>
+<li><strong>A chord does the wrong thing after an update.</strong> Cause: the packaged defaults file was replaced wholesale (<code>tp.clear_binds()</code> then re-register), while a personal override still replaces the new packaged chord. Check: read the keybindings list, then the personal files named under Load order above.</li>
+<li><strong>My edit did not take effect after reloading.</strong> Cause: the edit is in a file the defaults never include, or the file failed to load. Check: only the named include paths load (the theme file, <code>monitors.lua</code>, the personal <code>init.lua</code>, generated <code>macros.lua</code>, and the idle file); confirm the chord in the Meta + K list, which reflects what loaded.</li>
+<li><strong>Clipboard chords misbehave in a terminal.</strong> Cause: by design, <code>Meta+c</code> and <code>Meta+v</code> detect a focused terminal and send Control+Shift+C/V there instead of plain Control+C/V, so a foreground program is not sent a raw Control+V. Check: focus a non-terminal window and try the chord again.</li>
 <li>Layer-shell panels need clipboard chords that target the focused surface; see the clipboard comments in <code>tam-pane.lua</code>.</li>
 <li>Hardware media keys are marked <code>locked</code> so they work on the lock screen where appropriate.</li>
 </ul>
+
+<h3>Sources and open problems</h3>
+<p>Chords, counts, load order, and reset are from <code>src/desktop/session/tam-pane.lua</code> in tam-twig at commit <code>844b0d2</code> (measured by running it under the checker described above, 2026-12-21); replacement semantics are from <code>bind_list_set</code> in tam-pane's <code>src/lua_bindings.c</code> at commit <code>b2214e4</code>; the shared chord conventions are the Tamlinux keybinding standard in tam-idol's <code>keys/keybindings.md</code> at commit <code>86a0030</code>. No chord-level question is open at those commits; the practical frontier is currency: when the defaults file changes, this page and its counts must change with it, which <code>make keybindings</code> in tam-alot now checks.</p>
 
 <section class="quiz">
 <h3>Check yourself</h3>
 <details class="q open"><summary><i>Where should a documentation claim about a default chord cite its source?</i></summary>
 <p>The packaged file <code>src/desktop/session/tam-pane.lua</code> in the <code>tam-twig</code> repository, not a remembered live config alone.</p></details>
+<details class="q"><summary><i>How do you undo a personal chord override and get the packaged chord back?</i></summary>
+<p>Remove or rename the personal file carrying the binding, then reload with <code>Meta+Shift+r</code>: reloading re-runs the packaged defaults from a cleared map, so the packaged chord is registered again.</p></details>
 </section>
 </section>
 
