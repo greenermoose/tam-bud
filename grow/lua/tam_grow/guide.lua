@@ -19,6 +19,13 @@ local function trim(text)
     return (tostring(text or ""):match("^%s*(.-)%s*$"))
 end
 
+local function first_text(...)
+    for i = 1, select("#", ...) do
+        local value = select(i, ...)
+        if type(value) == "string" and trim(value) ~= "" then return value end
+    end
+end
+
 local function read_line(path)
     if not fs.is_file(path) then return nil end
     local ok, data = pcall(fs.read_file, path)
@@ -184,12 +191,13 @@ function M.probe_system(opts)
 
     local dmi_dir = sys_path(sysfs_root, "sys/class/dmi/id")
     local hw = look and look.hardware or nil
-    local vendor = (look and look.system and look.system.vendor)
-        or (hw and hw.dmi and hw.dmi.board_vendor)
-        or read_line(fs.join(dmi_dir, "sys_vendor")) or "unknown"
-    local product = (look and look.system and look.system.product)
-        or (hw and hw.dmi and hw.dmi.product_name)
-        or read_line(fs.join(dmi_dir, "product_name")) or "unknown"
+    local vendor = first_text(look and look.system and look.system.vendor,
+        hw and hw.dmi and hw.dmi.sys_vendor,
+        hw and hw.dmi and hw.dmi.board_vendor,
+        read_line(fs.join(dmi_dir, "sys_vendor"))) or "unknown"
+    local product = first_text(look and look.system and look.system.product,
+        hw and hw.dmi and hw.dmi.product_name,
+        read_line(fs.join(dmi_dir, "product_name"))) or "unknown"
     local cpu = trim(
         (look and look.cpu and (look.cpu.brand or look.cpu.vendor))
         or (hw and hw.cpu and (hw.cpu.brand or hw.cpu.vendor))

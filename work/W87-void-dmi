@@ -1,0 +1,15 @@
+W87 VOID GUIDED GROW DMI FALLBACK
+
+Date: 2026-12-20
+AI harness: Codex CLI 0.179.0
+AI model: GPT-6
+
+GUIDANCE
+
+  Fred: "Implement the plan."
+
+DONE
+
+  The booted Void guest reports a null DMI board vendor. Grow tried
+  to call lower() on that value. Prefer the actual system vendor and
+  skip unavailable vendor/product fields. Added a regression test.

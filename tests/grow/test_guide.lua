@@ -5,6 +5,7 @@ package.path = "grow/lua/?.lua;tools/lib/?.lua;../libtam/lua/?.lua;"
     .. "/usr/share/tamlinux/lua/?.lua;" .. package.path
 
 local fs = require("tam.posix")
+local json = require("tam.json")
 local guide = require("tam_grow.guide")
 local S = T.suite("Grow guided installation")
 
@@ -87,6 +88,21 @@ S.test("hardware and Apple MacBookPro9,2 probes format clearly", function()
         T.contains(text, "intel_backlight")
         T.contains(text, "smc::kbd_backlight")
         T.contains(text, "2 missing (mesa chromium)")
+    end)
+end)
+
+S.test("nullable DMI fields use the system vendor and sysfs fallback", function()
+    T.with_tempdir(function(tmp)
+        local sys = tmp .. "/sysfs"
+        write_file(sys .. "/sys/class/dmi/id/product_name", "Standard PC\n")
+        local report = guide.probe_system({
+            root = tmp .. "/root", sysfs_root = sys, container = false,
+            look_report = { hardware = { architecture = "x86_64",
+                dmi = { sys_vendor = "QEMU", board_vendor = json.null,
+                    product_name = json.null } } },
+            build_problems = {}, runtime_problems = {}, missing_packages = {},
+        })
+        T.contains(guide.format_probes(report), "QEMU Standard PC (x86_64)")
     end)
 end)
 

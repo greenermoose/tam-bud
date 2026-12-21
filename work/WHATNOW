@@ -1,8 +1,9 @@
 WHATNOW
 
-Updated: 2026-12-20, with W86
+Updated: 2026-12-20, with W87
 
 STATE
+  W87 on dev. Command 0.94.2 handles nullable DMI fields in Grow.
 
   W86 on dev. Corpus 0.166.5 adds offline Void help (tam grow help void,
   install-help topic 7) and retires the Void readiness stop in Volume 0.
