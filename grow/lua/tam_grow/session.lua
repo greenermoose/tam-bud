@@ -103,6 +103,7 @@ local function non_systemd_init(root)
     local prefix = root == "/" and "/" or (root .. "/")
     if fs.is_dir(prefix .. "run/systemd/system") then return false end
     return fs.is_file(prefix .. "sbin/openrc")
+        or fs.is_file(prefix .. "usr/bin/openrc")
         or fs.is_file(prefix .. "usr/bin/runit")
         or fs.is_dir(prefix .. "etc/runit")
 end

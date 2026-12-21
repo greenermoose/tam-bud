@@ -1,8 +1,14 @@
 WHATNOW
 
-Updated: 2026-12-21, with W93
+Updated: 2026-12-21, with W94
 
 STATE
+  W94 on dev. Command 0.95.1 separates shared OpenRC init checks from
+  Alpine apk and Gentoo Portage checks in preflight.lua, adds
+  gentoo_openrc_service_commands() (dbus and elogind only), and detects
+  merged-usr /usr/bin/openrc in session.lua (matching tam-stem 0.3.15
+  and tam-twig 0.4.32).
+
   W93 on dev. Command 0.95.0 implements Gentoo/OpenRC detection
   (including single-quoted ID='gentoo'), target-confined Portage VDB
   (/var/db/pkg/<cat>/<pf>/CONTENTS) ownership and dependency checks,

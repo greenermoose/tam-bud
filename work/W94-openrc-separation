@@ -1,0 +1,42 @@
+W94 SEPARATE APK FROM OPENRC CHECKS AND DETECT /USR/BIN/OPENRC
+
+Date: 2026-12-21
+AI harness: Antigravity (agy) 1.6.1
+AI model: Gemini Helium (High)
+
+GUIDANCE
+
+  Developer: "/plan Do the next work slice for Tamlinux 0.8.10"
+  Developer: "1 A, 2 B, 3 A" / approved implementation plan for Plan 78 slice 10 (K90, P34 M11 item 5).
+
+DONE
+
+  - Command 0.95.1:
+    - grow/lua/tam_grow/session.lua: non_systemd_init() checks
+      usr/bin/openrc alongside sbin/openrc so merged-usr Gentoo matches
+      tam-stem 0.3.15 and tam-twig 0.4.32.
+    - grow/lua/tam_grow/preflight.lua: extracted shared
+      target_file_problem(), openrc_init_problems(), and
+      openrc_service_enabled() helpers. openrc_problems() keeps Alpine's
+      apk-only checks (sbin/apk, non-busybox /bin/login,
+      lib/apk/db/installed) and error wording. gentoo_openrc_problems()
+      reuses the shared OpenRC checks without demanding apk or
+      util-linux-login. Added gentoo_openrc_service_commands() emitting
+      only dbus and elogind (Gentoo has udev in sysinit and
+      D-Bus-activated polkit without /etc/init.d/polkit). Clarified that
+      openrc_network_commands() is Alpine's /etc/network/interfaces
+      helper.
+    - Added tests in tests/grow/test_session_settings.lua and
+      tests/grow/test_preflight.lua.
+    - Bumped command version 0.95.0 -> 0.95.1 across VERSION,
+      src/version.h, tests/run.lua, ROADMAP.md, and
+      docs/plans/development.md.
+
+FAILED
+
+  - None.
+
+HANDOFF
+
+  - Next: Plan 78 slice 11 (tam-bud guide, sources, build, verify,
+    Gentoo NetworkManager handover, and rootstock-separated build caches).

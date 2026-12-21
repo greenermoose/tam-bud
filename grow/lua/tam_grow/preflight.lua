@@ -999,16 +999,48 @@ function M.missing_portage_packages(root, packages)
     return missing
 end
 
-local gentoo_runtime_executables = {
-    "usr/bin/emerge",
-    "usr/bin/openrc",
-    "usr/bin/rc-service",
-    "usr/bin/rc-update",
+local openrc_shared_executables = {
     "etc/init.d/dbus",
     "etc/init.d/elogind",
     "usr/bin/dbus-run-session",
     "usr/bin/loginctl",
     "usr/bin/lua5.5",
+}
+
+local function target_file_problem(root, prefix, path, mode, message)
+    local resolved = fs.realpath(fs.join(root, path))
+    if not resolved or resolved:sub(1, #prefix) ~= prefix
+        or not fs.is_file(resolved) or fs.C.access(resolved, mode) ~= 0 then
+        return message
+    end
+end
+
+local function openrc_init_problems(root, prefix, label, openrc_paths)
+    local problems = {}
+    if fs.lexists(fs.join(root, "run/systemd/system")) then
+        problems[#problems + 1] = ("wrong init: systemd is active (/run/systemd/system); %s OpenRC required"):format(label)
+    end
+    for _, path in ipairs(openrc_paths) do
+        local problem = target_file_problem(root, prefix, path, exec_ok, ("missing %s executable /%s"):format(label, path))
+        if problem then problems[#problems + 1] = problem end
+    end
+    for _, path in ipairs(openrc_shared_executables) do
+        local problem = target_file_problem(root, prefix, path, exec_ok, ("missing %s executable /%s"):format(label, path))
+        if problem then problems[#problems + 1] = problem end
+    end
+    return problems
+end
+
+local function openrc_service_enabled(root, service)
+    for _, level in ipairs({ "sysinit", "boot", "default" }) do
+        if fs.lexists(fs.join(root, "etc/runlevels/" .. level .. "/" .. service)) then return true end
+    end
+    return false
+end
+
+local gentoo_runtime_executables = {
+    "usr/bin/emerge",
+    "usr/bin/rc-update",
     "usr/libexec/xdg-desktop-portal",
     "usr/libexec/xdg-desktop-portal-gtk",
 }
@@ -1018,26 +1050,18 @@ local gentoo_runtime_files = {
 }
 
 function M.gentoo_openrc_problems(root)
-    local problems = {}
     local root_real = fs.realpath(root)
     local prefix = (root_real or root) == "/" and "/" or ((root_real or root) .. "/")
-    if fs.lexists(fs.join(root, "run/systemd/system")) then
-        problems[#problems + 1] = "wrong init: systemd is active (/run/systemd/system); Gentoo OpenRC required"
-    end
+    local problems = openrc_init_problems(root, prefix, "Gentoo", { "usr/bin/openrc", "usr/bin/rc-service" })
     for _, path in ipairs(gentoo_runtime_executables) do
-        local resolved = fs.realpath(fs.join(root, path))
-        if not resolved or resolved:sub(1, #prefix) ~= prefix
-            or not fs.is_file(resolved) or fs.C.access(resolved, exec_ok) ~= 0 then
-            problems[#problems + 1] = "missing Gentoo executable /" .. path
-        end
+        local problem = target_file_problem(root, prefix, path, exec_ok, "missing Gentoo executable /" .. path)
+        if problem then problems[#problems + 1] = problem end
     end
     for _, entry in ipairs(gentoo_runtime_files) do
         local path, package = table.unpack(entry)
-        local resolved = fs.realpath(fs.join(root, path))
-        if not resolved or resolved:sub(1, #prefix) ~= prefix
-            or not fs.is_file(resolved) or fs.C.access(resolved, read_ok) ~= 0 then
-            problems[#problems + 1] = ("missing Gentoo file /%s (Portage package: %s)"):format(path, package)
-        end
+        local problem = target_file_problem(root, prefix, path, read_ok,
+            ("missing Gentoo file /%s (Portage package: %s)"):format(path, package))
+        if problem then problems[#problems + 1] = problem end
     end
     local ok, installed_or_err = pcall(portage_database, root)
     if not ok then
@@ -1046,6 +1070,18 @@ function M.gentoo_openrc_problems(root)
         problems[#problems + 1] = "wrong init: sys-apps/systemd is installed; Gentoo OpenRC required"
     end
     return problems
+end
+
+-- Commands that enable Gentoo's desktop OpenRC services. udev is already in
+-- sysinit on Gentoo and sys-auth/polkit is D-Bus-activated (no init script).
+function M.gentoo_openrc_service_commands(root)
+    local commands = {}
+    for _, service in ipairs({ "dbus", "elogind" }) do
+        if not openrc_service_enabled(root, service) then
+            commands[#commands + 1] = ("rc-update add %s default && rc-service %s start"):format(service, service)
+        end
+    end
+    return commands
 end
 
 local void_runtime_executables = {
@@ -1177,16 +1213,11 @@ function M.missing_apk_packages(root, packages)
 end
 
 function M.openrc_problems(root)
-    local problems = {}
-    local prefix = root == "/" and "/" or root .. "/"
-    for _, path in ipairs({ "sbin/apk", "sbin/openrc", "sbin/rc-service", "etc/init.d/dbus",
-        "etc/init.d/elogind", "usr/bin/dbus-run-session", "usr/bin/loginctl", "usr/bin/lua5.5" }) do
-        local resolved = fs.realpath(fs.join(root, path))
-        if not resolved or resolved:sub(1, #prefix) ~= prefix
-            or not fs.is_file(resolved) or fs.C.access(resolved, exec_ok) ~= 0 then
-            problems[#problems + 1] = "missing Alpine executable /" .. path
-        end
-    end
+    local root_real = fs.realpath(root)
+    local prefix = (root_real or root) == "/" and "/" or ((root_real or root) .. "/")
+    local problems = openrc_init_problems(root, prefix, "Alpine", { "sbin/openrc", "sbin/rc-service" })
+    local apk_problem = target_file_problem(root, prefix, "sbin/apk", exec_ok, "missing Alpine executable /sbin/apk")
+    if apk_problem then problems[#problems + 1] = apk_problem end
     local login = fs.realpath(fs.join(root, "bin/login"))
     if not login or fs.basename(login) == "busybox" then
         problems[#problems + 1] = "/bin/login opens no desktop seat (apk package: util-linux-login)"
@@ -1199,23 +1230,21 @@ end
 
 M.alpine_pending = "Alpine OpenRC: this Grow action is not ready for Alpine."
 
--- Commands that turn on the services a desktop needs. Grow prints them and
--- leaves the boot configuration to the person installing.
+-- Commands that turn on the services Alpine's desktop needs. Grow prints them
+-- and leaves the boot configuration to the person installing.
 function M.openrc_service_commands(root)
-    local function enabled(service)
-        for _, level in ipairs({ "sysinit", "boot", "default" }) do
-            if fs.lexists(fs.join(root, "etc/runlevels/" .. level .. "/" .. service)) then return true end
-        end
-    end
     local commands = {}
-    if not enabled("udev") then commands[1] = "setup-devd udev" end
+    if not openrc_service_enabled(root, "udev") then commands[1] = "setup-devd udev" end
     for _, service in ipairs({ "dbus", "elogind", "polkit" }) do
-        if not enabled(service) then
+        if not openrc_service_enabled(root, service) then
             commands[#commands + 1] = ("rc-update add %s default && rc-service %s start"):format(service, service)
         end
     end
     return commands
 end
+
+-- Alpine's NetworkManager handover (uses /etc/network/interfaces). Gentoo's
+-- NetworkManager handover belongs to the guided-install slice.
 
 -- The network menu uses NetworkManager. Alpine's networking service keeps the
 -- route of an unplugged cable, so one program must run every interface.

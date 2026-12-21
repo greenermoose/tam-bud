@@ -250,6 +250,10 @@ S.test("non-systemd detection handles OpenRC, runit, and systemd precedence", fu
         file(openrc .. "/sbin/openrc", "", "755")
         T.eq(session.non_systemd_init(openrc), true)
 
+        local gentoo_openrc = base .. "/gentoo-openrc"
+        file(gentoo_openrc .. "/usr/bin/openrc", "", "755")
+        T.eq(session.non_systemd_init(gentoo_openrc), true)
+
         local void_bin = base .. "/void-bin"
         file(void_bin .. "/usr/bin/runit", "", "755")
         T.eq(session.non_systemd_init(void_bin), true)
@@ -261,6 +265,8 @@ S.test("non-systemd detection handles OpenRC, runit, and systemd precedence", fu
         -- Running systemd wins even when runit or OpenRC files are present.
         run({ "mkdir", "-p", void_bin .. "/run/systemd/system" })
         T.eq(session.non_systemd_init(void_bin), false)
+        run({ "mkdir", "-p", gentoo_openrc .. "/run/systemd/system" })
+        T.eq(session.non_systemd_init(gentoo_openrc), false)
 
         -- Reloading units on Void runit is a no-op (never invokes systemctl).
         local deps = session.default_dependencies(void_etc)

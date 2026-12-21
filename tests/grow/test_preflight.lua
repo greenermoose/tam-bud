@@ -1491,7 +1491,7 @@ S.test("Gentoo rejects wrong init while accepting sys-apps/systemd-utils", funct
         T.eq(preflight.gentoo_openrc_problems(root), {})
     end)
 
-    -- Active /run/systemd/system must fail.
+    -- Active /run/systemd/system must fail on both Alpine and Gentoo OpenRC.
     T.with_tempdir(function(root)
         make_gentoo_root(root, nil, {
             ["sys-apps/openrc-0.64.4"] = "",
@@ -1499,6 +1499,36 @@ S.test("Gentoo rejects wrong init while accepting sys-apps/systemd-utils", funct
         cmd({ "mkdir", "-p", root .. "/run/systemd/system" })
         local probs = table.concat(preflight.gentoo_openrc_problems(root), "\n")
         T.contains(probs, "wrong init: systemd is active")
+        local alpine_probs = table.concat(preflight.openrc_problems(root), "\n")
+        T.contains(alpine_probs, "wrong init: systemd is active (/run/systemd/system); Alpine OpenRC required")
+    end)
+
+    -- Shared OpenRC init checks catch missing binaries on Gentoo without asking for apk or util-linux-login.
+    T.with_tempdir(function(root)
+        make_gentoo_root(root, nil, { ["sys-apps/openrc-0.64.4"] = "" })
+        cmd({ "rm", "-f", root .. "/usr/bin/openrc", root .. "/etc/init.d/dbus", root .. "/etc/init.d/elogind" })
+        local probs = table.concat(preflight.gentoo_openrc_problems(root), "\n")
+        T.contains(probs, "missing Gentoo executable /usr/bin/openrc")
+        T.contains(probs, "missing Gentoo executable /etc/init.d/dbus")
+        T.contains(probs, "missing Gentoo executable /etc/init.d/elogind")
+        T.not_contains(probs, "sbin/apk")
+        T.not_contains(probs, "util-linux-login")
+        T.not_contains(probs, "apk database")
+    end)
+
+    -- Gentoo OpenRC service commands enable only dbus and elogind (no setup-devd, no polkit init script).
+    T.with_tempdir(function(root)
+        make_gentoo_root(root, nil, { ["sys-apps/openrc-0.64.4"] = "" })
+        T.eq(preflight.gentoo_openrc_service_commands(root), {
+            "rc-update add dbus default && rc-service dbus start",
+            "rc-update add elogind default && rc-service elogind start",
+        })
+        file(root .. "/etc/runlevels/default/dbus", "")
+        T.eq(preflight.gentoo_openrc_service_commands(root), {
+            "rc-update add elogind default && rc-service elogind start",
+        })
+        file(root .. "/etc/runlevels/default/elogind", "")
+        T.eq(preflight.gentoo_openrc_service_commands(root), {})
     end)
 
     -- Installed sys-apps/systemd must fail.
