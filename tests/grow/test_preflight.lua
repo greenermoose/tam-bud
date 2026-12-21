@@ -1413,7 +1413,11 @@ S.test("Gentoo detects single/double/unquoted os-release and keeps unsupported a
             T.eq(preflight.lua_command(root), "/usr/bin/lua5.5")
         end)
     end
-    T.with_tempdir(function(root)
+    T.with_tempdir(function(tmp)
+        local root = tmp .. "/root"
+        local empty_repos = tmp .. "/repos"
+        local empty_work = tmp .. "/work"
+        cmd({ "mkdir", "-p", empty_repos, empty_work })
         make_gentoo_root(root, nil, {
             ["sys-apps/openrc-0.64.4"] = "obj /usr/bin/openrc " .. ("a"):rep(32) .. " 1700000000\n",
         })
@@ -1429,7 +1433,10 @@ S.test("Gentoo detects single/double/unquoted os-release and keeps unsupported a
             "grow", "guide", "build", "install", "deps", "verify",
             "rollback", "resume", "uninstall", "fetch", "check-sources", "delivery",
         }) do
-            local r = P.run({ (arg and arg[-1]) or "lua", "-E", "grow/main.lua", action, "--root", root })
+            local r = P.run({
+                (arg and arg[-1]) or "lua", "-E", "grow/main.lua", action,
+                "--root", root, "--repos", empty_repos, "--work", empty_work, "--dry-run",
+            })
             T.not_contains(r.stderr, preflight.gentoo_runtime_problem)
         end
     end)
@@ -1716,6 +1723,128 @@ exit 0
         T.contains(calls, "--cflags libsystemd")
         T.contains(calls, "--cflags libelogind")
         T.contains(calls, "--cflags --libs libelogind")
+    end)
+end)
+
+S.test("Gentoo transaction install enforces rootstock, runtime, and Portage ownership checks via --plan and --root", function()
+    T.with_tempdir(function(tmp)
+        local fs = require("tam.posix")
+        local md5 = ("a"):rep(32)
+        local root = tmp .. "/gentoo-root"
+        local operator = tmp .. "/operator"
+        local stock_issue = "\nThis is \\n (\\s \\m \\r) \\t\n\n"
+        make_gentoo_root(root, "NAME='Gentoo'\nID='gentoo'\nPRETTY_NAME='Gentoo Linux'\nVERSION_ID='2.18'\n", {
+            ["sys-apps/openrc-0.64.4"] = "obj /usr/bin/openrc " .. md5 .. " 1700000000\n",
+            ["sys-apps/systemd-utils-260.1-r1"] = "obj /usr/bin/udevadm " .. md5 .. " 1700000000\n",
+        })
+        file(root .. "/etc/issue", stock_issue, "644")
+        local canonical_root = assert(fs.realpath(root))
+        local stat = assert(fs.stat(canonical_root))
+        local host = cmd({ "uname", "-n" }):gsub("\n+$", "")
+
+        local function make_plan(version, rootstock, files_map)
+            local stage = tmp .. "/stage-" .. version .. "-" .. (rootstock or "arch")
+            for rel, body in pairs(files_map) do file(stage .. "/payload/" .. rel, body, "644") end
+            local digest = seal(stage, { version = version, rootstock = rootstock, components = {} })
+            cmd({ "mkdir", "-p", operator })
+            cmd({ "chmod", "755", operator })
+            local plan_stage = operator .. "/" .. digest
+            if not exists(plan_stage) then assert(os.rename(stage, plan_stage)) end
+            local plan_file = operator .. "/plan-" .. digest:sub(1, 8) .. ".json"
+            file(plan_file, json.encode({
+                host = host,
+                target = {
+                    version = version,
+                    components = {},
+                    manifest = digest,
+                    root = canonical_root,
+                    rootIdentity = { stat.dev, stat.ino },
+                    rollback = { kind = "clean" },
+                },
+            }), "644")
+            return digest, plan_stage, plan_file
+        end
+
+        local lua_bin = (arg and arg[-1]) or "lua"
+
+        -- 1. Foreign rootstocks refused via both --plan and --root without modifying target.
+        for _, foreign in ipairs({ "arch-systemd", "alpine-openrc", "void-runit" }) do
+            local digest, stage, plan = make_plan("0.8.10", foreign, { ["etc/profile.d/tamlinux.sh"] = "# " .. foreign .. "\n" })
+            local r_plan = P.run({ lua_bin, "-E", "grow/main.lua", "transaction", "install", "--plan", plan })
+            T.eq(r_plan.code, 1)
+            T.contains(r_plan.stderr, "built for " .. foreign .. ", but the target is gentoo-openrc")
+            T.eq(exists(canonical_root .. "/var/lib/tamlinux"), false)
+            local r_root = P.run({ lua_bin, "-E", "grow/main.lua", "transaction", "install",
+                "--root", canonical_root, "--stage", stage, "--digest", digest })
+            T.eq(r_root.code, 1)
+            T.contains(r_root.stderr, "built for " .. foreign .. ", but the target is gentoo-openrc")
+            T.eq(exists(canonical_root .. "/var/lib/tamlinux/active.json"), false)
+            T.eq(exists(canonical_root .. "/etc/profile.d/tamlinux.sh"), false)
+            P.remove_tree(canonical_root .. "/var/lib/tamlinux")
+        end
+
+        -- 2. Missing CONTENTS, mid-merge, sys-apps/systemd, and /run/systemd/system fail closed via --plan.
+        local welcome = "\nWelcome to Tamlinux 0.8.10!\nRootstock: \\S{PRETTY_NAME}\nBuild: \\S{BUILD_ID}\nKernel: \\r\n"
+        local gentoo_digest, gentoo_stage, gentoo_plan = make_plan("0.8.10", "gentoo-openrc", {
+            ["etc/profile.d/tamlinux.sh"] = "# gentoo\n",
+            ["usr/lib/issue.d/70-tamlinux.issue"] = welcome,
+        })
+        P.remove_tree(canonical_root .. "/var/lib/tamlinux")
+
+        local broken_pkg = canonical_root .. "/var/db/pkg/app-misc/no-contents-1.0"
+        cmd({ "mkdir", "-p", broken_pkg })
+        local r_no_contents = P.run({ lua_bin, "-E", "grow/main.lua", "transaction", "install", "--plan", gentoo_plan })
+        T.eq(r_no_contents.code, 1)
+        T.contains(r_no_contents.stderr, "missing required Portage CONTENTS")
+        T.eq(exists(canonical_root .. "/var/lib/tamlinux"), false)
+        P.remove_tree(broken_pkg)
+
+        local merging = canonical_root .. "/var/db/pkg/app-misc/-MERGING-demo-1.0"
+        file(merging .. "/CONTENTS", "", "644")
+        local r_merging = P.run({ lua_bin, "-E", "grow/main.lua", "transaction", "install", "--plan", gentoo_plan })
+        T.eq(r_merging.code, 1)
+        T.contains(r_merging.stderr, "incomplete Portage transaction")
+        T.eq(exists(canonical_root .. "/var/lib/tamlinux"), false)
+        P.remove_tree(merging)
+
+        local systemd_pkg = canonical_root .. "/var/db/pkg/sys-apps/systemd-257-r1"
+        file(systemd_pkg .. "/CONTENTS", "obj /usr/bin/systemctl " .. md5 .. " 1700000000\n", "644")
+        local r_systemd = P.run({ lua_bin, "-E", "grow/main.lua", "transaction", "install", "--plan", gentoo_plan })
+        T.eq(r_systemd.code, 1)
+        T.contains(r_systemd.stderr, "wrong init: sys-apps/systemd is installed")
+        T.eq(exists(canonical_root .. "/var/lib/tamlinux"), false)
+        P.remove_tree(systemd_pkg)
+
+        cmd({ "mkdir", "-p", canonical_root .. "/run/systemd/system" })
+        local r_run_systemd = P.run({ lua_bin, "-E", "grow/main.lua", "transaction", "install", "--plan", gentoo_plan })
+        T.eq(r_run_systemd.code, 1)
+        T.contains(r_run_systemd.stderr, "wrong init: systemd is active")
+        T.eq(exists(canonical_root .. "/var/lib/tamlinux"), false)
+        P.remove_tree(canonical_root .. "/run")
+
+        -- 3. Colliding Portage file refused via both --plan and --root with zero target mutation.
+        local ext_pkg = canonical_root .. "/var/db/pkg/app-misc/demo-1.0"
+        file(ext_pkg .. "/CONTENTS", "obj /etc/profile.d/tamlinux.sh " .. md5 .. " 1700000000\n", "644")
+        local r_col_plan = P.run({ lua_bin, "-E", "grow/main.lua", "transaction", "install", "--plan", gentoo_plan })
+        T.eq(r_col_plan.code, 1)
+        T.contains(r_col_plan.stderr, "owned by Portage package app-misc/demo")
+        T.eq(exists(canonical_root .. "/var/lib/tamlinux/active.json"), false)
+        T.eq(exists(canonical_root .. "/etc/profile.d/tamlinux.sh"), false)
+        local r_col_root = P.run({ lua_bin, "-E", "grow/main.lua", "transaction", "install",
+            "--root", canonical_root, "--stage", gentoo_stage, "--digest", gentoo_digest })
+        T.eq(r_col_root.code, 1)
+        T.contains(r_col_root.stderr, "owned by Portage package app-misc/demo")
+        T.eq(exists(canonical_root .. "/var/lib/tamlinux/active.json"), false)
+        T.eq(exists(canonical_root .. "/etc/profile.d/tamlinux.sh"), false)
+        P.remove_tree(ext_pkg)
+
+        -- 4. Clean valid gentoo-openrc target installs cleanly via --plan and omits missing BUILD_ID.
+        local r_ok = P.run({ lua_bin, "-E", "grow/main.lua", "transaction", "install", "--plan", gentoo_plan })
+        T.eq(r_ok.code, 0, r_ok.stdout .. r_ok.stderr)
+        T.eq(P.read(canonical_root .. "/etc/profile.d/tamlinux.sh"), "# gentoo\n")
+        T.eq(P.read(canonical_root .. "/etc/issue"),
+            "\nWelcome to Tamlinux 0.8.10!\nRootstock: \\S{PRETTY_NAME}\nKernel: \\r\n")
+        T.eq(P.read(canonical_root .. "/etc/issue"):find("Build:", 1, true), nil)
     end)
 end)
 

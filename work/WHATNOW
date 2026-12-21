@@ -1,8 +1,18 @@
 WHATNOW
 
-Updated: 2026-12-21, with W95
+Updated: 2026-12-21, with W96
 
 STATE
+  W96 on dev. Command 0.96.0 (test-only; unchanged) adds comprehensive
+  Gentoo/OpenRC transaction, interruption/recovery, rollback, uninstall,
+  direct Portage change, native/service/user-data protection, 4-way
+  rootstock isolation, and --plan enforcement tests, and fixes the
+  test_preflight.lua Gentoo allowlist loop to pass isolated empty
+  --repos/--work and --dry-run instead of invoking a real build/fetch.
+  146/146 tests passed across 12/13 Grow suites under umask 022 and
+  make check-repo passed; test_layout.lua still hits its pre-existing
+  30 s sandbox timeout (exit 124).
+
   W95 on dev. Command 0.96.0 enables guided Grow for Gentoo/OpenRC
   (guide, sources, build, verify, deps, transaction) with --pkg-url
   mirror checks (no upstream fallback), independent public Git fetch,

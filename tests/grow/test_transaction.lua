@@ -460,7 +460,7 @@ end)
 S.test("a cultivar installs only on the rootstock it was built for", function()
     T.with_tempdir(function(dir)
         local root = dir .. "/root"
-        run({ "mkdir", "-p", root .. "/usr/lib", root .. "/lib/apk/db", root .. "/var/db/xbps" })
+        run({ "mkdir", "-p", root .. "/usr/lib", root .. "/lib/apk/db", root .. "/var/db/xbps", root .. "/var/db/pkg" })
         P.write(root .. "/lib/apk/db/installed", "P:busybox\n")
         P.write(root .. "/var/db/xbps/pkgdb-0.38.plist",
             '<?xml version="1.0" encoding="UTF-8"?>\n<plist version="1.0"><dict></dict></plist>\n')
@@ -472,7 +472,10 @@ S.test("a cultivar installs only on the rootstock it was built for", function()
                 files = manifest.inventory(path .. "/payload") })
             return { root = root, stage = path, digest = assert(sha256.file(path .. "/manifest.json")), verbosity = 0 }
         end
-        local arch, alpine, void = stage("arch"), stage("alpine", "alpine-openrc"), stage("void", "void-runit")
+        local arch = stage("arch")
+        local alpine = stage("alpine", "alpine-openrc")
+        local void = stage("void", "void-runit")
+        local gentoo = stage("gentoo", "gentoo-openrc")
         local function refused(options, expected)
             local ok, detail = pcall(transaction.run, "install", options)
             T.eq(ok, false)
@@ -481,9 +484,11 @@ S.test("a cultivar installs only on the rootstock it was built for", function()
         end
         refused(alpine, "built for alpine-openrc, but the target is arch-systemd")
         refused(void, "built for void-runit, but the target is arch-systemd")
+        refused(gentoo, "built for gentoo-openrc, but the target is arch-systemd")
         P.write(root .. "/usr/lib/os-release", "ID=alpine\n")
         refused(arch, "built for arch-systemd, but the target is alpine-openrc")
         refused(void, "built for void-runit, but the target is alpine-openrc")
+        refused(gentoo, "built for gentoo-openrc, but the target is alpine-openrc")
         transaction.run("install", alpine)
         T.eq(transaction.run("status", { root = root }).current, alpine.digest)
         transaction.run("rollback", { root = root, verbosity = 0 })
@@ -494,8 +499,20 @@ S.test("a cultivar installs only on the rootstock it was built for", function()
         P.write(root .. "/usr/lib/os-release", 'ID="void"\n')
         refused(arch, "built for arch-systemd, but the target is void-runit")
         refused(alpine, "built for alpine-openrc, but the target is void-runit")
+        refused(gentoo, "built for gentoo-openrc, but the target is void-runit")
         transaction.run("install", void)
         T.eq(transaction.run("status", { root = root }).current, void.digest)
+        transaction.run("rollback", { root = root, verbosity = 0 })
+        T.eq(transaction.run("status", { root = root }).current, json.null)
+        T.eq(fs.lexists(root .. "/usr/bin/tamlinux"), false)
+        T.eq(require("tam_grow.main").privileged_command("/x", {}, root), { "/usr/bin/pkexec", "/usr/bin/lua5.5", "-E", "/x" })
+
+        P.write(root .. "/usr/lib/os-release", "ID='gentoo'\n")
+        refused(arch, "built for arch-systemd, but the target is gentoo-openrc")
+        refused(alpine, "built for alpine-openrc, but the target is gentoo-openrc")
+        refused(void, "built for void-runit, but the target is gentoo-openrc")
+        transaction.run("install", gentoo)
+        T.eq(transaction.run("status", { root = root }).current, gentoo.digest)
         transaction.run("rollback", { root = root, verbosity = 0 })
         T.eq(transaction.run("status", { root = root }).current, json.null)
         T.eq(fs.lexists(root .. "/usr/bin/tamlinux"), false)
@@ -633,34 +650,329 @@ S.test("Void login prompt omits a field its os-release lacks, such as BUILD_ID",
     end)
 end)
 
-S.test("Gentoo replaces only stock /etc/issue, drops missing BUILD_ID, and restores on uninstall", function()
-    local original = "\nThis is \\n (\\s \\m \\r) \\t\n\n"
-    local relative = "usr/lib/issue.d/70-tamlinux.issue"
-    local welcome = "\nWelcome to Tamlinux 0.8.10!\n\n     Rootstock: \\S{PRETTY_NAME}\n"
-        .. "     Build:     \\S{BUILD_ID}\n     Kernel:    \\r\n\n     Log in.\n\n"
-    local without = "\nWelcome to Tamlinux 0.8.10!\n\n     Rootstock: \\S{PRETTY_NAME}\n"
-        .. "     Kernel:    \\r\n\n     Log in.\n\n"
-    local gentoo = "NAME='Gentoo'\nID='gentoo'\nPRETTY_NAME='Gentoo Linux'\nVERSION_ID='2.18'\n"
-    local function setup(issue_text, fn)
-        fixture(function(f)
-            f.rootstock = "gentoo-openrc"
-            f.write(f.root .. "/usr/lib/os-release", gentoo, "644")
-            run({ "mkdir", "-p", f.root .. "/var/db/pkg" })
-            f.write(f.root .. "/etc/issue", issue_text, "644")
-            f.start(nil, f.retain("first", { [f.payload .. "/bin/tam"] = "1", [relative] = welcome }))
-            fn(f, f.root .. "/etc/issue")
-        end)
+local function snapshot_paths(root, relatives)
+    local out = {}
+    local function visit(rel)
+        local path = root .. "/" .. rel
+        local info = fs.lstat(path)
+        if not info then
+            out[#out + 1] = rel .. "=MISSING"
+        elseif info.is_link then
+            out[#out + 1] = rel .. "=L:" .. assert(fs.readlink(path))
+        elseif info.is_dir then
+            out[#out + 1] = rel .. "=D:" .. string.format("%o", info.perm)
+            local entries = assert(fs.listdir(path))
+            table.sort(entries)
+            for _, name in ipairs(entries) do visit(rel .. "/" .. name) end
+        else
+            out[#out + 1] = rel .. "=F:" .. string.format("%o", info.perm) .. ":" .. P.read(path)
+        end
     end
-    setup(original, function(f, issue)
-        T.eq(P.read(issue), without)
-        T.eq(P.read(issue):find("Build:", 1, true), nil)
-        T.eq(f.probe("uninstall").error, nil)
-        T.eq(P.read(issue), original)
+    for _, rel in ipairs(relatives) do visit(rel) end
+    table.sort(out)
+    return table.concat(out, "\n")
+end
+
+local function make_gentoo_banner(version)
+    return "\nWelcome to Tamlinux " .. version .. "!\n\n     Rootstock: \\S{PRETTY_NAME}\n"
+        .. "     Build:     \\S{BUILD_ID}\n     Kernel:    \\r\n\n     Log in.\n\n"
+end
+
+local function make_gentoo_shown(version)
+    return "\nWelcome to Tamlinux " .. version .. "!\n\n     Rootstock: \\S{PRETTY_NAME}\n"
+        .. "     Kernel:    \\r\n\n     Log in.\n\n"
+end
+
+local gentoo_stock_issue = "\nThis is \\n (\\s \\m \\r) \\t\n\n"
+local gentoo_os_release = "NAME='Gentoo'\nID='gentoo'\nPRETTY_NAME='Gentoo Linux'\nVERSION_ID='2.18'\n"
+local gentoo_protected_paths = {
+    "etc/portage",
+    "etc/fstab",
+    "etc/motd",
+    "etc/runlevels",
+    "etc/init.d/custom-svc",
+    "usr/local/bin/local-tool",
+    "home/alice",
+}
+
+local function setup_gentoo_fixture(issue_text, motd_text, fn)
+    local md5 = ("0123456789abcdef"):rep(2)
+    fixture(function(f)
+        f.rootstock = "gentoo-openrc"
+        f.write(f.root .. "/usr/lib/os-release", gentoo_os_release, "644")
+        f.write(f.root .. "/var/db/pkg/sys-apps/openrc-0.64.4/CONTENTS",
+            "obj /usr/bin/openrc " .. md5 .. " 1700000000\n", "644")
+        f.write(f.root .. "/var/db/pkg/sys-apps/systemd-utils-260.1-r1/CONTENTS",
+            "obj /usr/bin/udevadm " .. md5 .. " 1700000000\n", "644")
+        f.write(f.root .. "/etc/issue", issue_text, "644")
+        if motd_text ~= nil then f.write(f.root .. "/etc/motd", motd_text, "644") end
+        f.write(f.root .. "/etc/shells", "/bin/sh\n/usr/bin/bash\n", "644")
+        f.write(f.root .. "/etc/portage/make.conf", 'COMMON_FLAGS="-O2 -pipe"\n', "644")
+        f.write(f.root .. "/etc/fstab", "/dev/sda2 / ext4 defaults 0 1\n", "644")
+        f.write(f.root .. "/etc/init.d/custom-svc", "#!/sbin/openrc-run\n", "755")
+        run({ "mkdir", "-p", f.root .. "/etc/runlevels/boot", f.root .. "/etc/runlevels/default" })
+        run({ "ln", "-s", "/etc/init.d/net.lo", f.root .. "/etc/runlevels/boot/net.lo" })
+        run({ "ln", "-s", "/etc/init.d/net.eth0", f.root .. "/etc/runlevels/boot/net.eth0" })
+        run({ "ln", "-s", "/etc/init.d/dbus", f.root .. "/etc/runlevels/default/dbus" })
+        run({ "ln", "-s", "/etc/init.d/dhcpcd", f.root .. "/etc/runlevels/default/dhcpcd" })
+        run({ "ln", "-s", "/etc/init.d/elogind", f.root .. "/etc/runlevels/default/elogind" })
+        f.write(f.root .. "/usr/local/bin/local-tool", "#!/bin/sh\necho local\n", "700")
+        f.write(f.root .. "/home/alice/.local/bin/tam", "alice-local\n", "700")
+        f.write(f.root .. "/home/alice/.config/custom/settings.conf", "theme=forest\n", "644")
+        f.write(f.root .. "/home/alice/notes.txt", "keep me\n", "600")
+        local issue_rel = "usr/lib/issue.d/70-tamlinux.issue"
+        local function retain_v1()
+            return f.retain("0.8.9", {
+                [f.payload .. "/bin/tam"] = "tam-v1",
+                [issue_rel] = make_gentoo_banner("0.8.9"),
+                ["etc/profile.d/tamlinux.sh"] = "# profile v1\n",
+            })
+        end
+        local function retain_v2()
+            return f.retain("0.8.10", {
+                [f.payload .. "/bin/tam"] = "tam-v2",
+                [f.payload .. "/bin/tam-moon"] = "moon-v2",
+                ["usr/lib/lua/5.5/ffi.so"] = "ffi-v2",
+                ["usr/lib/lua/5.5/bit.so"] = "bit-v2",
+                [issue_rel] = make_gentoo_banner("0.8.10"),
+                ["etc/profile.d/tamlinux.sh"] = "# profile v2\n",
+            })
+        end
+        fn(f, retain_v1, retain_v2, md5)
     end)
-    setup("Custom Gentoo banner\n", function(f, issue)
-        T.eq(P.read(issue), "Custom Gentoo banner\n")
+end
+
+S.test("Gentoo replaces only stock /etc/issue, drops missing BUILD_ID, and restores on uninstall", function()
+    local shells_original = "/bin/sh\n/usr/bin/bash\n"
+    setup_gentoo_fixture(gentoo_stock_issue, nil, function(f, retain_v1, retain_v2)
+        local issue = f.root .. "/etc/issue"
+        local motd = f.root .. "/etc/motd"
+        local shells = f.root .. "/etc/shells"
+        local record = f.root .. "/var/lib/tamlinux/issue.json"
+        local protected_before = snapshot_paths(f.root, gentoo_protected_paths)
+        local v1 = retain_v1()
+
+        f.start(nil, v1)
+        local v2 = retain_v2()
+        T.eq(P.read(issue), make_gentoo_shown("0.8.9"))
+        T.eq(P.read(issue):find("Build:", 1, true), nil)
+        T.eq(exists(motd), false)
+        T.eq(P.read(shells), shells_original .. f.shell .. "\n")
+        T.eq(run({ "stat", "-c", "%a", shells }), "644\n")
+        T.eq(snapshot_paths(f.root, gentoo_protected_paths), protected_before)
+
+        f.start(v1, v2)
+        T.eq(P.read(issue), make_gentoo_shown("0.8.10"))
+        T.eq(P.read(f.root .. "/" .. f.payload .. "/bin/tam-moon"), "moon-v2")
+        T.eq(P.read(f.root .. "/usr/lib/lua/5.5/ffi.so"), "ffi-v2")
+        T.eq(P.read(f.root .. "/usr/lib/lua/5.5/bit.so"), "bit-v2")
+        T.eq(P.read(shells), shells_original .. f.shell .. "\n")
+
+        -- Idempotent reinstall keeps previous generation.
+        f.start(v2, v2)
+        T.eq(f.probe("current").previous, v1)
+
+        -- Rollback removes optional tam-moon / Lua 5.5 C modules and restores v1 banner.
+        f.start(v2, v1)
+        T.eq(P.read(issue), make_gentoo_shown("0.8.9"))
+        T.eq(exists(f.root .. "/" .. f.payload .. "/bin/tam-moon"), false)
+        T.eq(exists(f.root .. "/usr/lib/lua/5.5/ffi.so"), false)
+        T.eq(exists(f.root .. "/usr/lib/lua/5.5/bit.so"), false)
+        T.eq(snapshot_paths(f.root, gentoo_protected_paths), protected_before)
+
+        -- Re-apply v2 then uninstall cleanly.
+        f.start(v1, v2)
         T.eq(f.probe("uninstall").error, nil)
-        T.eq(P.read(issue), "Custom Gentoo banner\n")
+        T.eq(P.read(issue), gentoo_stock_issue)
+        T.eq(run({ "stat", "-c", "%a", issue }), "644\n")
+        T.eq(exists(record), false)
+        T.eq(exists(motd), false)
+        T.eq(P.read(shells), shells_original)
+        T.eq(run({ "stat", "-c", "%a", shells }), "644\n")
+        T.eq(exists(f.root .. "/usr/lib/lua/5.5/ffi.so"), false)
+        T.eq(exists(f.root .. "/usr/lib/lua/5.5/bit.so"), false)
+        T.eq(exists(f.paths.active), false)
+        T.eq(run({ "find", f.paths.versions, "-mindepth", "1", "-print" }), "")
+        T.eq(snapshot_paths(f.root, gentoo_protected_paths), protected_before)
+    end)
+
+    -- Custom /etc/issue, custom /etc/motd, and edited /etc/issue stay untouched.
+    setup_gentoo_fixture("Custom Gentoo banner\n", "Custom Gentoo MOTD\n", function(f, retain_v1, retain_v2)
+        local protected_before = snapshot_paths(f.root, gentoo_protected_paths)
+        local v1 = retain_v1()
+        f.start(nil, v1)
+        local v2 = retain_v2()
+        f.start(v1, v2)
+        f.start(v2, v1)
+        T.eq(P.read(f.root .. "/etc/issue"), "Custom Gentoo banner\n")
+        T.eq(P.read(f.root .. "/etc/motd"), "Custom Gentoo MOTD\n")
+        T.eq(exists(f.root .. "/var/lib/tamlinux/issue.json"), false)
+        T.eq(f.probe("uninstall").error, nil)
+        T.eq(P.read(f.root .. "/etc/issue"), "Custom Gentoo banner\n")
+        T.eq(P.read(f.root .. "/etc/motd"), "Custom Gentoo MOTD\n")
+        T.eq(snapshot_paths(f.root, gentoo_protected_paths), protected_before)
+    end)
+
+    setup_gentoo_fixture(gentoo_stock_issue, "Custom Gentoo MOTD\n", function(f, retain_v1, retain_v2)
+        local v1 = retain_v1()
+        local issue = f.root .. "/etc/issue"
+        f.start(nil, v1)
+        local v2 = retain_v2()
+        P.write(issue, "Operator edit\n")
+        f.start(v1, v2)
+        T.eq(P.read(issue), "Operator edit\n")
+        T.eq(f.probe("uninstall").error, nil)
+        T.eq(P.read(issue), "Operator edit\n")
+        T.eq(exists(f.root .. "/var/lib/tamlinux/issue.json"), false)
+    end)
+
+    -- Symlinked /etc/issue is never overwritten.
+    setup_gentoo_fixture(gentoo_stock_issue, nil, function(f, retain_v1)
+        local issue = f.root .. "/etc/issue"
+        run({ "mv", issue, issue .. ".real" })
+        run({ "ln", "-s", "issue.real", issue })
+        local v1 = retain_v1()
+        f.start(nil, v1)
+        T.eq(P.read(issue .. ".real"), gentoo_stock_issue)
+        T.eq(exists(f.root .. "/var/lib/tamlinux/issue.json"), false)
+    end)
+end)
+
+S.test("Gentoo handles interrupted updates, resume, rollback, and direct Portage changes", function()
+    local lua_bin = (arg and arg[-1]) or "lua"
+    local function cli(args)
+        local argv = { lua_bin, "-E", "grow/main.lua" }
+        for _, a in ipairs(args) do argv[#argv + 1] = a end
+        return P.run(argv)
+    end
+
+    -- 1. Interrupted first install rolls back cleanly to bare rootstock.
+    setup_gentoo_fixture(gentoo_stock_issue, "Keep MOTD\n", function(f, retain_v1)
+        local protected_before = snapshot_paths(f.root, gentoo_protected_paths)
+        local v1 = retain_v1()
+        T.contains(f.probe("start", { new = v1, copy_failure = "interrupted" }).error, "interrupted")
+        T.ok(exists(f.paths.pending))
+        local r = cli({ "rollback", "--root", f.root })
+        T.eq(r.code, 0, r.stdout .. r.stderr)
+        T.eq(exists(f.paths.pending), false)
+        T.eq(f.probe("current").current, nil)
+        T.eq(P.read(f.root .. "/etc/issue"), gentoo_stock_issue)
+        T.eq(exists(f.root .. "/usr/bin/tamlinux"), false)
+        T.eq(snapshot_paths(f.root, gentoo_protected_paths), protected_before)
+    end)
+
+    -- 2. Interrupted update: uninstall blocked, resume finishes, rollback reverts, wrong digest refused,
+    --    interrupted rollback reverts cleanly, and interrupted /etc/issue switch recovers.
+    setup_gentoo_fixture(gentoo_stock_issue, "Keep MOTD\n", function(f, retain_v1, retain_v2, md5)
+        local protected_before = snapshot_paths(f.root, gentoo_protected_paths)
+        local issue = f.root .. "/etc/issue"
+        local record = f.root .. "/var/lib/tamlinux/issue.json"
+        local v1 = retain_v1()
+        f.start(nil, v1)
+        local v2 = retain_v2()
+
+        -- Interrupted update v1 -> v2, then uninstall refused and rollback with wrong digest refused.
+        T.contains(f.probe("start", { old = v1, new = v2, copy_failure = "interrupted" }).error, "interrupted")
+        T.ok(exists(f.paths.pending))
+        local r_un = cli({ "uninstall", "--root", f.root })
+        T.eq(r_un.code, 1)
+        T.contains(r_un.stderr, "resume or roll back the pending installation before uninstalling")
+        local r_bad_rb = cli({ "rollback", "--root", f.root, "--digest", v2 })
+        T.eq(r_bad_rb.code, 1)
+        T.contains(r_bad_rb.stderr, "different rollback target")
+        T.ok(exists(f.paths.pending))
+
+        -- Colliding Portage package introduced while pending blocks resume and rollback.
+        local ext_pkg = f.root .. "/var/db/pkg/app-misc/ext-pkg-1.0"
+        f.write(ext_pkg .. "/CONTENTS", "obj /etc/profile.d/tamlinux.sh " .. md5 .. " 1700000001\n", "644")
+        local r_res_col = cli({ "resume", "--root", f.root })
+        T.eq(r_res_col.code, 1)
+        T.contains(r_res_col.stderr, "owned by Portage package app-misc/ext-pkg")
+        local r_rb_col = cli({ "rollback", "--root", f.root })
+        T.eq(r_rb_col.code, 1)
+        T.contains(r_rb_col.stderr, "owned by Portage package app-misc/ext-pkg")
+        T.eq(P.read(f.root .. "/etc/profile.d/tamlinux.sh"), "# profile v1\n")
+
+        -- Removing the colliding Portage package lets resume complete cleanly to v2.
+        P.remove_tree(ext_pkg)
+        local r_res = cli({ "resume", "--root", f.root })
+        T.eq(r_res.code, 0, r_res.stdout .. r_res.stderr)
+        T.eq(exists(f.paths.pending), false)
+        T.eq(f.probe("current").current, v2)
+        T.eq(P.read(issue), make_gentoo_shown("0.8.10"))
+        T.eq(snapshot_paths(f.root, gentoo_protected_paths), protected_before)
+
+        -- Interrupted rollback v2 -> v1 undone by complete(true) restores v2.
+        T.contains(f.probe("start", { old = v2, new = v1, copy_failure = "interrupted" }).error, "interrupted")
+        T.eq(f.probe("complete", { reverse = true }).error, nil)
+        T.eq(f.probe("current").current, v2)
+        T.eq(P.read(issue), make_gentoo_shown("0.8.10"))
+
+        -- Interrupted update v2 -> v1 rolled back via CLI stays on v2.
+        T.contains(f.probe("start", { old = v2, new = v1, copy_failure = "interrupted" }).error, "interrupted")
+        local r_rb = cli({ "rollback", "--root", f.root })
+        T.eq(r_rb.code, 0, r_rb.stdout .. r_rb.stderr)
+        T.eq(exists(f.paths.pending), false)
+        T.eq(f.probe("current").current, v2)
+        T.eq(P.read(issue), make_gentoo_shown("0.8.10"))
+
+        -- Interrupted /etc/issue switch recovers cleanly on next switch.
+        files.write_json(record, {
+            original = gentoo_stock_issue,
+            before = make_gentoo_shown("0.8.10"),
+            welcome = make_gentoo_shown("0.8.9"),
+        })
+        f.start(v2, v1)
+        T.eq(P.read(issue), make_gentoo_shown("0.8.9"))
+        T.eq(snapshot_paths(f.root, gentoo_protected_paths), protected_before)
+
+        -- Direct Portage collision on integration file blocks update, rollback, and uninstall.
+        f.write(ext_pkg .. "/CONTENTS", "obj /etc/profile.d/tamlinux.sh " .. md5 .. " 1700000002\n", "644")
+        local ok_upd, err_upd = pcall(f.start, v1, v2)
+        T.eq(ok_upd, false)
+        T.contains(tostring(err_upd), "owned by Portage package app-misc/ext-pkg")
+        T.eq(P.read(f.root .. "/etc/profile.d/tamlinux.sh"), "# profile v1\n")
+        T.contains(tostring(f.probe("uninstall").error), "owned by Portage package app-misc/ext-pkg")
+        P.remove_tree(ext_pkg)
+
+        -- Merged-usr alias collision (/bin/tam -> usr/bin/tam) blocks update and uninstall.
+        run({ "ln", "-s", "usr/bin", f.root .. "/bin" })
+        local ext_bin = f.root .. "/var/db/pkg/app-misc/ext-bin-1.0"
+        f.write(ext_bin .. "/CONTENTS", "obj /bin/tam " .. md5 .. " 1700000003\n", "644")
+        ok_upd, err_upd = pcall(f.start, v1, v2)
+        T.eq(ok_upd, false)
+        T.contains(tostring(err_upd), "owned by Portage package app-misc/ext-bin")
+        T.contains(tostring(f.probe("uninstall").error), "owned by Portage package app-misc/ext-bin")
+        P.remove_tree(ext_bin)
+
+        -- Mid-merge Portage directory fails closed on update, rollback, and uninstall.
+        local merging = f.root .. "/var/db/pkg/app-misc/-MERGING-demo-1.0"
+        f.write(merging .. "/CONTENTS", "", "644")
+        ok_upd, err_upd = pcall(f.start, v1, v2)
+        T.eq(ok_upd, false)
+        T.contains(tostring(err_upd), "incomplete Portage transaction")
+        T.contains(tostring(f.probe("uninstall").error), "incomplete Portage transaction")
+        P.remove_tree(merging)
+
+        -- Modified integration file blocks update and uninstall without overwriting the admin edit.
+        P.write(f.root .. "/etc/profile.d/tamlinux.sh", "admin edit\n")
+        ok_upd, err_upd = pcall(f.start, v1, v2)
+        T.eq(ok_upd, false)
+        T.contains(tostring(err_upd), "unmanaged or modified destination")
+        T.contains(tostring(f.probe("uninstall").error), "unmanaged or modified destination")
+        T.eq(P.read(f.root .. "/etc/profile.d/tamlinux.sh"), "admin edit\n")
+        P.write(f.root .. "/etc/profile.d/tamlinux.sh", "# profile v1\n")
+
+        -- Non-colliding external Portage package leaves update, rollback, and uninstall working.
+        local ext_tool = f.root .. "/var/db/pkg/app-misc/ext-tool-1.0"
+        f.write(ext_tool .. "/CONTENTS", "obj /usr/bin/ext-tool " .. md5 .. " 1700000004\n", "644")
+        f.start(v1, v2)
+        f.start(v2, v1)
+        T.eq(f.probe("uninstall").error, nil)
+        T.eq(P.read(issue), gentoo_stock_issue)
+        T.eq(exists(record), false)
+        T.eq(exists(ext_tool .. "/CONTENTS"), true)
+        T.eq(snapshot_paths(f.root, gentoo_protected_paths), protected_before)
     end)
 end)
 

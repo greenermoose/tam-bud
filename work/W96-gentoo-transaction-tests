@@ -1,0 +1,57 @@
+WORK: W96-gentoo-transaction-tests
+DATE: 2026-12-21
+REPO: tam-bud (dev)
+VERSION: command 0.96.0 (test-only; unchanged)
+
+DEVELOPER PROMPT
+"/plan Do the next work slice of Tamlinux 0.8.10."
+"[Approved] implementation_plan.md"
+
+SUMMARY
+Expanded Gentoo/OpenRC transaction and preflight test coverage and fixed a
+leftover CLI test isolation bug in tests/grow/test_preflight.lua:
+
+- tests/grow/test_transaction.lua:
+  - Extended "a cultivar installs only on the rootstock it was built for"
+    to full 4-way isolation across arch-systemd, alpine-openrc, void-runit,
+    and gentoo-openrc (rejecting all foreign cultivars, installing/rolling
+    back cleanly, and selecting /usr/bin/lua5.5 for privileged Gentoo runs).
+  - Expanded "Gentoo replaces only stock /etc/issue, drops missing BUILD_ID,
+    and restores on uninstall" with full lifecycle (install, update,
+    idempotent reinstall, rollback, uninstall), optional tam-moon and
+    Lua 5.5 ffi.so/bit.so install/rollback/uninstall, /etc/shells mode 0644
+    restoration, custom/edited/symlinked /etc/issue, custom/absent
+    /etc/motd, and snapshot equality across native files (/etc/portage,
+    /etc/fstab, /usr/local/bin), OpenRC runlevels/init scripts, and user
+    data (/home/alice).
+  - Added "Gentoo handles interrupted updates, resume, rollback, and direct
+    Portage changes" covering interrupted first install + CLI rollback,
+    interrupted update + blocked uninstall + wrong-digest rollback guard +
+    CLI resume + CLI rollback, interrupted rollback + complete(true),
+    interrupted /etc/issue switch recovery, colliding Portage package
+    introduced while pending (blocking resume and rollback until removed),
+    direct Portage collisions on integration files and merged-usr /bin/tam
+    alias, mid-merge -MERGING-* failure across update/uninstall, modified
+    integration file guard, and non-colliding direct Portage package
+    coexistence.
+- tests/grow/test_preflight.lua:
+  - Fixed the Gentoo CLI allowlist loop so it passes empty isolated --repos
+    and --work directories plus --dry-run instead of triggering a real
+    build/fetch against .. and /tmp/tam-bud-grow.
+  - Added "Gentoo transaction install enforces rootstock, runtime, and
+    Portage ownership checks via --plan and --root" covering foreign
+    rootstock rejection, missing CONTENTS, -MERGING-*, sys-apps/systemd,
+    active /run/systemd/system, Portage file collisions via both --plan and
+    --root, and clean --plan install omitting missing BUILD_ID.
+
+VERIFICATION
+- umask 022; ran 12/13 Grow test suites (test_build_cache, test_chop,
+  test_cultivar, test_guide, test_help, test_preflight,
+  test_session_settings, test_sources, test_source_snapshot,
+  test_transaction, test_units, test_verify): 146/146 passed (exit 0).
+- tests/grow/test_layout.lua reproduced its pre-existing sandbox timeout
+  (exit 124 at 30 s) and was not modified.
+- make check-repo passed (exit 0).
+
+NEXT
+Offline Gentoo help and Guide pages (slice 13).
