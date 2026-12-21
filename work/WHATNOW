@@ -1,8 +1,12 @@
 WHATNOW
 
-Updated: 2026-12-20, with W88
+Updated: 2026-12-20, with W89
 
 STATE
+  W89 on dev. Corpus 0.166.7 adds Void topic 7 notes: a stale route
+  right after a network switch, leaving the network group, and the
+  missing Wi-Fi regulatory database (wireless-regdb).
+
   W88 on dev. Command 0.94.3 omits a Void login prompt line whose
   os-release field is missing, such as Build without BUILD_ID.
 
@@ -145,9 +149,10 @@ NEXT
 
   1. Document any new installation blockers in Volume 0 and
      docs/install-help.txt. The Mac newcomer trial carries to 0.8.11.
-  1a. K87, for 0.8.9: verify booted runit desktop behavior (Plan 79
-     Slice 10) and correct help topic 7 from what it shows. Grow (W84,
-     W85) and offline help (W86) are on dev.
+  1a. K87, for 0.8.9: Slice 10 corrections are in topic 7 (W87, W89).
+     On the physical Void Wi-Fi install (Plan 79 Slice 14), confirm the
+     wireless-regdb file list and the stale route after the
+     NetworkManager switch, and tighten topic 7 if they differ.
   1b. bugs/B9: fixed in command 0.90.3 on dev (unreadable nouveau atomic
      warning and fallback checks). Live hardware confirmation remains for
      Tamlinux 0.8.7 fleet verification.

@@ -573,6 +573,30 @@ If no network works after a change, plug in Ethernet and run as root:
 
   ln -s /etc/sv/dhcpcd /var/service/
 
+Right after a switch, in either direction, ip route can still show a
+route from the service that just stopped. Restart the computer to clear
+it. After the restart, check that ip route shows one default route.
+
+The commands that go back do not take you out of the network group. If
+you no longer want to be in it, run as root, with your user name in
+place of NAME, then log out and in again:
+
+  gpasswd -d NAME network
+
+Wi-Fi regulatory database
+
+If the kernel log says "Direct firmware load for regulatory.db failed",
+the computer has no Wi-Fi regulatory database. Grow does not install
+it on Void. The Void package wireless-regdb provides one. As root:
+
+  xbps-install -S wireless-regdb
+  xbps-query -f wireless-regdb
+
+Check that the list includes a regulatory.db file under
+/usr/lib/firmware. If it does not, the package on your Void version
+does not supply the database, and the message stays. Otherwise restart
+the computer and check, as root, that dmesg no longer shows it.
+
 Closing the lid turns off the screen but does not suspend
 
 elogind ignores the lid for 30 seconds after the computer starts or

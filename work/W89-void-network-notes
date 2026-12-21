@@ -1,0 +1,38 @@
+W89 VOID NETWORK AND WI-FI HELP NOTES
+
+Date: 2026-12-20
+AI harness: Claude Code 2.1.353
+AI model: claude-opus-5-5
+Continues: W87
+
+GUIDANCE
+
+  Fred: "Get the rest of Tamlinux 0.8.9 done. Do what you can yourself
+  and delegate to two other AI sessions if you can."
+
+  A coordinating session gave this session the Void help corrections
+  from the glibc rehearsal and the physical Void base install.
+
+DONE
+
+  - Corpus 0.166.7 adds three notes to topic 7 (tam grow help void):
+    a route from the stopped DHCP service can remain right after a
+    NetworkManager switch in either direction and clears on restart;
+    the printed undo leaves the user in the network group, with the
+    gpasswd -d removal; and a missing regulatory.db kernel message,
+    with wireless-regdb and an xbps-query -f check of its file list.
+  - tests/grow/test_help.lua asserts the new commands and that a
+    "regulatory" search finds topic 7.
+
+FAILED
+
+  - Nothing. Not verified: which file the Void wireless-regdb package
+    installs. Its name is in the Void main index; the help therefore
+    has the reader check the file list instead of naming a path as
+    fact. The exact stale route was not recorded, so the help gives
+    restart as the fix and no route removal command.
+
+HANDOFF
+
+  - Confirm the wireless-regdb file list and the stale route on the
+    physical Void Wi-Fi install, then tighten topic 7 if they differ.
