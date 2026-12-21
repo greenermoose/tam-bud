@@ -1,8 +1,11 @@
 WHATNOW
 
-Updated: 2026-12-21, with W91
+Updated: 2026-12-21, with W92
 
 STATE
+  W92 on dev. Command 0.94.6 adds /usr/lib64/pkgconfig before
+  /usr/lib/pkgconfig in Grow's PKG_CONFIG_LIBDIR for Gentoo multilib.
+
   W91 on dev. Command 0.94.5 fixes the Gentoo bootstrap: versioned Lua
   5.5 through nested make and native lib64 pkg-config search.
 

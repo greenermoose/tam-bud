@@ -25,7 +25,7 @@ for _, name in ipairs(components) do allowed_components[name] = true end
 
 M.environment = {
     PATH = "/usr/bin:/bin", LC_ALL = "C.UTF-8",
-    PKG_CONFIG_LIBDIR = "/usr/lib/pkgconfig:/usr/share/pkgconfig", GIT_NO_LAZY_FETCH = "1",
+    PKG_CONFIG_LIBDIR = "/usr/lib64/pkgconfig:/usr/lib/pkgconfig:/usr/share/pkgconfig", GIT_NO_LAZY_FETCH = "1",
 }
 local cache_schema = "v5"
 local directory_mode = tonumber("755", 8)

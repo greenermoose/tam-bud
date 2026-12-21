@@ -1,0 +1,25 @@
+W92 GENTOO GROW PKG-CONFIG SEARCH
+
+Date: 2026-12-21
+AI harness: agy (Antigravity)
+AI model: Gemini Helium (High)
+
+GUIDANCE
+
+  Fred: approved Plan 78 Slice 7 implementation plan.
+
+DONE
+
+  - Added /usr/lib64/pkgconfig ahead of /usr/lib/pkgconfig in
+    grow/lua/tam_grow/build.lua's PKG_CONFIG_LIBDIR so Grow locates native
+    Gentoo amd64 pkg-config metadata.
+  - Bumped tam-bud command version from 0.94.5 to 0.94.6.
+
+FAILED
+
+  - None.
+
+HANDOFF
+
+  - Gentoo rootstock detection, preflight, transaction guards and help pages
+    follow in subsequent slices.

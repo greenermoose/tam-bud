@@ -37,3 +37,6 @@ Codex 0.177.3 with gpt-6.2-sol assisted with the [test fixture fix](work/W48-iso
 
 Codex 0.179.0 with gpt-6.2-sol assisted with the
 [Gentoo bootstrap](work/W91-gentoo-bootstrap).
+
+Antigravity (agy) with Gemini Helium (High) assisted with the
+[Gentoo Grow pkg-config search fix](work/W92-gentoo-pkg-config).

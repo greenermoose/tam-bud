@@ -2190,3 +2190,4 @@ version, stage promotion and installation remain developer-directed.
 
 - **2026-12-02:** Command 0.76.2 (patch): Stage and verify only the native tam-pane desktop for Northern Torch.
 - **2026-12-21** — Command 0.94.5 (patch): prefer versioned Lua 5.5 for bootstrap and explicitly use it in nested builds, with the trusted native lib64 pkg-config directory before lib. Gentoo can keep its default Lua 5.4.
+- **2026-12-21** — Command 0.94.6 (patch): include `/usr/lib64/pkgconfig` before `/usr/lib/pkgconfig` in Grow's `PKG_CONFIG_LIBDIR` for Gentoo amd64 multilib component builds.
