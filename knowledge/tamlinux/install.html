@@ -3,16 +3,17 @@
 <head>
 <title>Installing Tamlinux</title>
 <meta name="topic" content="install">
-<meta name="summary" content="System installation, inspection, and maintenance">
-<meta name="keywords" content="install, installation, inspect, inspection, layers, uninstall">
-<meta name="level" content="novice">
+<meta name="summary" content="System installation, inspection, verification, and recovery from a failed install">
+<meta name="keywords" content="install, installation, inspect, verification, verify, recovery, rollback, resume, uninstall, status, scion, cultivar, layers, uninstall">
+<meta name="level" content="novice, learner, expert">
 <meta name="track" content="tamlinux">
 <meta name="parent" content="tamlinux/index.html">
-<meta name="kind" content="hub">
+<meta name="kind" content="how-to">
 </head>
 <body>
 <nav aria-label="Breadcrumb"><p><a href="index.html">Guide</a> / <a href="tamlinux/index.html">Tamlinux</a> / Installing Tamlinux</p></nav>
 
+<p>Installing Tamlinux puts this Guide and the Tamlinux desktop on a computer that already runs the Arch Linux <a href="glossary/r/rootstock.html">rootstock</a>. This page takes you from the bare console to a verified install, and shows how to recover when an install stops partway.</p>
 
 <p>To try the commands on macOS or Windows, <a href="tamlinux/container.html">use a container</a>.</p>
 <p>Start with a computer running Arch Linux, the current <a href="glossary/r/rootstock.html">rootstock</a>. The small <a href="glossary/b/bud.html">bud</a> provides the essential Guide. Use <code>tam look</code> to inspect the computer when the command is available.</p>
@@ -26,7 +27,7 @@
 <p>If the computer cannot start, read <code>docs/install-help.txt</code> in the tam-bud repository on another computer.</p>
 <h2>Getting the bud and installation materials</h2>
 <p>On Void Linux (x86_64 glibc), missing <code>tar</code> or <code>grep</code> stops the bud build. If the command builds but Guide assembly cannot load <code>libpcre2-8.so</code>, install <code>pcre2-devel</code>. The bud build was verified with <code>base-devel</code>, <code>lua55</code>, <code>lua55-devel</code>, <code>git</code>, <code>dbus-devel</code>, <code>ncurses-devel</code>, <code>zlib-devel</code>, <code>tar</code>, <code>gzip</code>, <code>grep</code>, <code>sed</code>, <code>findutils</code>, <code>diffutils</code>, <code>gawk</code> and <code>pcre2-devel</code> on a Void base with certificates. Run <code>make LUA=lua5.5</code> with the matching pinned <code>libtam</code> checkout alongside <code>tam-bud</code>. Then follow the Void steps in <code>tam grow help void</code>, which also works without a network.</p>
-<p>Before any bud code runs on a bare Arch Linux console, install the Arch build prerequisites (<code>base-devel</code>, <code>git</code>, <code>lua</code>, <code>pkgconf</code>, <code>ncurses</code>, and <code>zlib</code>; <code>curl</code> is included in Arch <code>base</code>). On a bare Arch console without Tamlinux installed, stock Lua 5.5 needs <code>tam-moon</code>’s <code>ffi.so</code> and <code>bit.so</code> installed to <code>~/.local</code> (<code>make -C tam-moon &amp;&amp; make -C tam-moon install</code>), and Grow needs <code>libtam</code> placed next to <code>tam-bud</code>. Obtain <code>tam-moon</code>, <code>libtam</code>, and <code>tam-bud</code> from one of three source paths (running <code>lua -E tam-bud/grow/main.lua</code> before <code>tam</code> is built, or <code>tam grow</code> on an idol computer):</p>
+<p>Before any bud code runs on a bare Arch Linux console, install the Arch build prerequisites (<code>base-devel</code>, <code>git</code>, <code>lua</code>, <code>pkgconf</code>, <code>ncurses</code>, and <code>zlib</code>; <code>curl</code> is included in Arch <code>base</code>). On a bare Arch console without Tamlinux installed, stock Lua 5.5 needs <code>tam-moon</code>&rsquo;s <code>ffi.so</code> and <code>bit.so</code> installed to <code>~/.local</code> (<code>make -C tam-moon &amp;&amp; make -C tam-moon install</code>), and Grow needs <code>libtam</code> placed next to <code>tam-bud</code>. Obtain <code>tam-moon</code>, <code>libtam</code>, and <code>tam-bud</code> from one of three source paths (running <code>lua -E tam-bud/grow/main.lua</code> before <code>tam</code> is built, or <code>tam grow</code> on an idol computer):</p>
 <ul>
 <li><strong>Public Internet:</strong> clone <code>tam-moon.git</code>, <code>libtam.git</code>, and <code>tam-bud.git</code> from <code>https://github.com/greenermoose/</code> into the same directory, install <code>tam-moon</code> to <code>~/.local</code>, then run <code>lua -E tam-bud/grow/main.lua fetch --source internet --repos &lt;dir&gt;</code> and <code>lua -E tam-bud/grow/main.lua check-sources --source internet --repos &lt;dir&gt;</code> into an empty directory to verify every pinned repository and signed Arch package policy.</li>
 <li><strong>Direct local link (install fest):</strong> on a nearby idol computer run <code>tam grow serve start --repos &lt;idol-repos&gt;</code> (transient HTTP package mirror on <code>127.0.0.1:8079</code> and Git daemon on <code>127.0.0.1:19418</code>) and connect over key-only SSH with reverse forwards (<code>ExitOnForwardFailure=yes</code>). On the target, clone <code>tam-moon</code>, <code>libtam</code>, and <code>tam-bud</code> from <code>git://127.0.0.1:9418/</code>, install <code>tam-moon</code> to <code>~/.local</code>, verify with <code>--source local --repos &lt;dir&gt;</code>, and stop the idol units afterwards with <code>tam grow serve stop</code>.</li>
@@ -35,7 +36,195 @@
 <h2>Guided installation from tam-bud</h2>
 <p>From a bare Arch Linux console (with no pre-installed <code>libtam</code> or Volume 1), with <code>tam-moon</code> installed to <code>~/.local</code> and <code>libtam</code> placed next to <code>tam-bud</code> (or <code>REPOS=&lt;dir&gt;</code>), run <code>make</code> inside <code>tam-bud</code> to build the static <code>tam</code> binary, Volume 0 essential Guide, and Grow modules, then run plain <code>make install</code>. Guided installation probes hardware, storage, network interfaces, Mac firmware or thermal notes, and rootstock prerequisites; lets you choose Internet, local link, or removable media; previews proposed changes and the rollback point; leaves the system untouched if cancelled; and shows progress, recovery instructions on failure, and post-install verification (<code>tam grow verify</code>) on success.</p>
 <p>Explicit <code>make install PREFIX=$HOME/.local</code> (development) and <code>make install PREFIX=/usr DESTDIR=...</code> (packaging) installs remain noninteractive.</p>
-<h2>Continue learning</h2><ul><li><a href="help/learning.html">Learning paths</a></li><li><a href="desktop/tasks/index.html">Using the workstation</a></li><li><a href="index.html">Guide</a></li></ul>
+
+<section data-level="novice">
+<h2>Installing without losing your way back</h2>
+<p>An install puts a <a href="glossary/s/scion.html">scion</a> on your computer: one complete, working copy of Tamlinux, kept as a single unit you can check and replace. Before anything changes, the installer shows you a preview of what it plans to do and names the rollback point &mdash; the copy you can return to if the new one misbehaves.</p>
+
+<h3>Why it matters</h3>
+<p>Installing software by hand, file by file, can leave a computer half-changed: some new files, some old, and no way back. The guided installer works on one complete copy at a time and checks it afterwards, so you end up either with the new Tamlinux verified, your old copy still running, or clear instructions for finishing or undoing an interrupted attempt.</p>
+
+<h3>How to think about it</h3>
+<p>Think of each install as a new edition of a book placed beside the old one. The preview is the contents page. Cancelling closes the book before anything is shelved. Verification reads the new edition start to finish. Rolling back means going back to the edition that was in your hands.</p>
+
+<h3>New words</h3>
+<dl>
+<dt><dfn><a href="glossary/s/scion.html">Scion</a></dfn></dt>
+<dd>One installed Tamlinux copy, identified by a long digest (a fingerprint of its files).</dd>
+<dt><dfn><a href="glossary/c/cultivar.html">Cultivar</a></dfn></dt>
+<dd>The Tamlinux build an install is made from: a named version assembled from pinned sources.</dd>
+<dt><dfn><a href="glossary/r/rootstock.html">Rootstock</a></dfn></dt>
+<dd>The base Linux system Tamlinux is installed onto. The released desktop uses Arch Linux.</dd>
+</dl>
+</section>
+
+<section data-level="learner">
+<h2>Verify the install, and recover the interrupted one</h2>
+<p><strong>Goal:</strong> you will be able to read the installer&rsquo;s state, run its read-only verification, and choose between finishing an interrupted install and rolling it back.</p>
+
+<h3>Background knowledge</h3>
+<ul>
+<li><a href="tamlinux/install-blockers.html">Memory, offline media, and login blockers</a> &mdash; what a stalled low-memory install and a locked-out fresh login look like.</li>
+<li><a href="tamlinux/no-network.html">No network connection on an older Mac</a> &mdash; confirming a working interface, or a complete offline media kit, before you retry.</li>
+</ul>
+
+<h3>Try the idea in a sandbox</h3>
+<tam-sandbox title="Try it: Read the installer state"
+  prompt="alex@tamlinux:~ $ " cwd="/home/alex" lesson="plain"
+  goal="Read the installer state and name the rollback target">
+  <tam-cmd match="tam grow status" goal="true">
+    <out>Active scion:   Tamlinux 0.8.9</out>
+    <out>Active digest:  a5986ad91af7b68628d95763ab7e0c897bb6a7516a443b5a1986b0c952c84d31</out>
+    <out>Rollback to:    e4a54db8ad57c00b5b04b3eaca27220a499330ce2eb699a97a922070b7150540</out>
+    <out>Anchor 0.7.27: 4517ce5c32b540fbac8c094da649964b3a8aefb72731ef73802e3eebfe137b63</out>
+    <out>Retained trees: 4517ce5c32b5, a5986ad91af7, e4a54db8ad57</out>
+  </tam-cmd>
+  <tam-init>Try: tam grow status</tam-init>
+  <tam-hint after="1">The active digest is the copy running now; the rollback line names the copy you would return to.</tam-hint>
+  <tam-hint after="2">Three retained trees are expected: the anchor, the previous copy, and the active one.</tam-hint>
+  <tam-fallback>Try the command shown above (or type help).</tam-fallback>
+</tam-sandbox>
+<p>The sandbox output is fixed teaching data &mdash; a real status reading from a developer machine, with its digests shortened in the retained list exactly as the command prints them. It does not inspect or alter your system. On your own machine the versions and digests will differ; the five lines and their meanings stay the same.</p>
+
+<h3>What just happened</h3>
+<ol>
+<li><code>tam grow status</code> changes nothing. It reports which scion is active, which digest rolling back would return to, the recovery anchor, and the retained trees kept on disk.</li>
+<li><code>Active digest</code> and the first entry under <code>Rollback to:</code> are different digests whenever a previous copy exists. That difference is your way back.</li>
+<li><code>Anchor 0.7.27</code> names the oldest supported recovery copy the installer keeps pinned; see the expert section for why it is retained alongside the previous copy.</li>
+</ol>
+
+<h3>Try it</h3>
+<p>On a machine with Tamlinux installed, run these two read-only commands:</p>
+<pre class="session" data-risk="read-only">$ tam grow status</pre>
+<pre class="session" data-risk="read-only">$ tam grow verify
+Tamlinux scion verification passed (permissions, cursor, version notes, terminal, browser, user units, prerequisites).</pre>
+<p>You should now see the same five field lines from <code>status</code> (with your digests), and either the verification passed line above or a list of named problems. Nothing has been changed by either command.</p>
+
+<h3>If it goes wrong</h3>
+<dl>
+<dt>Verification lists problems instead of passing</dt>
+<dd>Read the list top to bottom: each line names one path or check. The guided installer&rsquo;s own advice for this step is to inspect with <code>tam grow verify --root &lt;root&gt;</code> or roll back with <code>tam grow rollback --root &lt;root&gt;</code>. Do not reinstall over a scion you have not understood.</dd>
+<dt>An install was interrupted partway</dt>
+<dd>The transaction is pending. Finish it with <code>resume</code> or undo it with <code>rollback</code>; a fresh install and an uninstall both refuse while a transaction is pending and tell you to resume or roll back first.</dd>
+<dt>&ldquo;Already at digest&rdquo; when you ask to roll back</dt>
+<dd>You are already on the copy you named. Run <code>tam grow status</code> and read the <code>Rollback to:</code> line for the copy behind the active one.</dd>
+<dt>The machine will not start at all</dt>
+<dd>Recovery material is local on purpose: the blocker pages above (<a href="tamlinux/storage-stall.html">storage stall</a>, <a href="tamlinux/install-blockers.html">install blockers</a>) and <code>docs/install-help.txt</code> in the tam-bud repository, readable on another computer.</dd>
+</dl>
+
+<aside class="tamlinux">
+<p>On Tamlinux the installer never edits your running copy in place. Each install stages a complete new tree, checks it against its recorded manifest, and only then switches the <code>current</code> link to it &mdash; which is why cancelling a guided install leaves the system untouched.</p>
+</aside>
+
+<section class="quiz">
+<h3>Check yourself</h3>
+<p>Decide your answer before you reveal it.</p>
+<details class="q"><summary><i>Status shows an active digest and a different rollback digest. An install then stops halfway. Which two commands can recover you, and which ones refuse?</i></summary>
+<p><code>resume</code> finishes the pending transaction and <code>rollback</code> undoes it. A new install and <code>uninstall</code> both refuse while the transaction is pending, because either would stack a second half-finished change on the first.</p></details>
+<details class="q"><summary><i>Verification passes. Has anything been installed or repaired by running it?</i></summary>
+<p>No. Verify is read-only: it checks permissions, cursor theme, version notes, terminal and browser commands, user units and prerequisites, and reports problems without changing them. Repair means rollback, resume, or a fresh guided install.</p></details>
+<details class="q"><summary><i>Why does status list three retained trees when only two copies are in play (active and previous)?</i></summary>
+<p>The third is the anchor: the pinned 0.7.27 recovery copy. The installer retains the active copy, the previous copy, and that anchor, and prunes everything else, so a rollback target and a known-good floor always survive.</p></details>
+</section>
+</section>
+
+<section data-level="expert">
+<h2>Reference: installer state and recovery commands</h2>
+<p>On Tamlinux, Grow owns the install transaction. The semantics below are from <code>grow/lua/tam_grow/main.lua</code>, <code>transaction.lua</code>, and <code>verify.lua</code> at tam-bud commit <code>c259d25ce0d37d6cfe561c9066696ee5265e4124</code>:</p>
+<table>
+<tr><th>State or command</th><th>Meaning</th><th>Rule in the source</th></tr>
+<tr><td><code>active.json</code>: <code>current</code>, <code>previous</code>, <code>anchor</code></td><td>Digests of the active scion, the copy behind it, and the pinned recovery-floor copy</td><td><code>Installation:current()</code> in <code>transaction.lua</code>; the floor is <code>manifest.floor</code>, <code>0.7.27</code></td></tr>
+<tr><td><code>pending.json</code>: <code>from</code>, <code>to</code></td><td>An interrupted switch, recorded before any files move</td><td><code>Installation:start()</code> writes it, <code>complete()</code> deletes it after switching</td></tr>
+<tr><td><code>tam grow status</code></td><td>Read-only: active version and digest, rollback target, anchor, retained trees (12-character digest prefixes)</td><td><code>do_status()</code> in <code>main.lua</code></td></tr>
+<tr><td><code>tam grow verify [--root DIR]</code></td><td>Read-only permission and runtime checks as your regular user; refuses to run as root on the live root</td><td><code>verify_root()</code> in <code>verify.lua</code>; the root refusal is in <code>main.lua</code></td></tr>
+<tr><td><code>tam grow resume --root DIR</code></td><td>Completes the pending switch in its recorded direction (<code>from</code> to <code>to</code>)</td><td><code>Installation:complete()</code></td></tr>
+<tr><td><code>tam grow rollback [--root DIR] [--digest HASH]</code></td><td>Reverses a pending switch, or switches back to <code>previous</code> (or the named digest) when nothing is pending</td><td><code>do_recovery()</code> in <code>main.lua</code>; <code>complete(true)</code> swaps the direction</td></tr>
+<tr><td><code>tam grow uninstall --root DIR</code></td><td>Removes the active scion; refuses while a transaction is pending</td><td><code>Installation:uninstall()</code> asserts no pending record</td></tr>
+<tr><td><code>check-sources --source internet|local|media</code></td><td>Verifies pinned repositories and signed-package policy before any build; failures name the missing or damaged item, the source, and the next action</td><td><code>sources.lua</code>, <code>source_error()</code></td></tr>
+</table>
+<p>Recovery on the live root (<code>/</code>) runs privileged: as a regular user it re-invokes itself through <code>pkexec</code> and, in the transaction layer, requires root approval at a console (<code>check_console()</code>). Verification is the deliberate exception &mdash; it runs as your regular user, because unreadable-by-you files are exactly what it exists to catch.</p>
+
+<h2>Mechanism: stage, switch, prune</h2>
+<p><strong>Stage.</strong> A guided install fetches and verifies pinned sources (<code>fetch</code>, then <code>check-sources</code>), builds a complete cultivar tree in a staging directory, and records a manifest digest for it (the SHA-256 manifest digest, in <code>manifest.lua</code>). Nothing on the live system changes during staging; the guide names this step as the one where &ldquo;the live system is untouched&rdquo; on failure (<code>recovery_guidance()</code> in <code>guide.lua</code>).</p>
+<p><strong>Switch.</strong> <code>Installation:start(old, new)</code> first verifies the retained old tree and the new stage against their manifests, writes <code>pending.json</code> ({<code>from</code>, <code>to</code>}), then <code>complete()</code> switches the integration files and the runtime <code>current</code> link, writes <code>active.json</code> ({<code>current</code> = new, <code>previous</code> = old, <code>anchor</code>}), deletes the pending record, and syncs the state directory. An interruption between the pending write and the active write is therefore recoverable in either direction: <code>resume</code> calls <code>complete()</code>, <code>rollback</code> calls <code>complete(true)</code>, which swaps <code>from</code> and <code>to</code>.</p>
+<p><strong>Prune.</strong> After a switch, <code>prune()</code> retains exactly three generations &mdash; <code>current</code>, <code>previous</code>, and <code>anchor</code> &mdash; and removes the rest, logging each removal (&ldquo;pruned &lt;digest&gt;&rdquo;). The anchor is acquired the first time a retained copy&rsquo;s version equals the floor, <code>0.7.27</code> (<code>Installation:anchor()</code>), so two-generation installs older than the floor acquire their pin on their next switch.</p>
+<p><strong>Verify.</strong> <code>verify_root()</code> in <code>verify.lua</code> runs, in order: permission problems (a pending transaction, no active scion, unreadable manifest or runtime, wrong cultivar symlinks, and per-file read/execute access against the active manifest, capped &mdash; see Quantities), cursor-theme, version-notes, terminal-command (<code>tam-last</code>, <code>tam-launch-terminal</code>), browser (<code>/usr/bin/chromium</code>), and manual-page checks, clipboard problems from the manifest, user-unit problems (a unit whose <code>ExecStart</code> program is missing), runtime prerequisite problems from preflight, and session problems (packaged <code>tam-pane</code>/<code>tam-keys</code>/<code>tam-dock</code> executables, native portal registrations, and a session setting still pointing at a retired runtime, on the live root). Any problem fails the command with the heading &ldquo;post-install verification failed&rdquo; and one line per problem (<code>report()</code> in <code>main.lua</code>).</p>
+<p><strong>Where it runs.</strong> The state lives in Grow&rsquo;s state directory on the target root (manifests under <code>/var/lib/tamlinux/manifests/</code> on a live install), and the retained trees are whole directory copies of each generation. The read-only commands that show this on your own machine are <code>tam grow status</code> and <code>tam grow verify</code>; both run as your regular user and change nothing.</p>
+
+<h2>Quantities: three retained generations, one capped list</h2>
+<p>Count first, then measure. <code>prune()</code> keeps <strong>3</strong> trees &mdash; current, previous, anchor &mdash; so disk use for retained scions is three generations, not one and not unbounded. Digests are SHA-256, <strong>64</strong> hex characters; human-facing lists shorten them to <strong>12</strong> characters (<code>digest:sub(1, 12)</code> in <code>status</code>, prune logging, and install completion). Permission problems in verify stop after <strong>20</strong> named paths, appending &ldquo;... (more permission errors omitted)&rdquo; as a twenty-first line (<code>permission_problems()</code> in <code>verify.lua</code>), so a badly broken install reports twenty examples, not thousands.</p>
+<p><strong>Measured.</strong> On 2026-12-21, on host <code>bosgame-tamlinux</code>, running the checkout invocation <code>lua -E grow/main.lua status --root /</code> from tam-bud at the commit named above printed exactly:</p>
+<pre data-risk="read-only">Active scion:   Tamlinux 0.8.9
+Active digest:  a5986ad91af7b68628d95763ab7e0c897bb6a7516a443b5a1986b0c952c84d31
+Rollback to:    e4a54db8ad57c00b5b04b3eaca27220a499330ce2eb699a97a922070b7150540
+Anchor 0.7.27:  4517ce5c32b540fbac8c094da649964b3a8aefb72731ef73802e3eebfe137b63
+Retained trees: 4517ce5c32b5, a5986ad91af7, e4a54db8ad57</pre>
+<p>The prediction holds exactly: three retained trees, and each 12-character prefix in the retained list matches one of the three full digests above &mdash; <code>do_status()</code> lists the version directory in listing order, so the order carries no ranking. The same host&rsquo;s installed <code>tam grow verify</code> printed &ldquo;Tamlinux scion verification passed (permissions, cursor, version notes, terminal, browser, user units, prerequisites).&rdquo; Your digests and version will differ; the count of retained trees and the shape of the two outputs must not.</p>
+
+<h2>Trade-offs: resume or roll back, verify or reinstall</h2>
+<p><strong>Resume against rollback for a pending switch.</strong> The pending record fixes both directions, so the choice is about which copy you want, not about what is salvageable. Resume is right when the interruption was power, a closed terminal, or a killed process unrelated to the new copy &mdash; the staged tree was already manifest-verified before <code>start()</code> wrote the pending record. Rollback is right when the interruption came with errors in the new stage itself, or when you no longer trust what was staged. Both are single transactions through <code>complete()</code>; neither edits files by hand.</p>
+<p><strong>Verify as your regular user against checking as root.</strong> Verify is deliberately unprivileged on the live root and asserts against running as root there. Checking elevated would hide exactly the failures it reports &mdash; a manifest or runtime your own account cannot read is a broken install for you, however healthy it looks to root.</p>
+<p><strong>Three retained generations against disk.</strong> Keeping current, previous, and the 0.7.27 anchor costs three full Tamlinux trees. The purchase is that rollback never needs the network, and the floor copy survives even a bad previous generation. A single-generation scheme would halve that cost and lose both guarantees.</p>
+<p><strong>Internet, local link, or media.</strong> The three source paths in the shared text differ only in how pinned inputs arrive: the Internet path needs connectivity but no second machine; the local link needs an idol computer serving on <code>127.0.0.1:8079</code> (packages) and <code>127.0.0.1:19418</code> (Git), reachable over the forwarded SSH connection; removable media needs the most preparation (a packed, manifest-verified kit) and works fully disconnected. <code>check-sources</code> applies the same pinned-repository and package-signature policy on all three.</p>
+
+<h2>Failure catalog</h2>
+<p>Each entry gives the symptom, its cause, and the check that tells this cause apart from the others.</p>
+<ul>
+<li><strong>&ldquo;resume or roll back the pending installation&rdquo; from install or uninstall.</strong> Cause: <code>pending.json</code> exists; a previous switch never completed. Check: <code>tam grow status</code> shows the active and rollback digests, but the pending direction is only in the state record &mdash; decide resume against rollback from what interrupted the install, per Trade-offs above. Neither a new install nor an uninstall proceeds until the pending switch is completed or reversed.</li>
+<li><strong>Verification fails with &ldquo;unfinished source transaction present&rdquo;.</strong> Cause: the same pending record; <code>permission_problems()</code> reports it first. Check: resolve the pending switch (resume or rollback); only then does verify judge the resulting copy.</li>
+<li><strong>&ldquo;no previous cultivar digest recorded for rollback&rdquo;.</strong> Cause: no pending switch, and <code>active.json</code> has no <code>previous</code> &mdash; typically a first install. Check: <code>tam grow status</code> prints &ldquo;Rollback to: none&rdquo;. There is nothing to roll back to; uninstall or a fresh guided install are the remaining moves.</li>
+<li><strong>&ldquo;Already at digest &lt;hash&gt;. &rdquo;</strong> Cause: rollback with no pending switch named the copy you are already running &mdash; the target resolved to <code>current</code>. Check: compare the named digest&rsquo;s first 12 characters with the <code>Active digest</code> and <code>Rollback to</code> lines from <code>status</code>.</li>
+<li><strong>&ldquo;the pending installation has a different rollback target&rdquo;.</strong> Cause: you passed <code>--digest</code> to rollback, but it does not match the pending record&rsquo;s <code>from</code>. Check: drop <code>--digest</code> and let rollback reverse the recorded switch, or name that exact digest.</li>
+<li><strong>&ldquo;retained manifest missing or modified&rdquo; or &ldquo;cultivar tree differs from its recorded files&rdquo;.</strong> Cause: a retained generation no longer matches its manifest &mdash; damage after the install, not during it. Check: <code>tam grow status</code> exercises the retained-anchor fingerprint (<code>anchor()</code>) and names the missing manifest, while <code>tam grow verify</code> names unreadable or non-executable paths in the active copy; a retained tree that fails fingerprint checks cannot be a rollback target until it is restaged.</li>
+<li><strong>Live recovery stops for root approval.</strong> Cause: rollback, resume, and uninstall on <code>/</code> require an approved privileged invocation and a console (<code>live recovery requires root approval</code>). Check: re-run from a local console with approval, instead of over a remote shell.</li>
+<li><strong>A Grow action stops on a non-Arch rootstock.</strong> Cause: rootstock gates in <code>main.lua</code> &mdash; on Gentoo OpenRC only <code>preflight</code> and <code>status</code> run, and the message names the missing Portage/OpenRC backends; Alpine and Void actions name their own pending state. Check: the message itself distinguishes &ldquo;not ready for this rootstock&rdquo; (pending) from a verification failure on Arch.</li>
+<li><strong>Blockers before the installer ever starts.</strong> A machine that stalls before a prompt, lacks a working network device, faults in graphics, or runs out of memory never reaches a transaction to recover. Those symptoms belong to the <a href="tamlinux/storage-stall.html">storage stall</a>, <a href="tamlinux/no-network.html">no-network</a>, <a href="tamlinux/graphics-blockers.html">graphics blocker</a>, and <a href="tamlinux/install-blockers.html">install blocker</a> pages, and <code>tam grow help</code> lists them offline by number.</li>
+</ul>
+
+<h2>Advanced usage: the read-only recovery decision</h2>
+<p>Shown for reference, not as student practice. The two read-only commands, run as your regular user, are enough to choose between resume and rollback before anything privileged runs:</p>
+<pre data-risk="read-only">$ lua -E grow/main.lua status --root /
+Active scion:   Tamlinux 0.8.9
+Active digest:  a5986ad91af7b68628d95763ab7e0c897bb6a7516a443b5a1986b0c952c84d31
+Rollback to:    e4a54db8ad57c00b5b04b3eaca27220a499330ce2eb699a97a922070b7150540
+Anchor 0.7.27:  4517ce5c32b540fbac8c094da649964b3a8aefb72731ef73802e3eebfe137b63
+Retained trees: 4517ce5c32b5, a5986ad91af7, e4a54db8ad57
+$ tam grow verify
+Tamlinux scion verification passed (permissions, cursor, version notes, terminal, browser, user units, prerequisites).</pre>
+<p>If <code>verify</code> instead reports &ldquo;unfinished source transaction present&rdquo;, the switch is pending: resume when the interruption was unrelated to the staged copy, roll back when it was not. The privileged forms, on the live root from an approved console, are <code>tam grow resume --root /</code> and <code>tam grow rollback --root /</code>; re-running <code>tam grow verify</code> afterwards is the read-only check on the resulting copy. The status form measured above runs from the tam-bud checkout before <code>tam</code> itself exists; on an installed system, <code>tam grow status</code> prints the same five fields (<code>do_status()</code> in <code>main.lua</code>).</p>
+
+<h2>Check yourself</h2>
+<details class="q open">
+<summary><i>Power fails between the pending write and the active write, during a first install. Resume or roll back?</i></summary>
+<p>Either verb completes the recorded direction, but they differ: resume keeps the verified staged copy as active, while rollback on a first install reverses to clean &mdash; there is no previous scion, so no copy is active afterwards and <code>status</code> prints &ldquo;No active Tamlinux scion installed.&rdquo; The pending record, not the power failure, decides what each verb does.</p>
+</details>
+<details class="q open">
+<summary><i>Verify reports twenty permission lines and an omission note, then stops. Are the rest missing, or capped?</i></summary>
+<p>Capped. <code>permission_problems()</code> appends the twenty-first line, &ldquo;... (more permission errors omitted)&rdquo;, and breaks. The count of named lines is a reporting cap, not a count of faults; fix the named paths, re-run verify, and let the next batch surface.</p>
+</details>
+<details class="q open">
+<summary><i>Why can verify not simply be run with pkexec like rollback?</i></summary>
+<p>Its permission checks ask whether your regular account can read and execute the installed files. Elevated, every file looks accessible and the check proves nothing; unprivileged, an unreadable manifest or runtime is reported by name. Rollback changes system files, so it pays the approval cost verify deliberately avoids.</p>
+</details>
+<details class="q open">
+<summary><i>An install succeeds, then two more succeed. Where is the first of those four copies?</i></summary>
+<p>Gone, unless it was the anchor. Each completed switch prunes to {current, previous, anchor}; after two further installs the retained set is the newest, its predecessor, and the 0.7.27 floor. Rollback reaches exactly one generation back, by design, plus the floor.</p>
+</details>
+
+<h2>Sources, open problems and further reading</h2>
+<p>Primary sources for this page&rsquo;s claims, all at tam-bud commit <code>c259d25ce0d37d6cfe561c9066696ee5265e4124</code>: <code>grow/lua/tam_grow/transaction.lua</code> for the state records, switch, prune, and recovery directions; <code>grow/lua/tam_grow/verify.lua</code> for the verification checks and their cap; <code>grow/lua/tam_grow/main.lua</code> for the status fields, the verification pass line, and the live-recovery privilege path; <code>grow/lua/tam_grow/guide.lua</code> for the guided install steps and their per-step recovery guidance; <code>grow/lua/tam_grow/sources.lua</code> for the three source paths and the named-item failure shape; <code>grow/lua/tam_grow/manifest.lua</code> for the <code>0.7.27</code> floor; and <code>docs/install-help.txt</code> for the offline text the guided installer prints. The blocker pages linked from the shared text carry their own hardware-specific evidence.</p>
+<h3>Open problems and the practical frontier</h3>
+<p>The transaction itself is settled: one pending record, one direction chosen by resume or rollback, three retained generations. What remains open is practical. Rollback reaches one generation back plus the anchor, so a mistaken double upgrade cannot be undone in two steps. Verification names problems but repairs none of them; the repair verbs are separate and privileged on the live root. And the rootstock gates are uneven: guided Grow on Gentoo still requires its Portage and OpenRC backends, so recovery verbs there stop at preflight and status until those land. None of these awaits a new algorithm; each is a place a future Grow could choose differently.</p>
+<h3>Improve it</h3>
+<p>This page is maintained in the public <a href="https://github.com/greenermoose/tam-bud">tam-bud repository</a>. Corrections and sourced additions are welcome as contributions there: a measured <code>status</code> decode from your own machine, a failure this catalog misses, or a correction when Grow&rsquo;s transaction code moves past commit <code>c259d25ce0d37d6cfe561c9066696ee5265e4124</code>.</p>
+</section>
+
+<h2>Where next</h2>
+<ul>
+<li><a href="tamlinux/install-blockers.html">Memory, offline media, and login blockers</a> &mdash; the failures that stop an install before it starts.</li>
+<li><a href="help/learning.html">Learning paths</a> &mdash; a reading order from first login onward.</li>
+<li><a href="desktop/tasks/index.html">Using the workstation</a> &mdash; everyday tasks once the desktop runs.</li>
+</ul>
 
 <h2>Sources and further reading</h2>
 <p>See the <a href="bibliography/index.html">bibliography</a> for external sources and background reading.</p>

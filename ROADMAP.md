@@ -10,11 +10,11 @@ rootstock.
   documentation changes. `test` and `main` move only on Fred's word.
 
 **Current Command Version:** `0.95.1`.
-**Current Corpus Version:** `0.166.8`.
+**Current Corpus Version:** `0.172.0`.
 
 | Branch | Command / corpus |
 | --- | --- |
-| `dev` | 0.95.1 / 0.166.8 |
+| `dev` | 0.95.1 / 0.172.0 |
 
 ## Bear Swamp installation
 
@@ -165,6 +165,7 @@ closed the M1 trial for 0.8.7 with carries to 0.8.9.
 | **0.160.1 corpus** | Wordsmithed about page in knowledge corpus | Done (2026-12-08) | Wordsmithed about page in knowledge corpus |
 | **0.166.2 corpus** | Added ascii art to welcome page | Done (2026-12-17) | Added ascii art to welcome page |
 | **0.166.3 corpus** | More wordsmithing of welcome page | Done (2026-12-17) | More wordsmithing of welcome page |
+| **0.172.0 corpus** | Install deepened (P09/PH07 first slice, W73): learner and expert depth on verification and recovery from a failed or interrupted install, sourced from Grow at `c259d25`; blocker pages link back | Develop |
 | **0.166.8 corpus** | Void help topic 7: restart before the first desktop, with the `cannot take GPU` symptom (K87) | Develop |
 | **0.166.7 corpus** | Void help: stale route after a network switch, network group left by the undo, and missing Wi-Fi regulatory database (K87) | Develop |
 | **0.166.6 corpus** | Correct Void bootstrap dependencies, pinned source selection, and verification instructions (K87) | Develop |

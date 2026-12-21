@@ -25,5 +25,5 @@
 <li><strong>MCP79 <code>forcedeth</code>:</strong> boot with kernel parameters <code>forcedeth.msi=0 forcedeth.msix=0</code>, add <code>options forcedeth msi=0 msix=0</code> in <code>/etc/modprobe.d/forcedeth.conf</code>, and keep both parameters on the installed bootloader options line.</li>
 </ul>
 <h2>When to retry</h2>
-<p>Run <code>tam look</code> or <code>tam grow preflight</code> to confirm a working network interface or verify a complete offline removable-media kit with <code>tam grow check-sources --source media --media &lt;media-dir&gt; --repos &lt;dir&gt;</code>. Stop if any required driver or firmware package is missing and re-copy from the idol computer before retrying.</p>
+<p>Run <code>tam look</code> or <code>tam grow preflight</code> to confirm a working network interface or verify a complete offline removable-media kit with <code>tam grow check-sources --source media --media &lt;media-dir&gt; --repos &lt;dir&gt;</code>. Stop if any required driver or firmware package is missing and re-copy from the idol computer before retrying. Once the install completes, <a href="tamlinux/install.html">Installing Tamlinux</a> covers verifying the result and recovering an interrupted install.</p>
 </body></html>

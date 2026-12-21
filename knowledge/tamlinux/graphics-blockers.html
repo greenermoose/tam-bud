@@ -25,5 +25,5 @@
 <li><strong>GeForce 9400M 3D faults:</strong> force Mesa software rendering over <code>nouveau</code> KMS by exporting <code>MESA_LOADER_DRIVER_OVERRIDE=kms_swrast</code>, <code>LIBGL_ALWAYS_SOFTWARE=1</code>, and <code>GALLIUM_DRIVER=llvmpipe</code> in <code>~/.bash_profile</code>. Terminals and the desktop work reliably; Chromium remains unsupported on this GPU.</li>
 </ul>
 <h2>When to retry</h2>
-<p>Run <code>tam look</code> to confirm DRM cards, connected displays, and <code>nouveau.atomic</code> status, then launch <code>tam-desktop</code> and run <code>tam-desktop-test</code>. If a machine still faults in hardware 3D, keep it on software rendering or record it as unsupported after review.</p>
+<p>Run <code>tam look</code> to confirm DRM cards, connected displays, and <code>nouveau.atomic</code> status, then launch <code>tam-desktop</code> and run <code>tam-desktop-test</code>. If a machine still faults in hardware 3D, keep it on software rendering or record it as unsupported after review. Once the install completes, <a href="tamlinux/install.html">Installing Tamlinux</a> covers verifying the result and recovering an interrupted install.</p>
 </body></html>

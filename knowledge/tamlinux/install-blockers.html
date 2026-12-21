@@ -27,5 +27,5 @@
 <li><strong>Clean-install passwords:</strong> inside <code>arch-chroot /mnt</code> (or before running <code>root-ssh-off.sh</code>), run <code>passwd</code> for root and <code>passwd &lt;user&gt;</code> for your regular account, then verify local login before removing bootstrap root SSH.</li>
 </ul>
 <h2>When to retry</h2>
-<p>Confirm active swap with <code>tam look</code> or <code>free -m</code>, verify the offline repository path under <code>/mnt/var/</code> and <code>DisableSandbox</code> in the temporary <code>pacman.conf</code>, and confirm user login works before locking down bootstrap SSH.</p>
+<p>Confirm active swap with <code>tam look</code> or <code>free -m</code>, verify the offline repository path under <code>/mnt/var/</code> and <code>DisableSandbox</code> in the temporary <code>pacman.conf</code>, and confirm user login works before locking down bootstrap SSH. Once the install completes, <a href="tamlinux/install.html">Installing Tamlinux</a> covers verifying the result and recovering an interrupted install.</p>
 </body></html>
