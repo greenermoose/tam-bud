@@ -303,6 +303,7 @@ corpus-check:
 
 _corpus-check: $(if $(TAM_READER),,_command)
 	@$(RUN_STAGE) "Corpus checks" env TAM_BUILD_REPOS="$(abspath $(REPOS))" $(ASSEMBLE) --check --reader "$(or $(TAM_READER),$(abspath $(TAM)))"
+	@if [ -n "$(TAM_ALOT_SRC)" ]; then $(RUN_STAGE) "Cross-volume manifests" $(CORPUS_LUA) tools/check-volume-manifests.lua --bud "$(CURDIR)" --alot "$(TAM_ALOT_SRC)"; fi
 
 # Direct output requests share the same generation, including under make -j.
 $(INDEX): corpus
@@ -345,7 +346,7 @@ _corpus-and-test: _corpus-check
 
 corpus-tool-tests:
 ifeq ($(SKIP_UNIT_TESTS),)
-	@$(RUN_STAGE) "Corpus tooling unit tests" $(CORPUS_LUA) tools/lib/test.lua -q tools/lib/test_lib.lua tests/test_lint_corpus.lua tests/test_build_index.lua tests/test_component_coverage.lua tests/test_corpus_pipeline.lua tests/test_glossary_index.lua tests/test_corpus_metrics.lua
+	@$(RUN_STAGE) "Corpus tooling unit tests" $(CORPUS_LUA) tools/lib/test.lua -q tools/lib/test_lib.lua tests/test_lint_corpus.lua tests/test_build_index.lua tests/test_component_coverage.lua tests/test_corpus_pipeline.lua tests/test_glossary_index.lua tests/test_corpus_metrics.lua tests/test_volume_manifests.lua
 else
 	@printf '%s\n' 'tam: tooling unit tests skipped (SKIP_UNIT_TESTS).'
 endif

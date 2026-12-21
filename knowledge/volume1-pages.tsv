@@ -116,7 +116,7 @@ glossary/c/can.html	glossary/c/index.html	neutral-keep
 glossary/c/canonical-mode.html	glossary/c/index.html	neutral-keep	
 glossary/c/cap-height.html	glossary/c/index.html	neutral-keep	
 glossary/c/capability-discovery.html	glossary/c/index.html	neutral-keep	
-glossary/c/capability.html	glossary/c/index.html, tamlinux/about.html	neutral-keep	
+glossary/c/capability.html	glossary/c/index.html	neutral-keep	
 glossary/c/carried-patch.html	glossary/c/index.html	neutral-keep	
 glossary/c/cbc.html	glossary/c/index.html	neutral-keep	
 glossary/c/cca2.html	glossary/c/index.html	neutral-keep	
@@ -369,7 +369,7 @@ glossary/g/gnu.html	help/manuals.html, index.html, security/permissions.html, te
 glossary/g/gpl-3.html	tamlinux/about.html	neutral-keep	
 glossary/g/gtk.html	glossary/f/focus.html	neutral-keep	
 glossary/g/index.html	glossary/index.html	neutral-keep	
-glossary/h/host.html	glossary/r/rootstock.html, glossary/s/scion.html, tamlinux/install.html	neutral-keep	
+glossary/h/host.html	glossary/r/rootstock.html, glossary/s/scion.html	neutral-keep	
 glossary/h/https.html	security/index.html	neutral-keep	
 glossary/h/hyprland.html	desktop/session/index.html	remove-link	Volume 1 names Hyprland as current compositor; no Volume 0 Hyprland glossary entry. Links removed in 0.147.4.
 glossary/h/index.html	glossary/index.html	neutral-keep	
@@ -380,7 +380,7 @@ glossary/k/index.html	glossary/index.html	neutral-keep
 glossary/k/kerning.html	glossary/t/terminal.html	neutral-keep	
 glossary/k/keybinding.html	desktop/navigation/hotkeys.html	neutral-keep	
 glossary/l/index.html	glossary/index.html	neutral-keep	
-glossary/l/linux.html	desktop/navigation/index.html, tamlinux/about.html, tamlinux/install.html	neutral-keep	
+glossary/l/linux.html	desktop/navigation/index.html, tamlinux/about.html	neutral-keep	
 glossary/m/mac-access-control.html	glossary/m/index.html	neutral-keep	
 glossary/m/mac-address.html	glossary/m/index.html	neutral-keep	
 glossary/m/mac.html	glossary/m/index.html, security/index.html	neutral-keep	
@@ -894,7 +894,7 @@ systems/init.html	systems/index.html	neutral-keep
 systems/interrupts/index.html	systems/index.html	neutral-keep	
 systems/kernel-and-processes.html	systems/index.html	neutral-keep	
 systems/maintenance/commands.html	help/commands.html	neutral-keep	
-systems/maintenance/index.html	systems/index.html, tamlinux/install.html	neutral-keep	
+systems/maintenance/index.html	systems/index.html	neutral-keep	
 systems/maintenance/logs.html	glossary/f/filter.html	neutral-keep	
 systems/maintenance/resources.html	systems/storage/hierarchy.html	neutral-keep	
 systems/memory-compression.html	systems/index.html	neutral-keep	
@@ -916,13 +916,12 @@ systems/storage/finding-files.html	glossary/d/directory.html, glossary/f/file.ht
 systems/storage/usb-drives.html	systems/storage/hierarchy.html, systems/storage/index.html	neutral-keep	
 systems/virtualization.html	glossary/o/owner.html, systems/index.html	neutral-keep	
 tamlinux/community/index.html	tamlinux/index.html	neutral-keep	
-tamlinux/components.html	glossary/s/scion.html, tamlinux/about.html, tamlinux/index.html, tamlinux/install.html	neutral-keep	
-tamlinux/design/distros.html	tamlinux/install.html	neutral-keep	
+tamlinux/components.html	glossary/s/scion.html, tamlinux/about.html, tamlinux/index.html	neutral-keep	
 tamlinux/design/index.html	tamlinux/index.html	neutral-keep	
 tamlinux/design/philosophy.html	tamlinux/about.html	neutral-keep	
 tamlinux/design/terminology.html	glossary/b/bud.html, glossary/s/scion.html	neutral-keep	
-tamlinux/development/authoring.html	paths/first-steps.html, welcome.html	neutral-keep	
-tamlinux/development/index.html	tamlinux/index.html, tamlinux/install.html	neutral-keep	
+tamlinux/development/authoring.html	paths/first-steps.html	neutral-keep	
+tamlinux/development/index.html	tamlinux/index.html	neutral-keep	
 tamlinux/development/package-versions.html	glossary/o/owner.html, glossary/r/rootstock.html	neutral-keep	
 tamlinux/development/patches.html	glossary/o/owner.html, glossary/r/rootstock.html	neutral-keep	
 tamlinux/development/tam.html	glossary/o/owner.html	neutral-keep	
