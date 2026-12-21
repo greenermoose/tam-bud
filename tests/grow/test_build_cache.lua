@@ -77,4 +77,23 @@ S.test("tree clones merge and reject collisions", function()
     end)
 end)
 
+S.test("cache_dir separates non-Arch rootstocks and resolve_jobs bounds parallelism", function()
+    T.eq(build.cache_dir("/work", nil), "/work/cache")
+    T.eq(build.cache_dir("/work", "arch-systemd"), "/work/cache")
+    T.eq(build.cache_dir("/work", "alpine-openrc"), "/work/cache/alpine-openrc")
+    T.eq(build.cache_dir("/work", "void-runit"), "/work/cache/void-runit")
+    T.eq(build.cache_dir("/work", "gentoo-openrc"), "/work/cache/gentoo-openrc")
+
+    T.eq(build.resolve_jobs("2", 8, 16384), 2)
+    T.eq(build.resolve_jobs(4, 2, 2048), 4)
+    T.eq(build.resolve_jobs(nil, 8, 16384), 8)
+    T.eq(build.resolve_jobs(nil, 8, 2048), 2)
+    T.eq(build.resolve_jobs(nil, 1, 1024), 1)
+    for _, bad in ipairs({ "0", "-2", "abc", "1.5", "" }) do
+        local ok, err = pcall(build.resolve_jobs, bad, 4, 8192)
+        T.eq(ok, false, "expected invalid --jobs: " .. bad)
+        T.contains(tostring(err), "invalid --jobs value")
+    end
+end)
+
 return S

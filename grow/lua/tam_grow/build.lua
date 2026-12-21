@@ -272,6 +272,38 @@ local function move_desktop(destination, name)
     end
 end
 
+function M.cache_dir(work, stock)
+    if stock and stock ~= "arch-systemd" then
+        return fs.join(work, "cache", stock)
+    end
+    return fs.join(work, "cache")
+end
+
+local function read_mem_mib()
+    if not fs.is_file("/proc/meminfo") then return nil end
+    local ok, raw = pcall(fs.read_file, "/proc/meminfo")
+    if not ok or not raw then return nil end
+    local kb = raw:match("MemTotal:%s+(%d+)%s+kB")
+    if kb then return math.floor(tonumber(kb) / 1024) end
+    return nil
+end
+
+function M.resolve_jobs(requested, cpu_count, mem_mib)
+    if requested ~= nil then
+        local num = tonumber(requested)
+        if not num or num ~= num or num == math.huge or num == -math.huge
+            or math.floor(num) ~= num or num < 1 then
+            error("invalid --jobs value (expected positive integer): " .. tostring(requested), 0)
+        end
+        return math.floor(num)
+    end
+    local jobs = math.max(1, math.floor(tonumber(cpu_count) or fs.cpu_count() or 1))
+    if mem_mib and mem_mib <= 2560 and jobs > 2 then
+        return 2
+    end
+    return jobs
+end
+
 function M.build(repos, work, grow_dir, explicit, ref, selected, opts)
     opts = opts or {}
     assert(C.geteuid() ~= 0, "run build as your regular user")
@@ -287,11 +319,11 @@ function M.build(repos, work, grow_dir, explicit, ref, selected, opts)
     local changelog = git(repo, "show", pins.tamlinux .. ":CHANGELOG.md")
     local notes = M.render_version_notes(changelog, version)
     local arch = trim(proc.run({ "/bin/uname", "-m" }, { capture = true, check = true }).stdout)
-    if stock == "alpine-openrc" or stock == "void-runit" then arch = arch .. "-" .. stock end
+    if stock == "alpine-openrc" or stock == "void-runit" or stock == "gentoo-openrc" then arch = arch .. "-" .. stock end
     assert(fs.makedirs(work))
     work = assert(fs.realpath(work))
-    local cache = fs.join(work, "cache")
-    local jobs = "-j" .. fs.cpu_count()
+    local cache = M.cache_dir(work, stock)
+    local jobs = "-j" .. M.resolve_jobs(opts.jobs, fs.cpu_count(), read_mem_mib())
     local hits, built, trees = {}, {}, {}
 
     local function record(name, key, builder)
@@ -321,7 +353,7 @@ function M.build(repos, work, grow_dir, explicit, ref, selected, opts)
             env.PATH = fs.join(moon_tree, payload, "bin") .. ":" .. env.PATH
         end
         local argv = { "/usr/bin/make", "-C", src, jobs }
-        if stock == "alpine-openrc" or stock == "void-runit" then argv[#argv + 1] = "LUA=lua5.5" end
+        if stock == "alpine-openrc" or stock == "void-runit" or stock == "gentoo-openrc" then argv[#argv + 1] = "LUA=lua5.5" end
         if not moon_tree then
             -- The Make timer needs tam-moon's ffi and bit modules. Components
             -- built before tam-moon is staged (tam-moon itself and
@@ -459,7 +491,7 @@ function M.build(repos, work, grow_dir, explicit, ref, selected, opts)
         local stage = fs.join(temporary, "payload")
         assert(fs.mkdir(stage))
         for _, tree in ipairs(trees) do M.clone_tree(tree, stage) end
-        if stock == "alpine-openrc" or stock == "void-runit" then
+        if stock == "alpine-openrc" or stock == "void-runit" or stock == "gentoo-openrc" then
             layout.alpine_interpreters(stage)
             layout.drop_systemd(stage)
         else
@@ -479,7 +511,7 @@ function M.build(repos, work, grow_dir, explicit, ref, selected, opts)
         local receipt = { version = version, components = pins, files = manifest.inventory(stage) }
         -- Keep older stage digests stable. Their receipts predate this flag.
         receipt.native_pane = true
-        if stock == "alpine-openrc" or stock == "void-runit" then receipt.rootstock = stock end
+        if stock == "alpine-openrc" or stock == "void-runit" or stock == "gentoo-openrc" then receipt.rootstock = stock end
         local bytes = manifest.encode(receipt)
         local digest = sha256.hex(bytes)
         local ready, stages = fs.join(temporary, "ready"), fs.join(work, "stages")

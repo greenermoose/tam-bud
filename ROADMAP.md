@@ -4,17 +4,17 @@
 standalone `/usr/bin/tam` and `/usr/share/doc/tamlinux/` on a bare
 rootstock.
 
-- **Current version:** `0.95.1` (branch `dev`)
+- **Current version:** `0.96.0` (branch `dev`)
 - **Progress:** 1 phase in progress (PH01: bootstrap and Guide split)
 - **Versioning:** `VERSION` tracks the program, not repository layout or
   documentation changes. `test` and `main` move only on Fred's word.
 
-**Current Command Version:** `0.95.1`.
+**Current Command Version:** `0.96.0`.
 **Current Corpus Version:** `0.172.1`.
 
 | Branch | Command / corpus |
 | --- | --- |
-| `dev` | 0.95.1 / 0.172.1 |
+| `dev` | 0.96.0 / 0.172.1 |
 
 ## Bear Swamp installation
 
@@ -55,6 +55,7 @@ closed the M1 trial for 0.8.7 with carries to 0.8.9.
 | **0.74.0 command** | Command and bootstrap move to tam-bud | Done (released in Tamlinux 0.7.27) |
 | **0.74.1 command** | Report Release as unavailable before tam-bud has a Run branch | Done |
 | **0.75.0 command** | Migrate scion grow engine, layout builder, and rootstock tools into tam-bud behind `tam grow` / `tam install` | Done |
+| **0.96.0 command** | Enable Gentoo/OpenRC guided Grow (`guide`, `sources`, `build`, `verify`, `deps`, `transaction`) with `--pkg-url` mirror checks and independent public Git fetch, reject `local`/`media`/`chop`/`pack-media`/`serve`, isolate non-Arch build caches under `<work>/cache/<rootstock>`, add bounded `--jobs N`, handle stock Gentoo `/etc/issue`, and add reversible OpenRC `NetworkManager` handover | Develop |
 | **0.95.1 command** | Separate shared OpenRC init checks from Alpine `apk` and Gentoo Portage checks, add `gentoo_openrc_service_commands` (`dbus` and `elogind` only), and detect merged-usr `/usr/bin/openrc` in `session.lua` | Develop |
 | **0.95.0 command** | Detect Gentoo/OpenRC (`ID='gentoo'`), inspect Portage VDB ownership inside the target root, fall back to `libelogind` in build probes, and guard transactions and CLI actions | Develop |
 | **0.94.6 command** | Include `/usr/lib64/pkgconfig` first in Grow `PKG_CONFIG_LIBDIR` for Gentoo multilib | Develop |

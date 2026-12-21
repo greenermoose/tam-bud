@@ -12,6 +12,7 @@ M.default_git_url = "git://127.0.0.1:9418"
 M.default_pkg_url = "http://127.0.0.1:8079/pkg"
 M.manifest_name = "media-manifest.json"
 M.help_name = "install-help.txt"
+M.gentoo_binhost_rel = "releases/amd64/binpackages/23.0/x86-64"
 
 local json_format = { sort_keys = true, ensure_ascii = true }
 
@@ -385,6 +386,60 @@ function M.fetch(opts)
     }
 end
 
+function M.validate_gentoo_mirror_url(pkg_url)
+    if type(pkg_url) ~= "string" then
+        error("invalid Gentoo mirror URL (expected http://, https://, or file:// URL)", 0)
+    end
+    local cleaned = trim(pkg_url):gsub("/+$", "")
+    if cleaned == "" or cleaned:find("[%s%c?#]") or ("/" .. cleaned .. "/"):find("/../", 1, true) then
+        error("invalid Gentoo mirror URL: " .. tostring(pkg_url), 0)
+    end
+    if cleaned:sub(1, 7) == "file://" then
+        local path = cleaned:sub(8)
+        if path:sub(1, 1) ~= "/" or path == "/" then
+            error("invalid Gentoo file:// mirror URL (expected absolute path): " .. cleaned, 0)
+        end
+        return cleaned, "file"
+    end
+    if cleaned:sub(1, 7) == "http://" or cleaned:sub(1, 8) == "https://" then
+        local rest = cleaned:match("^https?://(.+)$")
+        if not rest or rest == "" then
+            error("invalid Gentoo mirror URL: " .. cleaned, 0)
+        end
+        return cleaned, "http"
+    end
+    error("unsupported Gentoo mirror URL scheme (expected http://, https://, or file://): " .. cleaned, 0)
+end
+
+local function verify_gentoo_mirror(pkg_url, label, opts)
+    local base, scheme = M.validate_gentoo_mirror_url(pkg_url)
+    local index_rel = M.gentoo_binhost_rel .. "/Packages"
+    local index_url = base .. "/" .. index_rel
+    local mirror_hint = "confirm the configured Gentoo mirror is reachable and ask the mirror operator to replenish missing files; Tamlinux will not fall back upstream"
+    if opts.mirror_probe then
+        local ok, detail = opts.mirror_probe(index_url)
+        if not ok then
+            source_error(index_rel, "gentoo mirror (" .. base .. ")", mirror_hint, detail or "mirror check failed")
+        end
+        return base
+    end
+    if scheme == "file" then
+        local index_path = base:sub(8) .. "/" .. index_rel
+        if not fs.is_file(index_path) then
+            source_error(index_rel, "gentoo mirror (" .. base .. ")", mirror_hint,
+                "binary package index is missing at " .. index_path)
+        end
+        return base
+    end
+    local probe = proc.run({ "/usr/bin/curl", "-fsSI", "--max-time", "10", index_url },
+        { env = base_env(), capture = true })
+    if probe.code ~= 0 then
+        source_error(index_rel, "gentoo mirror (" .. base .. ")", mirror_hint,
+            "Gentoo mirror probe failed: " .. trim(probe.stderr ~= "" and probe.stderr or probe.stdout))
+    end
+    return base
+end
+
 function M.check_sources(opts)
     local source = validate_source(opts.source or "internet")
     local label = source_label(source, opts)
@@ -432,13 +487,18 @@ function M.check_sources(opts)
     local stock = opts.rootstock or preflight.detect_rootstock("/")
     local alpine = stock == "alpine-openrc"
     local void = stock == "void-runit"
-    if (alpine or void) and source ~= "internet" then
-        source_error((alpine and "Alpine" or "Void") .. " packages", label, "use --source internet",
-            "this source carries Arch packages only")
+    local gentoo = stock == "gentoo-openrc"
+    if (alpine or void or gentoo) and source ~= "internet" then
+        local distro = alpine and "Alpine" or (void and "Void" or "Gentoo")
+        local hint = gentoo and "use --source internet (with optional --pkg-url for a Gentoo mirror)"
+            or "use --source internet"
+        source_error(distro .. " packages", label, hint, "this source carries Arch packages only")
     end
-    local packages = preflight.cultivar_dependencies(tamlinux_dir, product, (alpine or void) and stock or nil) or {}
+    local packages = preflight.cultivar_dependencies(tamlinux_dir, product,
+        (alpine or void or gentoo) and stock or nil) or {}
     local files_checked = 0
     local pkgs_verified = 0
+    local mirror_url = nil
 
     if source == "media" then
         local media = assert(opts.media, "--media DIR is required when --source media")
@@ -479,12 +539,17 @@ function M.check_sources(opts)
         end
         pkgs_verified = #packages
     elseif source == "internet" then
-        verify_pacman_sig_policy(opts.pacman_conf, label, source, opts)
+        if not gentoo then
+            verify_pacman_sig_policy(opts.pacman_conf, label, source, opts)
+        end
         local base = (opts.base_url or M.default_internet_base):gsub("/+$", "")
         local git_probe = run_git({ "ls-remote", base .. "/tamlinux.git", "HEAD" })
         if git_probe.code ~= 0 then
             source_error(base .. "/tamlinux.git", label, retry_hint(source, opts),
                 "public Git probe failed: " .. trim(git_probe.stderr))
+        end
+        if gentoo and opts.pkg_url then
+            mirror_url = verify_gentoo_mirror(opts.pkg_url, label, opts)
         end
         pkgs_verified = #packages
     end
@@ -497,6 +562,7 @@ function M.check_sources(opts)
         repos_verified = verified_count,
         files_checked = files_checked,
         packages_verified = pkgs_verified,
+        pkg_url = mirror_url,
     }
 end
 

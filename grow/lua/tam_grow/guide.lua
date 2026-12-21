@@ -250,6 +250,8 @@ function M.probe_system(opts)
     if not missing_packages then
         local alpine = rootstock == "alpine-openrc"
         local void = rootstock == "void-runit"
+        local gentoo = rootstock == "gentoo-openrc"
+        local non_arch = alpine or void or gentoo
         local packages
         if opts.repos then
             local checkout = build.cultivar_repo_path(opts.repos, opts.cultivar_repo)
@@ -257,8 +259,8 @@ function M.probe_system(opts)
                 local ok_ref, product_ref = pcall(build.resolve_cultivar_ref, checkout, opts.cultivar, opts.cultivar_ref)
                 if ok_ref then
                     local ok_deps, deps = pcall(preflight.cultivar_dependencies, checkout, product_ref,
-                        (alpine or void) and rootstock or nil)
-                    if ok_deps and deps then packages = (alpine or void) and deps or preflight.pane_packages(deps) end
+                        non_arch and rootstock or nil)
+                    if ok_deps and deps then packages = non_arch and deps or preflight.pane_packages(deps) end
                 end
             end
         end
@@ -270,6 +272,11 @@ function M.probe_system(opts)
         elseif void then
             -- Void has no built-in list. Wait for the fetched cultivar.
             local ok_miss, miss = pcall(preflight.missing_xbps_packages, root, packages or {})
+            packages_pending = not packages or not ok_miss
+            missing_packages = ok_miss and miss or {}
+        elseif gentoo then
+            -- Gentoo has no built-in list. Wait for the fetched cultivar.
+            local ok_miss, miss = pcall(preflight.missing_portage_packages, root, packages or {})
             packages_pending = not packages or not ok_miss
             missing_packages = ok_miss and miss or {}
         else
@@ -367,7 +374,8 @@ function M.format_probes(report)
     end
 
     local label = report.rootstock == "alpine-openrc" and "Alpine packages: "
-        or (report.rootstock == "void-runit" and "Void packages:   " or "Arch packages:   ")
+        or (report.rootstock == "void-runit" and "Void packages:   "
+        or (report.rootstock == "gentoo-openrc" and "Gentoo packages: " or "Arch packages:   "))
     if report.packages_pending then
         lines[#lines + 1] = "  " .. label .. " checked after the sources are fetched"
     elseif #report.missing_packages == 0 then
@@ -408,18 +416,20 @@ end
 
 local function default_probe_internet(report)
     local mirrors = report.rootstock == "alpine-openrc" and "Alpine"
-        or (report.rootstock == "void-runit" and "Void" or "Arch")
+        or (report.rootstock == "void-runit" and "Void"
+        or (report.rootstock == "gentoo-openrc" and "Gentoo" or "Arch"))
+    local suffix = report.rootstock == "gentoo-openrc" and " (or configured --pkg-url mirror)" or ""
     local undecided = nil
     for _, iface in ipairs(report.network or {}) do
         if iface.state == "up" then
-            return true, ("public GitHub & %s mirrors via %s (%s)"):format(mirrors, iface.name, iface.kind)
+            return true, ("public GitHub & %s mirrors%s via %s (%s)"):format(mirrors, suffix, iface.name, iface.kind)
         elseif iface.state == "unknown" and not undecided then
             undecided = iface
         end
     end
     if undecided then
-        return true, ("public GitHub & %s mirrors via %s (%s, state unknown; will try)"):format(mirrors,
-            undecided.name, undecided.kind)
+        return true, ("public GitHub & %s mirrors%s via %s (%s, state unknown; will try)"):format(mirrors,
+            suffix, undecided.name, undecided.kind)
     end
     return false, "no active network interface detected"
 end
@@ -427,6 +437,7 @@ end
 function M.detect_sources(report, opts)
     opts = opts or {}
     local internet_only = report.rootstock == "alpine-openrc" or report.rootstock == "void-runit"
+        or report.rootstock == "gentoo-openrc"
     local local_ok, local_detail
     if internet_only then
         local_ok, local_detail = false, "carries Arch packages only"
@@ -536,6 +547,7 @@ function M.build_plan(report, source_choice, opts)
         grow_dir = opts.grow_dir,
         script = opts.script,
         build_user = opts.build_user,
+        jobs = opts.jobs,
         essential_only = opts.essential_only == true,
         skip_fetch = opts.skip_fetch == true,
         missing_packages = report.missing_packages or {},
@@ -557,10 +569,18 @@ function M.format_preview(plan)
     if plan.build_user and trim(plan.build_user) ~= "" then
         lines[#lines + 1] = ("  Build user:    %s (runs fetch, build, and verify)"):format(trim(plan.build_user))
     end
+    if plan.pkg_url and trim(plan.pkg_url) ~= "" then
+        lines[#lines + 1] = ("  Mirror:        %s"):format(trim(plan.pkg_url))
+    end
+    if plan.jobs ~= nil then
+        lines[#lines + 1] = ("  Build jobs:    %d"):format(tonumber(plan.jobs))
+    end
 
     local alpine = plan.rootstock == "alpine-openrc"
     local void = plan.rootstock == "void-runit"
-    local distro = alpine and "Alpine" or (void and "Void" or "Arch")
+    local gentoo = plan.rootstock == "gentoo-openrc"
+    local non_arch = alpine or void or gentoo
+    local distro = alpine and "Alpine" or (void and "Void" or (gentoo and "Gentoo" or "Arch"))
     if plan.packages_pending then
         lines[#lines + 1] = ("  Packages to install: the cultivar's %s packages, listed after the sources are fetched"):format(distro)
     elseif #plan.missing_packages > 0 then
@@ -572,9 +592,9 @@ function M.format_preview(plan)
     lines[#lines + 1] = "  Proposed system changes:"
     lines[#lines + 1] = "    - Stage versioned cultivar tree under /usr/lib/tamlinux/versions/<digest>"
     lines[#lines + 1] = "    - Point /usr/lib/tamlinux/current, /usr/bin/tam, /usr/bin/tamlinux, and /usr/share/doc/tamlinux to the new scion"
-    lines[#lines + 1] = "    - Install /etc/profile.d/tamlinux.sh and " .. ((alpine or void) and "shared desktop files" or "native systemd user session units")
+    lines[#lines + 1] = "    - Install /etc/profile.d/tamlinux.sh and " .. (non_arch and "shared desktop files" or "native systemd user session units")
     if alpine then lines[#lines + 1] = "    - Show the Tamlinux welcome before and after login, unless you have changed /etc/issue or /etc/motd" end
-    if void then lines[#lines + 1] = "    - Show the Tamlinux welcome at the login prompt, unless you have changed /etc/issue" end
+    if void or gentoo then lines[#lines + 1] = "    - Show the Tamlinux welcome at the login prompt, unless you have changed /etc/issue" end
 
     if plan.active_scion then
         lines[#lines + 1] = ("  Recovery point: active scion Tamlinux %s (%s) — roll back anytime with 'tam grow rollback'")
@@ -586,6 +606,8 @@ function M.format_preview(plan)
         lines[#lines + 1] = "  Recovery point: Alpine without Tamlinux. Undo with 'tam grow uninstall'. Installed packages stay."
     elseif void then
         lines[#lines + 1] = "  Recovery point: Void without Tamlinux. Undo with 'tam grow uninstall'. Installed packages stay."
+    elseif gentoo then
+        lines[#lines + 1] = "  Recovery point: Gentoo without Tamlinux. Undo with 'tam grow uninstall'. Installed packages stay."
     else
         lines[#lines + 1] = "  Recovery point: bare Arch rootstock (no active scion) — create a Snapper snapshot first if desired; undo with 'tam chop' or 'tam grow uninstall'"
     end
@@ -620,6 +642,8 @@ function M.recovery_guidance(step_index, step_name, err, plan)
             lines[#lines + 1] = "    - Check that /etc/apk/repositories lists main and community for this release, run 'apk update', then re-run 'make install'."
         elseif plan.rootstock == "void-runit" then
             lines[#lines + 1] = "    - Check XBPS repositories and run 'xbps-install -S', then re-run 'make install'."
+        elseif plan.rootstock == "gentoo-openrc" then
+            lines[#lines + 1] = "    - Check the Portage binary host (or ask the mirror operator to replenish missing files in --pkg-url), run 'emerge --sync' if using upstream mirrors, then re-run 'make install'."
         else
             lines[#lines + 1] = "    - Re-run 'tam grow deps --apply' or check pacman/mirror state, then re-run 'make install'."
         end
@@ -702,7 +726,7 @@ local function check_user_writable(user, path, label, opts)
     end
     local runner = (opts and opts.run_cmd) or proc.run
     assert(opts and opts.run_cmd or fs.is_file(runuser_command()),
-        "guided installation needs runuser (Alpine: apk add util-linux-login; Void: xbps-install -Sy util-linux)")
+        "guided installation needs runuser (Alpine: apk add util-linux-login; Void: xbps-install -Sy util-linux; Gentoo: emerge sys-apps/util-linux)")
     local res = runner({ runuser_command(), "-u", user.name, "--", "/usr/bin/test", "-w", target, "-a", "-x", target },
         { env = base_env, capture = true })
     if res.code ~= 0 then
@@ -714,8 +738,10 @@ function M.validate_build_user(plan, opts)
     opts = opts or {}
     local euid = opts.euid ~= nil and opts.euid or tonumber(C.geteuid())
     local raw = plan.build_user and trim(plan.build_user) or ""
-    if (plan.rootstock == "alpine-openrc" or plan.rootstock == "void-runit") and plan.root == "/" and euid ~= 0 then
-        local distro = plan.rootstock == "void-runit" and "Void" or "Alpine"
+    if (plan.rootstock == "alpine-openrc" or plan.rootstock == "void-runit"
+        or plan.rootstock == "gentoo-openrc") and plan.root == "/" and euid ~= 0 then
+        local distro = plan.rootstock == "void-runit" and "Void"
+            or (plan.rootstock == "gentoo-openrc" and "Gentoo" or "Alpine")
         error(("on %s, run the guided installation as root with a regular build user: make install BUILD_USER=NAME"):format(distro), 0)
     end
     if euid == 0 then
@@ -777,8 +803,11 @@ local function missing_packages_as_build_user(user, plan, opts)
     if not ok or type(data) ~= "table" or type(data.missing) ~= "table" then
         error("could not read the cultivar's package list", 0)
     end
+    local atom_pattern = plan.rootstock == "gentoo-openrc"
+        and "^[%w_][%w+._-]*/[%w_][%w+._-]*$"
+        or "^[%w@_+][%w@._+-]*$"
     for _, name in ipairs(data.missing) do
-        if type(name) ~= "string" or not name:match("^[%w@_+][%w@._+-]*$") then
+        if type(name) ~= "string" or not name:match(atom_pattern) then
             error("invalid package name in the cultivar's package list: " .. tostring(name), 0)
         end
     end
@@ -801,6 +830,18 @@ local function install_missing_packages(plan, io_out, opts)
     elseif plan.rootstock == "void-runit" then
         assert(plan.source == "internet", "Void packages come from the Internet source only")
         argv = { "/usr/bin/xbps-install", "-Sy", "--" }
+        for _, pkg in ipairs(missing) do argv[#argv + 1] = pkg end
+    elseif plan.rootstock == "gentoo-openrc" then
+        assert(plan.source == "internet", "Gentoo packages come from the Internet source (with optional --pkg-url mirror) only")
+        if plan.pkg_url and trim(plan.pkg_url) ~= "" then
+            local mirror = sources.validate_gentoo_mirror_url(plan.pkg_url)
+            argv = { "/usr/bin/env",
+                "PORTAGE_BINHOST=" .. mirror .. "/" .. sources.gentoo_binhost_rel,
+                "GENTOO_MIRRORS=" .. mirror .. "/distfiles",
+                "/usr/bin/emerge", "--noreplace", "--getbinpkg", "--binpkg-respect-use=y", "--autounmask=n", "--" }
+        else
+            argv = { "/usr/bin/emerge", "--noreplace", "--getbinpkg", "--binpkg-respect-use=y", "--autounmask=n", "--" }
+        end
         for _, pkg in ipairs(missing) do argv[#argv + 1] = pkg end
     elseif plan.source == "media" then
         local media = assert(plan.media, "--media DIR is required for media package installation")
@@ -844,7 +885,8 @@ local function install_missing_packages(plan, io_out, opts)
     local res = runner(argv)
     assert(res.code == 0, ("%s exited with status %d"):format(
         plan.rootstock == "alpine-openrc" and "apk"
-            or (plan.rootstock == "void-runit" and "xbps-install" or "pacman"), res.code))
+            or (plan.rootstock == "void-runit" and "xbps-install"
+            or (plan.rootstock == "gentoo-openrc" and "emerge" or "pacman")), res.code))
 end
 
 function M.run_confirmed(plan, hooks, io_out, opts)
@@ -925,7 +967,8 @@ function M.run_confirmed(plan, hooks, io_out, opts)
                 -- Re-check missing packages after fetch so cultivar dependencies.json is used.
                 local alpine = plan.rootstock == "alpine-openrc"
                 local void = plan.rootstock == "void-runit"
-                if build_user and (alpine or void or plan.root == "/") then
+                local gentoo = plan.rootstock == "gentoo-openrc"
+                if build_user and (alpine or void or gentoo or plan.root == "/") then
                     plan.missing_packages = missing_packages_as_build_user(build_user, plan, opts)
                 elseif alpine then
                     local checkout = build.cultivar_repo_path(plan.repos, plan.cultivar_repo)
@@ -939,6 +982,12 @@ function M.run_confirmed(plan, hooks, io_out, opts)
                     local deps = assert(preflight.cultivar_dependencies(checkout, product, plan.rootstock),
                         "the cultivar declares no Void packages")
                     plan.missing_packages = preflight.missing_xbps_packages(plan.root, deps)
+                elseif gentoo then
+                    local checkout = build.cultivar_repo_path(plan.repos, plan.cultivar_repo)
+                    local product = build.resolve_cultivar_ref(checkout, plan.cultivar, plan.cultivar_ref)
+                    local deps = assert(preflight.cultivar_dependencies(checkout, product, plan.rootstock),
+                        "the cultivar declares no Gentoo packages")
+                    plan.missing_packages = preflight.missing_portage_packages(plan.root, deps)
                 elseif plan.root == "/" then
                     local checkout = build.cultivar_repo_path(plan.repos, plan.cultivar_repo)
                     if fs.exists(fs.join(checkout, ".git")) then
@@ -968,12 +1017,13 @@ function M.run_confirmed(plan, hooks, io_out, opts)
                     }
                     if plan.cultivar_repo then build_args[#build_args + 1] = "--cultivar-repo"; build_args[#build_args + 1] = plan.cultivar_repo end
                     if plan.essential_only then build_args[#build_args + 1] = "--essential-only" end
+                    if plan.jobs ~= nil then build_args[#build_args + 1] = "--jobs"; build_args[#build_args + 1] = tostring(plan.jobs) end
                     run_as_build_user(build_user, plan, build_args, opts)
                     return
                 end
                 return build.build(plan.repos, plan.work, plan.grow_dir,
                     plan.cultivar_repo, plan.cultivar_ref, plan.cultivar,
-                    { essential_only = plan.essential_only })
+                    { essential_only = plan.essential_only, jobs = plan.jobs })
             end,
         },
         {
@@ -1071,6 +1121,23 @@ function M.run_confirmed(plan, hooks, io_out, opts)
         io_out:write("\nThen restart the computer, so that the graphics card joins the desktop seat.\n"
             .. "Without a restart, tam-desktop stops with \"cannot take GPU\".\n"
             .. "After the restart, log in on a text console as a regular user and run tam-desktop.\n")
+    elseif plan.rootstock == "gentoo-openrc" and not plan.container then
+        local commands = preflight.gentoo_openrc_service_commands(plan.root)
+        if #commands > 0 then
+            io_out:write("\nBefore the first desktop, turn on its OpenRC services as root:\n  ", table.concat(commands, "\n  "), "\n")
+        end
+        local network, revert = preflight.gentoo_network_commands(plan.root)
+        if not network then
+            io_out:write("\nThe network menu needs NetworkManager, but ", revert, ",\n"
+                .. "so run tam grow help gentoo before you turn it on.\n")
+        elseif #network > 0 then
+            io_out:write("\nFor the network menu and Wi-Fi, let NetworkManager run every connection. As root, on the\n"
+                .. "computer itself (SSH can drop for a moment), with your user name in place of NAME:\n  usermod -aG plugdev NAME\n  ",
+                table.concat(network, "\n  "),
+                "\nTo go back to the network services you have now:\n  ", table.concat(revert, "\n  "), "\n")
+        end
+        io_out:write("\nThen restart the computer so newly installed udev and seat rules take effect.\n"
+            .. "After the restart, log in on a text console as a regular user and run tam-desktop.\n")
     end
     io_out:flush()
     return true
@@ -1087,15 +1154,23 @@ function M.run(opts)
 
     local detected = M.detect_sources(report, opts)
     local source_choice = M.choose_source(detected, opts, io_in, io_out)
-    if source_choice and (report.rootstock == "alpine-openrc" or report.rootstock == "void-runit")
-        and source_choice.id ~= "internet" then
-        local distro = report.rootstock == "void-runit" and "Void" or "Alpine"
-        error(("the %s source carries Arch packages only; on %s use --source internet"):format(source_choice.id, distro), 0)
+    if source_choice and (report.rootstock == "alpine-openrc" or report.rootstock == "void-runit"
+        or report.rootstock == "gentoo-openrc") and source_choice.id ~= "internet" then
+        local distro = report.rootstock == "void-runit" and "Void"
+            or (report.rootstock == "gentoo-openrc" and "Gentoo" or "Alpine")
+        local suffix = report.rootstock == "gentoo-openrc" and " (with optional --pkg-url for a Gentoo mirror)" or ""
+        error(("the %s source carries Arch packages only; on %s use --source internet%s"):format(source_choice.id, distro, suffix), 0)
     end
     if not source_choice then
         io_out:write("Installation cancelled. No changes were made to the system.\n")
         io_out:flush()
         return { cancelled = true }
+    end
+    if report.rootstock == "gentoo-openrc" and opts.pkg_url and trim(opts.pkg_url) ~= "" then
+        sources.validate_gentoo_mirror_url(opts.pkg_url)
+    end
+    if opts.jobs ~= nil then
+        opts.jobs = build.resolve_jobs(opts.jobs)
     end
 
     local plan = M.build_plan(report, source_choice, opts)

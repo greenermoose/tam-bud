@@ -633,6 +633,37 @@ S.test("Void login prompt omits a field its os-release lacks, such as BUILD_ID",
     end)
 end)
 
+S.test("Gentoo replaces only stock /etc/issue, drops missing BUILD_ID, and restores on uninstall", function()
+    local original = "\nThis is \\n (\\s \\m \\r) \\t\n\n"
+    local relative = "usr/lib/issue.d/70-tamlinux.issue"
+    local welcome = "\nWelcome to Tamlinux 0.8.10!\n\n     Rootstock: \\S{PRETTY_NAME}\n"
+        .. "     Build:     \\S{BUILD_ID}\n     Kernel:    \\r\n\n     Log in.\n\n"
+    local without = "\nWelcome to Tamlinux 0.8.10!\n\n     Rootstock: \\S{PRETTY_NAME}\n"
+        .. "     Kernel:    \\r\n\n     Log in.\n\n"
+    local gentoo = "NAME='Gentoo'\nID='gentoo'\nPRETTY_NAME='Gentoo Linux'\nVERSION_ID='2.18'\n"
+    local function setup(issue_text, fn)
+        fixture(function(f)
+            f.rootstock = "gentoo-openrc"
+            f.write(f.root .. "/usr/lib/os-release", gentoo, "644")
+            run({ "mkdir", "-p", f.root .. "/var/db/pkg" })
+            f.write(f.root .. "/etc/issue", issue_text, "644")
+            f.start(nil, f.retain("first", { [f.payload .. "/bin/tam"] = "1", [relative] = welcome }))
+            fn(f, f.root .. "/etc/issue")
+        end)
+    end
+    setup(original, function(f, issue)
+        T.eq(P.read(issue), without)
+        T.eq(P.read(issue):find("Build:", 1, true), nil)
+        T.eq(f.probe("uninstall").error, nil)
+        T.eq(P.read(issue), original)
+    end)
+    setup("Custom Gentoo banner\n", function(f, issue)
+        T.eq(P.read(issue), "Custom Gentoo banner\n")
+        T.eq(f.probe("uninstall").error, nil)
+        T.eq(P.read(issue), "Custom Gentoo banner\n")
+    end)
+end)
+
 S.test("manifest allows vendor modprobe.d drop-ins such as nouveau atomic KMS", function()
     local manifest = require("tam_grow.manifest")
     T.eq(manifest.allowed("usr/lib/modprobe.d/50-tamlinux-nouveau.conf"), true)

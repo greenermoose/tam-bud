@@ -101,10 +101,11 @@ local function sync_shells(root, present)
 end
 
 -- BusyBox getty on Alpine reads only /etc/issue and knows no \S{...} codes.
--- Void uses util-linux agetty, which expands \S{...} directly.
+-- Void and Gentoo use util-linux agetty, which expands \S{...} directly.
 local welcome_path, profile_path = "usr/lib/issue.d/70-tamlinux.issue", "etc/profile.d/tamlinux.sh"
 local alpine_issue = "^Welcome to Alpine Linux [%w._-]+\nKernel \\r on \\m %(\\l%)\n+$"
 local void_issue = "^Void \\r %(\\n%) %(\\l%)\n+$"
+local gentoo_issue = "^\n*This is \\n %(\\s \\m \\r%) \\t\n+$"
 -- Alpine's message of the day. The login profile greets people instead.
 local alpine_motd = [[
 Welcome to Alpine!
@@ -166,13 +167,14 @@ local console_texts = {
         name = "issue",
         native = function(text, stock)
             if stock == "void-runit" then return text:find(void_issue) end
+            if stock == "gentoo-openrc" then return text:find(gentoo_issue) end
             return text:find(alpine_issue)
         end,
         wanted = function(root, stock)
             local source = fs.join(root, welcome_path)
             if not fs.lexists(source) then return nil end
             local text = assert(fs.read_file(source))
-            return stock == "void-runit" and agetty_issue(text, root) or busybox_issue(text)
+            return (stock == "void-runit" or stock == "gentoo-openrc") and agetty_issue(text, root) or busybox_issue(text)
         end,
     },
     {
@@ -554,7 +556,7 @@ function Installation:switch_files(old, new)
     self:select_runtime(self:runtime_id(new))
     sync_shells(self.root, new ~= nil)
     local stock = preflight.detect_rootstock(self.root)
-    if stock == "alpine-openrc" or stock == "void-runit" then
+    if stock == "alpine-openrc" or stock == "void-runit" or stock == "gentoo-openrc" then
         for _, kind in ipairs(console_texts) do sync_console_text(self.root, self.state, new ~= nil, kind, stock) end
     end
     self:log(2, ("Switch complete (%.2fs)."):format(fs.monotonic() - t0))
@@ -701,7 +703,6 @@ function M.install_plan(path, opts)
     local target = plan.target
     local root = target.root
     assert(fs.is_dir(root) and fs.realpath(root) == root, "the approved target must be a canonical root directory")
-    assert(preflight.detect_rootstock(root) ~= "gentoo-openrc", preflight.gentoo_runtime_problem)
     local stat = assert(fs.stat(root))
     local bound = target.rootIdentity
     assert(plan.host == M.host() and bound[1] == stat.dev and bound[2] == stat.ino
@@ -767,7 +768,6 @@ function M.run(action, options)
     end
     local path = assert(options.root, "an isolated root or an approved install plan is required")
     local root = assert(fs.realpath(path))
-    assert(preflight.detect_rootstock(root) ~= "gentoo-openrc", preflight.gentoo_runtime_problem)
     local recovery_actions = { resume = true, rollback = true, uninstall = true }
     local recovery = root == "/" and options.live_recovery and recovery_actions[action]
     assert(fs.is_dir(root) and not fs.is_link(path)

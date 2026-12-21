@@ -1,8 +1,16 @@
 WHATNOW
 
-Updated: 2026-12-21, with W94
+Updated: 2026-12-21, with W95
 
 STATE
+  W95 on dev. Command 0.96.0 enables guided Grow for Gentoo/OpenRC
+  (guide, sources, build, verify, deps, transaction) with --pkg-url
+  mirror checks (no upstream fallback), independent public Git fetch,
+  rejection of local/media/chop/pack-media/serve, isolated build caches
+  under <work>/cache/<rootstock>, bounded --jobs N (auto-capped at 2 on
+  <= 2560 MiB RAM), stock Gentoo /etc/issue via agetty_issue, and
+  reversible OpenRC NetworkManager handover (gentoo_network_commands).
+
   W94 on dev. Command 0.95.1 separates shared OpenRC init checks from
   Alpine apk and Gentoo Portage checks in preflight.lua, adds
   gentoo_openrc_service_commands() (dbus and elogind only), and detects

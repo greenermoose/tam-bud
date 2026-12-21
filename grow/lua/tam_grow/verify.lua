@@ -163,7 +163,7 @@ function M.session_problems(system)
         end
     end
     local stock = preflight.detect_rootstock(system.root)
-    local non_systemd = stock == "alpine-openrc" or stock == "void-runit"
+    local non_systemd = stock == "alpine-openrc" or stock == "void-runit" or stock == "gentoo-openrc"
     local session = non_systemd and fs.join(system.runtime, "share/tamlinux/session/session-owner.lua")
         or fs.join(system.root, "usr/lib/systemd/user/tam-pane-session.target")
     local native = fs.is_file(session)

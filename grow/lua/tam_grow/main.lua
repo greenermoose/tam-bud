@@ -29,7 +29,7 @@ local options = {
         root = true, stage = true, digest = true, baseline = true, ["snapshot-db"] = true, ["user-home"] = true,
         plan = true, session = true, source = true, media = true, ["base-url"] = true, ["git-url"] = true,
         ["pkg-url"] = true, ["pkg-cache"] = true, ["sync-db"] = true, ["http-port"] = true, ["git-port"] = true,
-        ["install-help"] = true, ["build-user"] = true },
+        ["install-help"] = true, ["build-user"] = true, jobs = true },
     multi = { keep = true, ["extra-pkg"] = true },
     shorts = { h = "help" },
 }
@@ -183,12 +183,29 @@ local function do_deps(settings)
     local stock = preflight.detect_rootstock(settings.root)
     local alpine = stock == "alpine-openrc"
     local void = stock == "void-runit"
+    local gentoo = stock == "gentoo-openrc"
     local missing = alpine and preflight.missing_apk_packages(settings.root, packages)
         or (void and preflight.missing_xbps_packages(settings.root, packages)
-        or preflight.missing_pacman_packages(settings.root, settings.arch_packages, packages))
-    local argv = alpine and { "/sbin/apk", "add", "--" }
-        or (void and { "/usr/bin/xbps-install", "-Sy", "--" }
-        or { "/usr/bin/pacman", "-S", "--needed", "--" })
+        or (gentoo and preflight.missing_portage_packages(settings.root, packages)
+        or preflight.missing_pacman_packages(settings.root, settings.arch_packages, packages)))
+    local argv
+    if alpine then
+        argv = { "/sbin/apk", "add", "--" }
+    elseif void then
+        argv = { "/usr/bin/xbps-install", "-Sy", "--" }
+    elseif gentoo then
+        if settings.pkg_url then
+            local mirror = sources.validate_gentoo_mirror_url(settings.pkg_url)
+            argv = { "/usr/bin/env",
+                "PORTAGE_BINHOST=" .. mirror .. "/" .. sources.gentoo_binhost_rel,
+                "GENTOO_MIRRORS=" .. mirror .. "/distfiles",
+                "/usr/bin/emerge", "--noreplace", "--getbinpkg", "--binpkg-respect-use=y", "--autounmask=n", "--" }
+        else
+            argv = { "/usr/bin/emerge", "--noreplace", "--getbinpkg", "--binpkg-respect-use=y", "--autounmask=n", "--" }
+        end
+    else
+        argv = { "/usr/bin/pacman", "-S", "--needed", "--" }
+    end
     if settings.json_output then
         assert(not settings.apply, "--json only lists packages; omit --apply")
         io.write(manifest.encode({ missing = json.array(missing) }))
@@ -205,6 +222,8 @@ local function do_deps(settings)
             print("Check Alpine main and community repositories. Install as root with:\n  apk add " .. table.concat(missing, " "))
         elseif void then
             print("Install as root with:\n  xbps-install -Sy " .. table.concat(missing, " "))
+        elseif gentoo then
+            print("Install as root with:\n  emerge --ask --noreplace --getbinpkg " .. table.concat(missing, " "))
         else
             print("Install with:\n  pkexec /usr/bin/pacman -S --needed " .. table.concat(missing, " "))
         end
@@ -434,7 +453,7 @@ local function help(transaction_mode)
         print("usage: tam grow [grow|guide|check|deps|build|delivery|apply|resume|rollback|uninstall|verify|status|fetch|check-sources|pack-media|serve|help] [OPTIONS]")
         print("  --cultivar NAME|VERSION   --repos DIR   --work DIR   --root DIR")
         print("  --source internet|local|media   --media DIR   --git-url URL   --pkg-url URL")
-        print("  --yes   --dry-run   --essential-only   --skip-fetch   --build-user NAME")
+        print("  --yes   --dry-run   --essential-only   --skip-fetch   --build-user NAME   --jobs N")
         print("  -q, --quiet   -v, --verbose   -vv   --verbosity 0..3")
     end
 end
@@ -448,10 +467,6 @@ function M.run(argv, grow_dir, script)
     if parsed.help then help(transaction_mode); return end
     if transaction_mode then
         assert(#position == 2, "expected a source transaction action")
-        local tx_root = parsed.root and fs.realpath(parsed.root)
-        if tx_root and preflight.detect_rootstock(tx_root) == "gentoo-openrc" then
-            error(preflight.gentoo_runtime_problem, 0)
-        end
         local result = transaction.run(position[2], {
             plan = parsed.plan, root = parsed.root, stage = parsed.stage,
             digest = parsed.digest, live_recovery = parsed["live-recovery"],
@@ -531,6 +546,7 @@ function M.run(argv, grow_dir, script)
         baseline = parsed.baseline, snapshot_db = parsed["snapshot-db"], keep = parsed.keep,
         remove_self = parsed.self, archive_user_config = parsed["archive-user-config"],
         user_home = parsed["user-home"], no_snapshot = parsed["no-snapshot"],
+        pkg_url = parsed["pkg-url"], jobs = parsed.jobs,
         verbosity = verbosity,
         arch_packages = fs.join(grow_dir, "arch-packages"), rootstock_file = fs.join(grow_dir, "arch-rootstock"),
     }
@@ -544,13 +560,11 @@ function M.run(argv, grow_dir, script)
     elseif stock == "gentoo-openrc" then
         local unsupported = { chop = true, ["pack-media"] = true }
         assert(not unsupported[action], preflight.gentoo_pending)
-        local supported = { preflight = true, status = true }
-        assert(supported[action], preflight.gentoo_runtime_problem)
     end
     if action == "grow" or action == "build" then
         if action == "grow" then do_preflight(settings) end
         build.build(settings.repos, settings.work, grow_dir, settings.cultivar_repo, settings.cultivar_ref, settings.cultivar,
-            { essential_only = parsed["essential-only"] == true })
+            { essential_only = parsed["essential-only"] == true, jobs = parsed.jobs })
         if action == "grow" then
             do_preflight(settings)
             local stage, digest = selected_stage(settings)
@@ -581,6 +595,7 @@ function M.run(argv, grow_dir, script)
             essential_only = parsed["essential-only"],
             skip_fetch = parsed["skip-fetch"],
             build_user = parsed["build-user"],
+            jobs = parsed.jobs,
         })
     elseif action == "preflight" then do_preflight(settings)
     elseif action == "deps" then do_deps(settings)
@@ -589,7 +604,7 @@ function M.run(argv, grow_dir, script)
     elseif action == "verify" then
         assert(settings.root ~= "/" or C.geteuid() ~= 0, "run verify as your regular user, not root")
         report(verify.verify_root(settings.root), "post-install verification failed")
-        local label = stock == "alpine-openrc" and "OpenRC session"
+        local label = (stock == "alpine-openrc" or stock == "gentoo-openrc") and "OpenRC session"
             or (stock == "void-runit" and "runit session" or "user units")
         print(("Tamlinux scion verification passed (permissions, cursor, version notes, terminal, browser, %s, prerequisites).")
             :format(label))

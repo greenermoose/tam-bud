@@ -364,4 +364,63 @@ S.test("check_sources on void-runit refuses local and media sources", function()
     end)
 end)
 
+S.test("check_sources on gentoo-openrc refuses local/media and validates configured mirror without fallback", function()
+    T.with_tempdir(function(root)
+        local fx = make_fixture(root)
+        local tamlinux_dir = fx.src_repos .. "/tamlinux"
+        local deps_json = '{"schema":1,"cultivars":{"Bear Swamp":{"rootstocks":{"arch-systemd":{"groups":{"build_tools":["git","make"]}},"gentoo-openrc":{"groups":{"build_tools":["dev-vcs/git","dev-lang/tamlinux-lua"]}}}}}}\n'
+        P.write(tamlinux_dir .. "/dependencies.json", deps_json)
+        run({ "git", "-C", tamlinux_dir, "add", "dependencies.json" })
+        run({ "git", "-C", tamlinux_dir, "commit", "-qm", "add gentoo deps" })
+        run({ "git", "clone", "-q", "--bare", tamlinux_dir, fx.src_repos .. "/tamlinux.git" })
+
+        for _, src in ipairs({ "local", "media" }) do
+            local ok, err = pcall(sources.check_sources, {
+                source = src,
+                repos = fx.src_repos,
+                media = root .. "/media",
+                rootstock = "gentoo-openrc",
+            })
+            T.eq(ok, false)
+            T.contains(tostring(err), "Gentoo packages")
+            T.contains(tostring(err), "Arch packages only")
+            T.contains(tostring(err), "--pkg-url")
+        end
+
+        -- Configured mirror URL validation rejects bad schemes and traversal.
+        for _, bad in ipairs({ "ftp://mirror/gentoo", "file://relative/path", "http://host/a/../b", "http://host/a?q=1", "" }) do
+            local ok = pcall(sources.validate_gentoo_mirror_url, bad)
+            T.eq(ok, false, "expected invalid mirror URL: " .. bad)
+        end
+
+        -- Missing Packages index fails loudly with mirror-operator guidance.
+        local mirror = root .. "/gentoo-mirror"
+        run({ "mkdir", "-p", mirror .. "/" .. sources.gentoo_binhost_rel })
+        local ok, err = pcall(sources.check_sources, {
+            source = "internet",
+            base_url = "file://" .. fx.src_repos,
+            pkg_url = "file://" .. mirror,
+            repos = fx.src_repos,
+            rootstock = "gentoo-openrc",
+        })
+        T.eq(ok, false)
+        T.contains(tostring(err), sources.gentoo_binhost_rel .. "/Packages")
+        T.contains(tostring(err), "mirror operator")
+        T.contains(tostring(err), "will not fall back upstream")
+
+        -- Present Packages index passes alongside independent public Git probe.
+        P.write(mirror .. "/" .. sources.gentoo_binhost_rel .. "/Packages", "PACKAGES: 1\n")
+        local checked = sources.check_sources({
+            source = "internet",
+            base_url = "file://" .. fx.src_repos,
+            pkg_url = "file://" .. mirror .. "/",
+            repos = fx.src_repos,
+            rootstock = "gentoo-openrc",
+        })
+        T.eq(checked.ok, true)
+        T.eq(checked.packages_verified, 2)
+        T.eq(checked.pkg_url, "file://" .. mirror)
+    end)
+end)
+
 return S

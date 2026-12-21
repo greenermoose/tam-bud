@@ -1084,6 +1084,44 @@ function M.gentoo_openrc_service_commands(root)
     return commands
 end
 
+-- The network menu uses NetworkManager (init script /etc/init.d/NetworkManager),
+-- which D-Bus-activates wpa_supplicant and conflicts with standalone dhcpcd,
+-- wpa_supplicant, or net.<iface> (other than net.lo) services. Returns the
+-- handover commands and the exact commands that restore the runlevels found,
+-- or nil and a reason when an entry is not a plain symlink.
+function M.gentoo_network_commands(root)
+    if openrc_service_enabled(root, "NetworkManager") then return {}, {} end
+    local conflicts = {}
+    for _, level in ipairs({ "boot", "default" }) do
+        local level_dir = fs.join(root, "etc/runlevels/" .. level)
+        if fs.is_dir(level_dir) then
+            local entries = assert(fs.listdir(level_dir))
+            table.sort(entries)
+            for _, name in ipairs(entries) do
+                local is_conflict = name == "dhcpcd" or name == "wpa_supplicant"
+                    or (name:sub(1, 4) == "net." and name ~= "net.lo")
+                if is_conflict then
+                    local path = fs.join(level_dir, name)
+                    local target = fs.is_link(path) and fs.readlink(path)
+                    if not target or not target:match("^[%w/._%-]+$") then
+                        return nil, ("/etc/runlevels/%s/%s is not a plain service link"):format(level, name)
+                    end
+                    conflicts[#conflicts + 1] = { name = name, level = level }
+                end
+            end
+        end
+    end
+    local commands, revert = {}, { "rc-service NetworkManager stop && rc-update del NetworkManager default" }
+    for _, entry in ipairs(conflicts) do
+        commands[#commands + 1] = ("rc-update del %s %s && rc-service %s stop"):format(entry.name, entry.level, entry.name)
+    end
+    commands[#commands + 1] = "rc-update add NetworkManager default && rc-service NetworkManager start"
+    for _, entry in ipairs(conflicts) do
+        revert[#revert + 1] = ("rc-update add %s %s && rc-service %s start"):format(entry.name, entry.level, entry.name)
+    end
+    return commands, revert
+end
+
 local void_runtime_executables = {
     "usr/bin/xbps-install",
     "usr/bin/xbps-query",
@@ -1242,9 +1280,6 @@ function M.openrc_service_commands(root)
     end
     return commands
 end
-
--- Alpine's NetworkManager handover (uses /etc/network/interfaces). Gentoo's
--- NetworkManager handover belongs to the guided-install slice.
 
 -- The network menu uses NetworkManager. Alpine's networking service keeps the
 -- route of an unplugged cable, so one program must run every interface.

@@ -1,0 +1,55 @@
+WORK: W95-gentoo-grow
+DATE: 2026-12-21
+REPO: tam-bud (dev)
+VERSION: command 0.96.0 (from 0.95.1)
+
+DEVELOPER PROMPT
+"[Approved] implementation_plan.md" (after "/plan Do the next work slice
+toward Tamlinux 0.8.10")
+
+SUMMARY
+Enabled guided Grow installation, source validation, isolated build caches,
+bounded make jobs, verification, stock /etc/issue handling, and reversible
+OpenRC NetworkManager handover for Gentoo Linux (gentoo-openrc):
+
+- preflight.lua: added gentoo_network_commands() handling
+  /etc/init.d/NetworkManager, dhcpcd, wpa_supplicant, and net.<iface>
+  (preserving net.lo), returning exact revert commands and refusing
+  non-symlink entries safely.
+- sources.lua: added validate_gentoo_mirror_url() and mirror Packages
+  verification for --pkg-url (http://, https://, file://) alongside
+  independent public Git checks, with mirror-operator guidance and no
+  silent upstream fallback; rejected local and media sources on Gentoo.
+- build.lua: added cache_dir() isolating non-Arch caches under
+  <work>/cache/<rootstock> (keeping arch-systemd at <work>/cache) and
+  resolve_jobs() supporting explicit --jobs N and auto-capping at 2 on
+  <= 2560 MiB RAM; enabled gentoo-openrc for arch key suffix, LUA=lua5.5,
+  alpine_interpreters, drop_systemd, and receipt.rootstock.
+- transaction.lua: matched stock Gentoo /etc/issue, rendered via
+  agetty_issue (dropping missing BUILD_ID lines), restored on uninstall,
+  and removed the gentoo-openrc transaction guards.
+- verify.lua: checked OpenRC session-owner.lua files on Gentoo.
+- main.lua, Makefile: wired --jobs N / JOBS=, lifted gentoo-openrc
+  action allowlist while keeping chop, pack-media, and serve blocked with
+  gentoo_pending, supported gentoo-openrc in do_deps() (with optional
+  PORTAGE_BINHOST/GENTOO_MIRRORS), and labelled verify as OpenRC session.
+- guide.lua: wired Gentoo probes, preview (mirror, jobs, /etc/issue,
+  recovery point), cancel, root + --build-user separation, Portage
+  category/package atom validation in missing_packages_as_build_user(),
+  emerge with optional --pkg-url env vars, post-install dbus/elogind +
+  plugdev + reversible NetworkManager handover + restart notice, and
+  pre-change rejection of unsupported sources and invalid options.
+
+VERIFICATION
+- Targeted Grow suites passed (test_preflight, test_sources,
+  test_build_cache, test_verify, test_guide, test_transaction,
+  test_session_settings).
+- Read-only mirror check passed against local Gentoo mirror.
+- make check-repo passed.
+- test_layout.lua remains excluded from this run due to a pre-existing
+  sandbox hang/timeout unrelated to these edits.
+
+NEXT
+Transaction failure, recovery, rollback, uninstall, and cross-rootstock
+regression suite (Plan 78 slice 12), followed by offline Gentoo help and
+Guide pages (slice 13).

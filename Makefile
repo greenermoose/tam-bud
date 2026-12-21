@@ -444,7 +444,7 @@ uninstall-corpus:
 
 # --- Grow engine and rootstock-agnostic bud payload -----------------------
 grow-guide:
-	$(LUA) -E "$(abspath grow/main.lua)" guide --repos "$(REPOS)" --work "$(GROW_WORK)" $(if $(SOURCE),--source "$(SOURCE)") $(if $(MEDIA),--media "$(MEDIA)") $(if $(CULTIVAR),--cultivar "$(CULTIVAR)") $(if $(SOURCE_ROOT),--root "$(SOURCE_ROOT)") $(if $(BUILD_USER),--build-user "$(BUILD_USER)") $(if $(ESSENTIAL_ONLY),--essential-only) $(if $(DRY_RUN),--dry-run) $(if $(YES),--yes)
+	$(LUA) -E "$(abspath grow/main.lua)" guide --repos "$(REPOS)" --work "$(GROW_WORK)" $(if $(SOURCE),--source "$(SOURCE)") $(if $(MEDIA),--media "$(MEDIA)") $(if $(CULTIVAR),--cultivar "$(CULTIVAR)") $(if $(SOURCE_ROOT),--root "$(SOURCE_ROOT)") $(if $(BUILD_USER),--build-user "$(BUILD_USER)") $(if $(JOBS),--jobs "$(JOBS)") $(if $(ESSENTIAL_ONLY),--essential-only) $(if $(DRY_RUN),--dry-run) $(if $(YES),--yes)
 
 grow-preflight:
 	$(LUA) -E "$(abspath grow/main.lua)" preflight --repos "$(REPOS)" --work "$(GROW_WORK)" $(if $(SOURCE_ROOT),--root "$(SOURCE_ROOT)")
@@ -453,7 +453,7 @@ grow-deps:
 	$(LUA) -E "$(abspath grow/main.lua)" deps $(if $(APPLY),--apply) $(if $(SOURCE_ROOT),--root "$(SOURCE_ROOT)")
 
 grow-build:
-	$(LUA) -E "$(abspath grow/main.lua)" build --repos "$(REPOS)" --work "$(GROW_WORK)"
+	$(LUA) -E "$(abspath grow/main.lua)" build --repos "$(REPOS)" --work "$(GROW_WORK)" $(if $(JOBS),--jobs "$(JOBS)")
 
 grow-delivery:
 	@$(LUA) -E "$(abspath grow/main.lua)" delivery --repos "$(REPOS)" --work "$(GROW_WORK)" $(if $(DELIVERY_OUT),> "$(DELIVERY_OUT)")

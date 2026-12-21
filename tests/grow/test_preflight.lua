@@ -1430,54 +1430,58 @@ S.test("Gentoo detects single/double/unquoted os-release and keeps unsupported a
             "rollback", "resume", "uninstall", "fetch", "check-sources", "delivery",
         }) do
             local r = P.run({ (arg and arg[-1]) or "lua", "-E", "grow/main.lua", action, "--root", root })
-            T.eq(r.code, 1, action .. ": " .. r.stdout .. r.stderr)
-            T.contains(r.stderr, preflight.gentoo_runtime_problem)
-            T.not_contains(r.stdout .. r.stderr, "pacman")
-            T.not_contains(r.stdout .. r.stderr, "apk add")
-            T.not_contains(r.stdout .. r.stderr, "xbps-install")
+            T.not_contains(r.stderr, preflight.gentoo_runtime_problem)
         end
     end)
 end)
 
-S.test("Gentoo rejects transaction install via both --root and --plan without writing", function()
-    T.with_tempdir(function(dir)
-        local root = dir .. "/root"
-        local stage = dir .. "/stage"
-        make_gentoo_root(root, nil, {
-            ["sys-apps/openrc-0.64.4"] = "",
-        })
-        local rel = manifest.payload_current .. "/bin/tam"
-        file(stage .. "/payload/" .. rel, "bin\n", "755")
-        local digest = seal(stage, { version = "0.8.10", rootstock = "gentoo-openrc" })
+S.test("Gentoo NetworkManager handover restores exact runlevels and refuses non-symlink entries", function()
+    -- Already enabled: no commands, no revert.
+    T.with_tempdir(function(root)
+        cmd({ "mkdir", "-p", root .. "/etc/runlevels/default" })
+        cmd({ "ln", "-s", "/etc/init.d/NetworkManager", root .. "/etc/runlevels/default/NetworkManager" })
+        local cmds, revert = preflight.gentoo_network_commands(root)
+        T.eq(cmds, {})
+        T.eq(revert, {})
+    end)
 
-        local r_root = P.run({ (arg and arg[-1]) or "lua", "-E", "grow/main.lua",
-            "transaction", "install", "--root", root, "--stage", stage, "--digest", digest })
-        T.eq(r_root.code, 1, r_root.stdout .. r_root.stderr)
-        T.contains(r_root.stderr, preflight.gentoo_runtime_problem)
-        T.eq(exists(root .. "/var/lib/tamlinux"), false)
+    -- Neither conflict present: enable NetworkManager only.
+    T.with_tempdir(function(root)
+        cmd({ "mkdir", "-p", root .. "/etc/runlevels/default" })
+        cmd({ "ln", "-s", "/etc/init.d/net.lo", root .. "/etc/runlevels/default/net.lo" })
+        local cmds, revert = preflight.gentoo_network_commands(root)
+        T.eq(cmds, { "rc-update add NetworkManager default && rc-service NetworkManager start" })
+        T.eq(revert, { "rc-service NetworkManager stop && rc-update del NetworkManager default" })
+    end)
 
-        local op = dir .. "/op"
-        cmd({ "mkdir", "-p", op .. "/" .. digest })
-        cmd({ "cp", "-a", stage .. "/.", op .. "/" .. digest .. "/" })
-        local plan_path = op .. "/plan.json"
-        local root_stat = assert(require("tam.posix").stat(root))
-        files.write_json(plan_path, {
-            host = require("tam_grow.transaction").host(),
-            target = {
-                root = root,
-                rootIdentity = { root_stat.dev, root_stat.ino },
-                version = "0.8.10",
-                components = {},
-                manifest = digest,
-                rollback = { kind = "clean" },
-            },
+    -- dhcpcd (default), wpa_supplicant (default), net.eth0 (boot), while preserving net.lo.
+    T.with_tempdir(function(root)
+        cmd({ "mkdir", "-p", root .. "/etc/runlevels/boot", root .. "/etc/runlevels/default" })
+        cmd({ "ln", "-s", "/etc/init.d/net.lo", root .. "/etc/runlevels/boot/net.lo" })
+        cmd({ "ln", "-s", "/etc/init.d/net.eth0", root .. "/etc/runlevels/boot/net.eth0" })
+        cmd({ "ln", "-s", "/etc/init.d/dhcpcd", root .. "/etc/runlevels/default/dhcpcd" })
+        cmd({ "ln", "-s", "/etc/init.d/wpa_supplicant", root .. "/etc/runlevels/default/wpa_supplicant" })
+        local cmds, revert = preflight.gentoo_network_commands(root)
+        T.eq(cmds, {
+            "rc-update del net.eth0 boot && rc-service net.eth0 stop",
+            "rc-update del dhcpcd default && rc-service dhcpcd stop",
+            "rc-update del wpa_supplicant default && rc-service wpa_supplicant stop",
+            "rc-update add NetworkManager default && rc-service NetworkManager start",
         })
-        cmd({ "chmod", "600", plan_path })
-        local r_plan = P.run({ (arg and arg[-1]) or "lua", "-E", "grow/main.lua",
-            "transaction", "install", "--plan", plan_path })
-        T.eq(r_plan.code, 1, r_plan.stdout .. r_plan.stderr)
-        T.contains(r_plan.stderr, preflight.gentoo_runtime_problem)
-        T.eq(exists(root .. "/var/lib/tamlinux"), false)
+        T.eq(revert, {
+            "rc-service NetworkManager stop && rc-update del NetworkManager default",
+            "rc-update add net.eth0 boot && rc-service net.eth0 start",
+            "rc-update add dhcpcd default && rc-service dhcpcd start",
+            "rc-update add wpa_supplicant default && rc-service wpa_supplicant start",
+        })
+    end)
+
+    -- Non-symlink conflict entry stops safely.
+    T.with_tempdir(function(root)
+        file(root .. "/etc/runlevels/default/dhcpcd", "custom\n", "755")
+        local cmds, reason = preflight.gentoo_network_commands(root)
+        T.eq(cmds, nil)
+        T.contains(reason, "/etc/runlevels/default/dhcpcd is not a plain service link")
     end)
 end)
 

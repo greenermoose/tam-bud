@@ -823,4 +823,135 @@ S.test("container mode detects Podman, Docker, and env var, treats unknown link 
     end)
 end)
 
+local function gentoo_plan(tmp)
+    write_file(tmp .. "/root/usr/lib/os-release", "ID='gentoo'\nPRETTY_NAME='Gentoo Linux'\nVERSION_ID='2.18'\n")
+    assert(fs.makedirs(tmp .. "/root/var/db/pkg"))
+    assert(fs.makedirs(tmp .. "/root/etc/runlevels/default"))
+    assert(fs.makedirs(tmp .. "/root/etc/runlevels/boot"))
+    assert(fs.symlink("/etc/init.d/net.lo", tmp .. "/root/etc/runlevels/boot/net.lo"))
+    assert(fs.symlink("/etc/init.d/dhcpcd", tmp .. "/root/etc/runlevels/default/dhcpcd"))
+    return {
+        source = "internet", repos = tmp, work = tmp, root = tmp .. "/root", rootstock = "gentoo-openrc",
+        cultivar = "Bear Swamp", cultivar_ref = "HEAD", script = "/tmp/grow/main.lua", build_user = "builder",
+        pkg_url = "http://mirror.example.invalid/gentoo", jobs = 2,
+    }
+end
+
+S.test("Gentoo uses lua5.5, emerge with mirror env, bounded jobs, and reversible NetworkManager handover", function()
+    T.with_tempdir(function(tmp)
+        local plan = gentoo_plan(tmp)
+        local calls = {}
+        local opts = {
+            euid = 0, check_writable = function() return true end,
+            lookup_user = function() return { name = "builder", uid = 1000, gid = 1000, home = "/home/builder" } end,
+            run_cmd = function(argv)
+                calls[#calls + 1] = table.concat(argv, " ")
+                return { code = 0, stdout = '{"missing": ["sys-auth/elogind", "media-video/pipewire"]}', stderr = "" }
+            end,
+        }
+        local _, io_out = make_io({})
+        local ok, err = pcall(guide.run_confirmed, plan, { apply = function() end }, io_out, opts)
+        T.eq(ok, false)
+        T.contains(tostring(err), "requires target root /")
+        T.contains(tostring(err), "Portage binary host")
+        T.eq(#calls, 3)
+        for _, call in ipairs(calls) do T.contains(call, "/usr/bin/lua5.5 -E /tmp/grow/main.lua") end
+        T.contains(calls[2], "--pkg-url http://mirror.example.invalid/gentoo")
+        T.contains(calls[3], "deps --json --root " .. plan.root)
+
+        calls = {}
+        plan.root = "/"
+        guide.run_confirmed(plan, { fetch = function() end, apply = function() end, verify = function() end }, io_out, opts)
+        T.eq(calls[2], "/usr/bin/env PORTAGE_BINHOST=http://mirror.example.invalid/gentoo/releases/amd64/binpackages/23.0/x86-64"
+            .. " GENTOO_MIRRORS=http://mirror.example.invalid/gentoo/distfiles"
+            .. " /usr/bin/emerge --noreplace --getbinpkg --binpkg-respect-use=y --autounmask=n -- sys-auth/elogind media-video/pipewire")
+        T.contains(calls[3], "build --repos")
+        T.contains(calls[3], "--jobs 2")
+
+        -- Without --pkg-url, run plain emerge.
+        calls = {}
+        plan.pkg_url = nil
+        guide.run_confirmed(plan, { fetch = function() end, build = function() end, apply = function() end, verify = function() end }, io_out, opts)
+        T.eq(calls[2], "/usr/bin/emerge --noreplace --getbinpkg --binpkg-respect-use=y --autounmask=n -- sys-auth/elogind media-video/pipewire")
+
+        -- With real isolated root (container=nil), prints dbus/elogind, plugdev, reversible NM handover, and restart notice.
+        local preview_plan = gentoo_plan(tmp .. "/post")
+        preview_plan.root = tmp .. "/post/root"
+        local _, post_out = make_io({})
+        guide.run_confirmed(preview_plan, {
+            fetch = function() end, deps = function() end, build = function() end,
+            apply = function() end, verify = function() end,
+        }, post_out, opts)
+        local text = post_out.text()
+        T.contains(text, "rc-update add dbus default && rc-service dbus start")
+        T.contains(text, "rc-update add elogind default && rc-service elogind start")
+        T.contains(text, "usermod -aG plugdev NAME")
+        T.contains(text, "rc-update del dhcpcd default && rc-service dhcpcd stop")
+        T.contains(text, "rc-update add NetworkManager default && rc-service NetworkManager start")
+        T.contains(text, "rc-service NetworkManager stop && rc-update del NetworkManager default")
+        T.contains(text, "rc-update add dhcpcd default && rc-service dhcpcd start")
+        T.contains(text, "Then restart the computer")
+        T.contains(text, "run tam-desktop")
+        T.not_contains(text, "setup-devd")
+        T.not_contains(text, "rc-update add polkit")
+    end)
+end)
+
+S.test("Gentoo guide offers only Internet, rejects bad routes/options before changes, previews mirror and jobs, and cancels cleanly", function()
+    T.with_tempdir(function(tmp)
+        gentoo_plan(tmp)
+        local function attempt(extra)
+            local io_in, io_out = make_io(extra.answers or {})
+            local opts = {
+                root = tmp .. "/root", repos = tmp .. "/none", work = tmp, sysfs_root = tmp .. "/sys",
+                look_report = { system = {}, cpu = {}, os = { machine = "x86_64" } },
+                build_problems = {}, runtime_problems = {},
+                probe_local = function() return true, "tunnel" end, probe_internet = function() return true, "up" end,
+                io_in = io_in, io_out = io_out,
+            }
+            for key, value in pairs(extra) do
+                if key ~= "answers" then opts[key] = value end
+            end
+            local ok, result = pcall(guide.run, opts)
+            return ok, result, io_out.text()
+        end
+        local ok, result, text = attempt({ yes = true, dry_run = true, pkg_url = "http://mirror.example.invalid/gentoo", jobs = "2" })
+        T.ok(ok, tostring(result))
+        T.eq(result.plan.source, "internet")
+        T.contains(text, "Gentoo packages:")
+        T.contains(text, "Mirror:        http://mirror.example.invalid/gentoo")
+        T.contains(text, "Build jobs:    2")
+        T.contains(text, "listed after the sources are fetched")
+        T.not_contains(text, "pacman")
+        T.not_contains(text, "Arch rootstock")
+        T.not_contains(text, "systemd")
+
+        -- Cancel leaves target untouched.
+        ok, result, text = attempt({ source = "internet", answers = { "n" } })
+        T.ok(ok, tostring(result))
+        T.eq(result.cancelled, true)
+        T.contains(text, "Installation cancelled. No changes were made to the system.")
+        T.eq(fs.exists(tmp .. "/root/usr/lib/tamlinux"), false)
+
+        for _, bad_source in ipairs({ "media", "local" }) do
+            ok, result = attempt({ source = bad_source })
+            T.eq(ok, false)
+            T.contains(tostring(result), "Arch packages only")
+            T.contains(tostring(result), "--pkg-url")
+        end
+
+        ok, result = attempt({ source = "internet", pkg_url = "ftp://bad/gentoo" })
+        T.eq(ok, false)
+        T.contains(tostring(result), "unsupported Gentoo mirror URL scheme")
+
+        ok, result = attempt({ source = "internet", jobs = "0" })
+        T.eq(ok, false)
+        T.contains(tostring(result), "invalid --jobs value")
+
+        ok, result = pcall(guide.validate_build_user, { rootstock = "gentoo-openrc", root = "/" }, { euid = 1000 })
+        T.eq(ok, false)
+        T.contains(tostring(result), "make install BUILD_USER=NAME")
+    end)
+end)
+
 return S
