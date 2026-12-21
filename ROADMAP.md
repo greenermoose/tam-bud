@@ -10,11 +10,11 @@ rootstock.
   documentation changes. `test` and `main` move only on Fred's word.
 
 **Current Command Version:** `0.94.2`.
-**Current Corpus Version:** `0.166.5`.
+**Current Corpus Version:** `0.166.6`.
 
 | Branch | Command / corpus |
 | --- | --- |
-| `dev` | 0.94.2 / 0.166.5 |
+| `dev` | 0.94.2 / 0.166.6 |
 
 ## Bear Swamp installation
 
@@ -158,6 +158,7 @@ closed the M1 trial for 0.8.7 with carries to 0.8.9.
 | **0.160.1 corpus** | Wordsmithed about page in knowledge corpus | Done (2026-12-08) | Wordsmithed about page in knowledge corpus |
 | **0.166.2 corpus** | Added ascii art to welcome page | Done (2026-12-17) | Added ascii art to welcome page |
 | **0.166.3 corpus** | More wordsmithing of welcome page | Done (2026-12-17) | More wordsmithing of welcome page |
+| **0.166.6 corpus** | Correct Void bootstrap dependencies, pinned source selection, and verification instructions (K87) | Develop |
 | **0.166.5 corpus** | Volume 0 install page sends Void readers to `tam grow help void` instead of the retired readiness stop (K87) |
 | **0.166.4 corpus** | Synchronize Volume 0 source-path instructions (`install.html`, `no-network.html`) with 0.8.6 bare-Arch `tam-moon`/`libtam` bootstrap, `repos/*.bundle`, and required `--media`/`--repos` flags | Test in Tamlinux 0.8.7 |
 

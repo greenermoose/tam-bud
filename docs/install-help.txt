@@ -497,7 +497,8 @@ a regular user:
 
   xbps-install -Su xbps
   xbps-install -Su
-  xbps-install -S base-devel git lua55 lua55-devel
+  xbps-install -S base-devel git lua55 lua55-devel dbus-devel ncurses-devel zlib-devel
+  xbps-install -S tar gzip grep sed findutils diffutils gawk pcre2-devel
   useradd -m builder
   passwd builder
 
@@ -506,19 +507,28 @@ As builder, in /home/builder:
   git clone https://github.com/greenermoose/tam-moon.git
   git clone https://github.com/greenermoose/libtam.git
   git clone https://github.com/greenermoose/tam-bud.git
+  git clone https://github.com/greenermoose/tamlinux.git
+
+If you have been given a development product revision, check it out in
+tamlinux and check out the corresponding tam-moon, libtam and tam-bud
+revisions from its components.lock. For a published version, use its
+recorded delivery and matching pins.
+
   make -C tam-moon LUA=lua5.5 MAKE_TIMER=
   make -C tam-moon LUA=lua5.5 MAKE_TIMER= install
+  make -C tam-bud LUA=lua5.5
 
 Log out of any desktop. On a text console, as root, in /home/builder:
 
   make -C tam-moon LUA=lua5.5 MAKE_TIMER= install
-  make -C tam-bud install BUILD_USER=builder
+  make -C tam-bud install LUA=lua5.5 BUILD_USER=builder
 
 Choose internet, read the plan and enter y. The guide fetches and builds
 as builder, installs packages with xbps-install as root and then
 verifies. Packages that XBPS installs stay yours: removing Tamlinux
 leaves them. Grow refuses to replace a file that an XBPS package owns.
-If it stops for that reason, it names the file and the package.
+If it stops for that reason, it names the file and the package. Run
+tam grow verify as the regular user after installation.
 
 Turn on the desktop services
 

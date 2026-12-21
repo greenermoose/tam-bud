@@ -13,3 +13,8 @@ DONE
   The booted Void guest reports a null DMI board vendor. Grow tried
   to call lower() on that value. Prefer the actual system vendor and
   skip unavailable vendor/product fields. Added a regression test.
+
+  The booted glibc rehearsal passed the desktop battery, network undo and
+  removal. Corpus 0.166.6 corrects topic 7 with the measured bootstrap
+  prerequisites, source selection, Lua executable and regular-user verify.
+  Checked against the booted guide, docs/install-help.txt and Makefile.
