@@ -776,6 +776,8 @@ function M.LearningHTML(text)
         text = json.array(),
         headings = json.array(),
         anchors = json.array(),
+        has_sandbox = false,
+        has_quiz = false,
     }
 
     local function skipped_text()
@@ -788,6 +790,8 @@ function M.LearningHTML(text)
     local handler = {}
     function handler:handle_starttag(tag, attrs_list)
         local attrs = html.attrs_dict(attrs_list)
+        if tag == "tam-sandbox" then doc.has_sandbox = true end
+        if tag == "details" and has_val(split_ws(attrs.class), "q") then doc.has_quiz = true end
         if attrs.href and attrs.href ~= "" then
             doc.hrefs[#doc.hrefs + 1] = attrs.href
         end
@@ -890,7 +894,131 @@ function M.document_fields(doc)
         anchors = doc.anchors,
         heading_texts = doc.heading_texts,
         search_text = doc.search_text,
+        has_sandbox = doc.has_sandbox or false,
+        has_quiz = doc.has_quiz or false,
     }
+end
+
+function M.count_words(text)
+    if type(text) == "table" then text = table.concat(text, " ") end
+    local n = 0
+    for _ in (text or ""):gmatch("%S+") do n = n + 1 end
+    return n
+end
+
+-- One page's metrics input, from a parsed document (full LearningHTML doc
+-- in the reference build, the pipeline's derived/learning row parts there).
+function M.metric_page(path, kind, doc, hrefs)
+    local page = {
+        path = path, kind = kind or "",
+        words = M.count_words(doc.search_text or doc.text),
+        novice_words = 0, learner_words = 0, expert_words = 0,
+        sandbox = doc.has_sandbox or false, quiz = doc.has_quiz or false,
+        citations = 0, hrefs = hrefs or doc.hrefs or {},
+    }
+    for i = 1, #(doc.sections or {}) do
+        local sec = doc.sections[i]
+        local lvl = sec.attrs and sec.attrs["data-level"]
+        if lvl == "novice" or lvl == "learner" or lvl == "expert" then
+            page[lvl .. "_words"] = page[lvl .. "_words"] + M.count_words(sec.text)
+        end
+        if sec["sandbox-example"] then page.sandbox = true end
+        if sec.quiz then page.quiz = true end
+    end
+    for i = 1, #(doc.refs or {}) do
+        if doc.refs[i].tag == "cite" then page.citations = page.citations + 1 end
+    end
+    return page
+end
+
+local function metric_section(path)
+    local first = path:match("^([^/]+)/") or "(root)"
+    if first == "learn" then
+        return path:match("^learn/([^/]+)/") or first
+    end
+    return first
+end
+
+local function blank_counts()
+    return { pages = 0, words = 0, novice_words = 0, learner_words = 0,
+        expert_words = 0, sandbox_pages = 0, quiz_pages = 0,
+        orphan_pages = 0, cited_pages = 0, citations = 0 }
+end
+
+local function add_page(counts, page, orphan)
+    counts.pages = counts.pages + 1
+    counts.words = counts.words + page.words
+    counts.novice_words = counts.novice_words + page.novice_words
+    counts.learner_words = counts.learner_words + page.learner_words
+    counts.expert_words = counts.expert_words + page.expert_words
+    if page.sandbox then counts.sandbox_pages = counts.sandbox_pages + 1 end
+    if page.quiz then counts.quiz_pages = counts.quiz_pages + 1 end
+    if orphan then counts.orphan_pages = counts.orphan_pages + 1 end
+    if page.citations > 0 then counts.cited_pages = counts.cited_pages + 1 end
+    counts.citations = counts.citations + page.citations
+end
+
+local function median(values)
+    if #values == 0 then return 0 end
+    table.sort(values)
+    local mid = math.floor((#values + 1) / 2)
+    if #values % 2 == 1 then return values[mid] end
+    return math.floor((values[mid] + values[mid + 1]) / 2)
+end
+
+-- Corpus metrics (P08): per-section page/word/level/sandbox/quiz/orphan/
+-- source counts plus totals. Reported, never gated: counts are evidence
+-- for a reviewer, not a target.
+function M.page_metrics(pages)
+    local known, inbound = {}, {}
+    for i = 1, #pages do known[pages[i].path] = true end
+    for i = 1, #pages do
+        local from = pages[i]
+        for j = 1, #from.hrefs do
+            local href = from.hrefs[j]
+            local external = href:find("://", 1, true)
+                or href:match("^mailto:") or href:match("^man:")
+                or href:match("^tam:") or href:match("^info:") or href:match("^tldr:")
+            if not external then
+                local target = href:gsub("%?.*$", ""):gsub("#.*$", "")
+                if known[target] and target ~= from.path then inbound[target] = true end
+            end
+        end
+    end
+
+    local totals, substantive = blank_counts(), blank_counts()
+    local by_section, expert_all, expert_sub = {}, {}, {}
+    local orphan_paths = json.array()
+    for i = 1, #pages do
+        local page = pages[i]
+        local name = metric_section(page.path)
+        local orphan = not inbound[page.path]
+        by_section[name] = by_section[name] or blank_counts()
+        add_page(by_section[name], page, orphan)
+        add_page(totals, page, orphan)
+        if orphan then orphan_paths[#orphan_paths + 1] = page.path end
+        if page.expert_words > 0 then expert_all[#expert_all + 1] = page.expert_words end
+        if name ~= "glossary" and name ~= "bibliography" then
+            add_page(substantive, page, orphan)
+            if page.expert_words > 0 then expert_sub[#expert_sub + 1] = page.expert_words end
+        end
+    end
+    table.sort(orphan_paths)
+
+    local sections = json.array()
+    local names = {}
+    for name in pairs(by_section) do names[#names + 1] = name end
+    table.sort(names)
+    for i = 1, #names do
+        local row = { name = names[i] }
+        for k, v in pairs(by_section[names[i]]) do row[k] = v end
+        sections[#sections + 1] = row
+    end
+    totals.median_expert_words = median(expert_all)
+    totals.median_expert_words_substantive = median(expert_sub)
+    totals.substantive_pages = substantive.pages
+    totals.substantive_words = substantive.words
+    return { version = 1, totals = totals, sections = sections, orphan_paths = orphan_paths }
 end
 
 function M.load_documents(knowledge, entries)
@@ -1578,7 +1706,7 @@ function M.validate_path_pages(knowledge, entries, errors, warnings, version, te
     end
 end
 
-function M.index_outputs(entries, coverage)
+function M.index_outputs(entries, coverage, metrics)
     table.sort(entries, function(a, b) return a.topic < b.topic end)
 
     local rows = { "topic\tpath\ttitle\tsummary\tkeywords\ttrack\tprereqs\trev\tupdated\n" }
@@ -1655,7 +1783,7 @@ function M.index_outputs(entries, coverage)
         end
     end
 
-    return {
+    local outputs = {
         ["index.tsv"] = table.concat(rows),
         ["index.parents.tsv"] = table.concat(parents),
         ["index.kinds.tsv"] = table.concat(kinds),
@@ -1666,6 +1794,10 @@ function M.index_outputs(entries, coverage)
         ["coverage.json"] = json.encode(coverage, { indent = 2, sort_keys = true }) .. "\n",
         ["index.json"] = json.encode(entries, { indent = 2, sort_keys = true }) .. "\n",
     }
+    if metrics then
+        outputs["metrics.json"] = json.encode(metrics, { indent = 2, sort_keys = true }) .. "\n"
+    end
+    return outputs
 end
 
 function M.reference_main(root)
@@ -1713,7 +1845,11 @@ function M.reference_main(root)
         for i = 1, #warnings do io.stdout:write("Warning: " .. warnings[i] .. "\n") end
     end
 
-    local outputs = M.index_outputs(entries, coverage)
+    local metric_pages = json.array()
+    for i = 1, #entries do
+        metric_pages[#metric_pages + 1] = M.metric_page(entries[i].path, entries[i].kind, documents[entries[i].path])
+    end
+    local outputs = M.index_outputs(entries, coverage, M.page_metrics(metric_pages))
     for name, content in pairs(outputs) do
         M.write_if_changed(posix.join(knowledge_dir, name), content)
     end

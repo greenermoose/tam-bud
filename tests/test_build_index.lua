@@ -21,7 +21,7 @@ local MAKEFILE = posix.join(REPO, "Makefile")
 local INDEXES = {
     "index.tsv", "index.json", "index.parents.tsv", "index.kinds.tsv",
     "index.skills.tsv", "index.paths.tsv", "index.search.tsv",
-    "index.anchors.tsv", "coverage.json",
+    "index.anchors.tsv", "coverage.json", "metrics.json",
 }
 
 local function rep_lit(s, old, new, count)
@@ -268,6 +268,7 @@ local function with_make_fixture(fn)
         for _, name in ipairs({
             "build-index.lua", "search_tokens.lua", "corpus_pipeline.lua",
             "glossary_index.lua", "report-component-coverage.lua",
+            "report-corpus-metrics.lua",
         }) do
             posix.copy_file(posix.join(REPO, "tools", name), posix.join(root, "tools", name))
         end
@@ -961,6 +962,7 @@ S.test("corpus-and-test regenerates before checks", function()
             "test_component_coverage",
             "test_corpus_pipeline",
             "test_glossary_index",
+            "test_corpus_metrics",
         }) do
             posix.write_file(posix.join(root, "tests", base .. ".py"),
                 "from pathlib import Path\nimport unittest\n" ..

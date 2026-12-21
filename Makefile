@@ -91,7 +91,7 @@ ASSEMBLE_DEV = $(CORPUS_LUA) tools/assemble-corpus.lua $(if $(AUTO_ALOT_SRC),--a
 PREVIEW_READER = $(or $(TAM_READER),$(wildcard $(TAM)),$(shell command -v tam 2>/dev/null))
 TAM   := $(BUILD)/tam
 SRC   := src/tam.c src/identity.c src/documentation.c src/corpus.c src/views.c src/template.c src/address.c src/html.c src/html_scan.c src/render.c src/sandbox.c src/display.c src/pager.c src/pager_draw.c src/pager_input.c src/pager_links.c src/pager_nav.c src/pager_search.c src/pager_screen.c src/external.c src/terminal.c src/install.c src/look_hw.c src/start_cmd.c src/start/frame.c src/start/input.c src/start/menu.c src/start/run.c src/start/screen.c src/start/util.c src/wipe.c src/man.c src/index.c src/depth.c src/fold.c src/ask.c src/info.c src/discovery.c src/tldr.c src/archwiki.c src/upgrade.c
-INDEX := knowledge/index.tsv knowledge/index.json knowledge/index.parents.tsv knowledge/index.kinds.tsv knowledge/index.skills.tsv knowledge/index.paths.tsv knowledge/index.search.tsv knowledge/index.anchors.tsv knowledge/coverage.json knowledge/component-coverage.json
+INDEX := knowledge/index.tsv knowledge/index.json knowledge/index.parents.tsv knowledge/index.kinds.tsv knowledge/index.skills.tsv knowledge/index.paths.tsv knowledge/index.search.tsv knowledge/index.anchors.tsv knowledge/coverage.json knowledge/metrics.json knowledge/component-coverage.json
 
 OBJS  := $(SRC:src/%.c=$(BUILD)/%.o)
 TEST_OBJS := $(filter-out $(BUILD)/identity.o,$(OBJS)) $(BUILD)/identity-test.o
@@ -133,7 +133,7 @@ TAM_READER ?=
 CORPUS_CACHE ?= 1
 export CORPUS_CACHE TAM_READER SKIP_COVERAGE_CHECK
 
-.PHONY: help all _all _all-bootstrap command _command corpus _corpus corpus-check _corpus-check corpus-identity dev update preview bench-corpus \
+.PHONY: help all _all _all-bootstrap command _command corpus _corpus corpus-check _corpus-check corpus-identity metrics dev update preview bench-corpus \
 	check-repo check-clean-tree test test-command corpus-and-test check sanitize \
 	build check-deps install _install-noninteractive _install-layout uninstall _uninstall install-bud uninstall-bud install-corpus install-corpus-dev uninstall-corpus install-full uninstall-full clean _clean \
 	grow-guide grow-preflight grow-deps grow-build grow-delivery grow-install grow-rollback grow-verify test-grow \
@@ -167,6 +167,7 @@ help:
 	  '    corpus           Assemble the knowledge corpus into $(BUILD)/guide' \
 	  '    corpus-check     Validate the assembled corpus with $(TAM)' \
 	  '    corpus-identity  Print/update the corpus build id' \
+	  '    metrics          Print corpus metrics (pages, words, sandbox/quiz/orphans) from the build' \
 	  '    build            Build the rootstock-agnostic bud payload into $(BUILD)/bootstrap' \
 	  '    sanitize         Build $(BUILD)/sanitize/tam with ASan + UBSan' \
 	  '' \
@@ -290,6 +291,9 @@ _corpus:
 corpus-identity:
 	@$(LUA) tools/corpus_pipeline.lua identity
 
+metrics: corpus
+	@$(CORPUS_LUA) tools/report-corpus-metrics.lua "$(BUILD)/guide/metrics.json"
+
 # Full-corpus review: daily short list plus tools/first-mention-terms-extended.tsv.
 lint-review:
 	@$(CORPUS_LUA) tools/lint-corpus.lua --review
@@ -341,7 +345,7 @@ _corpus-and-test: _corpus-check
 
 corpus-tool-tests:
 ifeq ($(SKIP_UNIT_TESTS),)
-	@$(RUN_STAGE) "Corpus tooling unit tests" $(CORPUS_LUA) tools/lib/test.lua -q tools/lib/test_lib.lua tests/test_lint_corpus.lua tests/test_build_index.lua tests/test_component_coverage.lua tests/test_corpus_pipeline.lua tests/test_glossary_index.lua
+	@$(RUN_STAGE) "Corpus tooling unit tests" $(CORPUS_LUA) tools/lib/test.lua -q tools/lib/test_lib.lua tests/test_lint_corpus.lua tests/test_build_index.lua tests/test_component_coverage.lua tests/test_corpus_pipeline.lua tests/test_glossary_index.lua tests/test_corpus_metrics.lua
 else
 	@printf '%s\n' 'tam: tooling unit tests skipped (SKIP_UNIT_TESTS).'
 endif
@@ -387,7 +391,7 @@ check-clean-tree:
 	[ -z "$$dirty" ] && exit 0; \
 	printf '%s\n' 'tam: refusing to install from a dirty tree:' >&2; \
 	printf '%s\n' "$$dirty" | sed 's/^/  /' >&2; \
-	if [ -z "$$(git -C $(CURDIR) status --porcelain -- $(INSTALL_SOURCES) ':!knowledge/index.*' ':!knowledge/coverage.json' ':!knowledge/component-coverage.json' ':!knowledge/.build_id')" ]; then \
+	if [ -z "$$(git -C $(CURDIR) status --porcelain -- $(INSTALL_SOURCES) ':!knowledge/index.*' ':!knowledge/coverage.json' ':!knowledge/metrics.json' ':!knowledge/component-coverage.json' ':!knowledge/.build_id')" ]; then \
 		printf '%s\n' 'Only the regenerated corpus index changed; commit it, then install again:' \
 			"  git commit -m 'Refresh corpus index revisions after $$(git -C $(CURDIR) rev-parse --short HEAD)' -- $(INDEX_FILES)" >&2; \
 	else \

@@ -15,13 +15,13 @@ local cli = require("tam.cli")
 
 local M = {}
 
-M.SCHEMA = 5 -- single-pass cache envelope (TAM_CACHE_V5)
+M.SCHEMA = 6 -- single-pass cache envelope (TAM_CACHE_V6: derived rows carry has_sandbox/has_quiz)
 M.TLDR_BUILDER = posix.join(script_dir, "build-tldr-index.lua")
 M.OUTPUTS = {
     ["index.tsv"] = true, ["index.json"] = true, ["index.parents.tsv"] = true,
     ["index.kinds.tsv"] = true, ["index.skills.tsv"] = true, ["index.paths.tsv"] = true,
     ["index.search.tsv"] = true, ["index.anchors.tsv"] = true,
-    ["coverage.json"] = true, ["component-coverage.json"] = true,
+    ["coverage.json"] = true, ["metrics.json"] = true, ["component-coverage.json"] = true,
     ["tldr/index.tsv"] = true, [".build_id"] = true,
 }
 
@@ -254,7 +254,8 @@ function M.page_summary(builder, root, rel, text, history)
         errors = errors,
         crumbs = builder.breadcrumb_parts(text) or json.null,
         learning = { refs = fields.refs, reference_ids = fields.reference_ids, sections = sections },
-        derived = { anchors = fields.anchors, heading_texts = fields.heading_texts, search_text = fields.search_text },
+        derived = { anchors = fields.anchors, heading_texts = fields.heading_texts, search_text = fields.search_text,
+            has_sandbox = fields.has_sandbox, has_quiz = fields.has_quiz },
         links = doc.hrefs,
     }
 end
@@ -452,7 +453,17 @@ function M.process(root, mode, state, snap, reader, opts)
         error("CorpusError: " .. table.concat(msgs, "\n"), 0)
     end
 
-    local outputs = builder.index_outputs(entries, learning)
+    local metric_pages = json.array()
+    for i = 1, #entries do
+        local rel = entries[i].path
+        local row = pages[rel]
+        metric_pages[#metric_pages + 1] = builder.metric_page(rel, entries[i].kind, {
+            search_text = row.derived.search_text,
+            sections = row.learning.sections, refs = row.learning.refs,
+            has_sandbox = row.derived.has_sandbox, has_quiz = row.derived.has_quiz,
+        }, row.links)
+    end
+    local outputs = builder.index_outputs(entries, learning, builder.page_metrics(metric_pages))
 
     -- Component coverage
     local inventory_key = M.fingerprint({ tostring(snap.product or ""), snap.components })

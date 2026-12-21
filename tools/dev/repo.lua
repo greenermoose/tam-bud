@@ -29,6 +29,7 @@ M.GENERATED_EXACT = {
     ["knowledge/index.search.tsv"] = true,
     ["knowledge/index.anchors.tsv"] = true,
     ["knowledge/coverage.json"] = true,
+    ["knowledge/metrics.json"] = true,
     ["knowledge/component-coverage.json"] = true,
     ["knowledge/.build_id"] = true,
 }
@@ -43,6 +44,7 @@ M.INDEX_PATHS = {
     "knowledge/index.search.tsv",
     "knowledge/index.anchors.tsv",
     "knowledge/coverage.json",
+    "knowledge/metrics.json",
     "knowledge/component-coverage.json",
 }
 
