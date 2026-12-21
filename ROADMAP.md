@@ -10,11 +10,11 @@ rootstock.
   documentation changes. `test` and `main` move only on Fred's word.
 
 **Current Command Version:** `0.96.0`.
-**Current Corpus Version:** `0.177.0`.
+**Current Corpus Version:** `0.177.1`.
 
 | Branch | Command / corpus |
 | --- | --- |
-| `dev` | 0.96.0 / 0.177.0 |
+| `dev` | 0.96.0 / 0.177.1 |
 
 ## Bear Swamp installation
 
@@ -166,6 +166,7 @@ closed the M1 trial for 0.8.7 with carries to 0.8.9.
 | **0.160.1 corpus** | Wordsmithed about page in knowledge corpus | Done (2026-12-08) | Wordsmithed about page in knowledge corpus |
 | **0.166.2 corpus** | Added ascii art to welcome page | Done (2026-12-17) | Added ascii art to welcome page |
 | **0.166.3 corpus** | More wordsmithing of welcome page | Done (2026-12-17) | More wordsmithing of welcome page |
+| **0.177.1 corpus** | W78 review corrections (tam-alot W78; pass with corrections): hub keyboard row command pairing, notifications row planned-delivery wording, intro shortcut/command claim | Develop |
 | **0.177.0 corpus** | Everyday workflows (P09/PH07 sixth slice, tam-alot W78): Volume 0 `desktop/tasks/index.html` hub gains an at-a-glance table (default shortcut, owning command, read-only check per task); Volume 1 everyday-desktop path gains the matching expert section | Develop |
 | **0.176.0 corpus** | Upgrade and rollback (P09/PH07 fifth slice, tam-alot W77): new Volume 0 `tamlinux/upgrade.html` ladder separating cultivar/component/command/corpus versions, the Development/Test/Run/Release stages, `tam upgrade`/`tam switch` semantics from `bin/tam-upgrade` at `30f0237`, and the offline command-generation rollback from Grow scion rollback | Develop |
 | **0.175.0 corpus** | Tam command family reference (P09/PH07 fourth slice, tam-alot W76): Volume 0 `help/tam.html` expert gains the checked subcommand, option, environment, and exit-code reference; learner version sandbox and host-report list corrected | Develop |
