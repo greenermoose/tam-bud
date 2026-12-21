@@ -126,6 +126,41 @@ local function busybox_issue(text)
     return table.concat(lines, "\n") .. "\n"
 end
 
+-- The non-empty os-release fields agetty would show, read from the file agetty
+-- reads first. Void's os-release has no BUILD_ID, for example.
+local function os_release_fields(root)
+    for _, name in ipairs({ "etc/os-release", "usr/lib/os-release" }) do
+        local path = fs.join(root, name)
+        local info = fs.lstat(path)
+        if info and info.is_file then
+            local fields = {}
+            for line in assert(fs.read_file(path)):gmatch("[^\n]+") do
+                local key, value = line:match("^([%w_]+)=(.*)$")
+                if key then
+                    value = value:match('^"(.*)"$') or value:match("^'(.*)'$") or value
+                    if value ~= "" then fields[key] = true end
+                end
+            end
+            return fields
+        end
+    end
+    return {}
+end
+
+-- agetty prints an empty string for a missing \S{...} field, so drop each line
+-- that names a field the rootstock lacks rather than show a blank value.
+local function agetty_issue(text, root)
+    local fields, lines = os_release_fields(root), {}
+    for line in text:gmatch("([^\n]*)\n") do
+        local keep = true
+        for key in line:gmatch("\\S{([^}]*)}") do
+            if not fields[key] then keep = false end
+        end
+        if keep then lines[#lines + 1] = line end
+    end
+    return table.concat(lines, "\n") .. "\n"
+end
+
 local console_texts = {
     {
         name = "issue",
@@ -137,7 +172,7 @@ local console_texts = {
             local source = fs.join(root, welcome_path)
             if not fs.lexists(source) then return nil end
             local text = assert(fs.read_file(source))
-            return stock == "void-runit" and text or busybox_issue(text)
+            return stock == "void-runit" and agetty_issue(text, root) or busybox_issue(text)
         end,
     },
     {

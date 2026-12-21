@@ -4,17 +4,17 @@
 standalone `/usr/bin/tam` and `/usr/share/doc/tamlinux/` on a bare
 rootstock.
 
-- **Current version:** `0.94.2` (branch `dev`)
+- **Current version:** `0.94.3` (branch `dev`)
 - **Progress:** 1 phase in progress (PH01: bootstrap and Guide split)
 - **Versioning:** `VERSION` tracks the program, not repository layout or
   documentation changes. `test` and `main` move only on Fred's word.
 
-**Current Command Version:** `0.94.2`.
+**Current Command Version:** `0.94.3`.
 **Current Corpus Version:** `0.166.6`.
 
 | Branch | Command / corpus |
 | --- | --- |
-| `dev` | 0.94.2 / 0.166.6 |
+| `dev` | 0.94.3 / 0.166.6 |
 
 ## Bear Swamp installation
 
@@ -54,6 +54,7 @@ closed the M1 trial for 0.8.7 with carries to 0.8.9.
 | **0.74.0 command** | Command and bootstrap move to tam-bud | Done (released in Tamlinux 0.7.27) |
 | **0.74.1 command** | Report Release as unavailable before tam-bud has a Run branch | Done |
 | **0.75.0 command** | Migrate scion grow engine, layout builder, and rootstock tools into tam-bud behind `tam grow` / `tam install` | Done |
+| **0.94.3 command** | Void login prompt omits a field its os-release lacks, such as `BUILD_ID`, instead of showing a blank Build line (K87) | Develop |
 | **0.94.2 command** | Handle nullable DMI vendor and product fields during guided Grow (K87) | Develop |
 | **0.94.1 command** | Void NetworkManager handover prints D-Bus setup once and an undo that restores the exact dhcpcd and wpa_supplicant links found; stops on entries it cannot restore (K87) | Develop |
 | **0.94.0 command** | Guided Grow installation, update, recovery, rollback, verification, and removal for Void (`void-runit`, XBPS and runit), including versioned Lua 5.5 and no systemd user reload in `session.lua`, preserving all XBPS ownership checks | Develop |

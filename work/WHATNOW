@@ -1,8 +1,11 @@
 WHATNOW
 
-Updated: 2026-12-20, with W87
+Updated: 2026-12-20, with W88
 
 STATE
+  W88 on dev. Command 0.94.3 omits a Void login prompt line whose
+  os-release field is missing, such as Build without BUILD_ID.
+
   W87 on dev. Command 0.94.2 handles nullable DMI fields in Grow.
   Corpus 0.166.6 corrects the Void bootstrap and verify instructions.
 

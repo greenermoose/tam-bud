@@ -515,7 +515,7 @@ S.test("Void replaces only stock /etc/issue, ignores /etc/motd, and blocks exter
     local function setup_void(issue_text, motd_text, fn)
         fixture(function(f)
             f.rootstock = "void-runit"
-            f.write(f.root .. "/usr/lib/os-release", 'ID="void"\n', "644")
+            f.write(f.root .. "/usr/lib/os-release", 'ID="void"\nPRETTY_NAME="Void Linux"\n', "644")
             f.write(f.root .. "/var/db/xbps/pkgdb-0.38.plist", empty_pkgdb(), "644")
             local issue = f.root .. "/etc/issue"
             local motd = f.root .. "/etc/motd"
@@ -596,6 +596,40 @@ S.test("Void replaces only stock /etc/issue, ignores /etc/motd, and blocks exter
         T.eq(f.probe("uninstall").error, nil)
         T.eq(P.read(issue), "Custom Void banner\n")
         T.eq(P.read(motd), "Custom Void MOTD\n")
+    end)
+end)
+
+S.test("Void login prompt omits a field its os-release lacks, such as BUILD_ID", function()
+    local original = "Void \\r (\\n) (\\l)\n"
+    local relative = "usr/lib/issue.d/70-tamlinux.issue"
+    local welcome = "\nWelcome to Tamlinux 0.8.9!\n\n     Rootstock: \\S{PRETTY_NAME}\n"
+        .. "     Build:     \\S{BUILD_ID}\n     Kernel:    \\r\n\n     Log in.\n\n"
+    local without = "\nWelcome to Tamlinux 0.8.9!\n\n     Rootstock: \\S{PRETTY_NAME}\n"
+        .. "     Kernel:    \\r\n\n     Log in.\n\n"
+    local function setup(files_by_path, fn)
+        fixture(function(f)
+            f.rootstock = "void-runit"
+            for name, text in pairs(files_by_path) do f.write(f.root .. "/" .. name, text, "644") end
+            f.write(f.root .. "/var/db/xbps/pkgdb-0.38.plist",
+                '<?xml version="1.0" encoding="UTF-8"?>\n<plist version="1.0"><dict></dict></plist>\n', "644")
+            f.write(f.root .. "/etc/issue", original, "644")
+            f.start(nil, f.retain("first", { [f.payload .. "/bin/tam"] = "1", [relative] = welcome }))
+            fn(f, f.root .. "/etc/issue")
+        end)
+    end
+    local void = 'NAME="Void"\nID="void"\nPRETTY_NAME="Void Linux"\n'
+    setup({ ["usr/lib/os-release"] = void }, function(f, issue)
+        T.eq(P.read(issue), without)
+        T.eq(P.read(issue):find("Build:", 1, true), nil)
+        T.eq(f.probe("uninstall").error, nil)
+        T.eq(P.read(issue), original)
+    end)
+    -- /etc/os-release wins over /usr/lib/os-release, as in agetty; an empty value counts as missing.
+    setup({ ["usr/lib/os-release"] = void, ["etc/os-release"] = void .. 'BUILD_ID=""\n' }, function(_, issue)
+        T.eq(P.read(issue), without)
+    end)
+    setup({ ["usr/lib/os-release"] = void, ["etc/os-release"] = void .. "BUILD_ID=20261220\n" }, function(_, issue)
+        T.eq(P.read(issue), welcome)
     end)
 end)
 

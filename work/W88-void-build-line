@@ -1,0 +1,29 @@
+W88 VOID LOGIN PROMPT BUILD LINE
+
+Date: 2026-12-20
+AI harness: Claude Code 2.1.353
+AI model: claude-opus-5-5
+
+GUIDANCE
+
+  Fred: "Plan: Get the rest of Tamlinux 0.8.9 done. Do what you can
+  yourself and delegate to two other AI sessions if you can."
+
+  This slice was delegated from that plan: the Void login prompt showed a
+  blank Build line.
+
+DONE
+
+  Void's os-release has no BUILD_ID, and agetty prints nothing for a
+  missing \S{...} field, so the welcome showed "Build:" with no value.
+  Alpine already drops every \S{...} line (BusyBox getty cannot expand
+  them) and Arch fills Build from BUILD_ID=rolling. On Void, Grow now
+  drops each welcome line whose field is missing or empty in the target
+  os-release (/etc/os-release, then /usr/lib/os-release, the order agetty
+  uses) and keeps the rest for agetty to expand. Command 0.94.3. Added a
+  regression test for a missing, empty and present BUILD_ID.
+
+NEXT
+
+  A booted Void guest should show the welcome without a Build line after
+  its next Grow switch. Not yet observed on a booted system.
