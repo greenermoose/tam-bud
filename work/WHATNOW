@@ -1,8 +1,13 @@
 WHATNOW
 
-Updated: 2026-12-20, with W89
+Updated: 2026-12-21, with W90
 
 STATE
+  W90 on dev. Command 0.94.4 and corpus 0.166.8: on Void, the guide's
+  next steps and topic 7 say to restart after the desktop services and
+  the NetworkManager handover, before the first tam-desktop (the
+  "cannot take GPU" stop on slowhp).
+
   W89 on dev. Corpus 0.166.7 adds Void topic 7 notes: a stale route
   right after a network switch, leaving the network group, and the
   missing Wi-Fi regulatory database (wireless-regdb).
@@ -153,6 +158,8 @@ NEXT
      On the physical Void Wi-Fi install (Plan 79 Slice 14), confirm the
      wireless-regdb file list and the stale route after the
      NetworkManager switch, and tighten topic 7 if they differ.
+  1d. Alpine: confirm whether the first desktop needs a restart when
+     udev was on before Grow (W90 left Alpine unchanged).
   1b. bugs/B9: fixed in command 0.90.3 on dev (unreadable nouveau atomic
      warning and fallback checks). Live hardware confirmation remains for
      Tamlinux 0.8.7 fleet verification.

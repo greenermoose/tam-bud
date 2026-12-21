@@ -618,6 +618,13 @@ S.test("Void uses lua5.5 for the build user and xbps-install for packages", func
         T.contains(io_out.text(), "To go back to the network services you have now:\n  rm -f /var/service/NetworkManager")
         T.not_contains(io_out.text(), "ln -s /etc/sv/dhcpcd /var/service/")
         T.contains(io_out.text(), "run tam-desktop")
+        -- elogind's seat rules reach udev only at the next start (K87).
+        local text = io_out.text()
+        local restart = text:find("Then restart the computer", 1, true)
+        T.ok(restart, "Void next steps say to restart")
+        T.ok(restart > text:find("To go back to the network services", 1, true), "restart follows the handover")
+        T.ok(restart < text:find("run tam-desktop", restart, true), "restart precedes tam-desktop")
+        T.contains(text, "cannot take GPU")
     end)
 end)
 

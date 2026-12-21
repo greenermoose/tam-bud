@@ -539,8 +539,20 @@ polkitd into /var/service, for example:
   ln -s /etc/sv/elogind /var/service/
 
 runit starts each one within a few seconds. Check with sv status elogind.
-Then log in again on a text console as a regular user and check with
-loginctl show-session self: expect Active=yes and Seat=seat0. Run
+If you will switch to NetworkManager (below), do that next. Then restart
+the computer before the first desktop. The guide installed elogind's
+rules for the desktop seat after the system started, and the graphics
+card joins the seat only at the next start. Without the restart,
+tam-desktop stops with:
+
+  cannot take GPU '/dev/dri/card0'
+  cannot create a backend
+
+and loginctl seat-status seat0 lists no devices. Restart the computer
+to fix it.
+
+After the restart, log in on a text console as a regular user and check
+with loginctl show-session self: expect Active=yes and Seat=seat0. Run
 tam-desktop. The login prompt shows the Tamlinux welcome from /etc/issue.
 Void has no /etc/motd, and Grow does not add one.
 

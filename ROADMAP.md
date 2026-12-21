@@ -4,17 +4,17 @@
 standalone `/usr/bin/tam` and `/usr/share/doc/tamlinux/` on a bare
 rootstock.
 
-- **Current version:** `0.94.3` (branch `dev`)
+- **Current version:** `0.94.4` (branch `dev`)
 - **Progress:** 1 phase in progress (PH01: bootstrap and Guide split)
 - **Versioning:** `VERSION` tracks the program, not repository layout or
   documentation changes. `test` and `main` move only on Fred's word.
 
-**Current Command Version:** `0.94.3`.
-**Current Corpus Version:** `0.166.7`.
+**Current Command Version:** `0.94.4`.
+**Current Corpus Version:** `0.166.8`.
 
 | Branch | Command / corpus |
 | --- | --- |
-| `dev` | 0.94.3 / 0.166.7 |
+| `dev` | 0.94.4 / 0.166.8 |
 
 ## Bear Swamp installation
 
@@ -54,6 +54,7 @@ closed the M1 trial for 0.8.7 with carries to 0.8.9.
 | **0.74.0 command** | Command and bootstrap move to tam-bud | Done (released in Tamlinux 0.7.27) |
 | **0.74.1 command** | Report Release as unavailable before tam-bud has a Run branch | Done |
 | **0.75.0 command** | Migrate scion grow engine, layout builder, and rootstock tools into tam-bud behind `tam grow` / `tam install` | Done |
+| **0.94.4 command** | Void next steps say to restart after enabling the desktop services (and any NetworkManager handover) before the first `tam-desktop`, since elogind's seat rules reach udev only at the next start (K87) | Develop |
 | **0.94.3 command** | Void login prompt omits a field its os-release lacks, such as `BUILD_ID`, instead of showing a blank Build line (K87) | Develop |
 | **0.94.2 command** | Handle nullable DMI vendor and product fields during guided Grow (K87) | Develop |
 | **0.94.1 command** | Void NetworkManager handover prints D-Bus setup once and an undo that restores the exact dhcpcd and wpa_supplicant links found; stops on entries it cannot restore (K87) | Develop |
@@ -159,6 +160,7 @@ closed the M1 trial for 0.8.7 with carries to 0.8.9.
 | **0.160.1 corpus** | Wordsmithed about page in knowledge corpus | Done (2026-12-08) | Wordsmithed about page in knowledge corpus |
 | **0.166.2 corpus** | Added ascii art to welcome page | Done (2026-12-17) | Added ascii art to welcome page |
 | **0.166.3 corpus** | More wordsmithing of welcome page | Done (2026-12-17) | More wordsmithing of welcome page |
+| **0.166.8 corpus** | Void help topic 7: restart before the first desktop, with the `cannot take GPU` symptom (K87) | Develop |
 | **0.166.7 corpus** | Void help: stale route after a network switch, network group left by the undo, and missing Wi-Fi regulatory database (K87) | Develop |
 | **0.166.6 corpus** | Correct Void bootstrap dependencies, pinned source selection, and verification instructions (K87) | Develop |
 | **0.166.5 corpus** | Volume 0 install page sends Void readers to `tam grow help void` instead of the retired readiness stop (K87) |

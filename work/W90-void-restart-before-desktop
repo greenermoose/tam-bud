@@ -1,0 +1,51 @@
+W90 VOID RESTART BEFORE THE FIRST DESKTOP
+
+Date: 2026-12-21
+AI harness: Claude Code 2.1.353
+AI model: claude-opus-5-5
+Continues: W89
+
+GUIDANCE
+
+  Fred: "Get the rest of Tamlinux 0.8.9 done. Do what you can yourself
+  and delegate to two other AI sessions if you can."
+
+  A coordinating session gave this session the first-desktop defect
+  from the physical glibc Void install (Plan 79 Slice 14).
+
+PROBLEM
+
+  After the guided install, the printed dbus, elogind and polkitd links
+  and the NetworkManager handover, tam-desktop on tty1 stopped with
+  "cannot take GPU '/dev/dri/card0'" and "cannot create a backend".
+  loginctl seat-status seat0 listed no devices and card0 had no seat
+  tags: udevd had run since boot, before Grow installed elogind's seat
+  rules, and had not applied them. After a restart the desktop started.
+  The virtual machine rehearsal restarted before its first desktop, so
+  it did not show this.
+
+DONE
+
+  - Command 0.94.4: on Void, the guide's next steps end with "Then
+    restart the computer", name the "cannot take GPU" stop, and say to
+    run tam-desktop after the restart. The restart comes after the
+    NetworkManager handover, which a restart also settles.
+  - Corpus 0.166.8: topic 7, "Turn on the desktop services", says to
+    restart before the first desktop and quotes the error, so a search
+    for "cannot take GPU" finds the fix.
+  - Tests: tests/grow/test_guide.lua checks the order of the printed
+    steps; tests/grow/test_help.lua checks the search.
+
+FAILED
+
+  - Nothing. Not changed: Alpine. Its printed setup-devd udev turns udev
+    on after Grow, so the rules should apply; when udev was already on,
+    the same stop may happen. No Alpine evidence either way. The help
+    gives restart, not udevadm trigger, because only a restart was
+    tried on slowhp.
+
+HANDOFF
+
+  - Confirm on Alpine whether the first desktop needs a restart when
+    udev was on before Grow, and say so in topic 6 and the guide if it
+    does.

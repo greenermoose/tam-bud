@@ -1066,7 +1066,11 @@ function M.run_confirmed(plan, hooks, io_out, opts)
                 table.concat(network, "\n  "),
                 "\nTo go back to the network services you have now:\n  ", table.concat(revert, "\n  "), "\n")
         end
-        io_out:write("\nThen log in on a text console as a regular user and run tam-desktop.\n")
+        -- udevd was running before Grow installed elogind's seat rules, so the
+        -- graphics card has no seat tag until the next start (K87, Slice 14).
+        io_out:write("\nThen restart the computer, so that the graphics card joins the desktop seat.\n"
+            .. "Without a restart, tam-desktop stops with \"cannot take GPU\".\n"
+            .. "After the restart, log in on a text console as a regular user and run tam-desktop.\n")
     end
     io_out:flush()
     return true
