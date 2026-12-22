@@ -125,7 +125,8 @@ end)
 
 S.test("heading prefix with inline markup", function()
     check("<h2><em>Beginner</em>: Commands</h2>",
-        { finding("LEVEL-PREFIX", "level heading prefixes are generated; remove the hand-typed prefix") }, 1)
+        { finding("LEVEL-PREFIX", "level heading prefixes are generated; remove the hand-typed prefix"),
+          finding("VOCAB", "use novice (or a plain description) instead of beginner") }, 1)
     check("<h2>Beginning commands</h2>", {}, 0)
 end)
 
@@ -518,10 +519,9 @@ end)
 
 S.test("m2 skills map level mismatch flagged", function()
     local page = '<table><tr id="accounts.expert"><td>Accounts</td><td>Expert (3)</td><td>Do thing</td><td><a href="security/accounts.html?level=2">Accounts</a></td></tr></table>'
-    local result = run_lint(page, { path = "skills/index.html" })
-    T.eq(result.returncode, 1)
-    assert(result.stdout:find("SKILLS%-MAP", 1, false) == nil)
-    assert(result.stdout:find("row declares level 3 but links ?level=2", 1, true))
+    check(page, {
+        finding("SKILLS-MAP", "row declares level 3 but links ?level=2", 1, "knowledge/skills/index.html"),
+    }, 1, "skills/index.html")
 end)
 
 S.test("m3 skills map matching level passes", function()
@@ -533,7 +533,7 @@ end)
 
 S.test("m4 retired source path flagged", function()
     check('<p>See <code>desktop/session/hypr/tamlinux/bindings/media.lua</code>.</p>', {
-        finding("SOURCE-PATH", "retired source path or helper; cite the current owning repository path"),
+        finding("SOURCE-PATH", "retired source path, helper, or stale rename note; cite the current owning source"),
     }, 1)
 end)
 
