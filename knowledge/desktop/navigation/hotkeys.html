@@ -170,8 +170,10 @@ layer over it. The includes, in order, are the active theme's
 idle power handling is present). (With <code>XDG_CONFIG_HOME</code> set, the config paths
 sit under that directory instead of <code>~/.config</code>.) The compositor
 replaces an existing binding when a later file binds the same chord with the
-same modifiers, so an override rebinds a packaged chord rather than adding a
-second action behind it (<code>bind_list_set</code> in tam-pane's
+same modifiers and the same press-or-release kind, so an override rebinds a
+packaged chord rather than adding a second action behind it (a release
+binding replaces only the packaged release binding, not its press partner)
+(<code>bind_list_set</code> in tam-pane's
 <code>src/lua_bindings.c</code> at commit <code>b2214e4</code>).</p>
 
 <p><strong>Reset an override.</strong> Remove or rename the personal file

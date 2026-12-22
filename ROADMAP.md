@@ -10,11 +10,11 @@ rootstock.
   documentation changes. `test` and `main` move only on Fred's word.
 
 **Current Command Version:** `0.96.1`.
-**Current Corpus Version:** `0.185.0`.
+**Current Corpus Version:** `0.185.1`.
 
 | Branch | Command / corpus |
 | --- | --- |
-| `dev` | 0.96.1 / 0.185.0 |
+| `dev` | 0.96.1 / 0.185.1 |
 
 ## Bear Swamp installation
 
@@ -172,6 +172,7 @@ closed the M1 trial for 0.8.7 with carries to 0.8.9.
 | **0.183.0 corpus** | Lua scripting surface (P10/PH08 fourth slice, tam-alot W85): new Volume 1 `tamlinux/development/lua.html` ladder covering the interpreters on this workstation (stock Lua 5.5.1, Lua 5.4.9, LuaJIT 2.1, tam-moon 0.8.0), the module standard (inert imports, entry-point `package.path`, `-E` for privileged entry points), the seven shared `tam.*` modules (two pure Lua, five needing `bit`/`ffi`, measured per runner), and tam-pane's sandboxed Lua 5.5 configuration surface (`tp` table, safe libraries only, config/callback budgets, 64 MiB allocator cap, staged commit-or-discard), with quantities measured on bosgame-tamlinux (2026-12-21) and the stale LuaJIT-header disagreement named; development hub row, a pointer row on `programming/lua.html`, and two `neutral-keep` manifest rows in tam-alot; no Volume 0 page changed | Develop |
 | **0.184.0 corpus** | Plugin API (P10/PH08 fifth slice, tam-alot W86): new Volume 1 `tamlinux/development/plugin-api.html` ladder covering the fifteen default dock widget ids and their native builders in tam-dock, helper resolution order, per-widget settings, closed-environment helper jobs, and the shell-host manifest registry measured as validating Lua plugins nothing in the session path loads yet, with quantities measured at tam-twig 0.4.32 on bosgame-tamlinux (2026-12-21); development hub row, pointer row on `plugins.html`, Plugin glossary entry corrected, and two `neutral-keep` manifest rows in tam-alot; no Volume 0 page changed | Develop |
 | **0.185.0 corpus** | Building and debugging Tamlinux (P10/PH08 sixth and last slice, tam-alot W87): new Volume 1 `tamlinux/development/building-debugging.html` ladder covering the two install roads (explicit PREFIX/DESTDIR noninteractive install versus guided Grow by variable origin), the /usr/local refusal, the clean-tree gate and its index-only follow-up commit, the Develop loop dry run, journal reading with _COMM filtering, and landing a patch; quantities measured at tam-bud cb85561 on bosgame-tamlinux (2026-12-21); development hub row and three `neutral-keep` manifest rows in tam-alot; no Volume 0 page changed | Develop |
+| **0.185.1 corpus** | Non-author review of the keybindings and configuration reference (P09/PH07 third slice, tam-alot W75) by a fresh Muse Code session (tam-alot W88): the shipped-defaults checker rerun clean at tam-twig `94e737d` (defaults unchanged since `844b0d2`), every printed command rerun, and one correction — `bind_list_set` replacement also keys on press-or-release, so the hotkeys page now says a release binding replaces only the packaged release binding; subject to Fred acceptance | Develop |
 | **0.180.0 corpus** | tam-pane architecture (P10/PH08 first slice, tam-alot W81): new Volume 1 `tamlinux/development/tam-pane.html` ladder covering explicit backend selection, native Wayland protocol groups and fail-closed access policy, tag/slot/scene state, input and output paths, measured quantities at tam-pane 0.8.47, failure catalog and trade-offs; development hub row and one `neutral-keep` manifest row in tam-alot; no Volume 0 page changed | Develop |
 | **0.179.0 corpus** | Troubleshooting keyed to messages (P09/PH07 eighth and last slice, tam-alot W80): new Volume 0 `tamlinux/troubleshooting.html` quoting exact `tam check`, `tam man`, and `tam-pane` journal/startup messages with causes, separating checks, and fixes owned by their pages; Grow and upgrade messages summarised with links; Tamlinux hub row and `neutral-keep` manifest rows for its Volume 1 links | Develop |
 | **0.178.0 corpus** | First-week path (P09/PH07 seventh slice, tam-alot W79): new Volume 1 `paths/first-week.html` linear path from first login to daily use (desktop model, files, network, backup, help and reporting, dated known limits), linking existing pages only with tester/recipient branches; no Volume 0 page changed | Develop |
