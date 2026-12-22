@@ -1,0 +1,34 @@
+W106 CORPUS PIN 0.188.0 AND CORPUS LINT TESTS
+
+Date: 2026-12-22
+AI harness: Claude Code 2.1.356
+AI model: claude-opus-5-6
+
+GUIDANCE
+
+  Fred: "Update the tam-alot version recorded in tam-bud." Then: "Fix
+  the corpus lint tests."
+
+DONE, COMMAND 0.98.3
+
+  - source-build.json names tam-alot 962ec07 (corpus 0.188.0). It named
+    a244186 (0.166.4), whose pages fail the current corpus check.
+  - Three tests in tests/test_lint_corpus.lua were wrong since 23dee3b;
+    the linter was right. Two expected its older output. The skills map
+    test required the rule name to be absent; it now checks the whole
+    finding.
+
+VERIFIED
+
+  make test-command, corpus-check (2,313 pages), corpus-tool-tests,
+  test-grow and test_bud_lifecycle.lua pass in separate clones.
+
+FAILED
+
+  Nothing.
+
+HANDOFF
+
+  Grow refuses a Tamlinux lock whose tam-alot revision differs from
+  source-build.json. The tamlinux components.lock still names a244186
+  with tam-bud 8fdc7e9, which agree. Move both together.

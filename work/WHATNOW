@@ -1,8 +1,12 @@
 WHATNOW
 
-Updated: 2026-12-22, with W105
+Updated: 2026-12-22, with W106
 
 STATE
+  W106 on dev. Command 0.98.3 pins tam-alot 962ec07 (corpus 0.188.0) in
+  source-build.json. The tamlinux lock must move tam-bud and tam-alot
+  together. The corpus lint tests pass again.
+
   W105 on dev. Command 0.98.2: Portage does not flush the drive after
   every package. A whole run with it is still to do.
 
