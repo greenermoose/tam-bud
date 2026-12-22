@@ -1,8 +1,11 @@
 WHATNOW
 
-Updated: 2026-12-21, with W99
+Updated: 2026-12-22, with W100
 
 STATE
+  W100 on dev, not VM tested. Gentoo preflight no longer requires the GTK portal (command 0.96.2).
+  Fred chose a musl Gentoo rootstock the same day.
+
   W99 (documents only). Keyboard slices are in
   plans/P04-keyboard-builds.md.
   KB28 waits for tam-twig KB10 and KB20.
