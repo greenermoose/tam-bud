@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html><head>
+<title>Tamlinux messages and what to do</title>
+<meta name="topic" content="tamlinux-troubleshooting">
+<meta name="summary" content="Tamlinux error messages by exact text: tam check failures, tam-pane journal lines, and install recovery refusals, with causes and fixes">
+<meta name="keywords" content="error message, troubleshooting, journal, tam check, unknown check, cannot connect to Wayland, main loop one pass took, output removed tags kept, post-install verification failed, check failed transport">
+<meta name="level" content="novice, learner, expert">
+<meta name="track" content="tamlinux">
+<meta name="parent" content="tamlinux/index.html">
+<meta name="kind" content="how-to">
+</head><body>
+<nav aria-label="Breadcrumb"><p><a href="index.html">Guide</a> / <a href="tamlinux/index.html">Tamlinux</a> / Tamlinux messages and what to do</p></nav>
+
+<p>When a Tamlinux program stops with words you do not recognise, copy the exact words and search this page for them. Each entry below quotes the message as the program prints it, says what most often causes it, gives the read-only check that separates the causes, and links to the page that owns the fix.</p>
+
+<section data-level="novice">
+<h2>Find your message first</h2>
+<p>The fastest way back is to treat the message as a name. Search this page for its distinctive words &mdash; <code>unknown check</code>, <code>no manual page found</code>, <code>one pass took</code>, <code>cannot connect to Wayland</code> &mdash; and read only that entry. A long message usually contains one short phrase that identifies it.</p>
+<p>If the words came from the system <dfn><a href="glossary/j/journal.html">journal</a></dfn> rather than a terminal, the program name at the start of the line tells you which entry to read: lines from <code>tam-pane</code> describe the desktop, lines naming an install or <code>tam grow</code> describe recovery. For general diagnosis that is not keyed to one message, the <a href="systems/maintenance/troubleshooting.html">system troubleshooting page</a> is the wider starting point.</p>
+</section>
+
+<section data-level="learner">
+<h2>Run the separating check before you change anything</h2>
+<p><strong>Goal:</strong> for each message below you will be able to run one read-only command that shows which cause you have, before applying any fix.</p>
+
+<h3>Background knowledge</h3>
+<ul>
+<li><a href="help/tam.html">The tam command family page</a> &mdash; exit codes 0, 1, 2 and 3, and what <code>tam check</code> reports.</li>
+<li><a href="systems/maintenance/logs.html">Logs and the journal</a> &mdash; reading journal lines with their program names.</li>
+</ul>
+
+<h3>&ldquo;tam check: unknown check&rdquo;</h3>
+<pre class="session" data-risk="read-only">
+$ tam check bogus_id
+tam check: unknown check 'bogus_id'
+Run 'tam check' to view available checks.
+</pre>
+<p>Exit code 1, measured on 2026-12-21 on <code>bosgame-tamlinux</code> with <code>tam</code> command 0.96.0. The identifier is not one of the checks this <code>tam</code> build knows. Run bare <code>tam check</code> to list the available checks; each line names the check ID and the page that explains a failure. You should now see a list such as <code>privilege_pkexec</code> and <code>graphics_card</code> instead of the refusal.</p>
+
+<h3>A check that reports &ldquo;fail&rdquo; with evidence</h3>
+<pre class="session" data-risk="read-only">
+$ tam check --terse
+privilege_pkexec pass
+graphics_card fail
+</pre>
+<p><code>tam check &lt;ID&gt;</code> prints JSON: the <code>evidence</code> object says which probe found nothing, and <code>help_ref</code> names the page for that check. For <code>graphics_card</code> the evidence is <code>"device": "none"</code> and <code>"available": false</code>, with severity <code>warn</code> &mdash; the check found no Direct Rendering Manager device in its environment. Measured in a network- and device-restricted shell on 2026-12-21, where <code>/dev/dri</code> was absent, so that reading proves the check environment, not the machine: rerun <code>tam check graphics_card</code> in an ordinary terminal and look for a device path in the evidence before treating the graphics stack as broken. The <a href="systems/power.html">power and graphics page</a> owns the hardware side.</p>
+
+<h3>&ldquo;tam: no manual page found for&rdquo;</h3>
+<pre class="session" data-risk="read-only">
+$ tam man ls
+tam: no manual page found for 'ls'
+$ man -w ls
+/usr/share/man/man1/ls.1.gz
+</pre>
+<p>Exit code 1 from <code>tam man</code>, measured the same day, while the system manual lookup succeeds. The separating question is therefore &ldquo;does my manual system have this page?&rdquo; &mdash; <code>man -w &lt;name&gt;</code> answers it without <code>tam</code>. If <code>man -w</code> resolves the name, read the manual directly and report the <code>tam man</code> miss with both outputs; the cause inside <code>tam</code>&rsquo;s lookup was not separated when this was measured, and is not claimed here.</p>
+
+<h3>Journal lines from tam-pane</h3>
+<pre class="session" data-risk="read-only">
+$ journalctl -t tam-pane --no-pager -n 20
+&lt;host&gt; tam-pane[&lt;pid&gt;]: output HDMI-A-1: removed; its tags and layouts are kept for its return
+&lt;host&gt; tam-pane[&lt;pid&gt;]: main loop: one pass took 412 ms
+</pre>
+<p>Read the last twenty lines with their tag, not the whole journal. Two lines need no repair:</p>
+<ul>
+<li><strong>&ldquo;output &lt;name&gt;: removed; its tags and layouts are kept for its return&rdquo;</strong> means the display went away &mdash; unplugged, powered down, or its connector dropped &mdash; and <code>tam-pane</code> parked what was shown there. Windows moved to a remaining monitor keep their tags and return to the same output when it comes back. Reconnect the display; if it does not return, check the cable and connector before restarting anything. <code>tam-pane msg monitors</code> lists the outputs the compositor currently sees.</li>
+<li><strong>&ldquo;main loop: one pass took &lt;N&gt; ms&rdquo;</strong> is a warning that one iteration of the compositor&rsquo;s event loop took at least 250 ms. A single line after a display change or unlock is expected; the same line repeating with no display change means something is holding the loop. Check what the machine was doing at that time &mdash; a build, a modeset storm, or a busy helper &mdash; rather than restarting the compositor on one line.</li>
+</ul>
+<p>You should now see either a quiet last line or a timestamped pattern you can compare with what you did at the machine.</p>
+
+<h3>Startup and connection refusals</h3>
+<ul>
+<li><strong>&ldquo;cannot connect to Wayland&rdquo;</strong> (exit 1) is printed by a <code>tam-pane</code> helper that must reach a running compositor within a five-second deadline. The compositor is not reachable from that session &mdash; usually because the helper ran outside the desktop session, or the session ended. Run it again inside the running desktop; check the session with <code>tam look</code> first.</li>
+<li><strong>&ldquo;cannot start the backend&rdquo;</strong> and <strong>&ldquo;cannot open a Wayland socket&rdquo;</strong> are compositor startup failures: the session never came up. Read the <code>tam-pane</code> journal lines just before them &mdash; the graphics entries on <a href="tamlinux/graphics-blockers.html">graphics and display blockers</a> cover the dual-GPU, Nouveau atomic, and software-rendering cases, and <a href="tamlinux/install-blockers.html">memory, offline media, and login blockers</a> covers lock-outs after install.</li>
+<li><strong>&ldquo;tam-pane msg: connect &lt;path&gt;: &lt;error&gt;&rdquo;</strong> (exit 1) means the query command could not reach the compositor socket named in the message. The trailing error is the operating system&rsquo;s own text for that path. Confirm you are in the desktop session that owns the socket; a command run in a restricted or separate shell can be refused even while the desktop is healthy, which is a property of the shell, not of <code>tam-pane</code>.</li>
+</ul>
+
+<h3>Install and upgrade messages</h3>
+<ul>
+<li><strong>&ldquo;post-install verification failed&rdquo;</strong> and <strong>&ldquo;unfinished source transaction present&rdquo;</strong> come from <code>tam grow verify</code> and recovery. A pending transaction must be finished with <code>resume</code> or undone with <code>rollback</code> before verification judges the result; a fresh install and an uninstall refuse while one is pending. The <a href="tamlinux/install.html">install page</a> owns the full recovery catalog.</li>
+<li><strong>&ldquo;live recovery requires root approval&rdquo;</strong> and <strong>&ldquo;end the graphical session before installing&rdquo;</strong> stop live recovery for two different reasons: approval of the privileged step, or a graphical session still running. Approving from a local console answers the first; ending the graphical session answers the second. Retrying unchanged over a remote shell answers neither.</li>
+<li><strong>&ldquo;check failed (transport)&rdquo;</strong> for every stage of <code>tam upgrade --check</code> (exit 1) means the bounded network check could not resolve stage metadata &mdash; no route, or a restricted shell. Local rollback needs no network and still works. The <a href="tamlinux/upgrade.html">upgrade page</a> owns the stage table and the measured reading.</li>
+</ul>
+
+<h3>Try the idea in a sandbox</h3>
+<tam-sandbox title="Try it: Read a refusal and list the real checks"
+  prompt="alex@tamlinux:~ $ " cwd="/home/alex" lesson="plain"
+  goal="See an unknown-check refusal, then list the checks this tam actually knows">
+  <tam-cmd match="tam check bogus_id" goal="true">
+    <out>tam check: unknown check 'bogus_id'</out>
+    <out>Run 'tam check' to view available checks.</out>
+  </tam-cmd>
+  <tam-init>Try: tam check bogus_id</tam-init>
+  <tam-hint after="1">That refusal changed nothing. Now run bare tam check and find a real check ID in the list.</tam-hint>
+  <tam-hint after="2">Each listed line names a check ID and the page that explains its failures.</tam-hint>
+  <tam-fallback>Try the command shown above (or type help).</tam-fallback>
+</tam-sandbox>
+<p>The sandbox output is fixed teaching data &mdash; the real refusal measured on 2026-12-21. It does not run on your machine. On your own machine the same refusal is followed by your build&rsquo;s own check list.</p>
+
+<h3>Try it</h3>
+<p>Run <code>tam check --terse</code>. You should now see one status line per check, such as <code>privilege_pkexec pass</code>. Any <code>fail</code> line is a prompt to run <code>tam check &lt;ID&gt;</code> and read its <code>evidence</code>, not a verdict by itself.</p>
+
+<h3>If it goes wrong</h3>
+<dl>
+<dt>Every check says &ldquo;unknown check&rdquo;, even IDs copied from the list</dt>
+<dd>Your shell may be running a different <code>tam</code> than the one that printed the list (an old build earlier on your path). <code>tam --version</code> names the command, corpus, library and cultivar numbers; compare them with the session you expect before reporting a check as broken.</dd>
+<dt>The sandbox answer differs from your terminal</dt>
+<dd>The sandbox is fixed teaching data. Your terminal&rsquo;s output &mdash; with its check list, evidence, and exit code &mdash; is the reading that counts for your machine.</dd>
+</dl>
+
+<section class="quiz">
+<h3>Check yourself</h3>
+<p>Decide your answer before you reveal it.</p>
+<details class="q"><summary><i>tam check prints &ldquo;graphics_card fail&rdquo;. What do you read next, and why not restart the desktop?</i></summary>
+<p>Run <code>tam check graphics_card</code> and read the JSON <code>evidence</code>. The status word alone does not say whether no device was visible to the probe or a device failed; the evidence separates those, and a restricted shell can produce the first without any graphics fault.</p></details>
+<details class="q"><summary><i>The journal shows one &ldquo;main loop: one pass took 412 ms&rdquo; line right after you unplugged a monitor. Fault or not?</i></summary>
+<p>Not by itself. The warning fires at 250 ms or more for a single event-loop pass, and a display removal path does real work in one pass. Look for repetition with no display change before treating it as a stall.</p></details>
+</section>
+</section>
+
+<section data-level="expert">
+<h2>Where each message is produced</h2>
+<table>
+<tr><th>Message</th><th>Produced by</th><th>Meaning</th></tr>
+<tr><td><code>tam check: unknown check '&lt;id&gt;'</code></td><td><code>tam</code> check dispatch</td><td>The ID is not in this build&rsquo;s check list; bare <code>tam check</code> prints the list. Exit 1.</td></tr>
+<tr><td><code>graphics_card</code> fail, <code>"device": "none"</code></td><td><code>tam check graphics_card</code> probe</td><td>No DRM device was visible to the probe. Evidence and <code>help_ref</code> are in the JSON; severity is <code>warn</code>, not a failed install.</td></tr>
+<tr><td><code>tam: no manual page found for '&lt;name&gt;'</code></td><td><code>tam man</code> lookup</td><td><code>tam</code>&rsquo;s manual resolution missed a name the system resolver (<code>man -w</code>) may still resolve. Exit 1.</td></tr>
+<tr><td><code>output &lt;name&gt;: removed; its tags and layouts are kept for its return</code></td><td><code>tam-pane</code> monitor removal (<code>src/monitor.c</code>)</td><td>The output was removed and parked: its windows were displaced to a remaining monitor keeping tags and original output name, and return when the output does.</td></tr>
+<tr><td><code>main loop: one pass took &lt;N&gt; ms</code></td><td><code>tam-pane</code> dispatch (<code>src/server.c</code>)</td><td>One event-loop pass took at least 250 ms. An isolated line is a timing report; a repeating line is a stall to correlate with load.</td></tr>
+<tr><td><code>cannot connect to Wayland</code></td><td><code>tam-pane</code> output helper (<code>src/tam-pane-output.c</code>)</td><td>No compositor answered within the 5 s connect deadline. Exit 1.</td></tr>
+<tr><td><code>cannot start the backend</code> / <code>cannot open a Wayland socket</code></td><td><code>tam-pane</code> startup (<code>src/server.c</code>)</td><td>The compositor could not start its backend or its socket, so no session exists to query.</td></tr>
+<tr><td><code>tam-pane msg: connect &lt;path&gt;: &lt;error&gt;</code></td><td><code>tam-pane msg</code> IPC client (<code>src/ipc_proto.c</code>)</td><td>The query could not connect to the named socket. Exit 1; the error text is the system&rsquo;s for that path and shell.</td></tr>
+<tr><td><code>post-install verification failed</code>; <code>unfinished source transaction present</code></td><td>Grow verify and transaction layer</td><td>Verification lists named problems; a pending transaction is reported first and must be resumed or rolled back. Owned by the install page.</td></tr>
+<tr><td><code>live recovery requires root approval</code>; <code>end the graphical session before installing</code></td><td>Grow live-recovery guards</td><td>Missing privileged approval, or a graphical session still active. Each has its own remedy; neither is a retry.</td></tr>
+<tr><td><code>check failed (transport)</code> per stage</td><td><code>tam upgrade --check</code></td><td>Bounded HTTPS stage-metadata requests failed; exit 1 when any stage fails. Local rollback is unaffected. Owned by the upgrade page.</td></tr>
+</table>
+
+<h3>Measured</h3>
+<p>On 2026-12-21 on <code>bosgame-tamlinux</code> (corpus 0.178.0, <code>tam</code> command 0.96.0): <code>tam check bogus_id</code> printed the unknown-check refusal and exited 1; bare <code>tam check</code> listed 14 checks and <code>tam check --terse</code> printed <code>privilege_pkexec pass</code> first; <code>tam check graphics_card</code> reported <code>fail</code> with <code>"device": "none"</code> in a restricted shell with no <code>/dev/dri</code>; <code>tam man ls</code> exited 1 while <code>man -w ls</code> printed <code>/usr/share/man/man1/ls.1.gz</code>; the <code>tam-pane</code> journal showed the output-removed line at 18:31 and one-pass warnings of 412 ms and 263 ms. The upgrade transport reading is the W77 measurement on the upgrade page, not repeated here.</p>
+
+<h3>Failure catalog</h3>
+<ul>
+<li><strong>Right words, wrong page.</strong> A generic Linux error (a driver or <code>pacman</code> line) matches no entry here. Check the program name in the journal first; if it is not a Tamlinux program, follow its own manual or the <a href="systems/maintenance/troubleshooting.html">system troubleshooting page</a>.</li>
+<li><strong>Restricted-shell readings.</strong> A check or query run in a network- or device-restricted shell can fail for the shell&rsquo;s reasons: no <code>/dev/dri</code>, a refused socket connect, a transport failure. Rerun in an ordinary terminal in the desktop session before changing the machine.</li>
+<li><strong>One journal line treated as a verdict.</strong> Parked-output and one-pass lines are information with a threshold (250 ms), not faults by themselves. Correlate timestamp, repetition, and what changed at the machine.</li>
+<li><strong>Retrying a refusal unchanged.</strong> Unknown check IDs, pending transactions, missing root approval, and an active graphical session all refuse deterministically. Each message names the different action; do that action instead of repeating the command.</li>
+</ul>
+
+<h3>Trade-offs</h3>
+<p><strong>Search by exact message against reading by symptom.</strong> Exact text is brittle when wording changes between versions, but it is the only route that cannot confuse two causes with the same symptom. Symptom reading survives rewording and mixes causes. This page takes the exact-text route and pins its sources to commits, so a reworded message fails visibly here instead of silently matching the wrong entry.</p>
+<p><strong>Owning page against restating the fix.</strong> Install and upgrade recoveries are summarised in one line each and owned by their pages. Restating them here would drift from the catalogues that already carry the failure tables; linking keeps one authority per fix.</p>
+
+<section class="quiz">
+<h3>Check yourself</h3>
+<details class="q"><summary><i>Are the tam check and tam upgrade actually broken?</i></summary>
+<p>No. <code>tam check bogus_id</code> refuses an ID that is not in the list bare <code>tam check</code> prints, and the upgrade check&rsquo;s transport failures say its network requests could not complete. Both are deterministic refusals with a named remedy, not evidence that the installed <code>tam</code> is damaged.</p></details>
+<details class="q"><summary><i>What does the evidence in a failing check tell you that the status word does not?</i></summary>
+<p>The status word only says pass or fail. The <code>evidence</code> object names the probe result that decided it &mdash; for <code>graphics_card</code>, <code>"device": "none"</code> &mdash; which separates &ldquo;no device was visible to this probe&rdquo; from &ldquo;the device is broken&rdquo;, and <code>help_ref</code> names the owning page.</p></details>
+</section>
+
+<h3>Sources and open problems</h3>
+<p>Primary sources at tam-pane commit <code>b2214e4</code>: <code>src/server.c</code> (250 ms one-pass warning, backend and socket startup failures), <code>src/monitor.c</code> and <code>include/tam-pane/monitor.h</code> (parked outputs and the removed-output line), <code>src/ipc_proto.c</code> (the <code>tam-pane msg: connect</code> refusal), and <code>src/tam-pane-output.c</code> (the five-second <code>cannot connect to Wayland</code> deadline). Tam command behaviour (<code>tam check</code> list, unknown-check and <code>tam man</code> refusals, exit codes) was measured against <code>tam</code> command 0.96.0 on 2026-12-21 as recorded under Measured. Grow verification, transaction, and live-recovery messages are owned by the <a href="tamlinux/install.html">install page</a>, and the upgrade transport message by the <a href="tamlinux/upgrade.html">upgrade page</a>; both are linked rather than restated. Open problem: why <code>tam man</code> misses names that <code>man -w</code> resolves was not separated here &mdash; the practical frontier is to report the pair of outputs together.</p>
+</section>
+</body></html>
