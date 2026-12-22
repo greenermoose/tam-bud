@@ -10,11 +10,11 @@ rootstock.
   documentation changes. `test` and `main` move only on Fred's word.
 
 **Current Command Version:** `0.96.1`.
-**Current Corpus Version:** `0.179.0`.
+**Current Corpus Version:** `0.180.0`.
 
 | Branch | Command / corpus |
 | --- | --- |
-| `dev` | 0.96.1 / 0.179.0 |
+| `dev` | 0.96.1 / 0.180.0 |
 
 ## Bear Swamp installation
 
@@ -167,6 +167,7 @@ closed the M1 trial for 0.8.7 with carries to 0.8.9.
 | **0.160.1 corpus** | Wordsmithed about page in knowledge corpus | Done (2026-12-08) | Wordsmithed about page in knowledge corpus |
 | **0.166.2 corpus** | Added ascii art to welcome page | Done (2026-12-17) | Added ascii art to welcome page |
 | **0.166.3 corpus** | More wordsmithing of welcome page | Done (2026-12-17) | More wordsmithing of welcome page |
+| **0.180.0 corpus** | tam-pane architecture (P10/PH08 first slice, tam-alot W81): new Volume 1 `tamlinux/development/tam-pane.html` ladder covering explicit backend selection, native Wayland protocol groups and fail-closed access policy, tag/slot/scene state, input and output paths, measured quantities at tam-pane 0.8.47, failure catalog and trade-offs; development hub row and one `neutral-keep` manifest row in tam-alot; no Volume 0 page changed | Develop |
 | **0.179.0 corpus** | Troubleshooting keyed to messages (P09/PH07 eighth and last slice, tam-alot W80): new Volume 0 `tamlinux/troubleshooting.html` quoting exact `tam check`, `tam man`, and `tam-pane` journal/startup messages with causes, separating checks, and fixes owned by their pages; Grow and upgrade messages summarised with links; Tamlinux hub row and `neutral-keep` manifest rows for its Volume 1 links | Develop |
 | **0.178.0 corpus** | First-week path (P09/PH07 seventh slice, tam-alot W79): new Volume 1 `paths/first-week.html` linear path from first login to daily use (desktop model, files, network, backup, help and reporting, dated known limits), linking existing pages only with tester/recipient branches; no Volume 0 page changed | Develop |
 | **0.177.1 corpus** | W78 review corrections (tam-alot W78; pass with corrections): hub keyboard row command pairing, notifications row planned-delivery wording, intro shortcut/command claim | Develop |
