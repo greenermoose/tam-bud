@@ -1,8 +1,12 @@
 WHATNOW
 
-Updated: 2026-12-21, with W98
+Updated: 2026-12-21, with W99
 
 STATE
+  W99 (documents only). Keyboard slices are in
+  plans/P04-keyboard-builds.md.
+  KB28 waits for tam-twig KB10 and KB20.
+
   W98 on dev. Command 0.96.1 (corpus unchanged) fixes the Gentoo
   GENTOO_MIRRORS URL in guide.lua, main.lua, docs/install-help.txt, and
   tests/grow/test_guide.lua (dropping redundant /distfiles since Portage
