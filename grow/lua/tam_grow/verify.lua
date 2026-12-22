@@ -101,8 +101,6 @@ function M.terminal_problems(root)
 end
 
 function M.browser_problems(root)
-    -- The musl Gentoo base ships without a browser.
-    if preflight.detect_rootstock(root) == "gentoo-openrc" then return {} end
     if not accessible(fs.join(root, "usr/bin/chromium"), execute_ok) then
         return { "default browser command not executable: /usr/bin/chromium" }
     end

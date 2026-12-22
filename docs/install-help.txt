@@ -647,13 +647,44 @@ and tam grow serve refuse with "this Grow action is not ready for Gentoo".
 
 Live boot and base system
 
-Boot the unmodified official Gentoo minimal installation CD
-(install-amd64-minimal) in UEFI mode; there is no custom Tamlinux ISO.
-Install the OpenRC desktop stage3 (default/linux/amd64/23.0/desktop, glibc,
-multilib) with the official binary kernel (sys-kernel/gentoo-kernel-bin;
-6.18.68 verified on emulated Penryn) and binary package host:
+Boot the official Gentoo minimal installation CD (install-amd64-minimal)
+in UEFI mode, connect a network cable, and copy tam-bud to the live system:
 
-  releases/amd64/binpackages/23.0/x86-64
+  git clone https://github.com/greenermoose/tam-bud.git
+  cd tam-bud
+  sh grow/start.sh
+
+That only looks. It names the system it runs on, says whether files will
+come from a USB drive or the network, and lists missing tools. Next, list
+the drives:
+
+  sh grow/start.sh drives
+
+Copy the --drive, --size and --serial line of the drive to use, and choose
+a computer name and your user name:
+
+  sh grow/start.sh prepare --drive /dev/sdX --size N --serial 'S' \
+      --hostname NAME --user NAME
+
+This checks everything and shows the plan without changing the drive. To
+go ahead, run it again with --apply at the end. IT ERASES THAT DRIVE. It
+refuses a drive that is in use or whose size or serial number differs.
+
+It makes a 1 GB boot partition, 4 GB of swap and an ext4 root partition,
+places the plain OpenRC stage3 (glibc, with GCC and make), a prebuilt
+kernel and git, installs the Limine boot loader, asks for both passwords
+and tests the compiler. It does not change the computer's own boot
+settings. When it says Done, restart from that drive without the CD.
+
+If it stops, fix the cause it names and run the same command again. It
+starts over from an empty drive.
+
+The new system has wired networking only. It has no firmware for Wi-Fi
+or newer graphics cards.
+
+To use a USB drive instead of the network, give it a folder distro/gentoo
+laid out like https://distfiles.gentoo.org. start.sh finds the drive by
+itself. TAM_SOURCE=FOLDER or TAM_SOURCE=URL chooses one yourself.
 
 Keep baseline x86-64 flags (-march=x86-64 -mtune=generic). Older Penryn
 Core 2 Duo CPUs lack SSE4.2 and POPCNT, so x86-64-v2 binaries will not run.

@@ -1,0 +1,154 @@
+-- Smallest Gentoo that boots to a login prompt: the plain glibc OpenRC
+-- stage3, an official prebuilt kernel, and the tools to fetch tam-bud.
+-- The stage3 brings the compiler and C library.
+local quote = require("tam_rootstock.drive").quote
+local source = require("tam_rootstock.source")
+local M = {}
+
+M.title = "Gentoo Linux"
+M.official = "https://distfiles.gentoo.org"
+M.tools = { "gpg", "xz" }
+M.keys = "/usr/share/openpgp-keys/gentoo-release.asc"
+-- Building Limine needs LLVM, Clang and LLD, so use its own release.
+M.limine = {
+    url = "https://github.com/Limine-Bootloader/Limine/releases/download/v12.12.0/limine-binary.tar.xz",
+    sha256 = "112c67884dcd7c9d3c2305fa039776915ac1bd7d3eb971cb3e744ebb9218ad30",
+    path = "limine/limine-binary-12.12.0.tar.xz",
+}
+
+function M.stage3_path(signed)
+    local path = source.signed_text(signed):match("(%d+T%d+Z/stage3%-amd64%-openrc%-%d+T%d+Z%.tar%.xz) %d+")
+    return "releases/amd64/autobuilds/" .. assert(path, "the stage3 list names no plain OpenRC stage3")
+end
+
+-- Snapshots in the signed list, newest first: { name=, sha512= }.
+function M.snapshots(signed)
+    local found = {}
+    for sum, name in source.signed_text(signed):gmatch("(%x+)  (gentoo%-%d%d%d%d%d%d%d%d%.xz%.sqfs)") do
+        if #sum == 128 then found[#found + 1] = { name = name, sha512 = sum } end
+    end
+    table.sort(found, function(a, b) return a.name > b.name end)
+    return found
+end
+
+-- The official prebuilt kernel that gentoo-kernel-bin would unpack. Only the
+-- kernel and its modules are used: that ebuild also unpacks the whole kernel
+-- source, which takes most of an hour on a USB 2.0 stick.
+function M.kernel_package(manifest, version)
+    for line in manifest:gmatch("[^\n]+") do
+        local name, sum = line:match("^DIST (gentoo%-kernel%-%S+%.amd64%.gpkg%.tar) %d+ .-SHA512 (%x+)")
+        local build = name and name:match("^gentoo%-kernel%-" .. version:gsub("%p", "%%%0") .. "%-(%d+)%.amd64")
+        if build then
+            return {
+                name = name, sha512 = sum, build = build,
+                path = ("pub/proj/dist-kernel/binpkg/amd64/%s/%s"):format(version:match("^%d+%.%d+"), name),
+            }
+        end
+    end
+    error("no prebuilt kernel " .. version .. " in the package tree", 0)
+end
+
+local portage = [[
+
+# Added by tam-bud.
+FEATURES="getbinpkg"
+USE="-gtk -qt6 -kde -gnome -bluetooth"
+INSTALL_MASK="/usr/share/doc /usr/share/info /usr/share/gtk-doc"
+]]
+
+local function verify(gnupg, files, run)
+    run(("GNUPGHOME=%s gpg --batch --quiet --trust-model always --verify %s"):format(quote(gnupg), files))
+end
+
+function M.place(ctx)
+    local run, get, target = ctx.run, ctx.source, ctx.target
+    local work = target .. "/var/tmp/tam-bud"
+    run("mkdir -p " .. work .. "/gnupg && chmod 700 " .. work .. "/gnupg")
+    run(("GNUPGHOME=%s/gnupg gpg --batch --quiet --import %s"):format(work, M.keys))
+
+    ctx.step("Get the plain OpenRC stage3, with its compiler and C library")
+    local list = get.get("releases/amd64/autobuilds/latest-stage3-amd64-openrc.txt", work .. "/stage3.txt")
+    verify(work .. "/gnupg", list, run)
+    local path = M.stage3_path(source.read(list))
+    get.get(path .. ".asc", work .. "/stage3.asc")
+    get.get(path, work .. "/stage3.tar.xz")
+    verify(work .. "/gnupg", work .. "/stage3.asc " .. work .. "/stage3.tar.xz", run)
+
+    ctx.step("Unpack the stage3")
+    run(("tar xpf %s/stage3.tar.xz -C %s --xattrs-include='*.*' --numeric-owner --exclude='./dev/*'"
+        .. " --exclude='./usr/share/doc/*' --exclude='./usr/share/info/*' --exclude='./usr/share/gtk-doc/*'")
+        :format(work, target))
+    run("rm " .. work .. "/stage3.tar.xz")
+
+    ctx.step("Get the package tree")
+    local sums = get.get("snapshots/squashfs/sha512sum.txt", work .. "/snapshots.txt")
+    verify(work .. "/gnupg", sums, run)
+    local tree
+    for index, item in ipairs(M.snapshots(source.read(sums))) do
+        if index > 30 then break end
+        if get.exists("snapshots/squashfs/" .. item.name) then tree = item; break end
+    end
+    assert(tree, "no recent package tree at " .. get.base)
+    local images = target .. "/var/db/repos/images"
+    run(("mkdir -p %s %s/var/db/repos/gentoo"):format(images, target))
+    get.get("snapshots/squashfs/" .. tree.name, images .. "/gentoo.sqfs")
+    source.check("sha512", images .. "/gentoo.sqfs", tree.sha512)
+    ctx.fstab("/var/db/repos/images/gentoo.sqfs /var/db/repos/gentoo squashfs ro,loop 0 0")
+
+    local etc = target .. "/etc/portage"
+    run(("mkdir -p %s/repos.conf %s/package.use %s/etc/dracut.conf.d"):format(etc, etc, target))
+    ctx.write("/etc/portage/repos.conf/gentoo.conf",
+        "[DEFAULT]\nmain-repo = gentoo\n\n[gentoo]\nlocation = /var/db/repos/gentoo\nauto-sync = no\n")
+    ctx.write("/etc/portage/package.use/tam-bud", "sys-kernel/installkernel dracut\n")
+    ctx.append("/etc/portage/make.conf", portage)
+    -- Work on any computer, not only the one doing the install.
+    ctx.write("/etc/dracut.conf.d/tam-bud.conf", 'hostonly="no"\n'
+        .. 'add_drivers+=" usb_storage uas xhci_pci ehci_pci ohci_pci sd_mod nvme ahci hid_apple usbhid ext4 "\n')
+
+    ctx.enter()
+    ctx.chroot("mount /var/db/repos/gentoo")
+    -- Match the packages Tamlinux will add later.
+    ctx.chroot("eselect profile set default/linux/amd64/23.0/desktop")
+
+    local settings = ""
+    if not get.official then
+        ctx.share_source()
+        settings = ("PORTAGE_BINHOST=%s GENTOO_MIRRORS='%s https://distfiles.gentoo.org' "):format(
+            quote(ctx.inside_url("releases/amd64/binpackages/23.0/x86-64")), ctx.inside_url(""):gsub("/$", ""))
+    end
+    ctx.step("Install the boot and network tools")
+    ctx.chroot("getuto")
+    ctx.chroot(settings .. "emerge --color=n --quiet --noreplace --getbinpkg --binpkg-changed-deps=n"
+        .. " --with-bdeps=n sys-kernel/installkernel sys-kernel/dracut net-misc/dhcpcd sys-fs/dosfstools dev-vcs/git")
+
+    ctx.step("Install the kernel")
+    local best = ctx.capture("portageq best_visible / ebuild sys-kernel/gentoo-kernel-bin")
+    local version = assert(best:match("gentoo%-kernel%-bin%-([%d.]+)"), "no stable kernel in the package tree")
+    local kernel = M.kernel_package(
+        source.read(target .. "/var/db/repos/gentoo/sys-kernel/gentoo-kernel-bin/Manifest"), version)
+    local file = get.get(kernel.path, work .. "/kernel.tar")
+    source.check("sha512", file, kernel.sha512)
+    run(("mkdir %s/kernel && tar xOf %s --wildcards '*/image.tar.xz' | tar xJf - -C %s/kernel --wildcards"
+        .. " 'image/lib/modules' 'image/usr/src/linux-*/arch/x86/boot/uki.efi'"):format(work, file, work))
+    ctx.chroot([=[
+cd /var/tmp/tam-bud/kernel/image
+release=$(ls lib/modules)
+rm -f lib/modules/$release/build lib/modules/$release/source lib/modules/$release/vmlinuz
+mkdir -p /usr/lib/modules
+mv lib/modules/$release /usr/lib/modules/
+# The package keeps the kernel inside its unified image; bzImage is empty.
+objcopy usr/src/linux-$release/arch/x86/boot/uki.efi ../spare.efi --dump-section .linux=/boot/vmlinuz-$release
+depmod $release
+dracut --quiet --force /boot/initramfs-$release.img $release
+]=])
+    -- Portage takes over the kernel at the next system update.
+    ctx.append("/var/lib/portage/world", "sys-kernel/gentoo-kernel-bin\n")
+    run("rm -rf " .. target .. "/var/cache/binhost/* " .. target .. "/var/cache/distfiles/* " .. work)
+
+    ctx.chroot("rc-update add dhcpcd default && rc-update add sshd default")
+    ctx.write("/etc/conf.d/hostname", 'hostname="' .. ctx.hostname .. '"\n')
+end
+
+M.admin_group = "wheel"
+
+return M

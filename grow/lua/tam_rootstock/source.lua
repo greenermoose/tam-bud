@@ -1,0 +1,51 @@
+-- Get files from a USB folder, a local mirror or the distribution's own site.
+local quote = require("tam_rootstock.drive").quote
+local M = {}
+
+-- Folders and mirrors keep each distribution under distro/NAME.
+function M.new(kind, location, stock, official, run)
+    assert(kind == "usb" or kind == "network", "no source of files: insert the USB drive or connect a network")
+    local base = official
+    if location and location ~= "" then base = location:gsub("/+$", "") .. "/distro/" .. stock end
+    local self = { kind = kind, base = base, official = base == official }
+
+    function self.url(path)
+        return (kind == "usb" and "file://" or "") .. base .. "/" .. path
+    end
+    function self.exists(path)
+        return os.execute("curl -fsIL --connect-timeout 15 " .. quote(self.url(path)) .. " >/dev/null 2>&1") == true
+    end
+    function self.get(path, target)
+        run("curl -fL --retry 3 --connect-timeout 15 -sS -o " .. quote(target) .. " " .. quote(self.url(path)))
+        return target
+    end
+    return self
+end
+
+function M.read(path)
+    local file = assert(io.open(path, "rb"))
+    local text = file:read("a")
+    file:close()
+    return text
+end
+
+function M.digest(kind, path)
+    local pipe = assert(io.popen(kind .. "sum " .. quote(path)))
+    local value = (pipe:read("a") or ""):match("^\\?(%x+)")
+    pipe:close()
+    return assert(value, "cannot read " .. path)
+end
+
+function M.check(kind, path, expected)
+    local actual = M.digest(kind, path)
+    assert(actual == expected:lower(), ("%s is damaged or changed: %s is %s, expected %s")
+        :format(path, kind, actual, expected))
+end
+
+-- The text covered by a clear signature. Verify the file before using it.
+function M.signed_text(text)
+    local body = text:match("%-%-%-%-%-BEGIN PGP SIGNED MESSAGE%-%-%-%-%-\r?\n.-\r?\n\r?\n(.-)\r?\n%-%-%-%-%-BEGIN PGP SIGNATURE")
+    return assert(body, "no signed text found")
+end
+
+return M

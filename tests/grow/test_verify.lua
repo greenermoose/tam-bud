@@ -139,10 +139,10 @@ fi
     end)
 end)
 
-S.test("only Gentoo may ship without a browser", function()
+S.test("every rootstock needs a browser", function()
     T.with_tempdir(function(root)
         file(root .. "/usr/lib/os-release", "ID=gentoo\n")
-        T.eq(verify.browser_problems(root), {})
+        T.eq(#verify.browser_problems(root), 1)
         file(root .. "/usr/lib/os-release", "ID=arch\n")
         T.eq(#verify.browser_problems(root), 1)
     end)

@@ -1,0 +1,50 @@
+W102 PREPARE A DRIVE FROM A LIVE SYSTEM
+
+Date: 2026-12-22
+AI harness: Claude Code 2.1.355
+AI model: claude-opus-5-6
+
+GUIDANCE
+
+  Fred: "Use tam-bud to do the following: a) partition a Tamlinux drive
+  ... b) install the limine boot loader ... c) install the rootstock
+  files". "yes, start writing step 4 in tam-bud". "tam-bud can pull in
+  whatever dependencies it needs, such as a compiler. It should be aware
+  of the rootstock it is running on, and be able to test for things and
+  get them if it needs." "The idea is that it runs scripts first, and
+  then builds up from there." "It should be able to test for network or
+  a USB drive where it can get the files it needs".
+
+DONE
+
+  - grow/start.sh (POSIX shell) names the running system, finds a USB
+    folder or the network, and gets Lua if it is missing.
+  - grow/drive.lua and grow/lua/tam_rootstock/ list drives and prepare
+    one: GPT, plain glibc OpenRC stage3, prebuilt kernel, Limine, both
+    accounts, and a compiler test. Command 0.97.0.
+  - A drive must match by path, size and serial, and must not be in use.
+    Nothing is written without --apply.
+  - Gentoo's stage3 and package tree are checked by signature. The kernel
+    is checked against the tree and Limine against a pinned hash.
+  - Grow verify requires a browser on Gentoo again (undoes 0.96.3).
+  - VM, official minimal ISO, 2 GiB, blank USB drive, files from a local
+    mirror: prepared in 68 s. The drive then booted alone on KVM and on
+    an emulated Penryn: network, SSH, swap, console password login, su,
+    compiler, and one reboot. 67,300 files, 2.0 GB used.
+  - Tests: tests/grow/test_start.lua and test_rootstock.lua.
+
+FAILED
+
+  - First try installed Gentoo's kernel package with Portage. It conflicts
+    with dracut, so only the kernel and modules are unpacked from it.
+  - The next kernel was an empty placeholder and Limine refused it. The
+    real one is inside uki.efi. prepare now checks the kernel file.
+
+NOT TESTED
+
+  - Real hardware. A USB folder as the source (only finding it is
+    tested). A full run from the public Gentoo site.
+  - prepare works from the Gentoo live system only.
+  - On the new system "user.NAME failed to start" shows at login. Cause
+    not checked; elogind is not installed until Grow adds it.
+  - A kernel installed later does not get a Limine entry by itself.

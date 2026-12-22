@@ -1,0 +1,80 @@
+-- List drives, or prepare one to hold Tamlinux. Started by grow/start.sh.
+package.cpath = ""
+package.path = assert(arg[0]:match("^(.*)/[^/]+$"), "run sh grow/start.sh") .. "/lua/?.lua"
+local drive = require("tam_rootstock.drive")
+local source = require("tam_rootstock.source")
+local prepare = require("tam_rootstock.prepare")
+
+local usage = [[
+sh grow/start.sh drives
+sh grow/start.sh prepare --drive /dev/NAME --size BYTES --serial TEXT
+    --hostname NAME --user NAME [--apply]
+
+Without --apply it checks everything and shows the plan. With --apply it
+ERASES that drive. Copy --drive, --size and --serial from the drives list.
+
+  --cmdline TEXT        extra kernel settings
+  --swap MB             swap size (default 4096)
+  --ssh-key FILE        public key that may log in as the regular user
+  --root-ssh-key FILE   public key that may log in as root
+  --password-file FILE  lines of name:password, instead of asking
+]]
+
+local takes = { drive = 1, size = 1, serial = 1, hostname = 1, user = 1, cmdline = 1, swap = 1,
+    ["ssh-key"] = 1, ["root-ssh-key"] = 1, ["password-file"] = 1 }
+
+local function parse(argv)
+    local options, index = { swap = 4096 }, 2
+    while argv[index] do
+        local name = argv[index]:match("^%-%-(.+)$")
+        if name == "apply" or name == "help" then options[name] = true
+        elseif name and takes[name] then
+            index = index + 1
+            options[name:gsub("-", "_")] = assert(argv[index], "--" .. name .. " needs a value")
+        else error("unknown option: " .. argv[index], 0) end
+        index = index + 1
+    end
+    return options
+end
+
+local function drives()
+    for _, item in ipairs(drive.list()) do
+        print(("%s  %s  %.1f GB%s\n    --drive %s --size %d --serial '%s'\n    %s"):format(
+            item.path, item.model, item.size / 1e9, item.usb and "  USB" or "",
+            item.path, item.size, item.serial,
+            #item.uses > 0 and "IN USE: " .. table.concat(item.uses, "; ")
+                or item.partitions .. " partition(s), not in use"))
+    end
+end
+
+local function main()
+    if arg[1] == "drives" then return drives() end
+    if arg[1] ~= "prepare" then io.write(usage); return end
+    local options = parse(arg)
+    if options.help then io.write(usage); return end
+    options.name = os.getenv("TAM_STOCK")
+    assert(options.name == "gentoo", "preparing a drive works from the Gentoo live system so far, not "
+        .. tostring(options.name))
+    options.stock = require("tam_rootstock." .. options.name)
+    prepare.check_names(options)
+    for _, key in ipairs({ "ssh_key", "root_ssh_key", "password_file" }) do
+        if options[key] then source.read(options[key]) end
+    end
+    options.source = source.new(os.getenv("TAM_SOURCE_KIND"), os.getenv("TAM_SOURCE"), options.name,
+        options.stock.official, function(command) assert(os.execute(command), "failed: " .. command) end)
+    local chosen = drive.select(drive.list(), options)
+    options.swap = math.tointeger(tonumber(options.swap))
+    drive.layout(chosen, options.swap)
+    print(prepare.describe(chosen, options, options.stock))
+    if not options.apply then print("Nothing was changed. Add --apply to do it."); return end
+    local started = os.time()
+    prepare.run(options, print)
+    print(("Done in %d s. Restart from %s without the installer USB."):format(os.time() - started, chosen.path))
+end
+
+io.stdout:setvbuf("line")
+local ok, reason = pcall(main)
+if not ok then
+    io.stderr:write("STOP: ", (tostring(reason):gsub("^[^\n]-%.lua:%d+: ", "")), "\n")
+    os.exit(1)
+end
