@@ -163,6 +163,21 @@ S.test("missing tools map to this system's packages", function()
     T.contains(assert(io.popen("sh -c " .. drive.quote(tools.compiler_test))):read("a"), "compiler works")
 end)
 
+S.test("Portage does not flush the drive after every package", function()
+    local text = assert(io.open("grow/lua/tam_rootstock/gentoo.lua")):read("a")
+    T.eq(gentoo.environment, "FEATURES=-merge-sync ")
+    -- Every emerge command starts with the settings from from().
+    for line in text:gmatch("[^\n]+") do
+        if line:find('"emerge ', 1, true) then
+            T.ok(line:find("settings .. ", 1, true) or line:match("^%s+%.%. "), line)
+        end
+    end
+    local pipe = assert(io.popen(gentoo.environment .. "sh -c 'echo $FEATURES'"))
+    T.eq(pipe:read("l"), "-merge-sync")
+    pipe:close()
+    T.contains(assert(io.open("grow/lua/tam_rootstock/grow.lua")):read("a"), 'run("sync")')
+end)
+
 S.test("grow reads pins, and refuses a live system or a bad name", function()
     local grow = require("tam_rootstock.grow")
     local revision = ("a1"):rep(20)

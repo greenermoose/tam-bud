@@ -114,7 +114,8 @@ function M.run(options, log)
         :format(home, home))
 
     step("Install packages, build Tamlinux and place it")
-    local command = { "cd " .. quote(home) .. " && lua5.5 -E", quote(options.main), "guide --yes --source internet",
+    local command = { "cd " .. quote(home) .. " && " .. (stock.environment or "") .. "lua5.5 -E",
+        quote(options.main), "guide --yes --source internet",
         "--repos", repos, "--work", work .. "/work", "--cultivar 'Bear Swamp' --cultivar-ref", ref,
         "--build-user", options.user, "--root /", "--base-url", quote(options.repositories) }
     if options.jobs then command[#command + 1] = "--jobs " .. options.jobs end
@@ -125,6 +126,8 @@ function M.run(options, log)
 
     step("Do the service steps listed above, for the next start")
     stock.desktop_services(ctx)
+    step("Write everything to the drive")
+    run("sync")
 end
 
 return M

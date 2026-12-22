@@ -55,12 +55,17 @@ FEATURES="getbinpkg"
 INSTALL_MASK="/usr/share/doc /usr/share/info /usr/share/gtk-doc"
 ]]
 
+-- Portage normally writes everything to the drive after each package. On a
+-- USB stick that took over a minute each time. This adds to FEATURES in
+-- make.conf and lasts for one command; grow writes everything out at the end.
+M.environment = "FEATURES=-merge-sync "
+
 -- Settings in front of emerge that point it at a mirror or USB folder.
 -- Keep the USE defaults of the desktop profile: the official prebuilt
 -- packages match only those, and Portage compiles whatever does not match.
 local function from(base)
-    if not base then return "" end
-    return ("PORTAGE_BINHOST=%s GENTOO_MIRRORS='%s https://distfiles.gentoo.org' "):format(
+    if not base then return M.environment end
+    return M.environment .. ("PORTAGE_BINHOST=%s GENTOO_MIRRORS='%s https://distfiles.gentoo.org' "):format(
         quote(base .. "/releases/amd64/binpackages/23.0/x86-64"), base)
 end
 
