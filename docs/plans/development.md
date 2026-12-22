@@ -2199,3 +2199,4 @@ version, stage promotion and installation remain developer-directed.
 - **2026-12-22** — Command 0.96.2 (patch): Gentoo preflight no longer requires `xdg-desktop-portal-gtk`; Tamlinux's own portal serves file selection.
 - **2026-12-22** — Command 0.96.3 (patch): Grow verify accepts a Gentoo system without a browser.
 - **2026-12-22** — Command 0.97.0 (minor): `grow/start.sh` is the first step on a live system. It finds the rootstock, a USB drive or network, and Lua; `grow/drive.lua` then partitions a named drive, places a minimal glibc Gentoo and installs Limine. Grow verify requires a browser on Gentoo again.
+- **2026-12-22** — Command 0.98.0 (minor): `grow/start.sh grow` runs on the prepared system: Lua 5.5, package recipes, `tam-moon`, the guided install and the desktop's services. `prepare` leaves `tam-bud` in `/opt/tam-bud` and no longer sets `USE`, which had made Portage compile Qt.

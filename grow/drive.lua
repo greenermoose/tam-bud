@@ -1,4 +1,4 @@
--- List drives, or prepare one to hold Tamlinux. Started by grow/start.sh.
+-- List drives, prepare one to hold Tamlinux, or grow Tamlinux on it. Started by grow/start.sh.
 package.cpath = ""
 package.path = assert(arg[0]:match("^(.*)/[^/]+$"), "run sh grow/start.sh") .. "/lua/?.lua"
 local drive = require("tam_rootstock.drive")
@@ -9,19 +9,25 @@ local usage = [[
 sh grow/start.sh drives
 sh grow/start.sh prepare --drive /dev/NAME --size BYTES --serial TEXT
     --hostname NAME --user NAME [--apply]
+sh grow/start.sh grow --user NAME [--apply]
 
-Without --apply it checks everything and shows the plan. With --apply it
-ERASES that drive. Copy --drive, --size and --serial from the drives list.
+Without --apply they check everything and show the plan. With --apply,
+prepare ERASES that drive. Copy --drive, --size and --serial from the drives
+list. Restart from the prepared drive, then use grow there.
 
   --cmdline TEXT        extra kernel settings
   --swap MB             swap size (default 4096)
   --ssh-key FILE        public key that may log in as the regular user
   --root-ssh-key FILE   public key that may log in as root
   --password-file FILE  lines of name:password, instead of asking
+
+For grow:
+  --ref REVISION        Tamlinux version (default origin/main)
+  --jobs N              programs to compile at once
 ]]
 
 local takes = { drive = 1, size = 1, serial = 1, hostname = 1, user = 1, cmdline = 1, swap = 1,
-    ["ssh-key"] = 1, ["root-ssh-key"] = 1, ["password-file"] = 1 }
+    ["ssh-key"] = 1, ["root-ssh-key"] = 1, ["password-file"] = 1, ref = 1, jobs = 1 }
 
 local function parse(argv)
     local options, index = { swap = 4096 }, 2
@@ -47,8 +53,36 @@ local function drives()
     end
 end
 
+local function sources(options)
+    options.source = source.new(os.getenv("TAM_SOURCE_KIND"), os.getenv("TAM_SOURCE"), options.name,
+        options.stock.official, function(command) assert(os.execute(command), "failed: " .. command) end)
+end
+
+local function grow_here()
+    local grow = require("tam_rootstock.grow")
+    local options = parse(arg)
+    if options.help then io.write(usage); return end
+    options.name = os.getenv("TAM_STOCK")
+    assert(options.name == "gentoo", "grow works on Gentoo so far; on " .. tostring(options.name)
+        .. " follow: tam grow help")
+    options.stock = require("tam_rootstock.gentoo")
+    options.repositories = grow.repositories
+    options.main = assert(arg[0]:match("^(.*)/[^/]+$")) .. "/main.lua"
+    grow.check(options)
+    assert(grow.installed(source.read("/proc/mounts")),
+        "this is a live system; prepare a drive, restart from it, and run grow there")
+    sources(options)
+    print(grow.describe(options, options.stock))
+    if not options.apply then print("Nothing was changed. Add --apply to do it."); return end
+    local started = os.time()
+    grow.run(options, print)
+    print(("Done in %d min. Restart, log in as %s and run tam-desktop.")
+        :format((os.time() - started + 59) // 60, options.user))
+end
+
 local function main()
     if arg[1] == "drives" then return drives() end
+    if arg[1] == "grow" then return grow_here() end
     if arg[1] ~= "prepare" then io.write(usage); return end
     local options = parse(arg)
     if options.help then io.write(usage); return end
@@ -60,8 +94,8 @@ local function main()
     for _, key in ipairs({ "ssh_key", "root_ssh_key", "password_file" }) do
         if options[key] then source.read(options[key]) end
     end
-    options.source = source.new(os.getenv("TAM_SOURCE_KIND"), os.getenv("TAM_SOURCE"), options.name,
-        options.stock.official, function(command) assert(os.execute(command), "failed: " .. command) end)
+    sources(options)
+    options.bud = assert(arg[0]:match("^(.*)/grow/[^/]+$"), "run sh grow/start.sh")
     local chosen = drive.select(drive.list(), options)
     options.swap = math.tointeger(tonumber(options.swap))
     drive.layout(chosen, options.swap)
@@ -69,7 +103,8 @@ local function main()
     if not options.apply then print("Nothing was changed. Add --apply to do it."); return end
     local started = os.time()
     prepare.run(options, print)
-    print(("Done in %d s. Restart from %s without the installer USB."):format(os.time() - started, chosen.path))
+    print(("Done in %d s. Restart from %s without the installer USB.\n"
+        .. "Then log in as root and run: sh /opt/tam-bud/grow/start.sh grow --user %s --apply"):format(os.time() - started, chosen.path, options.user))
 end
 
 io.stdout:setvbuf("line")

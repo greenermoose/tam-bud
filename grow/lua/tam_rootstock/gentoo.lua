@@ -52,9 +52,17 @@ local portage = [[
 
 # Added by tam-bud.
 FEATURES="getbinpkg"
-USE="-gtk -qt6 -kde -gnome -bluetooth"
 INSTALL_MASK="/usr/share/doc /usr/share/info /usr/share/gtk-doc"
 ]]
+
+-- Settings in front of emerge that point it at a mirror or USB folder.
+-- Keep the USE defaults of the desktop profile: the official prebuilt
+-- packages match only those, and Portage compiles whatever does not match.
+local function from(base)
+    if not base then return "" end
+    return ("PORTAGE_BINHOST=%s GENTOO_MIRRORS='%s https://distfiles.gentoo.org' "):format(
+        quote(base .. "/releases/amd64/binpackages/23.0/x86-64"), base)
+end
 
 local function verify(gnupg, files, run)
     run(("GNUPGHOME=%s gpg --batch --quiet --trust-model always --verify %s"):format(quote(gnupg), files))
@@ -110,12 +118,8 @@ function M.place(ctx)
     -- Match the packages Tamlinux will add later.
     ctx.chroot("eselect profile set default/linux/amd64/23.0/desktop")
 
-    local settings = ""
-    if not get.official then
-        ctx.share_source()
-        settings = ("PORTAGE_BINHOST=%s GENTOO_MIRRORS='%s https://distfiles.gentoo.org' "):format(
-            quote(ctx.inside_url("releases/amd64/binpackages/23.0/x86-64")), ctx.inside_url(""):gsub("/$", ""))
-    end
+    if not get.official then ctx.share_source() end
+    local settings = from(not get.official and ctx.inside_url(""):match("^(.-)/*$"))
     ctx.step("Install the boot and network tools")
     ctx.chroot("getuto")
     ctx.chroot(settings .. "emerge --color=n --quiet --noreplace --getbinpkg --binpkg-changed-deps=n"
@@ -147,6 +151,43 @@ dracut --quiet --force /boot/initramfs-$release.img $release
 
     ctx.chroot("rc-update add dhcpcd default && rc-update add sshd default")
     ctx.write("/etc/conf.d/hostname", 'hostname="' .. ctx.hostname .. '"\n')
+end
+
+-- Packages the guided install cannot fetch by itself: Lua 5.5 and the recipes
+-- Gentoo lacks. ctx.cultivar is root's copy of the tamlinux repository.
+function M.grow_packages(ctx)
+    local overlay = ctx.cultivar .. "/packaging/gentoo"
+    assert(os.execute("test -f " .. overlay .. "/profiles/repo_name"),
+        "this Tamlinux version does not support Gentoo; choose a newer one with --ref")
+    ctx.run("mkdir -p /etc/portage/repos.conf /etc/portage/package.use")
+    ctx.write("/etc/portage/repos.conf/tamlinux.conf",
+        "[tamlinux]\nlocation = " .. overlay .. "\nauto-sync = no\n")
+    ctx.write("/etc/portage/package.use/tamlinux", "media-video/pipewire sound-server pipewire-alsa\n")
+    -- xdg-desktop-portal is compiled with glib-utils but its recipe forgets it.
+    local emerge = from(not ctx.source.official and ctx.source.url(""):match("^(.-)/*$"))
+        .. "emerge --color=n --quiet --getbinpkg --autounmask=n "
+    ctx.run(emerge .. "--noreplace dev-lang/tamlinux-lua dev-util/glib-utils")
+    -- The plain stage3 builds these without elogind, so a console login would
+    -- not count as a session and tam-desktop could not start.
+    ctx.run(emerge .. "--oneshot --newuse --binpkg-respect-use=y"
+        .. " sys-auth/pambase sys-libs/pam sys-apps/util-linux sys-process/procps")
+end
+
+-- Change what starts next time, and leave the running network alone.
+function M.desktop_services(ctx)
+    ctx.run("rc-update add dbus default && rc-update add elogind default")
+    ctx.run("usermod -aG plugdev " .. ctx.user)
+    local pipe = assert(io.popen("ls /etc/runlevels/boot /etc/runlevels/default"))
+    local names = "\n" .. pipe:read("a") .. "\n"
+    pipe:close()
+    if names:find("\nNetworkManager\n", 1, true) then return end
+    if names:find("\nwpa_supplicant\n", 1, true) or names:gsub("\nnet%.lo\n", "\n"):find("\nnet%.") then
+        print("This system has its own network services, so NetworkManager stays off."
+            .. " See: tam grow help gentoo")
+        return
+    end
+    if names:find("\ndhcpcd\n", 1, true) then ctx.run("rc-update del dhcpcd default") end
+    ctx.run("rc-update add NetworkManager default")
 end
 
 M.admin_group = "wheel"

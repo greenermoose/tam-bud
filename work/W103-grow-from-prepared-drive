@@ -1,0 +1,39 @@
+W103 GROW FROM A PREPARED DRIVE
+
+Date: 2026-12-22
+AI harness: Claude Code 2.1.355
+AI model: claude-opus-5-6
+
+GUIDANCE
+
+  Fred: "go on to step 6 in the VM". Step 6: "continue growing the scion
+  with tam-bud". Earlier the same day: "shell scripts first, then gets
+  whatever else it needs".
+
+DONE
+
+  - grow/start.sh grow --user NAME --apply, on the prepared system: gets
+    Lua, clones tamlinux, libtam and tam-moon at their pins, adds the
+    Gentoo recipes, builds tam-moon as NAME, runs the guided install, and
+    sets dbus, elogind and NetworkManager for the next start.
+  - prepare copies tam-bud to /opt/tam-bud on the new drive.
+  - Command 0.98.0. Help topic 8 describes the two commands.
+
+FAILED, THEN FIXED
+
+  - USE flags set by prepare did not match the prebuilt packages, and
+    Portage wanted to compile Qt. The flags are gone.
+  - xdg-desktop-portal needs glib-utils, which its recipe does not list.
+  - The plain stage3's login packages lack elogind, so tam-desktop found
+    no session after a console login. grow reinstalls those four.
+
+TESTED
+
+  - VM, 2 GiB, 2 processors, virtual graphics: grown, verified,
+    restarted, console login, tam-desktop, tam-desktop-test.
+  - The first run stopped at a failed package; the same command again
+    finished the job.
+
+NOT TESTED
+
+  - Real hardware, Wi-Fi, or a USB folder as the package source.

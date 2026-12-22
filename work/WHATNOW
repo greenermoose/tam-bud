@@ -1,8 +1,11 @@
 WHATNOW
 
-Updated: 2026-12-22, with W102
+Updated: 2026-12-22, with W103
 
 STATE
+  W103 on dev, tested in a VM. Command 0.98.0 adds grow/start.sh grow,
+  from the prepared Gentoo drive to the desktop. Limits are in W103.
+
   W102 on dev, tested in a VM. Command 0.97.0 adds grow/start.sh, which
   prepares a drive from the Gentoo live system: partitions, a minimal
   glibc Gentoo and Limine. Limits are in W102.
@@ -216,8 +219,7 @@ STATE
 
 NEXT
 
-  0. On the prepared drive, run Grow: get Lua 5.5, build the bud, make
-     install. Then macpeggy, once Fred approves the drive. Then teach
+  0. macpeggy, once Fred approves the drive. Then teach
      grow/lua/tam_rootstock/ Arch, Alpine and Void, one module each.
      Alpine help (topic 6) still names GRUB.
   1. Document any new installation blockers in Volume 0 and

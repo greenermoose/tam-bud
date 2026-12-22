@@ -13,7 +13,7 @@ Tamlinux installation (`tam grow guide`). See docs/plans/bear-swamp.md
 for design details and current limits.
 
   sh grow/start.sh           first step on a live or bare system: look around,
-                             then prepare a drive (Gentoo live system so far)
+                             prepare a drive, and grow on it (Gentoo so far)
   make                       build command + Volume 0 (or static bootstrap when
                              libtam is not installed)
   make build REPOS=..        build the static bootstrap and Volume 0 explicitly

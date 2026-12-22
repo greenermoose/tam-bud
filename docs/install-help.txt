@@ -676,6 +676,18 @@ kernel and git, installs the Limine boot loader, asks for both passwords
 and tests the compiler. It does not change the computer's own boot
 settings. When it says Done, restart from that drive without the CD.
 
+Then log in as root on the new system and grow Tamlinux:
+
+  sh /opt/tam-bud/grow/start.sh grow --user NAME
+
+This shows what it will do. Run it again with --apply at the end. It gets
+Lua 5.5 and the package recipes Gentoo lacks, builds tam-moon, and runs the
+guided install as described below. Builds run as NAME, not as root. It also
+turns on the desktop's services for the next start. Restart, log in as NAME
+and run tam-desktop. Add --ref origin/dev for the development version.
+
+If it stops, fix the cause it names and run the same command again.
+
 If it stops, fix the cause it names and run the same command again. It
 starts over from an empty drive.
 
@@ -709,13 +721,19 @@ text login works, before disabling bootstrap SSH.
 
 Portage USE flags and temporary overlay
 
-Configure these package.use flags before emerging the desktop dependencies:
+The rest of this topic explains what grow does, for a Gentoo system you set
+up yourself. Use the profile default/linux/amd64/23.0/desktop and leave USE
+alone: official prebuilt packages fit only its defaults, and Portage
+compiles whatever does not fit, even all of Qt. Set only this flag:
 
   media-video/pipewire sound-server pipewire-alsa
-  media-libs/mesa llvm wayland opengl
-  net-misc/networkmanager wifi
-  x11-libs/libxkbcommon tools
-  sys-kernel/installkernel dracut
+
+Install dev-util/glib-utils first. The recipe for xdg-desktop-portal needs
+it but does not say so. If you began from the plain OpenRC stage3, also give
+its login packages elogind support, or tam-desktop finds no login session:
+
+  emerge --oneshot --newuse --getbinpkg sys-auth/pambase sys-libs/pam \
+      sys-apps/util-linux sys-process/procps
 
 The pinned Gentoo snapshot and binary index omit three Bear Swamp packages.
 Keep the tamlinux checkout at a fixed revision, root-owned, and add
@@ -782,15 +800,13 @@ nouveau.atomic=1 on the installed bootloader command line where needed.
 
 Bootstrap and guided install
 
-Create a regular user (builder) for fetching, building and verifying. As
-builder, clone tam-moon, libtam, tam-bud and tamlinux into the same parent
-directory. If given a development revision or recorded delivery, check out
-that revision in tamlinux and the matching component pins from its
-components.lock. Then build and install tam-moon and build tam-bud:
+Create a regular user (builder) for fetching, building and verifying. Put
+tam-moon, libtam, tam-bud and tamlinux in the same parent directory, one the
+builder can read. Check out in tamlinux the revision you want, and in
+tam-moon and libtam the revisions its components.lock names. As builder,
+build and install tam-moon:
 
-  make -C tam-moon LUA=lua5.5 MAKE_TIMER=
   make -C tam-moon LUA=lua5.5 MAKE_TIMER= install
-  make -C tam-bud LUA=lua5.5
 
 On Gentoo multilib, Grow searches /usr/lib64/pkgconfig before
 /usr/lib/pkgconfig and /usr/share/pkgconfig, and Bear Swamp falls back from

@@ -4,6 +4,7 @@
 #   sh grow/start.sh                 look around and report; change nothing
 #   sh grow/start.sh drives          list drives that could hold Tamlinux
 #   sh grow/start.sh prepare ...     prepare a drive (see: prepare --help)
+#   sh grow/start.sh grow ...        grow Tamlinux on this installed system
 #
 # It works out which Linux is running, finds a USB drive or a network to get
 # files from, gets Lua if it is missing, and hands over to grow/drive.lua.
@@ -96,6 +97,9 @@ get_lua() {
             # refreshing it on an installed Arch would be a partial upgrade.
             if [ -e /var/lib/pacman/sync/extra.db ]; then pacman -S --noconfirm --needed lua
             else pacman -Sy --noconfirm --needed lua; fi ;;
+        gentoo:*)
+            have emerge || stop "This Gentoo live system has no Lua."
+            emerge --quiet --noreplace --getbinpkg dev-lang/lua:5.4 ;;
         *:usb) stop "Getting Lua from a USB drive works only on Arch so far. Connect a network." ;;
         alpine:*) apk add lua5.4 ;;
         void:*) xbps-install -Sy lua54 ;;

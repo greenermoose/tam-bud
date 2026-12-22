@@ -193,6 +193,11 @@ function M.run(options, log)
             end
         end
 
+        step("Put tam-bud on the new drive")
+        run(("mkdir -p %s/opt/tam-bud/docs && cp -r %s %s/opt/tam-bud/ && cp %s %s/opt/tam-bud/docs/")
+            :format(target, quote(options.bud .. "/grow"), target, quote(options.bud .. "/docs/install-help.txt"), target))
+        run(("chown -R 0:0 %s/opt/tam-bud && chmod -R u=rwX,go=rX %s/opt/tam-bud"):format(target, target))
+
         step("Test the compiler and C library on the new drive")
         ctx.chroot(tools.compiler_test)
         run("rm -f " .. target .. "/etc/resolv.conf")
