@@ -1042,7 +1042,6 @@ local gentoo_runtime_executables = {
     "usr/bin/emerge",
     "usr/bin/rc-update",
     "usr/libexec/xdg-desktop-portal",
-    "usr/libexec/xdg-desktop-portal-gtk",
 }
 
 local gentoo_runtime_files = {

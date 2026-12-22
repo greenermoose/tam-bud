@@ -1385,7 +1385,7 @@ local function make_gentoo_root(root, os_release, packages)
         "usr/bin/openrc", "usr/bin/rc-service", "usr/bin/rc-update",
         "etc/init.d/dbus", "etc/init.d/elogind",
         "usr/bin/dbus-run-session", "usr/bin/loginctl", "usr/bin/lua5.5",
-        "usr/libexec/xdg-desktop-portal", "usr/libexec/xdg-desktop-portal-gtk",
+        "usr/libexec/xdg-desktop-portal",
     }) do
         file(root .. "/" .. path, "#!/bin/sh\n", "755")
     end
