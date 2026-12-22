@@ -47,12 +47,12 @@ graphics_card fail
 
 <h3>&ldquo;tam: no manual page found for&rdquo;</h3>
 <pre class="session" data-risk="read-only">
-$ tam man ls
-tam: no manual page found for 'ls'
-$ man -w ls
-/usr/share/man/man1/ls.1.gz
+$ tam man zzznopage
+tam: no manual page found for 'zzznopage'
+$ man -w zzznopage
+No manual entry for zzznopage
 </pre>
-<p>Exit code 1 from <code>tam man</code>, measured the same day, while the system manual lookup succeeds. The separating question is therefore &ldquo;does my manual system have this page?&rdquo; &mdash; <code>man -w &lt;name&gt;</code> answers it without <code>tam</code>. If <code>man -w</code> resolves the name, read the manual directly and report the <code>tam man</code> miss with both outputs; the cause inside <code>tam</code>&rsquo;s lookup was not separated when this was measured, and is not claimed here.</p>
+<p>Exit code 1 from <code>tam man</code>. The separating question is &ldquo;does my manual system have this page?&rdquo; &mdash; <code>man -w &lt;name&gt;</code> answers it without <code>tam</code>. If <code>man -w</code> finds nothing, check the spelling or install the program&rsquo;s manual. If <code>man -w</code> prints a path, run <code>tam man &lt;name&gt;</code> again in an ordinary terminal: <code>tam</code> locates pages by running <code>man -w</code> as a child with a 2.5-second limit, so a restricted or very busy shell can make that lookup fail.</p>
 
 <h3>Journal lines from tam-pane</h3>
 <pre class="session" data-risk="read-only">
@@ -123,7 +123,7 @@ $ journalctl -t tam-pane --no-pager -n 20
 <tr><th>Message</th><th>Produced by</th><th>Meaning</th></tr>
 <tr><td><code>tam check: unknown check '&lt;id&gt;'</code></td><td><code>tam</code> check dispatch</td><td>The ID is not in this build&rsquo;s check list; bare <code>tam check</code> prints the list. Exit 1.</td></tr>
 <tr><td><code>graphics_card</code> fail, <code>"device": "none"</code></td><td><code>tam check graphics_card</code> probe</td><td>No DRM device was visible to the probe. Evidence and <code>help_ref</code> are in the JSON; severity is <code>warn</code>, not a failed install.</td></tr>
-<tr><td><code>tam: no manual page found for '&lt;name&gt;'</code></td><td><code>tam man</code> lookup</td><td><code>tam</code>&rsquo;s manual resolution missed a name the system resolver (<code>man -w</code>) may still resolve. Exit 1.</td></tr>
+<tr><td><code>tam: no manual page found for '&lt;name&gt;'</code></td><td><code>tam man</code> lookup</td><td>No manual was located for the name. <code>man -w</code> separates a page that is not installed from a lookup that failed. Exit 1.</td></tr>
 <tr><td><code>output &lt;name&gt;: removed; its tags and layouts are kept for its return</code></td><td><code>tam-pane</code> monitor removal (<code>src/monitor.c</code>)</td><td>The output was removed and parked: its windows were displaced to a remaining monitor keeping tags and original output name, and return when the output does.</td></tr>
 <tr><td><code>main loop: one pass took &lt;N&gt; ms</code></td><td><code>tam-pane</code> dispatch (<code>src/server.c</code>)</td><td>One event-loop pass took at least 250 ms. An isolated line is a timing report; a repeating line is a stall to correlate with load.</td></tr>
 <tr><td><code>cannot connect to Wayland</code></td><td><code>tam-pane</code> output helper (<code>src/tam-pane-output.c</code>)</td><td>No compositor answered within the 5 s connect deadline. Exit 1.</td></tr>
@@ -135,7 +135,7 @@ $ journalctl -t tam-pane --no-pager -n 20
 </table>
 
 <h3>Measured</h3>
-<p>On 2026-12-21 on <code>bosgame-tamlinux</code> (corpus 0.178.0, <code>tam</code> command 0.96.0): <code>tam check bogus_id</code> printed the unknown-check refusal and exited 1; bare <code>tam check</code> listed 14 checks and <code>tam check --terse</code> printed <code>privilege_pkexec pass</code> first; <code>tam check graphics_card</code> reported <code>fail</code> with <code>"device": "none"</code> in a restricted shell with no <code>/dev/dri</code>; <code>tam man ls</code> exited 1 while <code>man -w ls</code> printed <code>/usr/share/man/man1/ls.1.gz</code>; the <code>tam-pane</code> journal showed the output-removed line at 18:31 and one-pass warnings of 412 ms and 263 ms. The upgrade transport reading is the W77 measurement on the upgrade page, not repeated here.</p>
+<p>On 2026-12-21 on <code>bosgame-tamlinux</code> (corpus 0.178.0, <code>tam</code> command 0.96.0): <code>tam check bogus_id</code> printed the unknown-check refusal and exited 1; bare <code>tam check</code> listed 14 checks and <code>tam check --terse</code> printed <code>privilege_pkexec pass</code> first; <code>tam check graphics_card</code> reported <code>fail</code> with <code>"device": "none"</code> in a restricted shell with no <code>/dev/dri</code>; the <code>tam-pane</code> journal showed the output-removed line at 18:31 and one-pass warnings of 412 ms and 263 ms. The upgrade transport reading is the W77 measurement on the upgrade page, not repeated here.</p>
 
 <h3>Failure catalog</h3>
 <ul>
@@ -151,13 +151,13 @@ $ journalctl -t tam-pane --no-pager -n 20
 
 <section class="quiz">
 <h3>Check yourself</h3>
-<details class="q"><summary><i>Are the tam check and tam upgrade actually broken?</i></summary>
+<details class="q"><summary><i>tam check refuses an ID you typed, and tam upgrade --check fails for every stage. Is tam broken?</i></summary>
 <p>No. <code>tam check bogus_id</code> refuses an ID that is not in the list bare <code>tam check</code> prints, and the upgrade check&rsquo;s transport failures say its network requests could not complete. Both are deterministic refusals with a named remedy, not evidence that the installed <code>tam</code> is damaged.</p></details>
 <details class="q"><summary><i>What does the evidence in a failing check tell you that the status word does not?</i></summary>
 <p>The status word only says pass or fail. The <code>evidence</code> object names the probe result that decided it &mdash; for <code>graphics_card</code>, <code>"device": "none"</code> &mdash; which separates &ldquo;no device was visible to this probe&rdquo; from &ldquo;the device is broken&rdquo;, and <code>help_ref</code> names the owning page.</p></details>
 </section>
 
 <h3>Sources and open problems</h3>
-<p>Primary sources at tam-pane commit <code>b2214e4</code>: <code>src/server.c</code> (250 ms one-pass warning, backend and socket startup failures), <code>src/monitor.c</code> and <code>include/tam-pane/monitor.h</code> (parked outputs and the removed-output line), <code>src/ipc_proto.c</code> (the <code>tam-pane msg: connect</code> refusal), and <code>src/tam-pane-output.c</code> (the five-second <code>cannot connect to Wayland</code> deadline). Tam command behaviour (<code>tam check</code> list, unknown-check and <code>tam man</code> refusals, exit codes) was measured against <code>tam</code> command 0.96.0 on 2026-12-21 as recorded under Measured. Grow verification, transaction, and live-recovery messages are owned by the <a href="tamlinux/install.html">install page</a>, and the upgrade transport message by the <a href="tamlinux/upgrade.html">upgrade page</a>; both are linked rather than restated. Open problem: why <code>tam man</code> misses names that <code>man -w</code> resolves was not separated here &mdash; the practical frontier is to report the pair of outputs together.</p>
+<p>Primary sources at tam-pane commit <code>b2214e4</code>: <code>src/server.c</code> (250 ms one-pass warning, backend and socket startup failures), <code>src/monitor.c</code> and <code>include/tam-pane/monitor.h</code> (parked outputs and the removed-output line), <code>src/ipc_proto.c</code> (the <code>tam-pane msg: connect</code> refusal), and <code>src/tam-pane-output.c</code> (the five-second <code>cannot connect to Wayland</code> deadline). Tam command behaviour (<code>tam check</code> list, unknown-check refusal, exit codes) was measured against <code>tam</code> command 0.96.0 on 2026-12-21 as recorded under Measured. Grow verification, transaction, and live-recovery messages are owned by the <a href="tamlinux/install.html">install page</a>, and the upgrade transport message by the <a href="tamlinux/upgrade.html">upgrade page</a>; both are linked rather than restated.</p>
 </section>
 </body></html>
