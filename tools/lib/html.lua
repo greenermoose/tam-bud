@@ -1,4 +1,4 @@
--- html.lua: Pure LuaJIT streaming HTML parser (matching Python html.parser.HTMLParser),
+-- html.lua: Streaming HTML parser (matching Python html.parser.HTMLParser),
 -- HTML5 entity escape/unescape, and URL percent-unquote.
 
 local bit = require("bit")

@@ -1,4 +1,4 @@
--- gzip.lua: Thin LuaJIT FFI wrapper for libz.so.1 gzFile API.
+-- gzip.lua: Thin FFI wrapper (tam-moon) for libz.so.1 gzFile API.
 local ffi = require("ffi")
 
 ffi.cdef[[
