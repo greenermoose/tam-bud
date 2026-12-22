@@ -1,8 +1,10 @@
 WHATNOW
 
-Updated: 2026-12-22, with W100
+Updated: 2026-12-22, with W101
 
 STATE
+  W101 on dev. Grow verify accepts Gentoo without a browser (0.96.3).
+
   W100 on dev, not VM tested. Gentoo preflight no longer requires the GTK portal (command 0.96.2).
   Fred chose a musl Gentoo rootstock the same day.
 

@@ -4,17 +4,17 @@
 standalone `/usr/bin/tam` and `/usr/share/doc/tamlinux/` on a bare
 rootstock.
 
-- **Current version:** `0.96.2` (branch `dev`)
+- **Current version:** `0.96.3` (branch `dev`)
 - **Progress:** 1 phase in progress (PH01: bootstrap and Guide split)
 - **Versioning:** `VERSION` tracks the program, not repository layout or
   documentation changes. `test` and `main` move only on Fred's word.
 
-**Current Command Version:** `0.96.2`.
+**Current Command Version:** `0.96.3`.
 **Current Corpus Version:** `0.185.4`.
 
 | Branch | Command / corpus |
 | --- | --- |
-| `dev` | 0.96.2 / 0.185.4 |
+| `dev` | 0.96.3 / 0.185.4 |
 
 ## Bear Swamp installation
 
@@ -56,6 +56,7 @@ closed the M1 trial for 0.8.7 with carries to 0.8.9.
 | **0.74.1 command** | Report Release as unavailable before tam-bud has a Run branch | Done |
 | **0.75.0 command** | Migrate scion grow engine, layout builder, and rootstock tools into tam-bud behind `tam grow` / `tam install` | Done |
 | **0.96.2 command** | Gentoo preflight no longer requires `xdg-desktop-portal-gtk`; Tamlinux's own portal serves file selection | Done |
+| **0.96.3 command** | Grow verify accepts a Gentoo system without a browser | Done |
 | **0.96.1 command** | Fix Gentoo `GENTOO_MIRRORS` URL (drop redundant `/distfiles`) in `guide.lua`, `main.lua`, `install-help.txt`, and `test_guide.lua`; fix `net-wireless/b43-fwcutter` category typo in `install-help.txt` | Develop |
 | **0.96.0 command** | Enable Gentoo/OpenRC guided Grow (`guide`, `sources`, `build`, `verify`, `deps`, `transaction`) with `--pkg-url` mirror checks and independent public Git fetch, reject `local`/`media`/`chop`/`pack-media`/`serve`, isolate non-Arch build caches under `<work>/cache/<rootstock>`, add bounded `--jobs N`, handle stock Gentoo `/etc/issue`, and add reversible OpenRC `NetworkManager` handover | Develop |
 | **0.95.1 command** | Separate shared OpenRC init checks from Alpine `apk` and Gentoo Portage checks, add `gentoo_openrc_service_commands` (`dbus` and `elogind` only), and detect merged-usr `/usr/bin/openrc` in `session.lua` | Develop |
