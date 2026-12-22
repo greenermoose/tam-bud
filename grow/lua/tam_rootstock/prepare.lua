@@ -135,15 +135,17 @@ function M.run(options, log)
     end
 
     local ok, reason = xpcall(function()
+        run(tools.batch_writes)
         step("Partition and format " .. chosen.path)
         local parts = drive.format(chosen, drive.layout(chosen, options.swap), run)
         run("swapon " .. parts.swap)
         swap_on = parts.swap
         local ids = { boot = drive.uuid(parts.boot), swap = drive.uuid(parts.swap), root = drive.uuid(parts.root) }
-        run(("mkdir -p %s && mount -o noatime %s %s"):format(target, parts.root, target))
+        -- noinit_itable: do not fill in empty file tables in the background.
+        run(("mkdir -p %s && mount -o noatime,noinit_itable %s %s"):format(target, parts.root, target))
         run(("mkdir -p %s/boot %s/etc && mount -o umask=0077 %s %s/boot"):format(target, target, parts.boot, target))
         function ctx.save_fstab()
-            ctx.write("/etc/fstab", ("UUID=%s / ext4 noatime 0 1\nUUID=%s /boot vfat noatime,umask=0077 0 2\n"
+            ctx.write("/etc/fstab", ("UUID=%s / ext4 noatime,noinit_itable 0 1\nUUID=%s /boot vfat noatime,umask=0077 0 2\n"
                 .. "UUID=%s none swap sw 0 0\n%s"):format(ids.root, ids.boot, ids.swap, ctx.extra_fstab or ""))
         end
 

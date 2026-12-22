@@ -12,6 +12,8 @@
 # Settings: TAM_SOURCE=DIR or URL   use this source; skip the search
 #           TAM_PROBE_ROOT=DIR      read system files below DIR (tests)
 set -eu
+# The new system's files must be readable by its own users and tools.
+umask 022
 
 here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 probe=${TAM_PROBE_ROOT:-}

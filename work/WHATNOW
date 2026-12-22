@@ -1,8 +1,11 @@
 WHATNOW
 
-Updated: 2026-12-22, with W103
+Updated: 2026-12-22, with W104
 
 STATE
+  W104 on dev. Command 0.98.1: a drive prepared on a MacBook5,1 starts
+  from Limine. Growing Tamlinux on it is in progress.
+
   W103 on dev, tested in a VM. Command 0.98.0 adds grow/start.sh grow,
   from the prepared Gentoo drive to the desktop. Limits are in W103.
 
@@ -219,7 +222,7 @@ STATE
 
 NEXT
 
-  0. macpeggy, once Fred approves the drive. Then teach
+  0. Finish the macpeggy trial. Then teach
      grow/lua/tam_rootstock/ Arch, Alpine and Void, one module each.
      Alpine help (topic 6) still names GRUB.
   1. Document any new installation blockers in Volume 0 and

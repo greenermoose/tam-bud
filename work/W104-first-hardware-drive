@@ -1,0 +1,31 @@
+W104 FIRST DRIVE PREPARED ON HARDWARE
+
+Date: 2026-12-22
+AI harness: Claude Code 2.1.355
+AI model: claude-opus-5-6
+
+GUIDANCE
+
+  Fred: "yes, erase the PNY 31 GB USB."
+
+DONE, COMMAND 0.98.1
+
+  - grow/start.sh sets umask 022. Under 077 Portage could not read its
+    signing keys, and prepare stopped.
+  - prepare and grow batch writes, and ext4 does not fill its tables in
+    the background. On this USB 2.0 drive that was about three times
+    faster.
+  - Help topic 8: --cmdline, --ref origin/dev, and which command starts
+    over. Corrections came from another Claude session's review.
+
+TESTED
+
+  - MacBook5,1, 1.7 GB of memory, 31 GB USB 2.0 drive. The official
+    installer ran from memory, because only one USB drive fits.
+  - prepare took 51 minutes, partly before the faster settings.
+  - The drive started from Limine without a key press: wired network,
+    SSH and swap work, no crashed service, 207 MB of memory used.
+
+NOT TESTED
+
+  - Console login on the computer itself, Wi-Fi, and the desktop.

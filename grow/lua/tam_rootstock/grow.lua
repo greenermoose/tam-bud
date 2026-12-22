@@ -88,6 +88,7 @@ function M.run(options, log)
     assert(os.execute(("cd / && runuser -u %s -- test -r %s"):format(options.user, quote(options.main))),
         options.user .. " cannot read " .. options.main .. "; copy tam-bud to /opt/tam-bud and run it there")
     tools.ensure(options.name, { "git", "make", "cc" }, run)
+    run(tools.batch_writes)
     step("Get the Tamlinux version to grow")
     -- Root's own copy: package recipes must not be writable by a user.
     clone("tamlinux", "/opt", options.ref or "origin/main", run)

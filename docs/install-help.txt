@@ -635,8 +635,10 @@ you left them.
 8. GENTOO LINUX WITH OPENRC (development)
 
 This plain-text guide is readable before bootstrap (docs/install-help.txt)
-and after installation with tam grow help gentoo without a network. Clean
-virtual-machine and physical hardware trials are still untested.
+and after installation with tam grow help gentoo without a network. A
+clean install to the desktop passed in a virtual machine on 2026-12-22.
+The same day prepare made a USB drive that starts a MacBook5,1. Growing
+Tamlinux on physical hardware is still untested.
 
 What Grow does not do on Gentoo yet
 
@@ -670,26 +672,38 @@ This checks everything and shows the plan without changing the drive. To
 go ahead, run it again with --apply at the end. IT ERASES THAT DRIVE. It
 refuses a drive that is in use or whose size or serial number differs.
 
+If the computer needs extra kernel settings, add them to prepare with
+--cmdline. They are kept in /boot/limine.conf on the new drive. An older
+MacBook5,1 needs:
+
+  --cmdline 'forcedeth.msi=0 forcedeth.msix=0 nouveau.atomic=1'
+
 It makes a 1 GB boot partition, 4 GB of swap and an ext4 root partition,
 places the plain OpenRC stage3 (glibc, with GCC and make), a prebuilt
 kernel and git, installs the Limine boot loader, asks for both passwords
 and tests the compiler. It does not change the computer's own boot
 settings. When it says Done, restart from that drive without the CD.
 
+On a USB 2.0 drive prepare can take most of an hour.
+
+If prepare stops, fix the cause it names and run the same command again. It
+starts over from an empty drive.
+
 Then log in as root on the new system and grow Tamlinux:
 
-  sh /opt/tam-bud/grow/start.sh grow --user NAME
+  sh /opt/tam-bud/grow/start.sh grow --user NAME --ref origin/dev
+
+Keep --ref origin/dev until Tamlinux 0.8.10 is released. Earlier releases
+do not support Gentoo.
 
 This shows what it will do. Run it again with --apply at the end. It gets
 Lua 5.5 and the package recipes Gentoo lacks, builds tam-moon, and runs the
 guided install as described below. Builds run as NAME, not as root. It also
 turns on the desktop's services for the next start. Restart, log in as NAME
-and run tam-desktop. Add --ref origin/dev for the development version.
+and run tam-desktop.
 
-If it stops, fix the cause it names and run the same command again.
-
-If it stops, fix the cause it names and run the same command again. It
-starts over from an empty drive.
+If grow stops, fix the cause it names and run the same command again. It
+continues with what is already installed.
 
 The new system has wired networking only. It has no firmware for Wi-Fi
 or newer graphics cards.

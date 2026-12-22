@@ -58,6 +58,12 @@ function M.ensure(stock, commands, run)
     assert(#missing == 0, "still missing: " .. table.concat(missing, " "))
 end
 
+-- Collect more data in memory before writing it. A USB stick handles few
+-- writes a second: with noinit_itable, this was about three times faster on one.
+-- The setting lasts until the next restart.
+M.batch_writes = "cd /proc/sys/vm && echo 40 >dirty_ratio && echo 25 >dirty_background_ratio"
+    .. " && echo 9000 >dirty_expire_centisecs"
+
 -- A compiler counts only if it can build and run a program, which also
 -- proves the C library headers and linker are there.
 M.compiler_test = [[
