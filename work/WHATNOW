@@ -1,8 +1,14 @@
 WHATNOW
 
-Updated: 2026-12-21, with W97
+Updated: 2026-12-21, with W98
 
 STATE
+  W98 on dev. Command 0.96.1 (corpus unchanged) fixes the Gentoo
+  GENTOO_MIRRORS URL in guide.lua, main.lua, docs/install-help.txt, and
+  tests/grow/test_guide.lua (dropping redundant /distfiles since Portage
+  appends /distfiles/ automatically) and corrects sys-apps/b43-fwcutter
+  to net-wireless/b43-fwcutter in docs/install-help.txt.
+
   W97 on dev. Corpus 0.174.1 (command 0.96.0 unchanged) adds offline Gentoo
   OpenRC installation help (docs/install-help.txt topic 8 and bootstrap
   pointer), updates knowledge/tamlinux/install.html with a Gentoo bootstrap

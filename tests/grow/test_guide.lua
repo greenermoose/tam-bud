@@ -863,7 +863,7 @@ S.test("Gentoo uses lua5.5, emerge with mirror env, bounded jobs, and reversible
         plan.root = "/"
         guide.run_confirmed(plan, { fetch = function() end, apply = function() end, verify = function() end }, io_out, opts)
         T.eq(calls[2], "/usr/bin/env PORTAGE_BINHOST=http://mirror.example.invalid/gentoo/releases/amd64/binpackages/23.0/x86-64"
-            .. " GENTOO_MIRRORS=http://mirror.example.invalid/gentoo/distfiles"
+            .. " GENTOO_MIRRORS=http://mirror.example.invalid/gentoo"
             .. " /usr/bin/emerge --noreplace --getbinpkg --binpkg-respect-use=y --autounmask=n -- sys-auth/elogind media-video/pipewire")
         T.contains(calls[3], "build --repos")
         T.contains(calls[3], "--jobs 2")

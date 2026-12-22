@@ -1,0 +1,24 @@
+W98 — Fix Gentoo GENTOO_MIRRORS URL and b43-fwcutter typo (0.96.1)
+
+Date: 2026-12-21
+Tool: agy 1.6.1
+Model: Gemini Helium (High)
+Branch: dev
+
+Prompts:
+  "Do the next work slice toward Tamlinux 0.8.10"
+  "[Approved] implementation_plan.md"
+
+Changes:
+  - grow/lua/tam_grow/guide.lua: drop redundant /distfiles from
+    GENTOO_MIRRORS (Portage appends /distfiles/ for HTTP mirrors).
+  - grow/lua/tam_grow/main.lua: same fix in do_deps().
+  - docs/install-help.txt: update GENTOO_MIRRORS=URL and fix
+    sys-apps/b43-fwcutter -> net-wireless/b43-fwcutter.
+  - tests/grow/test_guide.lua: update expected GENTOO_MIRRORS URL.
+  - Bump command version 0.96.0 -> 0.96.1 (src/version.h, VERSION,
+    tests/run.lua, ROADMAP.md, docs/plans/development.md).
+
+Checks:
+  - test_guide.lua, test_help.lua, test_preflight.lua
+  - make check-repo
