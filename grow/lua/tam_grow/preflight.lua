@@ -389,9 +389,10 @@ function M.build_problems(env, rootstock)
     return problems
 end
 
+-- A package file under /usr, or a settings file under /etc.
 function M.native_file(root, path, mode)
     local resolved = fs.realpath(fs.join(root, path))
-    local prefix = fs.join(root, "usr") .. "/"
+    local prefix = fs.join(root, path:match("^etc/") and "etc" or "usr") .. "/"
     return resolved ~= nil and resolved:sub(1, #prefix) == prefix
         and fs.is_file(resolved) and fs.C.access(resolved, mode) == 0
 end

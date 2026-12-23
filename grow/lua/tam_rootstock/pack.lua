@@ -27,8 +27,40 @@ find /var/log -type f -delete
 usermod -p '!' root
 ]]
 
+-- What differs between systems outside their own module: cleaning up after
+-- Grow, extra things to scrub, and the identity a restored drive gets.
+M.systems = {
+    gentoo = {
+        after_grow = "umount /var/db/repos/gentoo",
+        -- plugdev may save networks; video may set the screen's brightness.
+        groups = "plugdev,video",
+        identity = function(ctx, hostname)
+            -- The swap file is on a subvolume, so swap must wait for the mounts.
+            ctx.append("/etc/conf.d/swap", 'rc_before="!localmount"\nrc_need="localmount"\n')
+            ctx.write("/etc/conf.d/hostname", 'hostname="' .. hostname .. '"\n')
+        end,
+        keys = "dbus-uuidgen --ensure=/etc/machine-id && mkdir -p /var/lib/dbus"
+            .. " && cp /etc/machine-id /var/lib/dbus/machine-id && ssh-keygen -q -A",
+    },
+    arch = {
+        -- pacman's local signing key is identity too. gpg leaves agents running.
+        scrub = "gpgconf --homedir /etc/pacman.d/gnupg --kill all\n"
+            .. "rm -rf /etc/pacman.d/gnupg /var/cache/pacman/pkg/* /var/lib/systemd/random-seed"
+            .. " /var/lib/systemd/credential.secret\n",
+        groups = "video",
+        keys = "systemd-machine-id-setup && ssh-keygen -q -A && pacman-key --init"
+            .. " && pacman-key --populate archlinux && gpgconf --homedir /etc/pacman.d/gnupg --kill all",
+    },
+}
+
 function M.check_build(options)
-    assert(options.rootstock == "gentoo", "image build works for gentoo so far, not " .. tostring(options.rootstock))
+    assert(M.systems[options.rootstock], "image build works for gentoo and arch so far, not "
+        .. tostring(options.rootstock))
+    if options.rootstock == "arch" then
+        local folder = options.local_packages
+        assert(folder and folder:match("^/[%w._/-]+$"),
+            "--local-packages needs the plain absolute path of the built local packages")
+    end
     assert(options.work, "name the folder to build in: --work is missing")
     assert(options.out, "name the folder for the image: --out is missing")
     for _, path in ipairs({ options.work, options.out }) do
@@ -42,6 +74,8 @@ end
 -- The command that grows Tamlinux inside the new system.
 function M.grow_command(options, env)
     local words = {}
+    -- Grow on Arch is for image builds only so far.
+    if options.rootstock == "arch" then words[#words + 1] = "TAM_IMAGE=1" end
     if env and env ~= "" then words[#words + 1] = "TAM_SOURCE=" .. quote(env) end
     words[#words + 1] = "sh /opt/tam-bud/grow/start.sh grow --user " .. M.builder .. " --apply"
     if options.ref then words[#words + 1] = "--ref " .. options.ref end
@@ -76,6 +110,9 @@ function M.build(options, log)
     assert(capture("id -u") == "0", "run this as root")
     local wanted = { "tar", "curl", "zstd", "sha256sum" }
     for _, name in ipairs(stock.tools) do wanted[#wanted + 1] = name end
+    local system = M.systems[options.rootstock]
+    -- A wrong package folder must stop the build before it starts.
+    if stock.local_files then stock.local_files(options.local_packages) end
     tools.ensure(options.name, wanted, run)
     local target = options.work .. "/root"
     local out = options.out
@@ -99,6 +136,11 @@ function M.build(options, log)
         run(("install -D -m 755 %s %s"):format(quote(options.bud .. "/grow/limine-menu.sh"), target .. stock.kernel_hook))
         prepare.put_bud(ctx, build)
 
+        if stock.before_grow then
+            step("Install the local packages")
+            stock.before_grow(ctx, options)
+        end
+
         step("Grow Tamlinux in the new system")
         ctx.chroot("useradd -m -s /bin/bash -G " .. stock.admin_group .. " " .. M.builder)
         run("cp -L /etc/resolv.conf " .. target .. "/etc/resolv.conf")
@@ -113,12 +155,14 @@ function M.build(options, log)
 
         step("Remove the build account, identity and caches")
         ctx.chroot("userdel -r " .. M.builder)
-        ctx.chroot("umount /var/db/repos/gentoo")
+        if system.after_grow then ctx.chroot(system.after_grow) end
         if options.source.kind == "usb" then
             run(("umount %s/var/tmp/tam-source-image && rmdir %s/var/tmp/tam-source-image"):format(target, target))
             run(("umount %s/var/tmp/tam-source && rmdir %s/var/tmp/tam-source"):format(target, target))
         end
-        ctx.chroot(M.scrub)
+        ctx.chroot(M.scrub .. (system.scrub or ""))
+        -- A mirror used for the build is not where this system updates from.
+        if stock.server then ctx.write("/etc/pacman.d/mirrorlist", stock.server(stock.official)) end
         local used = capture("du -sxk " .. quote(target) .. " --exclude=proc --exclude=sys --exclude=dev | cut -f1")
         local kernels = ctx.capture("ls /usr/lib/modules"):gsub("%s+", " ")
         local boot = capture("du -sk " .. quote(target .. "/boot") .. " | cut -f1")
@@ -214,6 +258,7 @@ function M.restore(options, info, log)
     local run = prepare.runner(log)
     local target = M.target
     local name = info.rootstock
+    local system = assert(M.systems[name], "restoring a " .. name .. " image is not built yet")
     local image = quote(options.image)
     tools.ensure(options.name, M.restore_tools, run)
     -- Look again: the drive may have changed since the plan was shown.
@@ -254,15 +299,11 @@ function M.restore(options, info, log)
         local extra = source.read(target .. "/etc/fstab")
         ctx.write("/etc/fstab", M.fstab(ids, name, extra))
         ctx.write("/etc/hostname", options.hostname .. "\n")
-        -- The swap file is on a subvolume, so swap must wait for the mounts.
-        ctx.append("/etc/conf.d/swap", 'rc_before="!localmount"\nrc_need="localmount"\n')
-        ctx.write("/etc/conf.d/hostname", 'hostname="' .. options.hostname .. '"\n')
+        if system.identity then system.identity(ctx, options.hostname) end
         ctx.enter()
-        ctx.chroot("dbus-uuidgen --ensure=/etc/machine-id && mkdir -p /var/lib/dbus"
-            .. " && cp /etc/machine-id /var/lib/dbus/machine-id && ssh-keygen -q -A")
+        ctx.chroot(system.keys)
         prepare.accounts(ctx, options, log)
-        -- plugdev may save networks; video may set the screen's brightness.
-        ctx.chroot("usermod -aG plugdev,video " .. options.user)
+        ctx.chroot("usermod -aG " .. system.groups .. " " .. options.user)
 
         step("Add it to the Limine menu")
         ctx.write("/etc/tam-bud-boot", ("name=%s\nconf=/efi/limine.conf\n"):format(name))

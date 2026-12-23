@@ -14,8 +14,8 @@ sh grow/start.sh prepare --drive /dev/NAME --size BYTES --serial TEXT
 sh grow/start.sh grow --user NAME [--apply]
 sh grow/start.sh image --drive /dev/NAME --size BYTES --serial TEXT
     --work FOLDER
-sh grow/start.sh image build --rootstock gentoo --work FOLDER --out FOLDER
-    [--ref REVISION] [--git-base URL] [--jobs N] [--apply]
+sh grow/start.sh image build --rootstock gentoo|arch --work FOLDER --out FOLDER
+    [--local-packages FOLDER] [--ref REVISION] [--git-base URL] [--jobs N] [--apply]
 sh grow/start.sh image restore --drive /dev/NAME --size BYTES --serial TEXT
     --image FOLDER --hostname NAME --user NAME [--apply]
 
@@ -25,7 +25,8 @@ list. Restart from the prepared drive, then use grow there.
 image only shows the layout of a drive for all four rootstocks, and checks
 the room to build it in. image build makes one rootstock with Tamlinux
 already on it, and changes no drive. image restore ERASES a drive and writes
-an image to it.
+an image to it. An arch image needs --local-packages, holding the built
+chromium-tamlinux and ibus-tamlinux packages (tamlinux packaging/arch).
 
   --cmdline TEXT        extra kernel settings
   --swap MB             swap size (default 4096)
@@ -41,7 +42,7 @@ For grow:
 
 local takes = { drive = 1, size = 1, serial = 1, hostname = 1, user = 1, cmdline = 1, swap = 1,
     ["ssh-key"] = 1, ["root-ssh-key"] = 1, ["password-file"] = 1, ref = 1, jobs = 1,
-    ["git-base"] = 1, work = 1, out = 1, image = 1, rootstock = 1 }
+    ["git-base"] = 1, work = 1, out = 1, image = 1, rootstock = 1, ["local-packages"] = 1 }
 
 local function parse(argv, first)
     local options, index = { swap = 4096 }, first or 2
@@ -77,9 +78,9 @@ local function grow_here()
     local options = parse(arg)
     if options.help then io.write(usage); return end
     options.name = os.getenv("TAM_STOCK")
-    assert(options.name == "gentoo", "grow works on Gentoo so far; on " .. tostring(options.name)
-        .. " follow: tam grow help")
-    options.stock = require("tam_rootstock.gentoo")
+    assert(options.name == "gentoo" or (options.name == "arch" and os.getenv("TAM_IMAGE")),
+        "grow works on Gentoo so far; on " .. tostring(options.name) .. " follow: tam grow help")
+    options.stock = require("tam_rootstock." .. options.name)
     options.repositories = grow.git_base(options.git_base)
     options.main = assert(arg[0]:match("^(.*)/[^/]+$")) .. "/main.lua"
     grow.check(options)
@@ -117,7 +118,7 @@ local function image_restore()
     if options.help then io.write(usage); return end
     options.name = os.getenv("TAM_STOCK")
     local info = pack.read_image(options.image)
-    assert(info.rootstock == "gentoo", "restoring a " .. info.rootstock .. " image is not built yet")
+    assert(pack.systems[info.rootstock], "restoring a " .. info.rootstock .. " image is not built yet")
     options.stock = require("tam_rootstock." .. info.rootstock)
     prepare.check_names(options)
     for _, key in ipairs({ "ssh_key", "root_ssh_key", "password_file" }) do
