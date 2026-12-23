@@ -1,8 +1,12 @@
 WHATNOW
 
-Updated: 2026-12-23, with command 0.106.2
+Updated: 2026-12-23, with command 0.106.3
 
 STATE
+  W125 on dev. Command 0.106.3: the install help covers preview, stops
+  and recovery for image restore. Not followed on a VM or hardware. There
+  is no network install route and no readback after writing.
+
   W124 on dev. Command 0.106.0: image restore takes one --image for each
   rootstock and writes them all to one drive. All four start from the menu
   and survive a kernel update in a VM. No real hardware.

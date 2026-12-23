@@ -861,7 +861,42 @@ passwords of each system in turn. The Limine menu then lists them all.
 It checks every image first. With --apply it ERASES that drive and makes one
 boot partition and one Btrfs file system that has room for all four Linux
 rootstocks, then sets the computer name, passwords, keys and a swap file.
-The drive needs at least 40 GiB.
+The drive needs at least 40 GiB. It is not encrypted. Copy anything you
+want to keep from it somewhere else first.
+
+Preview. Without --apply, nothing on the drive changes. Restore checks each
+image's digests, the drive's name, size and serial, and the room, then
+shows what it would erase and write. Match the model, size and serial to
+the drive in your hand, and do not pick a drive marked IN USE.
+
+Write. Run the same command with --apply. It checks again, then asks for
+the passwords unless you gave --password-file. Wait for "Done in N s."
+before you unplug the drive, then start from it and pick a system in the
+menu.
+
+If it stops before it starts to partition, the drive is unchanged:
+  "name the drive exactly", "... bytes, not ..." or "... has serial ..."
+      This is not the drive you named. Run "drives" again.
+  "... is in use: ..."
+      Check that it is the right drive, then unmount it.
+  A message about a digest or SHA256SUMS
+      The image is damaged or incomplete. Copy that image again.
+  "... was built from Tamlinux ..., not ..."
+      Use images that were all built from the same commit.
+
+Recovery. If it says "/dev/NAME is not ready", the drive has been erased
+and is only partly written. Do not start from it. Fix the cause, run
+"drives" again and repeat the command. Restore cannot resume: it starts
+over. It also cannot add a system to a drive later, so name every image you
+want in one command.
+
+The digests catch a damaged copy, but do not show who made an image. Use
+images only from a computer you trust. Restore does not read the drive back
+to check it after writing.
+
+Two routes. For a local write, plug the drive into the computer that holds
+the images and follow the steps above. There is no command yet to install
+from images over a network.
 
 Keep baseline x86-64 flags (-march=x86-64 -mtune=generic). Older Penryn
 Core 2 Duo CPUs lack SSE4.2 and POPCNT, so x86-64-v2 binaries will not run.

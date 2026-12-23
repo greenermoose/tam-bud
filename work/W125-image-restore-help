@@ -1,0 +1,30 @@
+W125 INSTALL HELP FOR IMAGE RESTORE
+
+Date: 2026-12-23
+AI harness: Claude Code 2.1.357
+AI model: claude-sonnet-5-6
+Continues: W124
+
+GUIDANCE
+
+  Fred: "Coordinate with [another session] and draft the preview,
+  recovery and route help for row 34 now."
+  Fred: "bump the tam-bud patch version, then commit the install-help.txt
+  change to dev and push it"
+
+DONE
+
+  - docs/install-help.txt: preview, write, stops, recovery, limits and the
+    local route for image restore. Written from the code; test-grow passed
+    on the text.
+  - Command 0.106.3.
+
+FAILED
+
+  Nothing.
+
+HANDOFF
+
+  - Not followed on a VM or hardware. The network install route does not
+    exist yet; write its help when it does. Restore has no readback check.
+  - The Guide pages are not written.

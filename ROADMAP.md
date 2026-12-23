@@ -4,17 +4,17 @@
 standalone `/usr/bin/tam` and `/usr/share/doc/tamlinux/` on a bare
 rootstock.
 
-- **Current version:** `0.106.2` (branch `dev`)
+- **Current version:** `0.106.3` (branch `dev`)
 - **Progress:** 1 phase in progress (PH01: bootstrap and Guide split)
 - **Versioning:** `VERSION` tracks the program, not repository layout or
   documentation changes. `test` and `main` move only on Fred's word.
 
-**Current Command Version:** `0.106.2`.
+**Current Command Version:** `0.106.3`.
 **Current Corpus Version:** `0.188.3`.
 
 | Branch | Command / corpus |
 | --- | --- |
-| `dev` | 0.106.2 / 0.188.3 |
+| `dev` | 0.106.3 / 0.188.3 |
 
 ## Bear Swamp installation
 
@@ -64,6 +64,7 @@ closed the M1 trial for 0.8.7 with carries to 0.8.9.
 | **0.99.2 command** | On Gentoo, a chosen mirror or USB folder is the only site for prebuilt packages, and their signatures are required | Develop, tested in a VM |
 | **0.99.3 command** | `prepare` gets past a stage3 list that Gentoo's site serves unsigned, by using its other signed list | Develop, tested in a VM |
 | **0.105.2 command** | An Alpine image loads CPU microcode and keeps one initramfs, without the link FAT cannot hold | Develop, booted in a VM |
+| **0.106.3 command** | The install help covers preview, stops and recovery for `image restore` | Develop |
 | **0.106.2 command** | A Void kernel install no longer reports a menu error | Develop, VM |
 | **0.106.1 command** | `image restore` accepts its `--image` arguments | Develop |
 | **0.106.0 command** | One restore puts up to four images on one drive | Develop |
