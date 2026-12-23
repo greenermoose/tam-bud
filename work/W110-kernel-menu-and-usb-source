@@ -86,9 +86,13 @@ VERIFIED IN A VM, 2026-12-23
   - prepare from the public Gentoo site only, at 0.99.3, while the list
     above was unsigned: 68 s.
 
+  - prepare and grow from the public Gentoo site only, from a blank drive
+    to the desktop, at 0.99.3: grow took 624 s. grow verify passed and the
+    desktop test passed 7 of 7.
+
 NOT TESTED
 
-  - grow from the public Gentoo site only. It is running.
+  - 0.99.x on a real computer.
 
 HANDOFF
 

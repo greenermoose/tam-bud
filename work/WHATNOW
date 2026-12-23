@@ -5,7 +5,8 @@ Updated: 2026-12-23, with W110
 STATE
   W110 on dev. Command 0.99.3: new kernels join the Limine menu on a
   prepared Gentoo drive, a USB folder works for source files, and the
-  Alpine help installs Limine. Whole VM runs are to do; see W110.
+  Alpine help installs Limine. Whole VM runs from USB and from the
+  public site passed; see W110.
 
   W109 on dev. Command 0.98.6: Grow can update to a newer revision named
   by its hash.
