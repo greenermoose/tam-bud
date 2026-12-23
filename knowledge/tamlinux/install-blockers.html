@@ -21,7 +21,7 @@
 <p>A 2 GiB machine running <code>copytoram=y</code> has only ~340 MiB of free RAM left. In <code>pacman</code> 7, the Landlock download sandbox blocks local <code>file://</code> paths unless disabled in the temporary config. <code>pacstrap</code> mounts a fresh <code>tmpfs</code> over <code>/mnt/tmp</code> before invoking <code>pacman</code>, hiding files placed there. A fresh <code>pacstrap</code> root has locked passwords until set explicitly.</p>
 <h2>What to do</h2>
 <ul>
-<li><strong>Low memory:</strong> create and activate a 4 GiB swap partition (<code>mkswap</code> and <code>swapon</code>) on the target drive before running <code>pacstrap</code>, and enable <code>zram-generator</code> on the installed system.</li>
+<li><strong>Low memory:</strong> create and activate a 4 GiB swap partition (<code>mkswap</code> and <code>swapon</code>) on the target drive before running <code>pacstrap</code>, and enable <code>zram-generator</code> on the installed system. On an encrypted disk, use a swap file inside it instead: a swap partition would not be encrypted.</li>
 <li><strong><code>pacman</code> 7 local repo:</strong> add <code>DisableSandbox</code> under <code>[options]</code> in the temporary offline <code>pacman.conf</code> used during bootstrap.</li>
 <li><strong><code>pacstrap</code> staging directory:</strong> extract the offline repository to <code>/mnt/var/mac-repo</code> (under <code>/mnt/var/</code>) instead of <code>/mnt/tmp/</code>.</li>
 <li><strong>Clean-install passwords:</strong> inside <code>arch-chroot /mnt</code> (or before running <code>root-ssh-off.sh</code>), run <code>passwd</code> for root and <code>passwd &lt;user&gt;</code> for your regular account, then verify local login before removing bootstrap root SSH.</li>

@@ -134,7 +134,8 @@ over `/mnt/tmp` before invoking `pacman`, hiding files placed there. A fresh
 What to do
 - Low memory: create and activate a 4 GiB swap partition (`mkswap` and
   `swapon`) on the target drive before running `pacstrap`, and enable
-  `zram-generator` on the installed system.
+  `zram-generator` on the installed system. On an encrypted disk, use a
+  swap file inside it instead: a swap partition would not be encrypted.
 - pacman 7 local repo: add `DisableSandbox` under `[options]` in the
   temporary offline `pacman.conf` used during bootstrap.
 - pacstrap staging directory: extract the offline repository to
@@ -158,8 +159,80 @@ It does not protect a computer that is on and unlocked, or a backup kept
 elsewhere, so encrypt backups too.
 
 Decide before you install the operating system. Adding encryption later
-usually means starting again. Topic 6 has the steps for Alpine. This guide
-has none yet for Arch, Void or Gentoo, and Grow never encrypts a disk.
+usually means starting again. The steps for Arch are below, and topic 6
+has them for Alpine. This guide has none yet for Void or Gentoo, and Grow
+never encrypts a disk.
+
+Encrypt the disk when you install Arch
+
+These steps do the disk and startup part of an Arch installation, for a
+computer with UEFI. They erase the whole disk, so save anything you want to
+keep first. Start the Arch USB, set your keyboard and connect to the
+network, as Arch's installation guide says. Then find the disk:
+
+  lsblk -o NAME,SIZE,MODEL
+
+In the commands below, put the disk in place of DISK, and its partitions in
+place of PART1 and PART2. They are /dev/sda, /dev/sda1 and /dev/sda2, or
+/dev/nvme0n1, /dev/nvme0n1p1 and /dev/nvme0n1p2.
+
+  printf 'label: gpt\n,1G,U\n,,L\n' | sfdisk DISK
+  mkfs.fat -F 32 PART1
+  cryptsetup luksFormat PART2
+  cryptsetup open PART2 root
+  mkfs.ext4 /dev/mapper/root
+  mount /dev/mapper/root /mnt
+  mount --mkdir -o umask=0077 PART1 /mnt/boot
+
+cryptsetup asks you to type YES and choose a passphrase. Nobody can recover
+the disk without it. The 1 GB startup partition stays unencrypted. Do not
+make a swap partition: it would not be encrypted. Install the system:
+
+  pacstrap -K /mnt base linux linux-firmware amd-ucode intel-ucode \
+    limine networkmanager sudo
+  genfstab -U /mnt >>/mnt/etc/fstab
+  arch-chroot /mnt
+
+Set the time zone, language and computer name as Arch's guide says. If your
+keyboard is not American, put its name in place of us, because you will type
+the passphrase with it. Then make the computer ask for the passphrase:
+
+  echo KEYMAP=us >/etc/vconsole.conf
+  echo 'HOOKS=(base systemd keyboard autodetect microcode modconf kms' \
+    'sd-vconsole block sd-encrypt filesystems fsck)' \
+    >/etc/mkinitcpio.conf.d/encrypt.conf
+  mkinitcpio -P
+
+Install the Limine boot loader:
+
+  install -D /usr/share/limine/BOOTX64.EFI /boot/EFI/BOOT/BOOTX64.EFI
+  ID=$(blkid -s UUID -o value PART2)
+  printf '%s\n' 'timeout: 3' '/Arch Linux' 'protocol: linux' \
+    'path: boot():/vmlinuz-linux' \
+    'module_path: boot():/initramfs-linux.img' \
+    "cmdline: rd.luks.name=$ID=root root=/dev/mapper/root rw" \
+    >/boot/limine.conf
+
+With 4 GB of memory or less, add an encrypted swap file:
+
+  mkswap -U clear -s 4G -F /swapfile
+  echo '/swapfile none swap defaults 0 0' >>/etc/fstab
+
+Set the passwords, with your user name in place of NAME, and finish:
+
+  passwd
+  useradd -m -G wheel NAME
+  passwd NAME
+  echo '%wheel ALL=(ALL:ALL) ALL' >/etc/sudoers.d/wheel
+  systemctl enable NetworkManager
+  exit
+  umount -R /mnt
+  cryptsetup close root
+  reboot
+
+Remove the USB drive. The computer asks for the passphrase at every start,
+before the login prompt. Kernel updates need no change to these settings.
+NAME can run a command as administrator with sudo.
 
 Bootstrapping the bud on Void Linux (x86_64 glibc)
 If make cannot run tar or grep, install the matching Void packages. If the

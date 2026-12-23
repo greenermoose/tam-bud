@@ -79,6 +79,15 @@ S.test("test_every_rootstock_says_why_to_encrypt_the_disk", function()
     T.contains(help.render(text, "gentoo"), "The drive it makes is not encrypted")
 end)
 
+S.test("test_arch_encryption_steps_are_complete", function()
+    local topic = help.render(text, "getting the bud")
+    for _, step in ipairs({ "  cryptsetup luksFormat PART2\n", "  mount --mkdir -o umask=0077 PART1 /mnt/boot\n",
+        "sd-vconsole block sd-encrypt filesystems", "  mkinitcpio -P\n",
+        "limine/BOOTX64.EFI /boot/EFI/BOOT/BOOTX64.EFI\n", "rd.luks.name=$ID=root root=/dev/mapper/root rw" }) do
+        T.contains(topic, step)
+    end
+end)
+
 S.test("test_command_prints_help_and_reports_unknown_topics", function()
     local lua = arg[-1] or "lua"
     local r = P.run({ lua, "-E", "grow/main.lua", "help" })

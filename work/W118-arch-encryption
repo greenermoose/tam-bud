@@ -1,0 +1,39 @@
+W118 STEPS TO ENCRYPT THE DISK ON ARCH
+
+Date: 2026-12-23
+AI harness: Claude Code 2.1.357
+AI model: claude-opus-5-6
+
+GUIDANCE
+
+  Fred: "yes, write and test the Arch encryption steps"
+
+DONE
+
+  The install help has steps for an encrypted Arch disk with Limine, from
+  an empty disk to the first login. Topic 4 and its Guide page now warn
+  that a swap partition on such a disk would not be encrypted.
+  Documentation and a test only, so VERSION is unchanged.
+
+TESTED
+
+  The commands were typed into the official Arch installer
+  (2026.11.01) in a UEFI virtual machine, with packages from local copies.
+  Three full installs: NVMe with 4 GB of memory, then SATA with 2 GB
+  twice. The commands for the last one were read from the help file.
+  Each started from its disk alone, asked for the passphrase and reached
+  the login prompt. A wrong passphrase was refused. A German keyboard and
+  a reinstalled kernel also worked. A saved note could not be found on
+  the raw disk.
+
+FOUND
+
+  On the new system, pkexec on a text console takes the right password
+  and then says "Not authorized". The log says "No session for cookie"
+  (polkit 128). It failed every time, on the screen and on a second
+  console. The steps therefore install sudo. Grow's guided installation
+  calls pkexec when it is not run as root, so it may stop there.
+
+NOT DONE
+
+  A test on a real computer. Steps for Void and Gentoo.
