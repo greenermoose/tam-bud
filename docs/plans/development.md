@@ -2200,6 +2200,7 @@ version, stage promotion and installation remain developer-directed.
 - **2026-12-22** — Command 0.96.3 (patch): Grow verify accepts a Gentoo system without a browser.
 - **2026-12-22** — Command 0.97.0 (minor): `grow/start.sh` is the first step on a live system. It finds the rootstock, a USB drive or network, and Lua; `grow/drive.lua` then partitions a named drive, places a minimal glibc Gentoo and installs Limine. Grow verify requires a browser on Gentoo again.
 - **2026-12-22** — Command 0.98.0 (minor): `grow/start.sh grow` runs on the prepared system: Lua 5.5, package recipes, `tam-moon`, the guided install and the desktop's services. `prepare` leaves `tam-bud` in `/opt/tam-bud` and no longer sets `USE`, which had made Portage compile Qt.
+- **2026-12-22** — Command 0.98.4 (patch): on Gentoo, preflight and `tam grow verify` report a missing icon font (`media-fonts/symbols-nerd-font`).
 - **2026-12-22** — Command 0.98.3 (patch): pin the `tam-alot` corpus 0.188.0 (`962ec07`) in `source-build.json`. Grow requires the Tamlinux lock to name the same revision, so move both together.
 - **2026-12-22** — Command 0.98.2 (patch): Portage no longer flushes the drive after every package during `prepare` and `grow`. Small packages went from about 80 to 14 seconds on a slow USB stick.
 - **2026-12-22** — Command 0.98.1 (patch): `grow/start.sh` sets umask 022. Under 077 Portage could not read its signing keys. Writes to slow USB drives are batched, and ext4 no longer fills its tables in the background.

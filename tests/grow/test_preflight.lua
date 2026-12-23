@@ -1390,6 +1390,7 @@ local function make_gentoo_root(root, os_release, packages)
         file(root .. "/" .. path, "#!/bin/sh\n", "755")
     end
     file(root .. "/usr/share/icons/Adwaita/cursors/left_ptr", "cursor\n", "644")
+    file(root .. "/usr/share/fonts/symbols-nerd-font/SymbolsNerdFontMono-Regular.ttf", "font\n", "644")
     cmd({ "mkdir", "-p", root .. "/var/db/pkg" })
     for atom_pf, contents in pairs(packages or {}) do
         local pkg_dir = root .. "/var/db/pkg/" .. atom_pf
@@ -1549,6 +1550,16 @@ S.test("Gentoo rejects wrong init while accepting sys-apps/systemd-utils", funct
         })
         local probs = table.concat(preflight.gentoo_openrc_problems(root), "\n")
         T.contains(probs, "wrong init: sys-apps/systemd is installed")
+    end)
+
+    -- Without the icon font the bar shows empty boxes.
+    T.with_tempdir(function(root)
+        make_gentoo_root(root, nil, { ["sys-apps/openrc-0.64.4"] = "" })
+        local font = "/usr/share/fonts/symbols-nerd-font/SymbolsNerdFontMono-Regular.ttf"
+        assert(os.remove(root .. font))
+        T.eq(preflight.gentoo_openrc_problems(root), {
+            "missing Gentoo file " .. font .. " (Portage package: media-fonts/symbols-nerd-font)",
+        })
     end)
 
     -- Escaping symlink for /usr/bin/emerge must fail.

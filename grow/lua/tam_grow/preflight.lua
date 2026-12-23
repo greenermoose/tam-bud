@@ -1046,6 +1046,7 @@ local gentoo_runtime_executables = {
 
 local gentoo_runtime_files = {
     { "usr/share/icons/Adwaita/cursors/left_ptr", "x11-themes/adwaita-icon-theme" },
+    { "usr/share/fonts/symbols-nerd-font/SymbolsNerdFontMono-Regular.ttf", "media-fonts/symbols-nerd-font" },
 }
 
 function M.gentoo_openrc_problems(root)

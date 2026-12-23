@@ -1,8 +1,11 @@
 WHATNOW
 
-Updated: 2026-12-22, with W106
+Updated: 2026-12-22, with W107
 
 STATE
+  W107 on dev. Command 0.98.4: Gentoo preflight and verify require the
+  icon font.
+
   W106 on dev. Command 0.98.3 pins tam-alot 962ec07 (corpus 0.188.0) in
   source-build.json. The tamlinux lock must move tam-bud and tam-alot
   together. The corpus lint tests pass again.
