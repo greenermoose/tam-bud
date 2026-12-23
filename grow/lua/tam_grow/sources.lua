@@ -165,7 +165,10 @@ end
 local function resolve_fetched(source, dir, opts)
     local ok, product = pcall(build.resolve_cultivar_ref, dir, opts.cultivar, opts.cultivar_ref)
     if ok then return product end
-    if not tostring(product):find("^unknown cultivar ") then error(product, 0) end
+    local reason = tostring(product)
+    if not reason:find("^unknown cultivar ") and not reason:find("^Invalid cultivar revision: ") then
+        error(product, 0)
+    end
     local url = repo_url(source, "tamlinux", opts)
     local res = fetch_refs(dir, url)
     ok, product = pcall(build.resolve_cultivar_ref, dir, opts.cultivar, opts.cultivar_ref)

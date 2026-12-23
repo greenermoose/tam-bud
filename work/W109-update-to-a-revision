@@ -1,0 +1,32 @@
+W109 UPDATE TO A REVISION THE OLD CLONE LACKS
+
+Date: 2026-12-22
+AI harness: Claude Code 2.1.356
+AI model: claude-opus-5-6
+
+GUIDANCE
+
+  Fred: "yes, fix the update fault in tam-bud"
+
+FOUND
+
+  Updating a MacBook5,1 with grow/start.sh grow --ref HASH stopped with
+  "Invalid cultivar revision" before it changed anything. Grow reuses the
+  tamlinux clone from the earlier install. It fetched again for an unknown
+  cultivar name or version, but not for an unknown revision.
+
+DONE, COMMAND 0.98.6
+
+  Grow fetches again in both cases. A revision that does not exist is
+  still refused.
+
+VERIFIED
+
+  The new test fails without the fix. On the MacBook5,1 the same fetch,
+  done by hand, let the update go on.
+
+HANDOFF
+
+  An update keeps the libtam folder beside /opt/tam-bud from the first
+  install. Grow only loads shared Lua modules from it. It caused no fault
+  here, but it does not follow the new pins.

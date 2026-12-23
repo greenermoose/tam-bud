@@ -168,7 +168,19 @@ S.test("fetch finds a newer cultivar for a clone left by an earlier installation
         T.eq(run({ "git", "-C", repos .. "/tamlinux", "rev-parse", "HEAD" }):match("^%x+"), fx.product)
         T.eq(fetch(by_commit, "file://" .. root .. "/absent").product, by_commit)
 
-        local ok, err = pcall(fetch, "0.8.9")
+        -- grow/start.sh names an exact revision with --cultivar-ref.
+        local by_ref = release("0.8.4")
+        local function fetch_ref(ref, base)
+            return sources.fetch({ source = "internet", base_url = base or ("file://" .. fx.src_repos),
+                repos = repos, cultivar = "Bear Swamp", cultivar_ref = ref })
+        end
+        T.eq(fetch_ref(by_ref).product, by_ref)
+        T.eq(fetch_ref(by_ref, "file://" .. root .. "/absent").product, by_ref)
+        local ok, err = pcall(fetch_ref, ("0"):rep(40))
+        T.eq(ok, false)
+        T.contains(tostring(err), "Invalid cultivar revision")
+
+        ok, err = pcall(fetch, "0.8.9")
         T.eq(ok, false)
         T.contains(tostring(err), "unknown cultivar '0.8.9'")
         ok, err = pcall(fetch, "0.8.9", "file://" .. root .. "/absent")
