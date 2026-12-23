@@ -127,6 +127,16 @@ S.test("the kernel package comes from the tree's manifest", function()
     fails("no prebuilt kernel", gentoo.kernel_package, manifest, "6.18.70")
 end)
 
+S.test("checking signatures leaves no agent running on the new drive", function()
+    local gpg = {}
+    -- The run ends at the list, which does not exist here.
+    pcall(gentoo.place, { target = "/nowhere", step = function() end,
+        run = function(c) if c:find("gpg ", 1, true) then gpg[#gpg + 1] = c end end,
+        source = { get = function(_, to) return to end } })
+    T.eq(#gpg, 2)
+    for _, command in ipairs(gpg) do T.contains(command, "--no-autostart") end
+end)
+
 local function kernel(root, version, without)
     file(root .. "/boot/vmlinuz-" .. version, without == "image" and "" or ("\0"):rep(0x202) .. "HdrS\1\2")
     if without ~= "initramfs" then file(root .. "/boot/initramfs-" .. version .. ".img", "x") end

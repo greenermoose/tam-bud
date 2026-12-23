@@ -65,18 +65,20 @@ find_usb() {
     for dir in "$probe"/mnt "$probe"/mnt/* "$probe"/media/* "$probe"/run/media/*/* "$probe$usb_mount"; do
         if [ -d "$dir" ] && is_source "$dir"; then say "$dir"; return 0; fi
     done
-    [ -z "$probe" ] && [ "$(id -u)" = 0 ] || return 1
+    [ -r "$probe/proc/partitions" ] && [ "$(id -u)" = 0 ] || return 1
     while read -r _ _ _ name; do
         case $name in ''|name) continue ;; esac
-        [ -e "/sys/class/block/$name/partition" ] && on_usb "$name" || continue
-        grep -q "^/dev/$name " /proc/mounts && continue
-        mkdir -p "$usb_mount"
-        mount -t vfat -o ro "/dev/$name" "$usb_mount" 2>/dev/null ||
-            mount -t exfat -o ro "/dev/$name" "$usb_mount" 2>/dev/null ||
-            mount -t ext4 -o ro,noload "/dev/$name" "$usb_mount" 2>/dev/null || continue
-        if is_source "$usb_mount"; then say "$usb_mount"; return 0; fi
-        umount "$usb_mount"
-    done </proc/partitions
+        [ -e "$probe/sys/class/block/$name/partition" ] && on_usb "$name" || continue
+        grep -q "^/dev/$name " "$probe/proc/mounts" && continue
+        mkdir -p "$probe$usb_mount"
+        # The caller reads the folder from standard output, where mount writes
+        # some of its warnings.
+        mount -t vfat -o ro "/dev/$name" "$probe$usb_mount" >/dev/null 2>&1 ||
+            mount -t exfat -o ro "/dev/$name" "$probe$usb_mount" >/dev/null 2>&1 ||
+            mount -t ext4 -o ro,noload "/dev/$name" "$probe$usb_mount" >/dev/null 2>&1 || continue
+        if is_source "$probe$usb_mount"; then say "$probe$usb_mount"; return 0; fi
+        umount "$probe$usb_mount" >/dev/null 2>&1
+    done <"$probe/proc/partitions"
     return 1
 }
 

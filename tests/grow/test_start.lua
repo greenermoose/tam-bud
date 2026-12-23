@@ -48,6 +48,32 @@ S.test("a mounted folder for this rootstock is found before the network", functi
     end)
 end)
 
+S.test("a warning from mount stays out of the USB folder's name", function()
+    T.with_tempdir(function(root)
+        file(root .. "/etc/gentoo-release", "Gentoo\n")
+        file(root .. "/proc/partitions", "major minor  #blocks  name\n\n   8        3  1 sda3\n   8       17  1 sdb1\n")
+        file(root .. "/proc/mounts", "")
+        for _, name in ipairs({ "sda3", "sdb1" }) do
+            file(root .. "/devices/usb2/" .. name .. "/partition", "1\n")
+            assert(os.execute(("mkdir -p '%s/sys/class/block' && ln -s '%s/devices/usb2/%s' '%s/sys/class/block/%s'")
+                :format(root, root, name, root, name)))
+        end
+        -- sda3 needs its journal replayed: mount says so on standard output.
+        file(root .. "/bin/mount", ([[#!/bin/sh
+case "$2 $5" in
+    "ext4 /dev/sda3") echo "mount warning: would change RO state"; exit 32 ;;
+    "vfat /dev/sdb1") echo "mounted read-only"; mkdir -p "$6/distro/gentoo" ;;
+    *) exit 32 ;;
+esac
+]]))
+        file(root .. "/bin/id", "#!/bin/sh\necho 0\n")
+        assert(os.execute(("chmod 755 '%s/bin/mount' '%s/bin/id'"):format(root, root)))
+        local _, text = start(root, ("PATH='%s/bin':\"$PATH\""):format(root))
+        T.contains(text, "Files from: " .. root .. "/run/tam-source (USB drive or folder)")
+        T.not_contains(text, "warning")
+    end)
+end)
+
 S.test("a chosen source is used, and must fit", function()
     T.with_tempdir(function(root)
         file(root .. "/etc/os-release", "ID=void\n")

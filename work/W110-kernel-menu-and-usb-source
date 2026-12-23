@@ -1,6 +1,6 @@
 W110 KERNEL UPDATES IN THE LIMINE MENU, AND A USB FOLDER AS SOURCE
 
-Date: 2026-12-22
+Date: 2026-12-22 and 2026-12-23
 AI harness: Claude Code 2.1.357
 AI model: claude-opus-5-6
 
@@ -32,6 +32,15 @@ DONE, COMMAND 0.99.0
     marks and copies the title and settings of the first entry there.
   - The mirror form, the Lua source and the Alpine help are corrected.
 
+FOUND IN THE VM RUNS, FIXED IN COMMAND 0.99.1
+
+  - gpg started an agent whose home is on the new drive. After a failed
+    prepare the drive stayed in use, and the next prepare stopped at
+    partitioning. Checking signatures needs no agent.
+  - mount prints a journal warning on standard output. start.sh read it
+    as part of the USB folder's name.
+  Each has a test that fails on 0.99.0.
+
 VERIFIED WITHOUT A VM
 
   - All 15 Grow suites, make test-command and make check-repo.
@@ -43,13 +52,19 @@ VERIFIED WITHOUT A VM
   - The public site's stage3 list and snapshot list parse, and Limine's
     release file matches the pinned hash.
 
+VERIFIED IN A VM, 2026-12-23
+
+  - prepare from a USB drive that start.sh found by itself, with the
+    network blocked: done in 60 s, and the drive starts.
+  - prepare again after a forced failure.
+  - The Alpine help's command on Alpine 3.25.1, with encryption: it
+    starts from Limine, with a 1 GB /boot and no swap.
+
 NOT TESTED
 
-  - prepare and grow from start to finish: from a USB folder, and from the
-    public Gentoo site only. Fred holds VM runs until the 0.8.10 Test on
-    the build computer is over.
+  - grow with a USB folder.
+  - prepare and grow from the public Gentoo site only.
   - Starting an older kernel from the new menu.
-  - The Alpine help's Limine command, read from setup-disk but not run.
 
 HANDOFF
 

@@ -69,15 +69,19 @@ local function from(base)
         quote(base .. "/releases/amd64/binpackages/23.0/x86-64"), source.portage_mirror(base))
 end
 
+-- Checking signatures needs no agent. An agent keeps running with its home on
+-- the new drive, and a drive in use cannot be prepared again.
+local gpg = "gpg --batch --quiet --no-autostart"
+
 local function verify(gnupg, files, run)
-    run(("GNUPGHOME=%s gpg --batch --quiet --trust-model always --verify %s"):format(quote(gnupg), files))
+    run(("GNUPGHOME=%s " .. gpg .. " --trust-model always --verify %s"):format(quote(gnupg), files))
 end
 
 function M.place(ctx)
     local run, get, target = ctx.run, ctx.source, ctx.target
     local work = target .. "/var/tmp/tam-bud"
     run("mkdir -p " .. work .. "/gnupg && chmod 700 " .. work .. "/gnupg")
-    run(("GNUPGHOME=%s/gnupg gpg --batch --quiet --import %s"):format(work, M.keys))
+    run(("GNUPGHOME=%s/gnupg " .. gpg .. " --import %s"):format(work, M.keys))
 
     ctx.step("Get the plain OpenRC stage3, with its compiler and C library")
     local list = get.get("releases/amd64/autobuilds/latest-stage3-amd64-openrc.txt", work .. "/stage3.txt")
