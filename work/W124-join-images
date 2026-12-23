@@ -26,5 +26,7 @@ FAILED ON THE WAY
   printed an error after updating the menu. Fixed in 0.106.2.
 
 LIMITS
-  Not yet restored or booted in a VM with more than one image. Passwords
-  are asked for each system separately.
+  In a VM on 2026-12-23 four images were restored to one drive, each was
+  started from the menu, updated and started again. No real hardware.
+  Passwords are asked for each system separately. Gentoo's first kernel
+  update through Portage is untested.
