@@ -1,0 +1,27 @@
+W115 GENTOO INSTALLS NOTO WITHOUT ITS EXTRA WEIGHTS
+
+Date: 2026-12-23
+AI harness: Claude Code 2.1.357
+AI model: claude-opus-5-6
+
+GUIDANCE
+
+  Fred: "determine whether we can cut Noto fonts on Gentoo"
+  Fred, asked to add the cut here and push it to dev: "yes"
+
+DONE, COMMAND 0.102.2
+
+  Noto itself stays: the bar and menus have no other text font on Gentoo.
+  Grow writes two Portage files that skip the thin, light, medium,
+  semibold, extra bold, black and condensed files.
+
+TESTED
+
+  Gentoo's signed package in a clean Gentoo system, offline, with the
+  files Grow writes: 331 fonts and 55 MiB, not 2171 and 445 MiB. The same
+  331 names as Void's package.
+
+NOT TESTED
+
+  A Gentoo image or boot. A page that asks for a medium or condensed
+  Noto gets the nearest regular or bold.

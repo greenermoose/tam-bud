@@ -1,8 +1,11 @@
 WHATNOW
 
-Updated: 2026-12-23, with W114
+Updated: 2026-12-23, with W115
 
 STATE
+  W115 on dev. Command 0.102.2: Gentoo installs Noto without its extra
+  weights and widths, 55 MiB instead of 445. No image built with it yet.
+
   W114 on dev. Command 0.102.1: Grow's Void check matches the shorter
   package list in tamlinux (its W131). Pin both together for 0.8.11.
 

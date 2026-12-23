@@ -108,4 +108,32 @@ S.test("Gentoo leaves out the parts that would bring GTK or Qt", function()
     end
 end)
 
+S.test("Gentoo's Noto keeps regular, bold and italic and skips other weights", function()
+    local written = {}
+    local gentoo = require("tam_rootstock.gentoo")
+    T.with_tempdir(function(root)
+        file(root .. "/packaging/gentoo/profiles/repo_name", "tamlinux\n")
+        gentoo.grow_packages({
+            cultivar = root, source = { official = true }, run = function() end,
+            write = function(path, content) written[path] = content end,
+        })
+    end)
+    T.eq(written["/etc/portage/package.env/tamlinux"], "media-fonts/noto tamlinux-noto\n")
+    local masks = {}
+    for mask in written["/etc/portage/env/tamlinux-noto"]:gmatch("/usr/share/fonts/noto/(%S-)\"?%s") do
+        masks[#masks + 1] = "^" .. mask:gsub("%-", "%%-"):gsub("%*", ".*") .. "$"
+    end
+    T.eq(#masks, 8)
+    local function skipped(name)
+        for _, mask in ipairs(masks) do if name:match(mask) then return true end end
+        return false
+    end
+    for _, name in ipairs({ "NotoSans-Regular.ttf", "NotoSans-BoldItalic.ttf", "NotoSansMono-Bold.ttf", "NotoSerif-Italic.ttf" }) do
+        T.eq(skipped(name), false, name)
+    end
+    for _, name in ipairs({ "NotoSans-Light.ttf", "NotoSans-ExtraBoldItalic.ttf", "NotoSansThai-SemiCondensed.ttf", "NotoSerif-Medium.ttf" }) do
+        T.eq(skipped(name), true, name)
+    end
+end)
+
 return S

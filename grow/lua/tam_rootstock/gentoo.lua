@@ -201,16 +201,28 @@ end
 M.package_use = "media-video/pipewire sound-server pipewire-alsa\n"
     .. "sys-auth/polkit -gtk\nmedia-libs/libpulse -gtk\nnet-wireless/wpa_supplicant -gui\n"
 
+-- Gentoo's Noto holds every weight and width, 445 MiB. Keep regular, bold and
+-- italic of every script, as Void does: 55 MiB. Portage applies this to its
+-- own signed package, so nothing is built from source.
+M.package_env = "media-fonts/noto tamlinux-noto\n"
+M.noto_env = 'INSTALL_MASK="${INSTALL_MASK}'
+for _, part in ipairs({ "Condensed", "-Thin", "-ExtraLight", "-Light", "-Medium", "-SemiBold", "-ExtraBold", "-Black" }) do
+    M.noto_env = M.noto_env .. " /usr/share/fonts/noto/*" .. part .. "*"
+end
+M.noto_env = M.noto_env .. '"\n'
+
 -- Packages the guided install cannot fetch by itself: Lua 5.5 and the recipes
 -- Gentoo lacks. ctx.cultivar is root's copy of the tamlinux repository.
 function M.grow_packages(ctx)
     local overlay = ctx.cultivar .. "/packaging/gentoo"
     assert(os.execute("test -f " .. overlay .. "/profiles/repo_name"),
         "this Tamlinux version does not support Gentoo; choose a newer one with --ref")
-    ctx.run("mkdir -p /etc/portage/repos.conf /etc/portage/package.use")
+    ctx.run("mkdir -p /etc/portage/repos.conf /etc/portage/package.use /etc/portage/package.env /etc/portage/env")
     ctx.write("/etc/portage/repos.conf/tamlinux.conf",
         "[tamlinux]\nlocation = " .. overlay .. "\nauto-sync = no\n")
     ctx.write("/etc/portage/package.use/tamlinux", M.package_use)
+    ctx.write("/etc/portage/env/tamlinux-noto", M.noto_env)
+    ctx.write("/etc/portage/package.env/tamlinux", M.package_env)
     -- xdg-desktop-portal is compiled with glib-utils but its recipe forgets it.
     local emerge = from(not ctx.source.official and ctx.source.url(""):match("^(.-)/*$"))
         .. "emerge --color=n --quiet --getbinpkg --autounmask=n "

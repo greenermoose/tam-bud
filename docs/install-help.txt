@@ -787,6 +787,15 @@ compiles whatever does not fit, even all of Qt. Set only this flag:
 
   media-video/pipewire sound-server pipewire-alsa
 
+Gentoo's Noto fonts take 445 MB because they hold every weight and width.
+Grow keeps regular, bold and italic for every language, 55 MB, with two
+files. /etc/portage/package.env/tamlinux holds this line:
+
+  media-fonts/noto tamlinux-noto
+
+/etc/portage/env/tamlinux-noto names the files Portage skips. To get them
+all back, remove both files and run emerge --oneshot media-fonts/noto.
+
 Install dev-util/glib-utils first. The recipe for xdg-desktop-portal needs
 it but does not say so. If you began from the plain OpenRC stage3, also give
 its login packages elogind support, or tam-desktop finds no login session:
