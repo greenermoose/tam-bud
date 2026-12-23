@@ -60,4 +60,31 @@ S.test("a chosen source is used, and must fit", function()
     end)
 end)
 
+S.test("Gentoo gets Lua from the chosen source", function()
+    T.with_tempdir(function(root)
+        file(root .. "/etc/gentoo-release", "Gentoo\n")
+        file(root .. "/usb/distro/gentoo/x", "")
+        -- A system with no Lua, and an emerge that only says what it was given.
+        file(root .. "/bin/emerge", '#!/bin/sh\necho "BINHOST=$PORTAGE_BINHOST"\necho "MIRRORS=$GENTOO_MIRRORS"\n')
+        file(root .. "/bin/id", "#!/bin/sh\necho 0\n")
+        assert(os.execute(("chmod 755 '%s/bin/emerge' '%s/bin/id' && for t in sh sed tr head dirname readlink;"
+            .. " do ln -s \"$(command -v $t)\" '%s/bin/'; done"):format(root, root, root)))
+        local function lua_from(place)
+            local pipe = assert(io.popen(("TAM_SOURCE='%s' TAM_PROBE_ROOT='%s' PATH='%s/bin' sh grow/start.sh drives 2>&1")
+                :format(place, root, root)))
+            local text = pipe:read("a")
+            pipe:close()
+            T.contains(text, "Lua was installed but does not run")
+            return text
+        end
+        local folder = root .. "/usb/distro/gentoo"
+        local text = lua_from(root .. "/usb/")
+        T.contains(text, "BINHOST=file://" .. folder .. "/releases/amd64/binpackages/23.0/x86-64\n")
+        T.contains(text, "MIRRORS=" .. folder .. "/distfiles https://distfiles.gentoo.org\n")
+        text = lua_from("http://10.0.2.2:1")
+        T.contains(text, "BINHOST=http://10.0.2.2:1/distro/gentoo/releases/amd64/binpackages/23.0/x86-64\n")
+        T.contains(text, "MIRRORS=http://10.0.2.2:1/distro/gentoo https://distfiles.gentoo.org\n")
+    end)
+end)
+
 return S

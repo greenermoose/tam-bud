@@ -389,13 +389,17 @@ user before this step, because setup-disk copies them to the new system.
 List the disks with cat /proc/partitions and compare their sizes. Put
 the internal disk, for example /dev/sda, in place of DISK:
 
-  apk add sfdisk cryptsetup blkid e2fsprogs dosfstools grub-efi
-  BOOT_SIZE=1024 setup-disk -m sys -e -s 0 DISK
+  apk add sfdisk cryptsetup blkid e2fsprogs dosfstools
+  BOOTLOADER=limine BOOT_SIZE=1024 setup-disk -m sys -e -s 0 DISK
 
-It asks before it erases, then asks for a passphrase. Nobody can recover
-the disk without that passphrase. The startup partition of 1 GB stays
-unencrypted. Remove the USB drive when you restart. The computer asks for
-the passphrase at every start, before the login prompt.
+BOOTLOADER=limine installs the Limine boot loader. Without it, setup-disk
+chooses GRUB, which Tamlinux does not use. Limine comes from Alpine's main
+repository, so the network must work.
+
+setup-disk asks before it erases, then asks for a passphrase. Nobody can
+recover the disk without that passphrase. The startup partition of 1 GB
+stays unencrypted. Remove the USB drive when you restart. The computer asks
+for the passphrase at every start, before the login prompt.
 
 Add swap on a computer with 4 GB of memory or less
 
@@ -689,6 +693,16 @@ On a USB 2.0 drive prepare can take most of an hour.
 If prepare stops, fix the cause it names and run the same command again. It
 starts over from an empty drive.
 
+When Gentoo installs a new kernel, the Limine menu lists it first and keeps
+the older ones below it. The new entries copy the kernel settings of the
+first entry in /boot/limine.conf. To change a setting, edit that entry, then
+run as root:
+
+  /etc/kernel/postinst.d/95-tam-limine.install
+
+Run it after removing a kernel too. A drive prepared before tam-bud 0.99.0
+does not have this file: add new kernels to /boot/limine.conf yourself.
+
 Then log in as root on the new system and grow Tamlinux:
 
   sh /opt/tam-bud/grow/start.sh grow --user NAME --ref origin/dev
@@ -713,9 +727,11 @@ continues with what is already installed.
 The new system has wired networking only. It has no firmware for Wi-Fi
 or newer graphics cards.
 
-To use a USB drive instead of the network, give it a folder distro/gentoo
-laid out like https://distfiles.gentoo.org. start.sh finds the drive by
-itself. TAM_SOURCE=FOLDER or TAM_SOURCE=URL chooses one yourself.
+To take Gentoo's files from a USB drive, give it a folder distro/gentoo laid
+out like https://distfiles.gentoo.org, with Limine's release file as
+limine/limine-binary-12.12.0.tar.xz. start.sh finds the drive by itself.
+TAM_SOURCE=FOLDER or TAM_SOURCE=URL chooses one yourself. grow still needs
+the network, because Tamlinux's own source comes from its Git host.
 
 Keep baseline x86-64 flags (-march=x86-64 -mtune=generic). Older Penryn
 Core 2 Duo CPUs lack SSE4.2 and POPCNT, so x86-64-v2 binaries will not run.

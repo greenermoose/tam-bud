@@ -66,7 +66,7 @@ M.environment = "FEATURES=-merge-sync "
 local function from(base)
     if not base then return M.environment end
     return M.environment .. ("PORTAGE_BINHOST=%s GENTOO_MIRRORS='%s https://distfiles.gentoo.org' "):format(
-        quote(base .. "/releases/amd64/binpackages/23.0/x86-64"), base)
+        quote(base .. "/releases/amd64/binpackages/23.0/x86-64"), source.portage_mirror(base))
 end
 
 local function verify(gnupg, files, run)
@@ -221,5 +221,7 @@ function M.desktop_services(ctx)
 end
 
 M.admin_group = "wheel"
+-- Gentoo's installkernel runs this after it puts a kernel in /boot.
+M.kernel_hook = "/etc/kernel/postinst.d/95-tam-limine.install"
 
 return M

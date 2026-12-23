@@ -1,0 +1,61 @@
+W110 KERNEL UPDATES IN THE LIMINE MENU, AND A USB FOLDER AS SOURCE
+
+Date: 2026-12-22
+AI harness: Claude Code 2.1.357
+AI model: claude-opus-5-6
+
+GUIDANCE
+
+  Fred asked what could be done for Tamlinux 0.8.11 while another session
+  packaged 0.8.10, then said: "yes, start slice 19d and hold the VM runs".
+  The slice: use a USB folder as source, use the public Gentoo site only,
+  add new kernels to the Limine menu, correct GRUB in the Alpine help.
+
+FOUND
+
+  - prepare wrote limine.conf once. A kernel installed later was not in it.
+  - prepare chose the newest kernel by sorting names as text, so 6.18.9
+    came before 6.18.68. It did no harm with one kernel.
+  - A USB folder went to Portage as GENTOO_MIRRORS=file://... Portage hands
+    that to wget, which cannot read it. A folder must be a plain path to
+    distfiles itself. Prebuilt packages do work with file://.
+  - start.sh fetched Lua from the public site even with a chosen source.
+  - Alpine's setup-disk supports Limine. Limine is in Alpine's main
+    repository.
+
+DONE, COMMAND 0.99.0
+
+  - grow/limine-menu.sh, which prepare installs as
+    /etc/kernel/postinst.d/95-tam-limine.install and also uses for the
+    first menu. It lists each kernel that has an image, an initramfs and
+    modules, newest version first. It rewrites only the lines between two
+    marks and copies the title and settings of the first entry there.
+  - The mirror form, the Lua source and the Alpine help are corrected.
+
+VERIFIED WITHOUT A VM
+
+  - All 15 Grow suites, make test-command and make check-repo.
+  - Gentoo's own installkernel 70 ran the hook in a private namespace, for
+    two versions, a reinstall and an empty kernel image.
+  - The Portage in Gentoo's stage3, with no network, fetched the sources
+    of grim, tamlinux-lua and brightnessctl from the folder. The old form
+    failed for all three.
+  - The public site's stage3 list and snapshot list parse, and Limine's
+    release file matches the pinned hash.
+
+NOT TESTED
+
+  - prepare and grow from start to finish: from a USB folder, and from the
+    public Gentoo site only. Fred holds VM runs until the 0.8.10 Test on
+    the build computer is over.
+  - Starting an older kernel from the new menu.
+  - The Alpine help's Limine command, read from setup-disk but not run.
+
+HANDOFF
+
+  - Drives prepared before 0.99.0 have no hook and no marks.
+  - The menu script expects the names vmlinuz-VERSION and
+    initramfs-VERSION.img, and modules in /lib/modules/VERSION. Arch's
+    vmlinuz-linux and Alpine's initramfs-lts do not fit that.
+  - prepare expects docs/install-help.txt beside grow/, so it runs from a
+    clone, not from the copy that make install puts in /usr/lib.

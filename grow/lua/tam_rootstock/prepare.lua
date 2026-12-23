@@ -16,37 +16,16 @@ function M.check_names(options)
     assert(not (options.cmdline or ""):find("[%c]"), "--cmdline must be one line")
 end
 
--- Kernel and initramfs file names on the boot partition, newest last.
-function M.kernels(files)
-    local have, found = {}, {}
-    for _, name in ipairs(files) do have[name] = true end
-    for _, name in ipairs(files) do
-        local version = name:match("^vmlinuz%-(.+)$")
-        for _, initramfs in ipairs(version and { "initramfs-" .. version .. ".img" } or {}) do
-            if have[initramfs] then found[#found + 1] = { kernel = name, initramfs = initramfs } end
-        end
-    end
-    table.sort(found, function(a, b) return a.kernel < b.kernel end)
-    return found
-end
-
--- Linux on x86 carries "HdrS" at byte 0x202. Without it, nothing will start.
-function M.check_kernel(path)
-    local file = assert(io.open(path, "rb"))
-    file:seek("set", 0x202)
-    local magic = file:read(4)
-    file:close()
-    assert(magic == "HdrS", path .. " is not a Linux kernel")
-end
-
-function M.limine_config(title, kernel, uuid, extra)
+-- The start of limine.conf. limine-menu.sh fills in the kernels between the
+-- marks, now and after every kernel update.
+function M.limine_config(title, uuid, extra)
     local cmdline = "root=UUID=" .. uuid .. " ro" .. (extra and extra ~= "" and " " .. extra or "")
-    local function entry(name, line)
-        return ("/%s\n    protocol: linux\n    path: boot():/%s\n    module_path: boot():/%s\n    cmdline: %s\n")
-            :format(name, kernel.kernel, kernel.initramfs, line)
-    end
-    return "timeout: 3\n\n" .. entry(title, cmdline) .. "\n"
-        .. entry(title .. " (basic graphics)", cmdline .. " nomodeset")
+    return "timeout: 3\n\n"
+        .. "# After each kernel update, tam-bud writes the lines between the marks again.\n"
+        .. "# It copies the title and the cmdline of the first entry. Put other systems\n"
+        .. "# below the end mark.\n"
+        .. "# tam-bud kernels: start\n/" .. title .. "\n    cmdline: " .. cmdline .. "\n"
+        .. "# tam-bud kernels: end\n"
 end
 
 local function runner(log)
@@ -165,12 +144,9 @@ function M.run(options, log)
             :format(target, target, limine, target))
         run(("cp $(find %s/var/tmp/limine -name BOOTX64.EFI) %s/boot/EFI/BOOT/BOOTX64.EFI"):format(target, target))
         run(("rm -r %s %s/var/tmp/limine"):format(limine, target))
-        local files = {}
-        for name in ctx.capture("ls -1 /boot"):gmatch("[^\n]+") do files[#files + 1] = name end
-        local kernels = M.kernels(files)
-        assert(#kernels > 0, "no kernel with an initramfs in /boot")
-        M.check_kernel(target .. "/boot/" .. kernels[#kernels].kernel)
-        ctx.write("/boot/limine.conf", M.limine_config(stock.title, kernels[#kernels], ids.root, options.cmdline))
+        ctx.write("/boot/limine.conf", M.limine_config(stock.title, ids.root, options.cmdline))
+        run(("install -D -m 755 %s %s"):format(quote(options.bud .. "/grow/limine-menu.sh"), target .. stock.kernel_hook))
+        ctx.chroot(stock.kernel_hook)
 
         step("Set up accounts")
         ctx.chroot(("useradd -m -s /bin/bash -G %s %s"):format(stock.admin_group, options.user))

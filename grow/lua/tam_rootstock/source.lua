@@ -22,6 +22,14 @@ function M.new(kind, location, stock, official, run)
     return self
 end
 
+-- Where Portage finds source files, for GENTOO_MIRRORS. It adds /distfiles to
+-- a web address. It reads a folder only when given as a plain path, and then
+-- wants the distfiles folder itself: file:// would go to wget and fail.
+function M.portage_mirror(base)
+    local folder = base:match("^file://(/.-)/*$")
+    return folder and folder .. "/distfiles" or base
+end
+
 function M.read(path)
     local file = assert(io.open(path, "rb"))
     local text = file:read("a")

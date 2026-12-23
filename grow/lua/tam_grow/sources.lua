@@ -414,6 +414,8 @@ function M.validate_gentoo_mirror_url(pkg_url)
     error("unsupported Gentoo mirror URL scheme (expected http://, https://, or file://): " .. cleaned, 0)
 end
 
+M.portage_mirror = require("tam_rootstock.source").portage_mirror
+
 local function verify_gentoo_mirror(pkg_url, label, opts)
     local base, scheme = M.validate_gentoo_mirror_url(pkg_url)
     local index_rel = M.gentoo_binhost_rel .. "/Packages"

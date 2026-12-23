@@ -868,6 +868,13 @@ S.test("Gentoo uses lua5.5, emerge with mirror env, bounded jobs, and reversible
         T.contains(calls[3], "build --repos")
         T.contains(calls[3], "--jobs 2")
 
+        -- A folder: Portage reads source files only from a plain path.
+        calls = {}
+        plan.pkg_url = "file:///run/tam-source/distro/gentoo"
+        guide.run_confirmed(plan, { fetch = function() end, apply = function() end, verify = function() end }, io_out, opts)
+        T.contains(calls[2], " PORTAGE_BINHOST=file:///run/tam-source/distro/gentoo/releases/amd64/binpackages/23.0/x86-64"
+            .. " GENTOO_MIRRORS=/run/tam-source/distro/gentoo/distfiles /usr/bin/emerge ")
+
         -- Without --pkg-url, run plain emerge.
         calls = {}
         plan.pkg_url = nil

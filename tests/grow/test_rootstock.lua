@@ -127,23 +127,119 @@ S.test("the kernel package comes from the tree's manifest", function()
     fails("no prebuilt kernel", gentoo.kernel_package, manifest, "6.18.70")
 end)
 
-S.test("Limine starts a kernel that has its initramfs", function()
-    local found = prepare.kernels({ "EFI", "initramfs-6.18.img", "vmlinuz-6.18", "vmlinuz-6.19" })
-    T.eq(#found, 1)
-    local text = prepare.limine_config("Gentoo Linux", found[1], "abcd", "forcedeth.msi=0")
-    T.contains(text, "path: boot():/vmlinuz-6.18\n")
-    T.contains(text, "module_path: boot():/initramfs-6.18.img\n")
-    T.contains(text, "cmdline: root=UUID=abcd ro forcedeth.msi=0\n")
-    T.contains(text, "forcedeth.msi=0 nomodeset\n")
+local function kernel(root, version, without)
+    file(root .. "/boot/vmlinuz-" .. version, without == "image" and "" or ("\0"):rep(0x202) .. "HdrS\1\2")
+    if without ~= "initramfs" then file(root .. "/boot/initramfs-" .. version .. ".img", "x") end
+    if without ~= "modules" then file(root .. "/modules/" .. version .. "/modules.dep", "") end
+end
+
+-- installkernel runs the menu script with the version and path it installed.
+local function menu(root, version)
+    local pipe = assert(io.popen(("TAM_BOOT='%s/boot' TAM_MODULES='%s/modules' sh grow/limine-menu.sh %s 2>&1")
+        :format(root, root, version and version .. " /boot/vmlinuz-" .. version or "")))
+    local text = pipe:read("a")
+    local ok = pipe:close() == true
+    local conf = io.open(root .. "/boot/limine.conf", "rb")
+    local after = conf and conf:read("a")
+    if conf then conf:close() end
+    T.eq(io.open(root .. "/boot/limine.conf.new"), nil)
+    return ok, text, after
+end
+
+local function titles(conf)
+    local found = {}
+    for title in ("\n" .. conf):gmatch("\n/([^\n]+)") do found[#found + 1] = title end
+    return found
+end
+
+S.test("the Limine menu lists kernels newest first", function()
+    T.with_tempdir(function(root)
+        file(root .. "/boot/limine.conf", prepare.limine_config("Gentoo Linux", "abcd", "forcedeth.msi=0"))
+        kernel(root, "6.18.9-gentoo-dist-bin")
+        local ok, text, conf = menu(root)
+        T.ok(ok, text)
+        T.eq(titles(conf), { "Gentoo Linux", "Gentoo Linux (basic graphics)" })
+        T.contains(conf, "timeout: 3\n")
+        T.contains(conf, "    path: boot():/vmlinuz-6.18.9-gentoo-dist-bin\n")
+        T.contains(conf, "    module_path: boot():/initramfs-6.18.9-gentoo-dist-bin.img\n")
+        T.contains(conf, "    cmdline: root=UUID=abcd ro forcedeth.msi=0\n")
+        T.contains(conf, "    cmdline: root=UUID=abcd ro forcedeth.msi=0 nomodeset\n")
+        -- As text, 6.18.9 sorts after 6.18.68.
+        kernel(root, "6.18.68-gentoo-dist-bin")
+        ok, text, conf = menu(root, "6.18.68-gentoo-dist-bin")
+        T.ok(ok, text)
+        T.eq(titles(conf), { "Gentoo Linux", "Gentoo Linux (basic graphics)",
+            "Gentoo Linux, Linux 6.18.9-gentoo-dist-bin" })
+        T.ok(conf:find("vmlinuz-6.18.68", 1, true) < conf:find("vmlinuz-6.18.9", 1, true))
+        local _, _, again = menu(root)
+        T.eq(again, conf)
+        -- Removing a kernel's package takes its modules, not its files in /boot.
+        assert(os.execute("rm -r '" .. root .. "/modules/6.18.9-gentoo-dist-bin'"))
+        ok, text, conf = menu(root)
+        T.ok(ok, text)
+        T.not_contains(conf, "6.18.9-")
+    end)
 end)
 
-S.test("an empty kernel file is refused", function()
+S.test("the Limine menu keeps what the user changed", function()
     T.with_tempdir(function(root)
-        file(root .. "/empty", "")
-        fails("not a Linux kernel", prepare.check_kernel, root .. "/empty")
-        file(root .. "/good", ("\0"):rep(0x202) .. "HdrS")
-        prepare.check_kernel(root .. "/good")
+        local text = prepare.limine_config("Gentoo Linux", "abcd", nil)
+        text = text:gsub("timeout: 3", "timeout: 10"):gsub("/Gentoo Linux\n", "/My computer\n")
+            :gsub("abcd ro", [==[abcd ro quiet a="b\\c&d"]==])
+        file(root .. "/boot/limine.conf", text .. "\n/Other system\n    protocol: efi\n    path: boot():/other.efi\n")
+        kernel(root, "6.18.68")
+        local ok, said, conf = menu(root)
+        T.ok(ok, said)
+        T.eq(titles(conf), { "My computer", "My computer (basic graphics)", "Other system" })
+        T.contains(conf, "timeout: 10\n")
+        T.contains(conf, [==[    cmdline: root=UUID=abcd ro quiet a="b\\c&d"]==] .. "\n")
+        T.contains(conf, "/Other system\n    protocol: efi\n    path: boot():/other.efi\n")
     end)
+end)
+
+S.test("a kernel that cannot start never replaces the Limine menu", function()
+    for _, without in ipairs({ "image", "initramfs", "modules" }) do
+        T.with_tempdir(function(root)
+            local before = prepare.limine_config("Gentoo Linux", "abcd", nil)
+            file(root .. "/boot/limine.conf", before)
+            kernel(root, "6.18.70", without)
+            local ok, text, conf = menu(root)
+            T.ok(not ok, without)
+            T.contains(text, "Nothing was changed")
+            T.eq(conf, before)
+            kernel(root, "6.18.68")
+            ok, text, conf = menu(root, "6.18.70")
+            T.ok(not ok, without)
+            T.contains(text, "Linux 6.18.70 is not in the menu")
+            T.contains(conf, "vmlinuz-6.18.68\n")
+            T.not_contains(conf, "6.18.70")
+        end)
+    end
+    T.with_tempdir(function(root)
+        kernel(root, "6.18.68")
+        local ok, text = menu(root)
+        T.ok(not ok)
+        T.contains(text, "Is the boot partition mounted?")
+        file(root .. "/boot/limine.conf", "timeout: 3\n\n/Mine\n    cmdline: root=/dev/sda3\n")
+        ok, text = menu(root)
+        T.ok(not ok)
+        T.contains(text, "marks. Nothing was changed")
+    end)
+end)
+
+S.test("Portage gets a USB folder as a plain path to distfiles", function()
+    T.eq(source.portage_mirror("file:///run/tam-source/distro/gentoo/"), "/run/tam-source/distro/gentoo/distfiles")
+    T.eq(source.portage_mirror("http://10.0.2.2:1/distro/gentoo"), "http://10.0.2.2:1/distro/gentoo")
+    local ran = {}
+    T.with_tempdir(function(root)
+        file(root .. "/packaging/gentoo/profiles/repo_name", "tamlinux\n")
+        gentoo.grow_packages({ cultivar = root, write = function() end,
+            source = source.new("usb", "/run/tam-source", "gentoo", gentoo.official),
+            run = function(command) ran[#ran + 1] = command end })
+    end)
+    local text = table.concat(ran, "\n")
+    T.contains(text, "PORTAGE_BINHOST='file:///run/tam-source/distro/gentoo/releases/amd64/binpackages/23.0/x86-64'")
+    T.contains(text, "GENTOO_MIRRORS='/run/tam-source/distro/gentoo/distfiles https://distfiles.gentoo.org'")
 end)
 
 S.test("names are checked", function()

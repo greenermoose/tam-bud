@@ -198,7 +198,7 @@ local function do_deps(settings)
             local mirror = sources.validate_gentoo_mirror_url(settings.pkg_url)
             argv = { "/usr/bin/env",
                 "PORTAGE_BINHOST=" .. mirror .. "/" .. sources.gentoo_binhost_rel,
-                "GENTOO_MIRRORS=" .. mirror,
+                "GENTOO_MIRRORS=" .. sources.portage_mirror(mirror),
                 "/usr/bin/emerge", "--noreplace", "--getbinpkg", "--binpkg-respect-use=y", "--autounmask=n", "--" }
         else
             argv = { "/usr/bin/emerge", "--noreplace", "--getbinpkg", "--binpkg-respect-use=y", "--autounmask=n", "--" }

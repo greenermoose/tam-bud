@@ -1,8 +1,12 @@
 WHATNOW
 
-Updated: 2026-12-22, with W109
+Updated: 2026-12-22, with W110
 
 STATE
+  W110 on dev. Command 0.99.0: new kernels join the Limine menu on a
+  prepared Gentoo drive, a USB folder works for source files, and the
+  Alpine help installs Limine. Whole VM runs are to do; see W110.
+
   W109 on dev. Command 0.98.6: Grow can update to a newer revision named
   by its hash.
 
@@ -238,9 +242,11 @@ STATE
 
 NEXT
 
-  0. Finish the macpeggy trial. Then teach
-     grow/lua/tam_rootstock/ Arch, Alpine and Void, one module each.
-     Alpine help (topic 6) still names GRUB.
+  0. Finish the macpeggy trial. In a VM, once Fred allows it, run prepare
+     and grow from a USB folder, then from the public Gentoo site only.
+     Install a second kernel and start both. Run the Alpine help's Limine
+     command. Then teach grow/lua/tam_rootstock/ Arch, Alpine and Void,
+     one module each. limine-menu.sh needs their kernel file names.
   1. Document any new installation blockers in Volume 0 and
      docs/install-help.txt. The Mac newcomer trial carries to 0.8.11.
   1a. K87, for 0.8.9: Slice 10 corrections are in topic 7 (W87, W89).

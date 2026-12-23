@@ -101,7 +101,19 @@ get_lua() {
             else pacman -Sy --noconfirm --needed lua; fi ;;
         gentoo:*)
             have emerge || stop "This Gentoo live system has no Lua."
-            emerge --quiet --noreplace --getbinpkg dev-lang/lua:5.4 ;;
+            # A folder is a plain path to distfiles; Portage cannot fetch file://.
+            files=$source/distro/gentoo
+            case $kind:$source in
+                usb:*) set -- "file://$files" "$files/distfiles" ;;
+                network:?*) set -- "$files" "$files" ;;
+                *) set -- ;;
+            esac
+            if [ $# -gt 0 ]; then
+                export PORTAGE_BINHOST="$1/releases/amd64/binpackages/23.0/x86-64"
+                export GENTOO_MIRRORS="$2 https://distfiles.gentoo.org"
+            fi
+            emerge --quiet --noreplace --getbinpkg dev-lang/lua:5.4
+            unset PORTAGE_BINHOST GENTOO_MIRRORS ;;
         *:usb) stop "Getting Lua from a USB drive works only on Arch so far. Connect a network." ;;
         alpine:*) apk add lua5.4 ;;
         void:*) xbps-install -Sy lua54 ;;
@@ -116,10 +128,11 @@ say "Running on: $stock"
 kind=none
 source=
 if [ -n "${TAM_SOURCE:-}" ]; then
-    source=$TAM_SOURCE
+    source=${TAM_SOURCE%/}
     case $source in
         http://*|https://*) kind=network ;;
         *) is_source "$source" || stop "$source has no distro/$stock folder and no media-manifest.json."
+           source=$(CDPATH= cd -- "$source" && pwd)
            kind=usb ;;
     esac
     say "Files from: $source (you chose it)"
