@@ -1,0 +1,43 @@
+W112 LAYOUT OF ONE DRIVE FOR FOUR ROOTSTOCKS
+
+Date: 2026-12-23
+AI harness: Claude Code 2.1.357
+AI model: claude-sonnet-5-6
+
+GUIDANCE
+
+  Fred wrote: "Plan: do the next work slice toward Tamlinux 0.8.11.
+  Coordinate with the other claude session that is also working toward
+  0.8.11." After reading the plan: "Start the plan".
+  The slice (Plan 78 row 28): plan the drive and the build space.
+
+DONE, COMMAND 0.101.0
+
+  - grow/start.sh image --drive --size --serial --work shows the plan.
+  - A 4 GiB FAT partition, then one Btrfs partition with @arch, @alpine,
+    @void, @gentoo and @swap (4 GiB swap).
+  - It refuses a wrong, busy or too small drive, too little room or user
+    quota in the build folder, and --apply.
+  - image does not search for a source, so it mounts nothing.
+
+ESTIMATES, to be measured by the image rows
+
+  - Initramfs 256 MiB each, three kernels kept for each rootstock.
+  - Gentoo kernel 24 MiB; its binary package held none to measure.
+  - 10 GiB to build and compress one system.
+
+VERIFIED
+
+  - tests/grow/test_image_layout.lua: both target sizes, a full boot
+    partition, low quota, a mounted drive, a wrong serial and size, and no
+    change on preview or refusal.
+  - A preview of the 115 GiB stick on bosgame, building in /data and /tmp.
+
+NOT TESTED
+
+  - Nothing was partitioned or formatted.
+
+HANDOFF
+
+  - image.layout returns the sfdisk script and the subvolume names.
+  - limine-menu.sh still rewrites the whole kernel list.

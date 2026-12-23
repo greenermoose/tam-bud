@@ -4,16 +4,21 @@ package.path = assert(arg[0]:match("^(.*)/[^/]+$"), "run sh grow/start.sh") .. "
 local drive = require("tam_rootstock.drive")
 local source = require("tam_rootstock.source")
 local prepare = require("tam_rootstock.prepare")
+local image = require("tam_rootstock.image")
 
 local usage = [[
 sh grow/start.sh drives
 sh grow/start.sh prepare --drive /dev/NAME --size BYTES --serial TEXT
     --hostname NAME --user NAME [--apply]
 sh grow/start.sh grow --user NAME [--apply]
+sh grow/start.sh image --drive /dev/NAME --size BYTES --serial TEXT
+    --work FOLDER
 
 Without --apply they check everything and show the plan. With --apply,
 prepare ERASES that drive. Copy --drive, --size and --serial from the drives
 list. Restart from the prepared drive, then use grow there.
+image only shows the layout of a drive for all four rootstocks, and checks
+the room to build it in; it cannot write one yet.
 
   --cmdline TEXT        extra kernel settings
   --swap MB             swap size (default 4096)
@@ -29,7 +34,7 @@ For grow:
 
 local takes = { drive = 1, size = 1, serial = 1, hostname = 1, user = 1, cmdline = 1, swap = 1,
     ["ssh-key"] = 1, ["root-ssh-key"] = 1, ["password-file"] = 1, ref = 1, jobs = 1,
-    ["git-base"] = 1 }
+    ["git-base"] = 1, work = 1 }
 
 local function parse(argv)
     local options, index = { swap = 4096 }, 2
@@ -82,7 +87,17 @@ local function grow_here()
         :format((os.time() - started + 59) // 60, options.user))
 end
 
+local function image_plan()
+    local options = parse(arg)
+    if options.help then io.write(usage); return end
+    assert(not options.apply, "writing images is not built yet; leave out --apply to see the plan")
+    -- The probe root is for tests, as in start.sh.
+    print(image.preview(options, os.getenv("TAM_PROBE_ROOT")))
+    print("Nothing was changed.")
+end
+
 local function main()
+    if arg[1] == "image" then return image_plan() end
     if arg[1] == "drives" then return drives() end
     if arg[1] == "grow" then return grow_here() end
     if arg[1] ~= "prepare" then io.write(usage); return end

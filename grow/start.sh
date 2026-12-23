@@ -5,6 +5,7 @@
 #   sh grow/start.sh drives          list drives that could hold Tamlinux
 #   sh grow/start.sh prepare ...     prepare a drive (see: prepare --help)
 #   sh grow/start.sh grow ...        grow Tamlinux on this installed system
+#   sh grow/start.sh image ...       plan a drive holding all four rootstocks
 #
 # It works out which Linux is running, finds a USB drive or a network to get
 # files from, gets Lua if it is missing, and hands over to grow/drive.lua.
@@ -128,7 +129,10 @@ say "Running on: $stock"
 
 kind=none
 source=
-if [ -n "${TAM_SOURCE:-}" ]; then
+# A plan needs no files, and searching for them can mount a USB drive.
+if [ "${1:-}" = image ]; then
+    :
+elif [ -n "${TAM_SOURCE:-}" ]; then
     source=${TAM_SOURCE%/}
     case $source in
         http://*|https://*) kind=network ;;

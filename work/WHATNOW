@@ -1,8 +1,12 @@
 WHATNOW
 
-Updated: 2026-12-23, with W111
+Updated: 2026-12-23, with W112
 
 STATE
+  W112 on dev. Command 0.101.0: grow/start.sh image shows the layout of
+  one drive for all four rootstocks and checks the room to build. It
+  writes nothing. Initramfs sizes are estimates until images exist.
+
   W111 on dev. Command 0.100.0: grow/start.sh grow --git-base URL clones
   from your own server. Fetch tested offline from a local server; a whole
   grow run with the option is still to do.
