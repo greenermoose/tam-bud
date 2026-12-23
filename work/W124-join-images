@@ -1,0 +1,26 @@
+W124: one restore puts several rootstock images on one drive
+Date: 2026-12-23. Command 0.106.0.
+
+PROMPTS
+  "Plan: Do an available work slice that takes us toward Tamlinux 0.8.11.
+  Coordinate with the other claude sessions that are also working toward
+  0.8.11. Find a work slice that you can start now without waiting for
+  another session to finish their work, if such a work slice is available.
+  If no work slices are available, report back what needs to happen before
+  you can do anything."
+  "Start the plan"
+
+DONE
+  image restore takes --image once for each rootstock. Before touching the
+  drive it checks every digest, that no rootstock repeats, that all images
+  name one Tamlinux commit and that they fit. It erases once, fills one
+  subvolume and kernel folder for each, and writes one Limine menu.
+  Unit tests, check-repo and command tests pass.
+
+FAILED ON THE WAY
+  The first menu builder lost the shared kernel settings for a system with
+  none of its own. The new test caught it.
+
+LIMITS
+  Not yet restored or booted in a VM with more than one image. Passwords
+  are asked for each system separately.

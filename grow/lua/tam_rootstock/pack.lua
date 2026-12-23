@@ -237,6 +237,51 @@ function M.read_image(folder)
     return info
 end
 
+-- Every image for one drive, in the order of the layout: each rootstock once,
+-- and all from the same Tamlinux commit.
+function M.read_images(folders)
+    assert(folders and #folders > 0, "name the folder holding an image: --image is missing")
+    local found, product = {}, nil
+    for _, folder in ipairs(folders) do
+        local info = M.read_image(folder)
+        assert(M.systems[info.rootstock], "restoring a " .. info.rootstock .. " image is not built yet")
+        local other = found[info.rootstock]
+        if other then error("two images hold " .. info.rootstock .. ": " .. other.folder .. " and " .. folder, 0) end
+        assert(not product or info.product == product, folder .. " was built from Tamlinux "
+            .. info.product:sub(1, 12) .. ", not " .. (product or ""):sub(1, 12))
+        product = info.product
+        info.folder = folder
+        found[info.rootstock] = info
+    end
+    local images = {}
+    for _, name in ipairs(layout.rootstocks) do images[#images + 1] = found[name] end
+    return images
+end
+
+-- The images and the swap file must fit the drive planned for them.
+function M.check_room(plan, images)
+    local installed, boot = 0, layout.loader
+    for _, info in ipairs(images) do
+        local root, kernels = math.tointeger(tonumber(info.installed_kib)), math.tointeger(tonumber(info.boot_kib))
+        assert(root and kernels, info.folder .. " does not say how large it is")
+        installed, boot = installed + root * 1024, boot + kernels * 1024
+    end
+    assert(installed + plan.swap < plan.shared, ("the images need %.1f GiB with swap, and the drive has %.1f GiB")
+        :format((installed + plan.swap) / 2 ^ 30, plan.shared / 2 ^ 30))
+    assert(boot <= layout.boot - layout.boot // 50, ("the images' boot files need %.1f GiB"):format(boot / 2 ^ 30))
+end
+
+-- The whole menu of a new drive: a marked part for each system it will hold.
+function M.menu_config(images, uuid, extra)
+    local parts = { "timeout: 3\n" }
+    for _, info in ipairs(images) do
+        local own = info.stock.cmdline
+        local cmdline = own and extra and own .. " " .. extra or own or extra
+        parts[#parts + 1] = M.menu_entry(info.rootstock, info.stock.title, uuid, cmdline)
+    end
+    return table.concat(parts, "\n")
+end
+
 function M.fstab(ids, name, extra)
     local lines = {
         ("UUID=%s / btrfs noatime,subvol=@%s 0 0"):format(ids.root, name),
@@ -257,34 +302,79 @@ function M.menu_entry(name, title, uuid, extra)
         :format(name, title, cmdline, name)
 end
 
-function M.describe_restore(chosen, plan, info, options)
-    return table.concat({
+function M.describe_restore(chosen, plan, images, options)
+    local lines = {
         ("This ERASES %s: %s, %.1f GB, serial %s, %d partition(s).")
             :format(chosen.path, chosen.model, chosen.size / 1e9, chosen.serial, chosen.partitions),
-        ("It then holds a shared boot partition and Btrfs with %s; this image fills @%s.")
-            :format(table.concat(plan.subvolumes, " "), info.rootstock),
-        ("Image: %s, Tamlinux %s, checked."):format(options.stock.title, info.product:sub(1, 12)),
-        ("Computer name %s, regular user %s."):format(options.hostname, options.user),
-    }, "\n")
+        ("It then holds a shared boot partition and Btrfs with %s."):format(table.concat(plan.subvolumes, " ")),
+    }
+    for _, info in ipairs(images) do
+        lines[#lines + 1] = ("Image for @%s: %s, Tamlinux %s, checked."):format(info.rootstock,
+            info.stock.title, info.product:sub(1, 12))
+    end
+    lines[#lines + 1] = ("Computer name %s, regular user %s."):format(options.hostname, options.user)
+    return table.concat(lines, "\n")
 end
 
-function M.restore(options, info, log)
-    local stock = options.stock
+-- Unpack one image into its subvolume and give it an identity and passwords.
+local function place(options, info, ids, roots, boot, menu, log)
+    local stock, name = info.stock, info.rootstock
+    local system = M.systems[name]
     local run = prepare.runner(log)
     local target = M.target
-    local name = info.rootstock
-    local system = assert(M.systems[name], "restoring a " .. name .. " image is not built yet")
-    local image = quote(options.image)
+    local image = quote(info.folder)
+    local build = { source = { kind = "network" }, stock = stock, hostname = options.hostname }
+    local ctx, release = prepare.context(build, target, run, log)
+    local step = ctx.step
+
+    local ok, reason = xpcall(function()
+        run(("mkdir -p %s && mount -o noatime,subvol=@%s %s %s"):format(target, name, roots, target))
+
+        step("Unpack " .. stock.title)
+        run(("zstd -q -dc %s/root.tar.zst | %s -C %s -xpf -"):format(image, tar, target))
+        run(("mkdir -p %s/efi %s/boot %s/swap && mount -t vfat -o umask=0077 %s %s/efi"):format(target, target, target, boot, target))
+        run(("mkdir -p %s/efi/%s %s/efi/EFI/BOOT && mount --bind %s/efi/%s %s/boot")
+            :format(target, name, target, target, name, target))
+        -- FAT holds no owners, modes or links to restore.
+        run(("tar --no-same-owner --no-same-permissions -C %s -xf %s/boot.tar"):format(target, image))
+        if menu then
+            run(("cp %s/BOOTX64.EFI %s/efi/EFI/BOOT/BOOTX64.EFI"):format(image, target))
+            ctx.write("/efi/limine.conf", menu)
+        end
+
+        step("Give " .. stock.title .. " its own identity")
+        local extra = source.read(target .. "/etc/fstab")
+        ctx.write("/etc/fstab", M.fstab(ids, name, extra))
+        ctx.write("/etc/hostname", options.hostname .. "\n")
+        if system.identity then system.identity(ctx, options.hostname) end
+        ctx.enter()
+        ctx.chroot(system.keys)
+        local account = { stock = stock }
+        for key, value in pairs(options) do account[key] = account[key] or value end
+        prepare.accounts(ctx, account, log)
+        ctx.chroot("usermod -aG " .. system.groups .. " " .. options.user)
+
+        step("Add " .. stock.title .. " to the Limine menu")
+        ctx.write("/etc/tam-bud-boot", ("name=%s\nconf=/efi/limine.conf\n"):format(name))
+        ctx.chroot(stock.kernel_hook)
+        run("rm -f " .. target .. "/etc/resolv.conf")
+    end, os.getenv("TAM_DEBUG") and debug.traceback or report)
+    release()
+    assert(ok, reason)
+end
+
+function M.restore(options, images, log)
+    local run = prepare.runner(log)
+    local target = M.target
     tools.ensure(options.name, M.restore_tools, run)
     -- Look again: the drive may have changed since the plan was shown.
     local chosen = drive.select(drive.list(), options)
     local plan = layout.layout(chosen, options.swap)
-    local build = { source = { kind = "network" }, stock = stock, hostname = options.hostname }
-    local ctx, release = prepare.context(build, target, run, log)
-    local step = ctx.step
+    M.check_room(plan, images)
+    local function step(text) log("== " .. text) end
     local top = target .. ".top"
 
-    local ok, reason = xpcall(function()
+    local ok, reason = pcall(function()
         run(tools.batch_writes)
         step("Partition and format " .. chosen.path)
         run("sfdisk -q --wipe always --wipe-partitions always " .. chosen.path, plan.partitions)
@@ -299,39 +389,15 @@ function M.restore(options, info, log)
         end
         run(("btrfs filesystem mkswapfile --size %d %s/@swap/swapfile"):format(plan.swap, top))
         run("umount " .. top .. " && rmdir " .. top)
-        run(("mkdir -p %s && mount -o noatime,subvol=@%s %s %s"):format(target, name, roots, target))
 
-        step("Unpack the system")
-        run(("zstd -q -dc %s/root.tar.zst | %s -C %s -xpf -"):format(image, tar, target))
-        run(("mkdir -p %s/efi %s/boot %s/swap && mount -t vfat -o umask=0077 %s %s/efi"):format(target, target, target, boot, target))
-        run(("mkdir -p %s/efi/%s %s/efi/EFI/BOOT && mount --bind %s/efi/%s %s/boot")
-            :format(target, name, target, target, name, target))
-        -- FAT holds no owners, modes or links to restore.
-        run(("tar --no-same-owner --no-same-permissions -C %s -xf %s/boot.tar"):format(target, image))
-        run(("cp %s/BOOTX64.EFI %s/efi/EFI/BOOT/BOOTX64.EFI"):format(image, target))
-
-        step("Give it its own identity")
-        local extra = source.read(target .. "/etc/fstab")
-        ctx.write("/etc/fstab", M.fstab(ids, name, extra))
-        ctx.write("/etc/hostname", options.hostname .. "\n")
-        if system.identity then system.identity(ctx, options.hostname) end
-        ctx.enter()
-        ctx.chroot(system.keys)
-        prepare.accounts(ctx, options, log)
-        ctx.chroot("usermod -aG " .. system.groups .. " " .. options.user)
-
-        step("Add it to the Limine menu")
-        ctx.write("/etc/tam-bud-boot", ("name=%s\nconf=/efi/limine.conf\n"):format(name))
-        ctx.write("/efi/limine.conf", "timeout: 3\n\n"
-            .. M.menu_entry(name, stock.title, ids.root,
-                table.concat({ stock.cmdline, options.cmdline }, " ")))
-        ctx.chroot(stock.kernel_hook)
-        run("rm -f " .. target .. "/etc/resolv.conf")
-    end, os.getenv("TAM_DEBUG") and debug.traceback or report)
-    release()
+        local menu = M.menu_config(images, ids.root, options.cmdline)
+        for index, info in ipairs(images) do
+            place(options, info, ids, roots, boot, index == 1 and menu or nil, log)
+        end
+    end)
     os.execute("mountpoint -q " .. top .. " && umount " .. top)
     if not ok then
-        error(tostring(reason) .. "\n" .. chosen.path .. " is not ready. Fix the cause and restore again.", 0)
+        error(report(reason) .. "\n" .. chosen.path .. " is not ready. Fix the cause and restore again.", 0)
     end
 end
 

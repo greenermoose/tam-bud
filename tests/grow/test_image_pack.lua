@@ -52,6 +52,49 @@ S.test("a damaged, short or unlisted image is refused", function()
     end)
 end)
 
+S.test("one drive takes each rootstock once, all from one Tamlinux commit", function()
+    T.with_tempdir(function(folder)
+        local function one(name, rootstock, product)
+            local at = folder .. "/" .. name
+            file(at .. "/info", "rootstock=" .. rootstock .. "\nproduct=" .. product
+                .. "\ninstalled_kib=1048576\nboot_kib=262144\n")
+            for _, part in ipairs({ "root.tar.zst", "boot.tar", "BOOTX64.EFI" }) do file(at .. "/" .. part, part) end
+            assert(os.execute("cd '" .. at .. "' && sha256sum " .. table.concat(pack.files, " ") .. " >SHA256SUMS"))
+            return at
+        end
+        local gentoo, arch = one("g", "gentoo", "aaaa"), one("a", "arch", "aaaa")
+        local images = pack.read_images({ gentoo, arch })
+        T.eq(images[1].rootstock, "arch")
+        T.eq(images[2].rootstock, "gentoo")
+        T.eq(images[2].folder, gentoo)
+        fails("two images hold arch", pack.read_images, { arch, one("a2", "arch", "aaaa") })
+        fails("not aaaa", pack.read_images, { arch, one("v", "void", "bbbb") })
+        fails("--image is missing", pack.read_images, nil)
+        file(gentoo .. "/boot.tar", "changed")
+        fails("damaged or changed", pack.read_images, { arch, gentoo })
+
+        local plan = { swap = 1024 ^ 3, shared = 4 * 1024 ^ 3 }
+        pack.check_room(plan, images)
+        plan.shared = 3 * 1024 ^ 3
+        fails("the drive has 3.0 GiB", pack.check_room, plan, images)
+        plan.shared, images[1].boot_kib = 4 * 1024 ^ 3, tostring(4 * 1024 ^ 2)
+        fails("boot files need", pack.check_room, plan, images)
+        images[1].boot_kib = nil
+        fails("how large", pack.check_room, plan, images)
+    end)
+end)
+
+S.test("a new drive's menu has a marked part for each system", function()
+    local images = {
+        { rootstock = "arch", stock = { title = "Arch Linux" } },
+        { rootstock = "alpine", stock = { title = "Alpine Linux", cmdline = "rootfstype=btrfs" } },
+    }
+    local menu = pack.menu_config(images, "r-uuid", "forcedeth.msi=0")
+    T.contains(menu, "timeout: 3\n\n# tam-bud kernels arch: start\n/Arch Linux\n")
+    T.contains(menu, "rootflags=subvol=@arch ro noresume forcedeth.msi=0\n")
+    T.contains(menu, "rootflags=subvol=@alpine ro noresume rootfstype=btrfs forcedeth.msi=0\n")
+end)
+
 S.test("build options are checked before anything is run", function()
     local good = { rootstock = "gentoo", work = "/w", out = "/o", ref = "origin/dev", jobs = "1" }
     pack.check_build(good)

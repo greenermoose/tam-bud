@@ -1,8 +1,11 @@
 WHATNOW
 
-Updated: 2026-12-23, with command 0.105.3
+Updated: 2026-12-23, with command 0.106.0
 
 STATE
+  W124 on dev. Command 0.106.0: image restore takes one --image for each
+  rootstock and writes them all to one drive. Unit tests only so far.
+
   W123 on dev. Command 0.105.3: the Void image asks for iputils, so it
   has ping. Installed offline in a container; no image built with it.
 

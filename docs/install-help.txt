@@ -854,7 +854,11 @@ touches no drive. To write the image to a drive, copy --drive, --size and
   sh grow/start.sh image restore --drive /dev/NAME --size BYTES \
       --serial TEXT --image DIR --hostname NAME --user NAME
 
-It checks the image first. With --apply it ERASES that drive and makes one
+To put several systems on one drive, give --image once for each, up to one
+of each rootstock, all built from the same Tamlinux commit. It asks for the
+passwords of each system in turn. The Limine menu then lists them all.
+
+It checks every image first. With --apply it ERASES that drive and makes one
 boot partition and one Btrfs file system that has room for all four Linux
 rootstocks, then sets the computer name, passwords, keys and a swap file.
 The drive needs at least 40 GiB.

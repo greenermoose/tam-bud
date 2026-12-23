@@ -17,7 +17,7 @@ sh grow/start.sh image --drive /dev/NAME --size BYTES --serial TEXT
 sh grow/start.sh image build --rootstock gentoo|arch|alpine|void --work FOLDER --out FOLDER
     [--local-packages FOLDER] [--ref REVISION] [--git-base URL] [--jobs N] [--apply]
 sh grow/start.sh image restore --drive /dev/NAME --size BYTES --serial TEXT
-    --image FOLDER --hostname NAME --user NAME [--apply]
+    --image FOLDER [--image FOLDER ...] --hostname NAME --user NAME [--apply]
 
 Without --apply they check everything and show the plan. With --apply,
 prepare ERASES that drive. Copy --drive, --size and --serial from the drives
@@ -25,7 +25,7 @@ list. Restart from the prepared drive, then use grow there.
 image only shows the layout of a drive for all four rootstocks, and checks
 the room to build it in. image build makes one rootstock with Tamlinux
 already on it, and changes no drive. image restore ERASES a drive and writes
-an image to it. An arch image needs --local-packages, holding the built
+one image for each --image to it, up to one of each rootstock. An arch image needs --local-packages, holding the built
 chromium-tamlinux and ibus-tamlinux packages (tamlinux packaging/arch).
 
   --cmdline TEXT        extra kernel settings
@@ -42,13 +42,17 @@ For grow:
 
 local takes = { drive = 1, size = 1, serial = 1, hostname = 1, user = 1, cmdline = 1, swap = 1,
     ["ssh-key"] = 1, ["root-ssh-key"] = 1, ["password-file"] = 1, ref = 1, jobs = 1,
-    ["git-base"] = 1, work = 1, out = 1, image = 1, rootstock = 1, ["local-packages"] = 1 }
+    ["git-base"] = 1, work = 1, out = 1, rootstock = 1, ["local-packages"] = 1 }
 
 local function parse(argv, first)
     local options, index = { swap = 4096 }, first or 2
     while argv[index] do
         local name = argv[index]:match("^%-%-(.+)$")
         if name == "apply" or name == "help" then options[name] = true
+        elseif name == "image" then
+            index = index + 1
+            options.images = options.images or {}
+            table.insert(options.images, assert(argv[index], "--image needs a value"))
         elseif name and takes[name] then
             index = index + 1
             options[name:gsub("-", "_")] = assert(argv[index], "--" .. name .. " needs a value")
@@ -118,19 +122,20 @@ local function image_restore()
     local options = parse(arg, 3)
     if options.help then io.write(usage); return end
     options.name = os.getenv("TAM_STOCK")
-    local info = pack.read_image(options.image)
-    assert(pack.systems[info.rootstock], "restoring a " .. info.rootstock .. " image is not built yet")
-    options.stock = require("tam_rootstock." .. info.rootstock)
+    local images = pack.read_images(options.images)
+    for _, info in ipairs(images) do info.stock = require("tam_rootstock." .. info.rootstock) end
     prepare.check_names(options)
     for _, key in ipairs({ "ssh_key", "root_ssh_key", "password_file" }) do
         if options[key] then source.read(options[key]) end
     end
     local chosen = drive.select(drive.list(), options)
     options.swap = math.tointeger(tonumber(options.swap))
-    print(pack.describe_restore(chosen, image.layout(chosen, options.swap), info, options))
+    local plan = image.layout(chosen, options.swap)
+    pack.check_room(plan, images)
+    print(pack.describe_restore(chosen, plan, images, options))
     if not options.apply then print("Nothing was changed. Add --apply to do it."); return end
     local started = os.time()
-    pack.restore(options, info, print)
+    pack.restore(options, images, print)
     print(("Done in %d s."):format(os.time() - started))
 end
 
