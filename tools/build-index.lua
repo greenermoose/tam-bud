@@ -1030,6 +1030,19 @@ function M.load_documents(knowledge, entries)
     return out
 end
 
+-- The phrases learning_metadata looks for in a novice or learner section.
+M.ANATOMY_PHRASES = { "goal:", "worked example", "try it", "if it goes wrong" }
+
+-- The phrases found in a section, one per line: all that the anatomy check
+-- needs of its text, so the page cache need not hold the text itself.
+function M.section_phrases(text)
+    local lowered, found = text:lower(), {}
+    for i = 1, #M.ANATOMY_PHRASES do
+        if lowered:find(M.ANATOMY_PHRASES[i], 1, true) then found[#found + 1] = M.ANATOMY_PHRASES[i] end
+    end
+    return table.concat(found, "\n")
+end
+
 function M.learning_metadata(knowledge, entries, errors, warnings, parsed)
     local reg_path = posix.join(knowledge, "skills/skills.json")
     if not posix.is_file(reg_path) then
@@ -1173,7 +1186,7 @@ function M.learning_metadata(knowledge, entries, errors, warnings, parsed)
                 local sec = doc.sections[j]
                 local lvl = sec.attrs["data-level"]
                 if lvl == "novice" or lvl == "learner" then
-                    local txt = table.concat(sec.text, " "):lower()
+                    local txt = sec.phrases or M.section_phrases(table.concat(sec.text, " "))
                     if lvl == "novice" then
                         local forbidden = json.array()
                         if txt:find("goal:", 1, true) then forbidden[#forbidden + 1] = "goal:" end
@@ -1350,11 +1363,17 @@ function M.derive_search_terms(entry, doc, include_boost)
     return terms
 end
 
+-- A document with a `search` field was prepared before from the same page;
+-- otherwise the result is left there for the page cache.
 function M.prepare_search(entries, documents, errors, warnings)
     M.normalize_search_meta(entries, errors)
     for i = 1, #entries do
         local entry = entries[i]
         local doc = documents[entry.path]
+        if doc.search then
+            entry.search = doc.search
+            goto continue
+        end
         local avail = M.derive_search_terms(entry, doc, false)
         for _, field in ipairs({ "search_boost", "search_exclude" }) do
             for _, tok in ipairs(entry[field]) do
@@ -1389,6 +1408,8 @@ function M.prepare_search(entries, documents, errors, warnings)
             terms = top,
             anchors = M.anchor_rows(doc),
         }
+        doc.search = entry.search
+        ::continue::
     end
 end
 

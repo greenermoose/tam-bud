@@ -4,6 +4,7 @@
 local script_dir = (debug.getinfo(1, "S").source:match("^@?(.*)/[^/]+$") or ".")
 package.path = script_dir .. "/?.lua;" .. script_dir .. "/lib/?.lua;" .. script_dir .. "/../../libtam/lua/?.lua;" .. (os.getenv("HOME") and (os.getenv("HOME") .. "/.local/share/tamlinux/lua/?.lua;") or "") .. "/usr/share/tamlinux/lua/?.lua;" .. package.path
 
+local ffi = require("ffi")
 local bit = require("bit")
 local posix = require("tam.posix")
 local re = require("tam.re")
@@ -15,7 +16,7 @@ local cli = require("tam.cli")
 
 local M = {}
 
-M.SCHEMA = 6 -- single-pass cache envelope (TAM_CACHE_V6: derived rows carry has_sandbox/has_quiz)
+M.SCHEMA = 7 -- manifest plus page shards; rows hold search terms and word counts, not page text
 M.TLDR_BUILDER = posix.join(script_dir, "build-tldr-index.lua")
 M.OUTPUTS = {
     ["index.tsv"] = true, ["index.json"] = true, ["index.parents.tsv"] = true,
@@ -39,6 +40,98 @@ function M.fingerprint(val)
     return M.digest(json.encode(val, { sort_keys = true, compact = true }))
 end
 
+-- File hashes ---------------------------------------------------------------
+--
+-- Hashing every page is slow in Lua, so a file's SHA-256 is remembered
+-- against its inode, size, mtime and ctime. An editor can restore an mtime,
+-- but any write moves the ctime. A file changed within the last RACY_SECONDS
+-- is not remembered: a second write could still land on the same timestamp.
+
+M.RACY_SECONDS = 2
+local file_hashes = {}
+
+function M.cache_enabled() return (os.getenv("CORPUS_CACHE") or "1") ~= "0" end
+
+local function identity_of(path)
+    local st = ffi.new("struct stat")
+    if posix.C.stat(path, st) ~= 0 then return nil end
+    local ctime = tonumber(st.st_ctim.tv_sec)
+    return string.format("%.0f:%.0f:%.0f:%.0f.%09.0f:%.0f.%09.0f",
+        tonumber(st.st_dev), tonumber(st.st_ino), tonumber(st.st_size),
+        tonumber(st.st_mtim.tv_sec), tonumber(st.st_mtim.tv_nsec),
+        ctime, tonumber(st.st_ctim.tv_nsec)), ctime
+end
+
+-- The file's text and its SHA-256; nil when it cannot be read.
+function M.read_hashed(path)
+    local id, ctime = identity_of(path)
+    local text = posix.read_file(path)
+    if not text then return nil end
+    local unchanged = id ~= nil and identity_of(path) == id
+    local known = file_hashes[path]
+    if known and unchanged and known.id == id then
+        known.used = true
+        return text, known.hash
+    end
+    local hash = M.digest(text)
+    if unchanged and os.time() - ctime >= M.RACY_SECONDS then
+        file_hashes[path] = { id = id, hash = hash, used = true }
+    end
+    return text, hash
+end
+
+-- Record the hash of a file this process just wrote where nobody else writes.
+function M.remember(path, hash)
+    local id = identity_of(path)
+    if id then file_hashes[path] = { id = id, hash = hash, private = true } end
+end
+
+ffi.cdef[=[
+unsigned long crc32(unsigned long crc, const char *buf, unsigned int len);
+]=]
+local zlib = ffi.load("z")
+
+-- Guards the disposable cache against truncation and damage, no more.
+local function checksum(data)
+    return string.format("%08x-%d", tonumber(zlib.crc32(0, data, #data)), #data)
+end
+
+local function read_checked(path, magic)
+    local text = posix.read_file(path)
+    if not text then return nil end
+    local sum, payload = text:match("^" .. magic .. " (%S+)\n(.*)$")
+    if not sum or checksum(payload) ~= sum then return nil end
+    return payload, sum
+end
+
+local function write_checked(path, magic, payload)
+    local sum = checksum(payload)
+    assert(posix.atomic_write(path, magic .. " " .. sum .. "\n" .. payload, nil, { fsync = false }))
+    return sum
+end
+
+function M.load_hashes(cache_dir)
+    if not M.cache_enabled() then
+        file_hashes = {}
+        return
+    end
+    local payload = read_checked(posix.join(cache_dir, "hashes.tsv"), "TAM_HASHES_V1")
+    for id, hash, path in (payload or ""):gmatch("([^\t\n]+)\t(%x+)\t([^\n]+)\n") do
+        if not file_hashes[path] then file_hashes[path] = { id = id, hash = hash } end
+    end
+end
+
+function M.save_hashes(cache_dir)
+    local rows = {}
+    for path, row in pairs(file_hashes) do
+        if row.used and not row.private and not path:find("\n", 1, true) then
+            rows[#rows + 1] = row.id .. "\t" .. row.hash .. "\t" .. path .. "\n"
+        end
+    end
+    table.sort(rows)
+    write_checked(posix.join(cache_dir, "hashes.tsv"), "TAM_HASHES_V1", table.concat(rows))
+end
+
 local loaded_mods = {}
 function M.load_module(name)
     local path = (name == "build-tldr-index") and M.TLDR_BUILDER or posix.join(script_dir, name .. ".lua")
@@ -57,22 +150,121 @@ local function progress(msg)
     io.stdout:flush()
 end
 
-local function read_cache(path)
-    local text = posix.read_file(path)
-    if not text then return {} end
-    local checksum, payload = text:match("^TAM_CACHE_V5 (%x+)\n(.*)$")
-    if not checksum or not payload then return {} end
-    if M.digest(payload) ~= checksum then return {} end
+-- Page cache ----------------------------------------------------------------
+--
+-- state.json is a manifest: keys, git history, and the checksum of every
+-- other file. Page rows live in shards/, so one edit rewrites one shard;
+-- the generated indexes live in outputs/. A file that does not match its
+-- manifest checksum is ignored and its pages are parsed again, which is also
+-- what happens after an interrupted save.
+
+local MAGIC = "TAM_CACHE_V" .. M.SCHEMA
+M.SHARDS = 64
+
+local function shard_of(rel)
+    return string.format("%02x", tonumber(zlib.crc32(0, rel, #rel)) % M.SHARDS)
+end
+
+local function shard_path(dir, id) return posix.join(dir, "shards", id .. ".json") end
+local function output_path(dir, name) return posix.join(dir, "outputs", (name:gsub("/", "__"))) end
+
+-- Search terms are most of a page's row. As lines of text they load several
+-- times faster than as JSON objects.
+local function pack_row(row)
+    local out, derived, search = {}, {}, {}
+    for k, v in pairs(row) do out[k] = v end
+    for k, v in pairs(row.derived) do derived[k] = v end
+    for k, v in pairs(derived.search) do search[k] = v end
+    local lines = {}
+    for i, t in ipairs(search.terms) do
+        lines[i] = t.term .. "\t" .. t.stem .. "\t" .. tostring(t.weight) .. "\t" .. t.source .. "\n"
+    end
+    search.terms = table.concat(lines)
+    derived.search = search
+    out.derived = derived
+    return out
+end
+
+local function unpack_row(row)
+    local terms = json.array()
+    for term, stem, weight, source in row.derived.search.terms:gmatch("([^\t\n]*)\t([^\t\n]*)\t([^\t\n]*)\t([^\t\n]*)\n") do
+        terms[#terms + 1] = { term = term, stem = stem, weight = tonumber(weight), source = source }
+    end
+    row.derived.search.terms = terms
+    return row
+end
+
+local function read_cache(dir)
+    local payload = read_checked(posix.join(dir, "state.json"), MAGIC)
+    if not payload then return {} end
     local ok, state = pcall(json.decode, payload)
-    if ok and type(state) == "table" and state.schema == M.SCHEMA and type(state.pages) == "table" then
+    if ok and type(state) == "table" and state.schema == M.SCHEMA
+            and type(state.shards) == "table" and type(state.output_sums) == "table" then
+        state.dir = dir
         return state
     end
     return {}
 end
 
-local function save_cache(path, state)
-    local payload = json.encode(state, { sort_keys = false, compact = true })
-    M.atomic_write(path, "TAM_CACHE_V5 " .. M.digest(payload) .. "\n" .. payload)
+local function load_pages(state)
+    local pages = {}
+    if not state.dir then return state.pages or pages end
+    for id, sum in pairs(state.shards) do
+        local payload, actual = read_checked(shard_path(state.dir, id), MAGIC)
+        local ok, rows = false, nil
+        if payload and actual == sum then ok, rows = pcall(json.decode, payload) end
+        if ok and type(rows) == "table" then
+            for rel, row in pairs(rows) do pages[rel] = unpack_row(row) end
+        else
+            state.shards[id] = nil
+        end
+    end
+    return pages
+end
+
+local function load_output(state, name)
+    if not state.dir or not state.output_sums[name] then return nil end
+    local text = posix.read_file(output_path(state.dir, name))
+    return text and checksum(text) == state.output_sums[name] and text or nil
+end
+
+local function load_outputs(state)
+    local outputs = {}
+    for name in pairs(state.output_sums or {}) do
+        outputs[name] = load_output(state, name)
+        if not outputs[name] then return nil end
+    end
+    return next(outputs) and outputs or nil
+end
+
+local function save_cache(dir, state, old)
+    local shards, members = {}, {}
+    for rel in pairs(state.pages) do
+        local id = shard_of(rel)
+        members[id] = members[id] or {}
+        members[id][#members[id] + 1] = rel
+    end
+    local dirty = {}
+    for rel in pairs(state.touched) do dirty[shard_of(rel)] = true end
+    for id, rels in pairs(members) do
+        shards[id] = not dirty[id] and old.shards and old.shards[id] or nil
+        if not shards[id] then
+            local rows = {}
+            for i = 1, #rels do rows[rels[i]] = pack_row(state.pages[rels[i]]) end
+            shards[id] = write_checked(shard_path(dir, id), MAGIC, json.encode(rows, { compact = true }))
+        end
+    end
+    for name, text in pairs(state.outputs) do
+        if (old.output_sums or {})[name] ~= state.output_sums[name] then
+            assert(posix.atomic_write(output_path(dir, name), text, nil, { fsync = false }))
+        end
+    end
+    write_checked(posix.join(dir, "state.json"), MAGIC, json.encode({
+        schema = M.SCHEMA, tools = state.tools, head = state.head,
+        history = state.history, history_key = state.history_key,
+        tldr_key = state.tldr_key, behavior = state.behavior, build_key = state.build_key,
+        page_count = state.page_count, shards = shards, output_sums = state.output_sums,
+    }, { compact = true }))
 end
 
 local function git(root, ...)
@@ -145,6 +337,12 @@ local function sigs_equal(a, b)
     return true
 end
 
+function M.file_digest(path)
+    if not posix.is_file(path) then return json.null end
+    local _, hash = M.read_hashed(path)
+    return hash or json.null
+end
+
 function M.snapshot(root, coverage)
     local knowledge = posix.join(root, "knowledge")
     if not posix.is_dir(knowledge) then
@@ -158,9 +356,9 @@ function M.snapshot(root, coverage)
     for i = 1, #rels do
         local rel = rels[i]
         if ends_with(rel, ".html") or ends_with(rel, ".md") or ends_with(rel, ".json") or rel == "version" then
-            local data = posix.read_file(posix.join(knowledge, rel)) or ""
-            hashes[rel] = M.digest(data)
-            texts[rel] = data
+            local text, hash = M.read_hashed(posix.join(knowledge, rel))
+            texts[rel] = text or ""
+            hashes[rel] = hash or M.digest("")
         end
     end
     local deps = {}
@@ -169,7 +367,7 @@ function M.snapshot(root, coverage)
         for _, name in ipairs(posix.listdir(tools_dir) or {}) do
             if ends_with(name, ".lua") then
                 local p = posix.join(tools_dir, name)
-                deps["tools/" .. name] = posix.is_file(p) and M.digest(posix.read_file(p)) or json.null
+                deps["tools/" .. name] = M.file_digest(p)
             end
         end
     end
@@ -178,7 +376,7 @@ function M.snapshot(root, coverage)
         "tests/guide.lua", "tests/guide.sh", "tools/component-coverage-exemptions.tsv",
     }) do
         local p = posix.join(root, rel)
-        deps[rel] = posix.is_file(p) and M.digest(posix.read_file(p)) or json.null
+        deps[rel] = M.file_digest(p)
     end
     local product = coverage.resolve_tamlinux(root, nil)
     local components = product and coverage.inventory(product) or json.array()
@@ -203,8 +401,7 @@ local function stable(root, snap, coverage)
     if head ~= snap.head or M.history_key(root, head) ~= snap.history_key then return false end
     for rel, expected in pairs(snap.dependencies) do
         local p = posix.join(root, rel)
-        local cur = posix.is_file(p) and M.digest(posix.read_file(p)) or json.null
-        if cur ~= expected then return false end
+        if M.file_digest(p) ~= expected then return false end
     end
     local product = coverage.resolve_tamlinux(root, nil)
     if product ~= snap.product then return false end
@@ -242,20 +439,23 @@ function M.page_summary(builder, root, rel, text, history)
     for i = 1, #fields.sections do
         local s = fields.sections[i]
         sections[i] = {
-            tag = s.tag, attrs = s.attrs,
-            text = json.array({ table.concat(s.text, " ") }),
-            links = s.links, quiz = s.quiz,
+            tag = s.tag, attrs = s.attrs, quiz = s.quiz,
+            phrases = builder.section_phrases(table.concat(s.text, " ")),
             ["sandbox-example"] = s["sandbox-example"],
-            ["first-time"] = s["first-time"], tamlinux = s.tamlinux,
         }
+    end
+    local metric
+    if entry then
+        metric = builder.metric_page(rel, entry.kind, fields, {})
+        metric.hrefs = nil -- the row's links, added back by process
     end
     return {
         entry = entry,
         errors = errors,
+        metric = metric,
         crumbs = builder.breadcrumb_parts(text) or json.null,
         learning = { refs = fields.refs, reference_ids = fields.reference_ids, sections = sections },
-        derived = { anchors = fields.anchors, heading_texts = fields.heading_texts, search_text = fields.search_text,
-            has_sandbox = fields.has_sandbox, has_quiz = fields.has_quiz },
+        derived = { anchors = fields.anchors, heading_texts = fields.heading_texts, search_text = fields.search_text },
         links = doc.hrefs,
     }
 end
@@ -356,9 +556,9 @@ function M.process(root, mode, state, snap, reader, opts)
         tostring(snap.product or ""), snap.components, snap.tldr_present, tool_key,
     })
 
-    if (mode == "index" or mode == "build") and state.build_key == build_key and state.outputs then
-        local outputs = state.outputs
-        if mode == "index" or outputs["component-coverage.json"] then
+    if (mode == "index" or mode == "build") and state.build_key == build_key then
+        local outputs = load_outputs(state)
+        if outputs and (mode == "index" or outputs["component-coverage.json"]) then
             if not stable(root, snap, coverage_tool) then
                 error("UnstableInputs: corpus inputs changed while processing", 0)
             end
@@ -371,9 +571,7 @@ function M.process(root, mode, state, snap, reader, opts)
             if not stable(root, snap, coverage_tool) then
                 error("UnstableInputs: corpus inputs changed while publishing", 0)
             end
-            local np = 0
-            for _ in pairs(state.pages) do np = np + 1 end
-            io.stdout:write(string.format("Corpus: %d pages, 0 parsed; indexes current.\n", np))
+            io.stdout:write(string.format("Corpus: %d pages, 0 parsed; indexes current.\n", state.page_count))
             return state
         end
     end
@@ -385,7 +583,8 @@ function M.process(root, mode, state, snap, reader, opts)
         history = builder.load_all_git_page_revisions(root)
     end
 
-    local pages, entries, errors = {}, json.array(), {}
+    local cached = load_pages(state)
+    local pages, entries, errors, touched = {}, json.array(), {}, {}
     local changed = 0
     local total_html = 0
     local rels = {}
@@ -396,7 +595,7 @@ function M.process(root, mode, state, snap, reader, opts)
         local rel = rels[i]
         if ends_with(rel, ".html") then
             total_html = total_html + 1
-            local old = state.pages and state.pages[rel]
+            local old = cached[rel]
             if not (old and old.hash == snap.hashes[rel]) then
                 changed = changed + 1
             end
@@ -409,13 +608,14 @@ function M.process(root, mode, state, snap, reader, opts)
         local rel = rels[i]
         if ends_with(rel, ".html") then
             local text = snap.texts[rel]
-            local old = state.pages and state.pages[rel]
+            local old = cached[rel]
             local row
             if old and old.hash == snap.hashes[rel] then
                 row = old
             else
                 row = M.page_summary(builder, root, rel, text, history)
                 row.hash = snap.hashes[rel]
+                touched[rel] = true
                 changed = changed + 1
             end
             local entry = copy_entry_fields(row.entry)
@@ -424,6 +624,10 @@ function M.process(root, mode, state, snap, reader, opts)
             for j = 1, #row.errors do errors[#errors + 1] = row.errors[j] end
             pages[rel] = row
         end
+    end
+
+    for rel in pairs(cached) do
+        if not pages[rel] then touched[rel] = true end
     end
 
     progress("building corpus indexes...")
@@ -453,15 +657,20 @@ function M.process(root, mode, state, snap, reader, opts)
         error("CorpusError: " .. table.concat(msgs, "\n"), 0)
     end
 
+    -- The search terms are cached now, so the text behind them need not be.
+    for rel in pairs(touched) do
+        if pages[rel] then
+            pages[rel].derived.search_text = nil
+            pages[rel].derived.heading_texts = nil
+        end
+    end
+
     local metric_pages = json.array()
     for i = 1, #entries do
-        local rel = entries[i].path
-        local row = pages[rel]
-        metric_pages[#metric_pages + 1] = builder.metric_page(rel, entries[i].kind, {
-            search_text = row.derived.search_text,
-            sections = row.learning.sections, refs = row.learning.refs,
-            has_sandbox = row.derived.has_sandbox, has_quiz = row.derived.has_quiz,
-        }, row.links)
+        local row = pages[entries[i].path]
+        local metric = { hrefs = row.links }
+        for k, v in pairs(row.metric) do metric[k] = v end
+        metric_pages[#metric_pages + 1] = metric
     end
     local outputs = builder.index_outputs(entries, learning, builder.page_metrics(metric_pages))
 
@@ -490,6 +699,7 @@ function M.process(root, mode, state, snap, reader, opts)
                 end
                 row.mentions = mentions
                 row.inventory = inventory_key
+                touched[rel] = true
             end
         end
         local hits = {}
@@ -522,7 +732,7 @@ function M.process(root, mode, state, snap, reader, opts)
     local tldr_key = M.fingerprint({ tldr, snap.tldr_present })
     local tldr_output = ""
     if snap.tldr_present then
-        local cached_tldr = state.tldr_output or (state.outputs and state.outputs["tldr/index.tsv"])
+        local cached_tldr = load_output(state, "tldr/index.tsv")
         if state.tldr_key == tldr_key and cached_tldr then
             tldr_output = cached_tldr
         else
@@ -583,6 +793,7 @@ function M.process(root, mode, state, snap, reader, opts)
             if should_lint then
                 if not row.lint or only_set then
                     row.lint = linter.check_page("knowledge/" .. rel, snap.texts[rel], rules, available)
+                    touched[rel] = true
                 end
                 for i = 1, #row.lint do findings[#findings + 1] = row.lint[i] end
             end
@@ -621,11 +832,15 @@ function M.process(root, mode, state, snap, reader, opts)
     end
     M.identity(root)
 
+    local output_sums, page_count = {}, 0
+    for name, text in pairs(outputs) do output_sums[name] = checksum(text) end
+    for _ in pairs(pages) do page_count = page_count + 1 end
+
     local next_state = {
-        schema = M.SCHEMA, tools = tool_key, head = snap.head,
-        history = history, history_key = snap.history_key, pages = pages,
+        tools = tool_key, head = snap.head,
+        history = history, history_key = snap.history_key, pages = pages, touched = touched, page_count = page_count,
         tldr_key = tldr_key,
-        behavior = state.behavior, build_key = build_key, outputs = outputs,
+        behavior = state.behavior, build_key = build_key, outputs = outputs, output_sums = output_sums,
     }
 
     local rendered = 0
@@ -643,7 +858,10 @@ function M.process(root, mode, state, snap, reader, opts)
         for i = 1, #entries do
             local entry = entries[i]
             local rel = entry.path
-            local key = M.fingerprint({ reader_key, pages[rel].hash, entry })
+            -- The page's hash already covers its search terms.
+            local listed = {}
+            for k, v in pairs(entry) do if k ~= "search" then listed[k] = v end end
+            local key = M.fingerprint({ reader_key, pages[rel].hash, listed })
             if only_set then
                 if only_set[rel] then
                     pending[#pending + 1] = { rel = rel, key = key }
@@ -686,6 +904,7 @@ function M.process(root, mode, state, snap, reader, opts)
             if not ok then error("CorpusError: " .. tostring(perr), 0) end
             for i = 1, #pending do
                 pages[pending[i].rel].render = pending[i].key
+                touched[pending[i].rel] = true
             end
             rendered = #pending
         end
@@ -695,7 +914,7 @@ function M.process(root, mode, state, snap, reader, opts)
             for k in pairs(snap.signatures) do sig_keys[#sig_keys + 1] = k end
             table.sort(sig_keys)
             local bid = posix.read_file(posix.join(root, "knowledge/.build_id")) or ""
-            local behavior_key = M.fingerprint({ reader_key, snap.hashes, sig_keys, outputs, bid })
+            local behavior_key = M.fingerprint({ reader_key, snap.hashes, sig_keys, output_sums, bid })
             if state.behavior ~= behavior_key then
                 progress("running guide tests...")
                 local guide_lua = posix.join(root, "tests/guide.lua")
@@ -729,10 +948,8 @@ function M.process(root, mode, state, snap, reader, opts)
     for i = 1, #warnings do
         io.stdout:write("Warning: " .. warnings[i] .. "\n")
     end
-    local np = 0
-    for _ in pairs(pages) do np = np + 1 end
     io.stdout:write(string.format("Corpus: %d pages, %d parsed%s\n",
-        np, changed, mode == "check" and string.format(", %d rendered; checks passed.", rendered) or "; indexes current."))
+        page_count, changed, mode == "check" and string.format(", %d rendered; checks passed.", rendered) or "; indexes current."))
     if #learning.warnings > 0 then
         io.stdout:write(string.format("Learning warnings: %d level sections need migration; see coverage.json.\n",
             #learning.warnings))
@@ -760,10 +977,10 @@ function M.run(root, mode, reader, fix_glossary, opts)
         end
         local cache_dir = opts.cache_dir or posix.join(root, "build/corpus")
         local lock_path = posix.join(cache_dir, "lock")
-        local state_path = posix.join(cache_dir, "state.json")
+        M.load_hashes(cache_dir)
         return posix.with_flock(lock_path, function()
-            local enabled = (os.getenv("CORPUS_CACHE") or "1") ~= "0"
-            local state = enabled and read_cache(state_path) or {}
+            local enabled = M.cache_enabled()
+            local state = enabled and read_cache(cache_dir) or {}
             local coverage = M.load_module("report-component-coverage")
             for attempt = 1, 2 do
                 local pok, next_state = pcall(function()
@@ -771,8 +988,9 @@ function M.run(root, mode, reader, fix_glossary, opts)
                     return M.process(root, mode, state, snap, reader, opts)
                 end)
                 if pok then
-                    if enabled and next_state ~= state then
-                        save_cache(state_path, next_state)
+                    if enabled then
+                        if next_state ~= state then save_cache(cache_dir, next_state, state) end
+                        M.save_hashes(cache_dir)
                     end
                     return 0
                 elseif tostring(next_state):find("UnstableInputs:", 1, true) then

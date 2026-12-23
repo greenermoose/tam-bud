@@ -10,11 +10,11 @@ rootstock.
   documentation changes. `test` and `main` move only on Fred's word.
 
 **Current Command Version:** `0.102.5`.
-**Current Corpus Version:** `0.185.4`.
+**Current Corpus Version:** `0.188.3`.
 
 | Branch | Command / corpus |
 | --- | --- |
-| `dev` | 0.102.5 / 0.185.4 |
+| `dev` | 0.102.5 / 0.188.3 |
 
 ## Bear Swamp installation
 
@@ -197,6 +197,7 @@ closed the M1 trial for 0.8.7 with carries to 0.8.9.
 | **0.185.1 corpus** | Non-author review of the keybindings and configuration reference (P09/PH07 third slice, tam-alot W75) by a fresh Muse Code session (tam-alot W88): the shipped-defaults checker rerun clean at tam-twig `94e737d` (defaults unchanged since `844b0d2`), every printed command rerun, and one correction — `bind_list_set` replacement also keys on press-or-release, so the hotkeys page now says a release binding replaces only the packaged release binding; subject to Fred acceptance | Develop |
 | **0.185.2 corpus** | Non-author reviews of W76, W77, W79-W83 and W85-W87 (tam-alot W89), with their corrections, then a correction pass against the running desktop: notifications and on-screen display marked as not working, unbound shortcuts and missing `tam-hyprland-*` commands removed, display mirroring and the touchpad switch marked unavailable | Done (2026-12-21), subject to Fred acceptance |
 | **0.185.4 corpus** | Notifications and the on-screen display work in tam-dock 0.4.35 (tam-alot W91): the Everyday desktop tasks hub and navigation rows no longer say notifications are missing (0.185.3 changed only Volume 1) | Done (2026-12-22) |
+| **0.188.3 corpus** | Faster Guide builds (W120): a one-page build takes about 2.4 seconds instead of 12, an unchanged one under a second, and an install writes only the files that changed; no page changed (0.186.0-0.188.2 changed only Volume 1) | Done (2026-12-23) |
 | **0.180.0 corpus** | tam-pane architecture (P10/PH08 first slice, tam-alot W81): new Volume 1 `tamlinux/development/tam-pane.html` ladder covering explicit backend selection, native Wayland protocol groups and fail-closed access policy, tag/slot/scene state, input and output paths, measured quantities at tam-pane 0.8.47, failure catalog and trade-offs; development hub row and one `neutral-keep` manifest row in tam-alot; no Volume 0 page changed | Develop |
 | **0.179.0 corpus** | Troubleshooting keyed to messages (P09/PH07 eighth and last slice, tam-alot W80): new Volume 0 `tamlinux/troubleshooting.html` quoting exact `tam check`, `tam man`, and `tam-pane` journal/startup messages with causes, separating checks, and fixes owned by their pages; Grow and upgrade messages summarised with links; Tamlinux hub row and `neutral-keep` manifest rows for its Volume 1 links | Develop |
 | **0.178.0 corpus** | First-week path (P09/PH07 seventh slice, tam-alot W79): new Volume 1 `paths/first-week.html` linear path from first login to daily use (desktop model, files, network, backup, help and reporting, dated known limits), linking existing pages only with tester/recipient branches; no Volume 0 page changed | Develop |

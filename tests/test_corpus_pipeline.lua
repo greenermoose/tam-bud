@@ -392,6 +392,92 @@ S.test("corrupt cache and concurrent processes recover", function()
     end)
 end)
 
+S.test("one edit rewrites one shard, and a damaged shard is parsed again", function()
+    with_fixture(function(ctx)
+        for i = 1, 12 do
+            posix.write_file(posix.join(ctx.root, "knowledge/use/p" .. i .. ".html"),
+                page("Page " .. i, "use", "use/index.html", { { "use/index.html", "Using" } }))
+        end
+        T.contains(ctx.ok(), "14 parsed")
+        local dir = posix.join(ctx.root, "build/corpus/shards")
+        local function shards()
+            local out = {}
+            for _, f in ipairs(posix.walk_files(dir)) do out[f.rel] = posix.read_file(f.path) end
+            return out
+        end
+        local before = shards()
+        ctx.edit("use/p3.html")
+        T.contains(ctx.ok(), "1 parsed")
+        local changed, holder = 0, nil
+        for name, text in pairs(shards()) do
+            if before[name] ~= text then changed, holder = changed + 1, name end
+        end
+        T.eq(changed, 1)
+
+        local good = ctx.outputs()
+        posix.write_file(posix.join(dir, holder), shards()[holder]:sub(1, -9))
+        ctx.edit("use/p3.html", "Changed", "Changed twice")
+        local out = ctx.ok()
+        T.not_contains(out, "14 parsed")
+        ctx.edit("use/p3.html", "Changed twice", "Changed")
+        ctx.ok()
+        T.eq(good, ctx.outputs())
+        ctx.ok("build", false)
+        T.eq(good, ctx.outputs())
+    end)
+end)
+
+S.test("a remembered hash does not hide an edit with the same size and mtime", function()
+    with_fixture(function(ctx)
+        T.with_patch(pipeline, "RACY_SECONDS", 0, function()
+            local p = posix.join(ctx.root, "knowledge/use/index.html")
+            local _, first = pipeline.read_hashed(p)
+            local st = posix.stat(p)
+            ctx.edit("use/index.html", "Using summary", "Usage summary")
+            local ts = ffi.new("struct timespec[2]")
+            ts[0].tv_sec, ts[0].tv_nsec = st.atime_sec, st.atime_nsec
+            ts[1].tv_sec, ts[1].tv_nsec = st.mtime_sec, st.mtime_nsec
+            T.eq(ffi.C.utimensat(posix.AT_FDCWD, p, ts, 0), 0)
+            T.eq(posix.stat(p).size, st.size)
+            local text, second = pipeline.read_hashed(p)
+            T.neq(first, second)
+            T.eq(second, pipeline.digest(text))
+        end)
+    end)
+end)
+
+S.test("sync_tree writes only differences and leaves exactly the source files", function()
+    local assemble = require("assemble-corpus")
+    T.with_tempdir(function(tmp)
+        local src, tpl, dst = posix.join(tmp, "src"), posix.join(tmp, "tpl"), posix.join(tmp, "dst")
+        local function put(dir, rel, text)
+            local p = posix.join(dir, rel)
+            posix.makedirs(posix.dirname(p))
+            assert(posix.write_file(p, text))
+        end
+        put(src, "a.html", "a")
+        put(src, "d/b.html", "b")
+        put(src, "revisions.json", "{}")
+        put(tpl, "t.html", "t")
+        local sources = { { dir = src, skip = { ["revisions.json"] = true } }, { dir = tpl, prefix = "templates/" } }
+        T.eq({ assemble.sync_tree(dst, sources) }, { 3, 0 })
+        T.eq({ assemble.sync_tree(dst, sources) }, { 0, 0 })
+
+        put(dst, "a.html", "edited in place")
+        put(dst, "old/gone.html", "stale")
+        assert(posix.unlink(posix.join(dst, "d/b.html")))
+        local outside = posix.join(tmp, "outside.html")
+        put(tmp, "outside.html", "outside")
+        assert(posix.symlink(outside, posix.join(dst, "d/b.html")))
+        T.eq({ assemble.sync_tree(dst, sources) }, { 2, 2 })
+        T.eq(posix.read_file(posix.join(dst, "a.html")), "a")
+        T.is_false(posix.exists(posix.join(dst, "old")))
+        T.is_false(posix.is_link(posix.join(dst, "d/b.html")))
+        T.eq(posix.read_file(outside), "outside")
+        T.eq(posix.stat(posix.join(dst, "a.html")).mtime_nsec, posix.stat(posix.join(src, "a.html")).mtime_nsec)
+    end)
+end)
+
 S.test("history changes at same HEAD refresh page revisions", function()
     with_fixture(function(ctx)
         local function git(...)

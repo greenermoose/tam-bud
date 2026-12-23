@@ -3,6 +3,11 @@ WHATNOW
 Updated: 2026-12-23, with command 0.102.5
 
 STATE
+  W120 on dev. Corpus 0.188.3: a one-page Guide build takes about 2.4
+  seconds instead of 12. The page cache is split into small files, and
+  an install writes only what changed. Build ids are computed a new
+  way, so the same pages now get a different id than before.
+
   W119 on dev. Command 0.102.5: on a text console on Arch, Grow stopped at
   its first administrator step because pkexec refused the right password.
   Then root could not load ffi. Both are fixed; install, rollback and chop

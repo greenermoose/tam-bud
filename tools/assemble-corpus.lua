@@ -4,6 +4,7 @@
 local script_dir = (debug.getinfo(1, "S").source:match("^@?(.*)/[^/]+$") or ".")
 package.path = script_dir .. "/?.lua;" .. script_dir .. "/lib/?.lua;" .. script_dir .. "/../../libtam/lua/?.lua;" .. (os.getenv("HOME") and (os.getenv("HOME") .. "/.local/share/tamlinux/lua/?.lua;") or "") .. "/usr/share/tamlinux/lua/?.lua;" .. package.path
 
+local ffi = require("ffi")
 local bit = require("bit")
 local posix = require("tam.posix")
 local re = require("tam.re")
@@ -138,6 +139,65 @@ function M.project_page(text, paths, path_ids, volume1, volume0, source_rel)
     end, step1)
 end
 
+local function set_times(path, st)
+    local ts = ffi.new("struct timespec[2]", {
+        { st.atime_sec, st.atime_nsec }, { st.mtime_sec, st.mtime_nsec },
+    })
+    posix.C.utimensat(posix.AT_FDCWD, path, ts, 0)
+end
+
+-- Make dst hold exactly the files in `sources`, a list of { dir, prefix,
+-- skip }, writing only what differs. Files are replaced whole, so a running
+-- `tam` never reads half a page. Returns the number written and removed.
+function M.sync_tree(dst, sources)
+    local wanted, written, removed = {}, 0, 0
+    assert(posix.makedirs(dst))
+    for i = 1, #sources do
+        local source = sources[i]
+        for _, f in ipairs(posix.walk_files(source.dir, { follow_symlinks = true })) do
+            local rel = (source.prefix or "") .. f.rel
+            if not (source.skip and source.skip[f.rel]) then wanted[rel] = f end
+        end
+    end
+    local function prune(dir, rel_dir)
+        local kept = 0
+        for _, name in ipairs(posix.listdir(dir) or {}) do
+            local path = posix.join(dir, name)
+            local rel = rel_dir .. name
+            local st = posix.lstat(path)
+            if st and st.is_dir and not wanted[rel] then
+                if prune(path, rel .. "/") == 0 then
+                    assert(posix.rmtree(path))
+                else
+                    kept = kept + 1
+                end
+            elseif st and not (wanted[rel] and st.is_file) then
+                assert(posix.rmtree(path))
+                removed = removed + 1
+            else
+                kept = kept + 1
+            end
+        end
+        return kept
+    end
+    prune(dst, "")
+    for rel, f in pairs(wanted) do
+        local path = posix.join(dst, rel)
+        local text = assert(posix.read_file(f.path))
+        local old = posix.stat(path)
+        if not old or old.size ~= #text or posix.read_file(path) ~= text then
+            assert(posix.atomic_write(path, text, f.stat.perm, { fsync = false }))
+            written = written + 1
+            old = nil
+        end
+        if old and old.perm ~= f.stat.perm then posix.chmod(path, f.stat.perm) end
+        if not old or old.mtime_sec ~= f.stat.mtime_sec or old.mtime_nsec ~= f.stat.mtime_nsec then
+            set_times(path, f.stat)
+        end
+    end
+    return written, removed
+end
+
 function M.materialize(tree, sources, has_bud, has_alot)
     local knowledge = posix.join(tree, "knowledge")
     assert(posix.makedirs(knowledge))
@@ -206,19 +266,33 @@ function M.materialize(tree, sources, has_bud, has_alot)
         volume0 = load_volume_manifest(alot_root or ROOT, "volume0-pages.tsv", "volume0_path")
     end
 
+    -- Each file is read once: the text written here is the text hashed.
+    local id_rows, made = {}, {}
     for i = 1, #rel_list do
         local rel = rel_list[i]
         local src = files[rel]
         local dst = posix.join(knowledge, rel)
-        assert(posix.makedirs(posix.dirname(dst)))
-        if #sources == 1 and rel:sub(-5) == ".html" then
-            assert(posix.write_file(dst, M.project_page(posix.read_file(src) or "", files, path_ids, volume1, volume0, rel)))
-            -- copy mtime/perm
-            local st = posix.stat(src)
-            if st then posix.chmod(dst, st.perm) end
-        else
-            assert(posix.copy_file(src, dst, true))
+        local dir = posix.dirname(dst)
+        if not made[dir] then
+            assert(posix.makedirs(dir))
+            made[dir] = true
         end
+        local st = posix.stat(src)
+        local text, hash = pipeline.read_hashed(src)
+        if not st or not text then error("cannot read " .. src, 0) end
+        local projected = text
+        if #sources == 1 and rel:sub(-5) == ".html" then
+            projected = M.project_page(text, files, path_ids, volume1, volume0, rel)
+            assert(posix.write_file(dst, projected))
+            posix.chmod(dst, st.perm)
+        else
+            assert(posix.write_file(dst, text))
+            posix.chmod(dst, st.perm)
+            set_times(dst, st)
+        end
+        if projected ~= text then hash = pipeline.digest(projected) end
+        pipeline.remember(dst, hash)
+        id_rows[i] = rel .. "\0" .. hash .. "\n"
     end
 
     assert(posix.write_file(posix.join(knowledge, "revisions.json"), json.encode(revisions, { sort_keys = true })))
@@ -246,19 +320,16 @@ function M.materialize(tree, sources, has_bud, has_alot)
         assert(posix.symlink(posix.join(ROOT, "tests/guide-essential.lua"), posix.join(tree, "tests/guide.lua")))
     end
 
-    local id_chunks = {}
-    for i = 1, #rel_list do
-        local rel = rel_list[i]
-        id_chunks[#id_chunks + 1] = rel .. "\0" .. (posix.read_file(posix.join(knowledge, rel)) or "")
-    end
+    -- The build id is a hash of every file's path and hash.
     if templates_src then
         local tfiles = posix.walk_files(templates_src)
         table.sort(tfiles, function(a, b) return a.rel < b.rel end)
         for i = 1, #tfiles do
-            id_chunks[#id_chunks + 1] = "templates/" .. tfiles[i].rel .. "\0" .. (posix.read_file(tfiles[i].path) or "")
+            local _, hash = pipeline.read_hashed(tfiles[i].path)
+            id_rows[#id_rows + 1] = "templates/" .. tfiles[i].rel .. "\0" .. (hash or "") .. "\n"
         end
     end
-    assert(posix.write_file(posix.join(knowledge, ".build_id"), sha256.hex(table.concat(id_chunks)):sub(1, 12) .. "\n"))
+    assert(posix.write_file(posix.join(knowledge, ".build_id"), sha256.hex(table.concat(id_rows)):sub(1, 12) .. "\n"))
     return knowledge
 end
 
@@ -319,6 +390,7 @@ local function main()
             and (posix.realpath(opts["cache-dir"]) or posix.abspath(opts["cache-dir"]))
             or posix.join(ROOT, "build", "corpus-cache", cache_mode)
         local only_set = normalize_only_set(opts.only)
+        pipeline.load_hashes(cache_dir)
         local work = assert(posix.mkdtemp("tam-corpus-"))
         local wok, werr = pcall(function()
             progress("materializing corpus...")
@@ -330,15 +402,14 @@ local function main()
             })
             if rc ~= 0 then error("__PIPELINE_FAILED__", 0) end
             if opts.output then
-                progress("copying assembled corpus to " .. opts.output .. "...")
-                if posix.exists(opts.output) then posix.rmtree(opts.output) end
-                assert(posix.copytree(knowledge, opts.output, function(name)
-                    return name == "revisions.json"
-                end))
+                progress("updating " .. opts.output .. "...")
+                local sources = { { dir = knowledge, skip = { ["revisions.json"] = true } } }
                 local work_templates = posix.join(work, "templates")
                 if posix.is_dir(work_templates) then
-                    assert(posix.copytree(work_templates, posix.join(opts.output, "templates")))
+                    sources[2] = { dir = work_templates, prefix = "templates/" }
                 end
+                local written, removed = M.sync_tree(opts.output, sources)
+                progress(string.format("%d file(s) written, %d removed", written, removed))
             end
         end)
         posix.rmtree(work)

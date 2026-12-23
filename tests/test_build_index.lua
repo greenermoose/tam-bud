@@ -327,6 +327,16 @@ end
 
 -- Tests ---------------------------------------------------------------------
 
+S.test("section_phrases keeps every phrase the anatomy check asks for", function()
+    local full = "Goal: learn. Worked example here. Try it now. If it goes wrong, stop."
+    T.eq(build_index_mod.section_phrases(full), "goal:\nworked example\ntry it\nif it goes wrong")
+    local source = posix.read_file(posix.join(REPO, "tools/build-index.lua"))
+    local body = source:match("function M%.learning_metadata.-\nend")
+    for phrase in body:gmatch('req%[#req %+ 1%] = "([^"]+)"') do
+        T.contains(build_index_mod.section_phrases(full), phrase)
+    end
+end)
+
 S.test("subject hierarchy and escaped search terms", function()
     local docs = {
         ["index.html"] = page("Guide"),

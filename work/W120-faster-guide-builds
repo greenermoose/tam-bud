@@ -1,0 +1,60 @@
+W120 FASTER GUIDE BUILDS
+
+Date: 2026-12-23
+AI harness: Claude Code
+AI model: claude-opus-5-6
+Continues: tam-alot W97 (make see)
+
+GUIDANCE
+
+  Fred wants to see an edited Guide page quickly. After trying
+  make see: "start Step 2, the faster full builds". The target in the
+  plan was one page under 3 seconds, with output byte-identical to an
+  uncached build.
+
+FOUND (bosgame, 2,313 pages, one page edited, 12.3 s)
+
+  - 5.1 s hashed files and the cache itself in plain Lua.
+  - 4.7 s wrote and read one 30 MB JSON cache file.
+  - The rest re-derived search terms and word counts for every page and
+    copied the whole Guide again.
+
+DONE
+
+  - A file's SHA-256 is remembered against its inode, size, mtime and
+    ctime. A restored mtime cannot hide an edit, and a file changed in
+    the last 2 seconds is always hashed again.
+  - The page cache is 64 small files plus a manifest. An edit rewrites
+    one. A damaged file only costs parsing its own pages again.
+  - Search terms and word counts are cached instead of page text.
+  - Installing compares and writes only files that differ, each
+    replaced whole, so a running tam never reads half a page.
+  - The build id hashes the list of file hashes, not all the text. The
+    same pages get a different id than older tools gave them.
+
+MEASURED
+
+  One-page build 2.4 s (was 12). Unchanged 0.9 s (was 5.5). Check of one
+  named page 3.0 s (was 15); check of everything after one edit 5.1 s.
+  An uncached check still takes 30 to 40 s; it renders every page.
+
+TESTED
+
+  - Cached output is identical to uncached output, and to the old
+    tools' output except for the build id, for the full Guide. The
+    Volume 0 Guide alone matches the old tools the same way.
+  - Tool suites pass under tam-moon and stock lua, with four new tests.
+  - make corpus-check passes here and in tam-alot.
+
+FAILED
+
+  - The first version dropped "worked example" from the phrases kept for
+    the learner check, which added six false warnings to coverage.json.
+    The comparison with the old tools caught it; a test now covers it.
+
+NOT DONE
+
+  - Calling libtam's C SHA-256. libtam has only static libraries, so
+    tam-moon cannot reach it, and the target was met without it.
+  - tam-alot's own copy of the pipeline, used only without a tam-bud
+    checkout, still has the old cache.
