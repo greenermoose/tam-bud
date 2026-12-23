@@ -68,27 +68,41 @@ M.b43 = {
 }
 
 -- Alpine always names its kernel vmlinuz-lts. limine-menu.sh wants the release
--- in the name, so copy under that name after each apk change.
+-- in the name, so give it that name after each apk change. The initramfs holds
+-- firmware and is large, so it is moved: the boot partition is shared.
 M.hook = [=[
 #!/bin/sh
 # Added by tam-bud. apk runs this before and after it changes packages.
 set -eu
 [ "${1:-}" != pre-commit ] || exit 0
 boot=${TAM_BOOT:-/boot}
+# Alpine's kernel trigger links /boot/boot to /boot. FAT cannot hold links.
+[ ! -L "$boot/boot" ] || rm "$boot/boot"
 release=$(cat "${TAM_RELEASE_FILE:-/usr/share/kernel/lts/kernel.release}")
-[ -s "$boot/vmlinuz-lts" ] && [ -s "$boot/initramfs-lts" ] || {
+[ -s "$boot/vmlinuz-lts" ] && { [ -s "$boot/initramfs-lts" ] || [ -s "$boot/initramfs-$release.img" ]; } || {
     echo "tam-bud: $boot has no kernel and initramfs. Is it mounted?" >&2
     exit 1
 }
-# Unchanged files are left alone: the boot partition is shared and small.
-copy() { cmp -s "$1" "$2" || { cp "$1" "$2.new" && mv "$2.new" "$2"; }; }
 for old in "$boot"/vmlinuz-[0-9]*-lts; do
     [ -e "$old" ] || continue
     version=${old##*/vmlinuz-}
     [ "$version" = "$release" ] || rm -f "$old" "$boot/initramfs-$version.img"
 done
-copy "$boot/vmlinuz-lts" "$boot/vmlinuz-$release"
-copy "$boot/initramfs-lts" "$boot/initramfs-$release.img"
+cmp -s "$boot/vmlinuz-lts" "$boot/vmlinuz-$release" || {
+    cp "$boot/vmlinuz-lts" "$boot/vmlinuz-$release.new"
+    mv "$boot/vmlinuz-$release.new" "$boot/vmlinuz-$release"
+}
+# mkinitfs writes a new one under the old name; without one, keep what is there.
+# The kernel takes CPU microcode only from the front of the initramfs, and the
+# menu names a single file.
+if [ -s "$boot/initramfs-lts" ]; then
+    new=$boot/initramfs-$release.img.new
+    for part in "$boot/amd-ucode.img" "$boot/intel-ucode.img" "$boot/initramfs-lts"; do
+        [ ! -s "$part" ] || cat "$part"
+    done >"$new"
+    mv "$new" "$boot/initramfs-$release.img"
+    rm "$boot/initramfs-lts"
+fi
 [ -e "${TAM_SETTINGS:-/etc/tam-bud-boot}" ] || exit 0
 "${TAM_MENU:-/usr/lib/tam-bud/limine-menu}" "$release"
 ]=]

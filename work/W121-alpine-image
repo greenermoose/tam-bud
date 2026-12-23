@@ -17,13 +17,18 @@ DONE
   - Grow tests pass. An image built offline in a rootless container,
     with Tamlinux grown inside it, in about 7 minutes.
 
+  - Restored to a blank drive in a VM. Desktop test 7 of 7, and file
+    upload, download and Save as PDF with Tamlinux's picker.
+
 FAILED
 
   - A build folder in memory makes Grow take the new system for a live
     one. Build on disk.
   - A key lookup with two ls patterns stopped the browser repack under
     set -e. It uses find now.
+  - The FAT partition could not take Alpine's /boot/boot link, and no
+    CPU microcode was loaded. The apk hook fixes both.
 
 HANDOFF
 
-  - The image has not been booted. Restore, boot and check it next.
+  - Restored and booted in a VM with UEFI. No real hardware yet.
