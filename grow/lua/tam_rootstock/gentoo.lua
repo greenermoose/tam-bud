@@ -60,13 +60,15 @@ INSTALL_MASK="/usr/share/doc /usr/share/info /usr/share/gtk-doc"
 -- make.conf and lasts for one command; grow writes everything out at the end.
 M.environment = "FEATURES=-merge-sync "
 
--- Settings in front of emerge that point it at a mirror or USB folder.
+-- What to put in front of emerge so that it uses a mirror or USB folder.
 -- Keep the USE defaults of the desktop profile: the official prebuilt
 -- packages match only those, and Portage compiles whatever does not match.
 local function from(base)
     if not base then return M.environment end
-    return M.environment .. ("PORTAGE_BINHOST=%s GENTOO_MIRRORS='%s https://distfiles.gentoo.org' "):format(
-        quote(base .. "/releases/amd64/binpackages/23.0/x86-64"), source.portage_mirror(base))
+    local words = source.portage_from(base .. "/releases/amd64/binpackages/23.0/x86-64")
+    for index, word in ipairs(words) do words[index] = quote(word) end
+    return M.environment .. ("GENTOO_MIRRORS='%s https://distfiles.gentoo.org' %s "):format(
+        source.portage_mirror(base), table.concat(words, " "))
 end
 
 -- Checking signatures needs no agent. An agent keeps running with its home on

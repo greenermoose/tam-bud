@@ -41,6 +41,17 @@ FOUND IN THE VM RUNS, FIXED IN COMMAND 0.99.1
     as part of the USB folder's name.
   Each has a test that fails on 0.99.0.
 
+FOUND IN THE VM RUNS, FIXED IN COMMAND 0.99.2
+
+  - PORTAGE_BINHOST adds a site, it does not replace Gentoo's own. Portage
+    merges the indexes and takes the newest build. When Gentoo had rebuilt
+    a package, Portage downloaded it instead of using the USB folder, and
+    failed without a network. Earlier runs from a mirror did this unseen.
+  - Packages from PORTAGE_BINHOST were not required to be signed. Now they
+    are, with the same setting Gentoo uses for its own site.
+  grow/start.sh, prepare, grow, deps and the guided install all use the
+  same line, which replaces the sites for that one command.
+
 VERIFIED WITHOUT A VM
 
   - All 15 Grow suites, make test-command and make check-repo.

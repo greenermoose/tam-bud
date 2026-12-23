@@ -110,12 +110,11 @@ get_lua() {
                 network:?*) set -- "$files" "$files" ;;
                 *) set -- ;;
             esac
+            lua='emerge --quiet --noreplace --getbinpkg dev-lang/lua:5.4'
             if [ $# -gt 0 ]; then
-                export PORTAGE_BINHOST="$1/releases/amd64/binpackages/23.0/x86-64"
-                export GENTOO_MIRRORS="$2 https://distfiles.gentoo.org"
-            fi
-            emerge --quiet --noreplace --getbinpkg dev-lang/lua:5.4
-            unset PORTAGE_BINHOST GENTOO_MIRRORS ;;
+                # Only the chosen source; see portage_only in lua/tam_rootstock/source.lua.
+                GENTOO_MIRRORS="$2 https://distfiles.gentoo.org" unshare -m /bin/sh -c 'mkdir -p /etc/portage/binrepos.conf && mount -t tmpfs none /etc/portage/binrepos.conf && printf "[chosen]\nsync-uri = %s\nverify-signature = true\n" "$0" >/etc/portage/binrepos.conf/chosen.conf && exec "$@"' "$1/releases/amd64/binpackages/23.0/x86-64" $lua
+            else $lua; fi ;;
         *:usb) stop "Getting Lua from a USB drive works only on Arch so far. Connect a network." ;;
         alpine:*) apk add lua5.4 ;;
         void:*) xbps-install -Sy lua54 ;;

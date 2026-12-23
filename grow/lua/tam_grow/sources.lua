@@ -416,6 +416,14 @@ end
 
 M.portage_mirror = require("tam_rootstock.source").portage_mirror
 
+-- The emerge command that installs from a chosen mirror or USB folder only.
+function M.gentoo_emerge(mirror)
+    local argv = { "/usr/bin/env", "GENTOO_MIRRORS=" .. M.portage_mirror(mirror) }
+    table.move(require("tam_rootstock.source").portage_from(mirror .. "/" .. M.gentoo_binhost_rel), 1, 6, 3, argv)
+    argv[#argv + 1] = "/usr/bin/emerge"
+    return argv
+end
+
 local function verify_gentoo_mirror(pkg_url, label, opts)
     local base, scheme = M.validate_gentoo_mirror_url(pkg_url)
     local index_rel = M.gentoo_binhost_rel .. "/Packages"

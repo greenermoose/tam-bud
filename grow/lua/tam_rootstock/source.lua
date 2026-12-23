@@ -30,6 +30,19 @@ function M.portage_mirror(base)
     return folder and folder .. "/distfiles" or base
 end
 
+-- Run emerge with one site for prebuilt packages: a chosen mirror or USB
+-- folder. Portage merges every site it knows and takes the newest build, so
+-- with Gentoo's own site in its settings it would pass over the chosen one.
+-- The settings are replaced only for this command, in a private mount.
+-- grow/start.sh has the same line, because it runs before there is a Lua.
+M.portage_only = [[mkdir -p /etc/portage/binrepos.conf && mount -t tmpfs none /etc/portage/binrepos.conf && printf "[chosen]\nsync-uri = %s\nverify-signature = true\n" "$0" >/etc/portage/binrepos.conf/chosen.conf && exec "$@"]]
+
+-- The words to put in front of emerge. packages is the site's folder that
+-- holds the Packages index.
+function M.portage_from(packages)
+    return { "/usr/bin/unshare", "-m", "/bin/sh", "-c", M.portage_only, packages }
+end
+
 function M.read(path)
     local file = assert(io.open(path, "rb"))
     local text = file:read("a")

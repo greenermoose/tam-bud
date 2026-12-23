@@ -862,8 +862,9 @@ S.test("Gentoo uses lua5.5, emerge with mirror env, bounded jobs, and reversible
         calls = {}
         plan.root = "/"
         guide.run_confirmed(plan, { fetch = function() end, apply = function() end, verify = function() end }, io_out, opts)
-        T.eq(calls[2], "/usr/bin/env PORTAGE_BINHOST=http://mirror.example.invalid/gentoo/releases/amd64/binpackages/23.0/x86-64"
-            .. " GENTOO_MIRRORS=http://mirror.example.invalid/gentoo"
+        local only = " /usr/bin/unshare -m /bin/sh -c " .. require("tam_rootstock.source").portage_only
+        T.eq(calls[2], "/usr/bin/env GENTOO_MIRRORS=http://mirror.example.invalid/gentoo" .. only
+            .. " http://mirror.example.invalid/gentoo/releases/amd64/binpackages/23.0/x86-64"
             .. " /usr/bin/emerge --noreplace --getbinpkg --binpkg-respect-use=y --autounmask=n -- sys-auth/elogind media-video/pipewire")
         T.contains(calls[3], "build --repos")
         T.contains(calls[3], "--jobs 2")
@@ -872,8 +873,8 @@ S.test("Gentoo uses lua5.5, emerge with mirror env, bounded jobs, and reversible
         calls = {}
         plan.pkg_url = "file:///run/tam-source/distro/gentoo"
         guide.run_confirmed(plan, { fetch = function() end, apply = function() end, verify = function() end }, io_out, opts)
-        T.contains(calls[2], " PORTAGE_BINHOST=file:///run/tam-source/distro/gentoo/releases/amd64/binpackages/23.0/x86-64"
-            .. " GENTOO_MIRRORS=/run/tam-source/distro/gentoo/distfiles /usr/bin/emerge ")
+        T.contains(calls[2], " GENTOO_MIRRORS=/run/tam-source/distro/gentoo/distfiles" .. only
+            .. " file:///run/tam-source/distro/gentoo/releases/amd64/binpackages/23.0/x86-64 /usr/bin/emerge ")
 
         -- Without --pkg-url, run plain emerge.
         calls = {}

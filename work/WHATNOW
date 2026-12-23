@@ -3,7 +3,7 @@ WHATNOW
 Updated: 2026-12-23, with W110
 
 STATE
-  W110 on dev. Command 0.99.1: new kernels join the Limine menu on a
+  W110 on dev. Command 0.99.2: new kernels join the Limine menu on a
   prepared Gentoo drive, a USB folder works for source files, and the
   Alpine help installs Limine. Whole VM runs are to do; see W110.
 

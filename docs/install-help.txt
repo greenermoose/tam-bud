@@ -808,10 +808,14 @@ Mirror misses and strict offline checks
 
 Keep verify-signature = true enabled for binary packages even though the
 Packages index has no detached signature. When using a local or fleet
-mirror, pass --pkg-url URL (http://, https:// or file://). Grow maps it to:
+mirror, pass --pkg-url URL (http://, https:// or file://). While Grow runs
+emerge, these replace your own settings, which stay as they are:
 
-  PORTAGE_BINHOST=URL/releases/amd64/binpackages/23.0/x86-64
+  sync-uri = URL/releases/amd64/binpackages/23.0/x86-64
   GENTOO_MIRRORS=URL
+
+Setting PORTAGE_BINHOST yourself is not the same: Portage then also uses the
+sites in /etc/portage/binrepos.conf, and takes the newest build of them all.
 
 check-sources probes releases/amd64/binpackages/23.0/x86-64/Packages. If a
 mirror probe fails, Grow stops and names the missing item; it will not

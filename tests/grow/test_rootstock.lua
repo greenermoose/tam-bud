@@ -127,6 +127,23 @@ S.test("the kernel package comes from the tree's manifest", function()
     fails("no prebuilt kernel", gentoo.kernel_package, manifest, "6.18.70")
 end)
 
+S.test("a chosen source is the only site for prebuilt packages", function()
+    T.with_tempdir(function(root)
+        file(root .. "/gentoo.conf", "[gentoo]\npriority = 1\nsync-uri = https://distfiles.gentoo.org/x\n")
+        -- The real line, on a folder of the test's own instead of /etc/portage.
+        local line = source.portage_only:gsub("/etc/portage/binrepos%.conf", root)
+        local words = source.portage_from("file:///usb/packages")
+        T.eq(words[5], source.portage_only)
+        local pipe = assert(io.popen(("unshare -rm /bin/sh -c '%s' %s sh -c 'cat %s/*; echo args: $1' x one 2>&1")
+            :format(line, words[6], root)))
+        T.eq(pipe:read("a"), "[chosen]\nsync-uri = file:///usb/packages\nverify-signature = true\nargs: one\n")
+        pipe:close()
+        T.contains(assert(io.open(root .. "/gentoo.conf")):read("a"), "distfiles.gentoo.org")
+        T.eq(io.open(root .. "/chosen.conf"), nil)
+    end)
+    T.contains(assert(io.open("grow/start.sh")):read("a"), "unshare -m /bin/sh -c '" .. source.portage_only .. "' ")
+end)
+
 S.test("checking signatures leaves no agent running on the new drive", function()
     local gpg = {}
     -- The run ends at the list, which does not exist here.
@@ -248,7 +265,7 @@ S.test("Portage gets a USB folder as a plain path to distfiles", function()
             run = function(command) ran[#ran + 1] = command end })
     end)
     local text = table.concat(ran, "\n")
-    T.contains(text, "PORTAGE_BINHOST='file:///run/tam-source/distro/gentoo/releases/amd64/binpackages/23.0/x86-64'")
+    T.contains(text, "'file:///run/tam-source/distro/gentoo/releases/amd64/binpackages/23.0/x86-64' emerge ")
     T.contains(text, "GENTOO_MIRRORS='/run/tam-source/distro/gentoo/distfiles https://distfiles.gentoo.org'")
 end)
 

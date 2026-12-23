@@ -91,10 +91,12 @@ S.test("Gentoo gets Lua from the chosen source", function()
         file(root .. "/etc/gentoo-release", "Gentoo\n")
         file(root .. "/usb/distro/gentoo/x", "")
         -- A system with no Lua, and an emerge that only says what it was given.
-        file(root .. "/bin/emerge", '#!/bin/sh\necho "BINHOST=$PORTAGE_BINHOST"\necho "MIRRORS=$GENTOO_MIRRORS"\n')
+        file(root .. "/bin/emerge", '#!/bin/sh\necho "MIRRORS=$GENTOO_MIRRORS"\n')
+        -- unshare -m sh -c LINE SITE emerge...: say the site, run the command.
+        file(root .. "/bin/unshare", '#!/bin/sh\necho "BINHOST=$5"\nshift 5\nexec "$@"\n')
         file(root .. "/bin/id", "#!/bin/sh\necho 0\n")
-        assert(os.execute(("chmod 755 '%s/bin/emerge' '%s/bin/id' && for t in sh sed tr head dirname readlink;"
-            .. " do ln -s \"$(command -v $t)\" '%s/bin/'; done"):format(root, root, root)))
+        assert(os.execute(("chmod 755 '%s/bin/emerge' '%s/bin/id' '%s/bin/unshare' && for t in sh sed tr head dirname readlink;"
+            .. " do ln -s \"$(command -v $t)\" '%s/bin/'; done"):format(root, root, root, root)))
         local function lua_from(place)
             local pipe = assert(io.popen(("TAM_SOURCE='%s' TAM_PROBE_ROOT='%s' PATH='%s/bin' sh grow/start.sh drives 2>&1")
                 :format(place, root, root)))
