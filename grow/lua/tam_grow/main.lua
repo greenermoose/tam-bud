@@ -4,9 +4,9 @@ local cli = require("tam.cli")
 local bit = require("bit")
 local fs = require("tam.posix")
 local json = require("tam.json")
-local proc = require("tam.proc")
 local build = require("tam_grow.build")
 local chop = require("tam_grow.chop")
+local elevate = require("tam_grow.elevate")
 local files = require("tam_grow.files")
 local guide = require("tam_grow.guide")
 local install_help = require("tam_grow.help")
@@ -173,7 +173,7 @@ local function do_preflight(settings)
 end
 
 local function run(argv)
-    local result = proc.run(argv)
+    local result = elevate.run(argv)
     assert(result.code == 0, ("command failed (exit %d): %s"):format(result.code, table.concat(argv, " ")))
 end
 
@@ -225,7 +225,7 @@ local function do_deps(settings)
         elseif gentoo then
             print("Install as root with:\n  emerge --ask --noreplace --getbinpkg " .. table.concat(missing, " "))
         else
-            print("Install with:\n  pkexec /usr/bin/pacman -S --needed " .. table.concat(missing, " "))
+            print("Run this again with --apply, or install as root with:\n  pacman -S --needed " .. table.concat(missing, " "))
         end
     end
 end

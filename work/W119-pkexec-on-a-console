@@ -1,0 +1,44 @@
+W119 ADMINISTRATOR STEPS ON A TEXT CONSOLE
+
+Date: 2026-12-23
+AI harness: Claude Code 2.1.357
+AI model: claude-opus-5-6
+
+GUIDANCE
+
+  Fred: "yes, test Grow on a new Arch system and fix pkexec"
+
+FOUND
+
+  On a new Arch system, make install run by an ordinary user stopped at
+  step 2 of 5. pkexec took the right password and said "Not authorized".
+  The log said "No session for cookie" (polkit 128). Its own text prompt
+  runs as root, and polkit wants the answer from the user. We have not
+  read polkit's source; a prompt that runs as the user works.
+  With that fixed, step 4 stopped: root could not load ffi, which the
+  help installs in the user's ~/.local.
+
+DONE
+
+  Command 0.102.5. tam_grow.elevate starts pkttyagent as the user, waits
+  until polkit knows about it, runs pkexec and stops the prompt after. It
+  does so only on a terminal without a desktop. Installation, deps,
+  rollback, resume, uninstall and chop use it.
+  grow/main.lua looks for ffi in the stage when no other copy exists.
+
+TESTED
+
+  In a VM: an encrypted Arch disk made from the install help, 2 GB of
+  memory, packages and repositories from local copies. The guide ran with
+  --skip-fetch, because its online check cannot pass without a network.
+  An ordinary user installed Tamlinux from start to finish on a text
+  console. A wrong password was refused. Ctrl-C at the prompt left no
+  program behind and the terminal still echoed. Removal worked from the
+  machine's own screen. A second version was installed and
+  rolled back.
+
+NOT DONE
+
+  The commands in tam-stem that call pkexec themselves, such as tam-dns
+  and tam-pkg-add, do not use this fix. tam-pkg-add was tried and fails.
+  A real computer, and the desktop's password window, were not tested.

@@ -2,6 +2,13 @@
 local home = os.getenv("HOME") or ""
 package.cpath = (home ~= "" and (home .. "/.local/lib/lua/5.5/?.so;") or "")
     .. "/usr/lib/lua/5.5/?.so;/usr/lib/tamlinux/grow/lua/?.so"
+-- On a first installation the user who builds has these modules in ~/.local,
+-- but root has none yet. As a last resort, use the ones root is installing.
+for i = 1, #arg - 1 do
+    if arg[i] == "--stage" then
+        package.cpath = package.cpath .. ";" .. arg[i + 1] .. "/payload/usr/lib/lua/5.5/?.so"
+    end
+end
 local ffi = require("ffi")
 ffi.cdef[[
 char *realpath(const char *, char *);

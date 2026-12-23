@@ -4,6 +4,7 @@ local fs = require("tam.posix")
 local json = require("tam.json")
 local proc = require("tam.proc")
 local build = require("tam_grow.build")
+local elevate = require("tam_grow.elevate")
 local manifest = require("tam_grow.manifest")
 local preflight = require("tam_grow.preflight")
 local sources = require("tam_grow.sources")
@@ -881,7 +882,7 @@ local function install_missing_packages(plan, io_out, opts)
     end
     local euid = (opts and opts.euid ~= nil) and opts.euid or tonumber(C.geteuid())
     if euid ~= 0 then table.insert(argv, 1, "/usr/bin/pkexec") end
-    local runner = (opts and opts.run_cmd) or proc.run
+    local runner = (opts and opts.run_cmd) or elevate.run
     local res = runner(argv)
     assert(res.code == 0, ("%s exited with status %d"):format(
         plan.rootstock == "alpine-openrc" and "apk"
@@ -1042,7 +1043,7 @@ function M.run_confirmed(plan, hooks, io_out, opts)
                 elseif euid ~= 0 then
                     local argv = { "/usr/bin/pkexec", preflight.lua_command(plan.root), "-E", plan.script,
                         "install", "--stage", stage, "--digest", digest, "--root", "/" }
-                    local runner = opts.run_cmd or proc.run
+                    local runner = opts.run_cmd or elevate.run
                     local res = runner(argv)
                     assert(res.code == 0, ("privileged install exited with status %d"):format(res.code))
                 else
