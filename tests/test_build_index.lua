@@ -292,7 +292,7 @@ local function run_make(root, ...)
         cwd = root,
         capture = true,
         timeout = 30,
-        env = { LC_ALL = "C", MAKEFLAGS = "", MFLAGS = "" },
+        env = { LC_ALL = "C", MAKEFLAGS = "", MFLAGS = "", TAM_ALOT_SRC = "" },
         inherit_env = true,
     })
 end
