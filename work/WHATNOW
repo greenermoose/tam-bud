@@ -1,8 +1,12 @@
 WHATNOW
 
-Updated: 2026-12-23, with command 0.104.0
+Updated: 2026-12-23, with command 0.105.0
 
 STATE
+  W122 on dev. Command 0.105.0: image build and restore accept Void. The
+  base system installs from the musl mirror in a container. No image is
+  built or booted yet.
+
   W121 on dev. Command 0.104.0: image build makes an Alpine image with
   Tamlinux in it. Built in a container; not booted or restored yet.
 

@@ -14,7 +14,7 @@ sh grow/start.sh prepare --drive /dev/NAME --size BYTES --serial TEXT
 sh grow/start.sh grow --user NAME [--apply]
 sh grow/start.sh image --drive /dev/NAME --size BYTES --serial TEXT
     --work FOLDER
-sh grow/start.sh image build --rootstock gentoo|arch|alpine --work FOLDER --out FOLDER
+sh grow/start.sh image build --rootstock gentoo|arch|alpine|void --work FOLDER --out FOLDER
     [--local-packages FOLDER] [--ref REVISION] [--git-base URL] [--jobs N] [--apply]
 sh grow/start.sh image restore --drive /dev/NAME --size BYTES --serial TEXT
     --image FOLDER --hostname NAME --user NAME [--apply]
@@ -78,7 +78,7 @@ local function grow_here()
     local options = parse(arg)
     if options.help then io.write(usage); return end
     options.name = os.getenv("TAM_STOCK")
-    local imaged = options.name == "arch" or options.name == "alpine"
+    local imaged = options.name == "arch" or options.name == "alpine" or options.name == "void"
     assert(options.name == "gentoo" or (imaged and os.getenv("TAM_IMAGE")),
         "grow works on Gentoo so far; on " .. tostring(options.name) .. " follow: tam grow help")
     options.stock = require("tam_rootstock." .. options.name)

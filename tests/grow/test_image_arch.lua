@@ -22,8 +22,8 @@ S.test("an Arch build names its local packages", function()
     fails("--local-packages", pack.check_build, options)
     options.local_packages = "/p;rm"
     fails("--local-packages", pack.check_build, options)
-    options.rootstock, options.local_packages = "void", "/p"
-    fails("not void", pack.check_build, options)
+    options.rootstock, options.local_packages = "plan9", "/p"
+    fails("not plan9", pack.check_build, options)
 end)
 
 S.test("exactly one of each local package is wanted", function()

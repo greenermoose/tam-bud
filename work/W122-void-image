@@ -1,0 +1,22 @@
+W122 VOID IMAGE
+
+Date: 2026-12-23
+AI harness: Claude Code 2.1.357
+AI model: claude-sonnet-5-6
+
+GUIDANCE
+
+  Fred: "Do an available work slice that takes us toward Tamlinux
+  0.8.11."
+  Fred: "Start the plan"
+
+DONE
+
+  - image build and image restore accept Void (command 0.105.0).
+  - Grow tests pass. The base system installed from the musl mirror in a
+    rootless container, with a kernel and initramfs and no GTK, Qt or
+    GRUB.
+
+HANDOFF
+
+  - No Void image is built or booted yet.

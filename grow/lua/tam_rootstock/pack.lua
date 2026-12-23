@@ -63,10 +63,11 @@ M.systems = {
         keys = "dbus-uuidgen --ensure=/etc/machine-id && mkdir -p /var/lib/dbus"
             .. " && cp /etc/machine-id /var/lib/dbus/machine-id && ssh-keygen -q -A",
     },
+    void = require("tam_rootstock.void").system,
 }
 
 function M.check_build(options)
-    assert(M.systems[options.rootstock], "image build works for gentoo, arch and alpine so far, not "
+    assert(M.systems[options.rootstock], "image build works for gentoo, arch, alpine and void, not "
         .. tostring(options.rootstock))
     if options.rootstock == "arch" then
         local folder = options.local_packages
@@ -86,8 +87,8 @@ end
 -- The command that grows Tamlinux inside the new system.
 function M.grow_command(options, env)
     local words = {}
-    -- Grow on Arch and Alpine is for image builds only so far.
-    if options.rootstock == "arch" or options.rootstock == "alpine" then words[#words + 1] = "TAM_IMAGE=1" end
+    -- Grow on Arch, Alpine and Void is for image builds only so far.
+    if options.rootstock ~= "gentoo" then words[#words + 1] = "TAM_IMAGE=1" end
     if env and env ~= "" then words[#words + 1] = "TAM_SOURCE=" .. quote(env) end
     words[#words + 1] = "sh /opt/tam-bud/grow/start.sh grow --user " .. M.builder .. " --apply"
     if options.ref then words[#words + 1] = "--ref " .. options.ref end
