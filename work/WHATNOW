@@ -1,8 +1,12 @@
 WHATNOW
 
-Updated: 2026-12-23, with W112
+Updated: 2026-12-23, with W113
 
 STATE
+  W113 on dev. Command 0.102.0: grow/start.sh image build and image
+  restore make and write a Gentoo image, tested in VMs. Gentoo installs
+  no GTK or Qt. Real hardware and the other rootstocks are to do.
+
   W112 on dev. Command 0.101.0: grow/start.sh image shows the layout of
   one drive for all four rootstocks and checks the room to build. It
   writes nothing. Initramfs sizes are estimates until images exist.

@@ -738,6 +738,24 @@ limine/limine-binary-12.12.0.tar.xz. start.sh finds the drive by itself.
 TAM_SOURCE=FOLDER or TAM_SOURCE=URL chooses one yourself. grow still needs
 the network, because Tamlinux's own source comes from its Git host.
 
+To build once and write many drives, run this as root on a Gentoo system or
+its live system, naming two folders on a large disk:
+
+  sh grow/start.sh image build --rootstock gentoo --work DIR --out DIR
+
+It shows the plan; add --apply to build. It places the base system, grows
+Tamlinux in it and packs the result, without accounts, keys or caches, and
+touches no drive. To write the image to a drive, copy --drive, --size and
+--serial from "sh grow/start.sh drives":
+
+  sh grow/start.sh image restore --drive /dev/NAME --size BYTES \
+      --serial TEXT --image DIR --hostname NAME --user NAME
+
+It checks the image first. With --apply it ERASES that drive and makes one
+boot partition and one Btrfs file system that has room for all four Linux
+rootstocks, then sets the computer name, passwords, keys and a swap file.
+The drive needs at least 40 GiB.
+
 Keep baseline x86-64 flags (-march=x86-64 -mtune=generic). Older Penryn
 Core 2 Duo CPUs lack SSE4.2 and POPCNT, so x86-64-v2 binaries will not run.
 On a machine with 2 GiB of RAM, create and activate a 4 GiB swap partition

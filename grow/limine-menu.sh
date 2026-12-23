@@ -15,8 +15,22 @@ modules=${TAM_MODULES:-/lib/modules}
 conf=$boot/limine.conf
 first_mark='# tam-bud kernels: start'
 last_mark='# tam-bud kernels: end'
+# Where boot() finds this system's kernels.
+prefix=
 
 stop() { printf 'limine-menu: %s\n' "$*" >&2; exit 1; }
+
+# A drive holding several systems: each has its own kernel folder and its own
+# pair of marks in one limine.conf.
+settings_file=${TAM_SETTINGS:-/etc/tam-bud-boot}
+if [ -r "$settings_file" ]; then
+    name=$(sed -n 's/^name=\([a-z]*\)$/\1/p' "$settings_file")
+    conf=${TAM_CONF:-$(sed -n 's/^conf=//p' "$settings_file")}
+    [ -n "$name" ] && [ -n "$conf" ] || stop "$settings_file names no system or menu. Nothing was changed."
+    first_mark="# tam-bud kernels $name: start"
+    last_mark="# tam-bud kernels $name: end"
+    prefix=/$name
+fi
 
 [ -f "$conf" ] || stop "$conf is missing. Is the boot partition mounted?"
 [ "$(grep -cxF "$first_mark" "$conf")" = 1 ] && [ "$(grep -cxF "$last_mark" "$conf")" = 1 ] ||
@@ -40,7 +54,7 @@ kernels() {
 
 entry() {
     printf '/%s\n    comment: Linux %s\n    protocol: linux\n' "$1" "$2"
-    printf '    path: boot():/vmlinuz-%s\n    module_path: boot():/initramfs-%s.img\n' "$2" "$2"
+    printf '    path: boot():%s/vmlinuz-%s\n    module_path: boot():%s/initramfs-%s.img\n' "$prefix" "$2" "$prefix" "$2"
     printf '    cmdline: %s\n\n' "$3"
 }
 

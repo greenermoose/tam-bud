@@ -5,6 +5,7 @@ local drive = require("tam_rootstock.drive")
 local source = require("tam_rootstock.source")
 local prepare = require("tam_rootstock.prepare")
 local image = require("tam_rootstock.image")
+local pack = require("tam_rootstock.pack")
 
 local usage = [[
 sh grow/start.sh drives
@@ -13,12 +14,18 @@ sh grow/start.sh prepare --drive /dev/NAME --size BYTES --serial TEXT
 sh grow/start.sh grow --user NAME [--apply]
 sh grow/start.sh image --drive /dev/NAME --size BYTES --serial TEXT
     --work FOLDER
+sh grow/start.sh image build --rootstock gentoo --work FOLDER --out FOLDER
+    [--ref REVISION] [--git-base URL] [--jobs N] [--apply]
+sh grow/start.sh image restore --drive /dev/NAME --size BYTES --serial TEXT
+    --image FOLDER --hostname NAME --user NAME [--apply]
 
 Without --apply they check everything and show the plan. With --apply,
 prepare ERASES that drive. Copy --drive, --size and --serial from the drives
 list. Restart from the prepared drive, then use grow there.
 image only shows the layout of a drive for all four rootstocks, and checks
-the room to build it in; it cannot write one yet.
+the room to build it in. image build makes one rootstock with Tamlinux
+already on it, and changes no drive. image restore ERASES a drive and writes
+an image to it.
 
   --cmdline TEXT        extra kernel settings
   --swap MB             swap size (default 4096)
@@ -34,10 +41,10 @@ For grow:
 
 local takes = { drive = 1, size = 1, serial = 1, hostname = 1, user = 1, cmdline = 1, swap = 1,
     ["ssh-key"] = 1, ["root-ssh-key"] = 1, ["password-file"] = 1, ref = 1, jobs = 1,
-    ["git-base"] = 1, work = 1 }
+    ["git-base"] = 1, work = 1, out = 1, image = 1, rootstock = 1 }
 
-local function parse(argv)
-    local options, index = { swap = 4096 }, 2
+local function parse(argv, first)
+    local options, index = { swap = 4096 }, first or 2
     while argv[index] do
         local name = argv[index]:match("^%-%-(.+)$")
         if name == "apply" or name == "help" then options[name] = true
@@ -87,7 +94,47 @@ local function grow_here()
         :format((os.time() - started + 59) // 60, options.user))
 end
 
+local function image_build()
+    local options = parse(arg, 3)
+    if options.help then io.write(usage); return end
+    options.name = os.getenv("TAM_STOCK")
+    assert(options.name == options.rootstock,
+        "build a " .. tostring(options.rootstock) .. " image on that system, not on " .. tostring(options.name))
+    pack.check_build(options)
+    options.stock = require("tam_rootstock." .. options.name)
+    if options.git_base then options.git_base = require("tam_rootstock.grow").git_base(options.git_base) end
+    options.bud = assert(arg[0]:match("^(.*)/grow/[^/]+$"), "run sh grow/start.sh")
+    sources(options)
+    print(pack.describe_build(options))
+    if not options.apply then print("Nothing was changed. Add --apply to do it."); return end
+    local started = os.time()
+    pack.build(options, print)
+    print(("Done in %d s. The image is in %s."):format(os.time() - started, options.out))
+end
+
+local function image_restore()
+    local options = parse(arg, 3)
+    if options.help then io.write(usage); return end
+    options.name = os.getenv("TAM_STOCK")
+    local info = pack.read_image(options.image)
+    assert(info.rootstock == "gentoo", "restoring a " .. info.rootstock .. " image is not built yet")
+    options.stock = require("tam_rootstock." .. info.rootstock)
+    prepare.check_names(options)
+    for _, key in ipairs({ "ssh_key", "root_ssh_key", "password_file" }) do
+        if options[key] then source.read(options[key]) end
+    end
+    local chosen = drive.select(drive.list(), options)
+    options.swap = math.tointeger(tonumber(options.swap))
+    print(pack.describe_restore(chosen, image.layout(chosen, options.swap), info, options))
+    if not options.apply then print("Nothing was changed. Add --apply to do it."); return end
+    local started = os.time()
+    pack.restore(options, info, print)
+    print(("Done in %d s."):format(os.time() - started))
+end
+
 local function image_plan()
+    if arg[2] == "build" then return image_build() end
+    if arg[2] == "restore" then return image_restore() end
     local options = parse(arg)
     if options.help then io.write(usage); return end
     assert(not options.apply, "writing images is not built yet; leave out --apply to see the plan")

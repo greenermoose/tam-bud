@@ -16,15 +16,14 @@ M.swap = 4096 -- MiB, shared by the four
 M.root_minimum = 8 * GiB
 
 -- Kernel sizes are the files in the packages bosgame retained on 2026-12-23
--- (Arch 7.3.8, Alpine 7.3.10, Void musl 6.18.70). Gentoo's package holds no
--- measurable one, so it gets an allowance. No image exists yet, so every
--- initramfs is an estimate.
+-- (Arch 7.3.8, Alpine 7.3.10, Void musl 6.18.70). Gentoo's two sizes are from
+-- its first image. The other three initramfs sizes are estimates.
 local initramfs = 256 * MiB
 M.kernels = {
     arch = { kernel = 17469952, initramfs = initramfs },
     alpine = { kernel = 15386112, initramfs = initramfs },
     void = { kernel = 14877184, initramfs = initramfs },
-    gentoo = { kernel = 24 * MiB, initramfs = initramfs },
+    gentoo = { kernel = 23157744, initramfs = 38018568 },
 }
 
 -- Room to build one system and compress it, estimated from the 6 GB of a

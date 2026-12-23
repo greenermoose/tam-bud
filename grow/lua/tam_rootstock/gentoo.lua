@@ -136,6 +136,7 @@ function M.place(ctx)
     -- Work on any computer, not only the one doing the install.
     ctx.write("/etc/dracut.conf.d/tam-bud.conf", 'hostonly="no"\n'
         .. 'add_drivers+=" usb_storage uas xhci_pci ehci_pci ohci_pci sd_mod nvme ahci hid_apple usbhid ext4 "\n')
+    if ctx.image then M.image_settings(ctx) end
 
     ctx.enter()
     ctx.chroot("mount /var/db/repos/gentoo")
@@ -147,7 +148,8 @@ function M.place(ctx)
     ctx.step("Install the boot and network tools")
     ctx.chroot("getuto")
     ctx.chroot(settings .. "emerge --color=n --quiet --noreplace --getbinpkg --binpkg-changed-deps=n"
-        .. " --with-bdeps=n sys-kernel/installkernel sys-kernel/dracut net-misc/dhcpcd sys-fs/dosfstools dev-vcs/git")
+        .. " --with-bdeps=n sys-kernel/installkernel sys-kernel/dracut net-misc/dhcpcd sys-fs/dosfstools dev-vcs/git"
+        .. (ctx.image and " " .. M.image_packages or ""))
 
     ctx.step("Install the kernel")
     local best = ctx.capture("portageq best_visible / ebuild sys-kernel/gentoo-kernel-bin")
@@ -177,6 +179,28 @@ dracut --quiet --force /boot/initramfs-$release.img $release
     ctx.write("/etc/conf.d/hostname", 'hostname="' .. ctx.hostname .. '"\n')
 end
 
+-- An image goes to computers that are not this one: it carries their firmware,
+-- and the tools for the Btrfs file system the four systems share.
+M.image_packages = "sys-fs/btrfs-progs sys-kernel/linux-firmware net-wireless/wireless-regdb"
+    .. " net-wireless/b43-fwcutter =sys-firmware/b43-firmware-6.30.163.46"
+
+function M.image_settings(ctx)
+    ctx.run("mkdir -p " .. ctx.target .. "/etc/portage/package.license "
+        .. ctx.target .. "/etc/portage/package.accept_keywords")
+    -- With udev, Portage would build btrfs-progs and its documentation tools.
+    ctx.write("/etc/portage/package.use/tam-bud-image", "sys-fs/btrfs-progs -udev\n")
+    ctx.write("/etc/portage/package.license/tam-bud-image",
+        "sys-firmware/b43-firmware Broadcom\nsys-kernel/linux-firmware linux-fw-redistributable no-source-code\n")
+    ctx.write("/etc/portage/package.accept_keywords/tam-bud-image", "sys-firmware/b43-firmware **\n")
+    ctx.write("/etc/dracut.conf.d/tam-bud-image.conf", 'add_dracutmodules+=" btrfs "\nadd_drivers+=" btrfs "\n')
+end
+
+-- The desktop profile's defaults bring GTK through polkit's agent and libpulse,
+-- and Qt through wpa_supplicant's window. Tamlinux has its own of each, and its
+-- browser runs without either toolkit.
+M.package_use = "media-video/pipewire sound-server pipewire-alsa\n"
+    .. "sys-auth/polkit -gtk\nmedia-libs/libpulse -gtk\nnet-wireless/wpa_supplicant -gui\n"
+
 -- Packages the guided install cannot fetch by itself: Lua 5.5 and the recipes
 -- Gentoo lacks. ctx.cultivar is root's copy of the tamlinux repository.
 function M.grow_packages(ctx)
@@ -186,11 +210,13 @@ function M.grow_packages(ctx)
     ctx.run("mkdir -p /etc/portage/repos.conf /etc/portage/package.use")
     ctx.write("/etc/portage/repos.conf/tamlinux.conf",
         "[tamlinux]\nlocation = " .. overlay .. "\nauto-sync = no\n")
-    ctx.write("/etc/portage/package.use/tamlinux", "media-video/pipewire sound-server pipewire-alsa\n")
+    ctx.write("/etc/portage/package.use/tamlinux", M.package_use)
     -- xdg-desktop-portal is compiled with glib-utils but its recipe forgets it.
     local emerge = from(not ctx.source.official and ctx.source.url(""):match("^(.-)/*$"))
         .. "emerge --color=n --quiet --getbinpkg --autounmask=n "
-    ctx.run(emerge .. "--noreplace dev-lang/tamlinux-lua dev-util/glib-utils")
+    -- The icon theme accepts librsvg or GTK 4. With librsvg already there,
+    -- Portage does not choose GTK.
+    ctx.run(emerge .. "--noreplace dev-lang/tamlinux-lua dev-util/glib-utils gnome-base/librsvg")
     -- The plain stage3 builds these without elogind, so a console login would
     -- not count as a session and tam-desktop could not start.
     ctx.run(emerge .. "--oneshot --newuse --binpkg-respect-use=y"

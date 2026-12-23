@@ -28,7 +28,7 @@ function M.limine_config(title, uuid, extra)
         .. "# tam-bud kernels: end\n"
 end
 
-local function runner(log)
+function M.runner(log)
     return function(command, input)
         log("  " .. command)
         if input then
@@ -47,33 +47,12 @@ local function write(path, text, mode)
     assert(file:close())
 end
 
-function M.describe(chosen, options, stock)
-    return table.concat({
-        ("This ERASES %s: %s, %.1f GB, serial %s, %d partition(s).")
-            :format(chosen.path, chosen.model, chosen.size / 1e9, chosen.serial, chosen.partitions),
-        ("It then holds: 1 GB boot (Limine), %d MB swap, and %s on the rest."):format(options.swap, stock.title),
-        ("Files come from %s."):format(options.source.base),
-        ("Computer name %s, regular user %s."):format(options.hostname, options.user),
-    }, "\n")
-end
-
-function M.run(options, log)
-    local stock = options.stock
-    local run = runner(log)
-    local target = M.target
-    assert(os.execute("test -d /sys/firmware/efi") or options.allow_bios,
-        "this computer started without UEFI, and tam-bud sets up UEFI drives only")
-    local wanted = {}
-    for _, name in ipairs(base_tools) do wanted[#wanted + 1] = name end
-    for _, name in ipairs(stock.tools) do wanted[#wanted + 1] = name end
-    tools.ensure(options.name, wanted, run)
-
-    -- Look again: the drive may have changed since the plan was shown.
-    local chosen = drive.select(drive.list(), options)
+-- What a rootstock needs to work on a system placed below target: its files,
+-- commands run inside it, and letting go of its mounts afterwards.
+function M.context(options, target, run, log)
     local function step(text) log("== " .. text) end
     local ctx = { run = run, step = step, source = options.source, target = target, hostname = options.hostname }
     local shared = target .. "/var/tmp/tam-source"
-    local swap_on
 
     function ctx.write(path, text) write(target .. path, text) end
     function ctx.append(path, text) write(target .. path, text, "ab") end
@@ -108,17 +87,78 @@ function M.run(options, log)
 
     local function release()
         os.execute("sync")
-        if swap_on then os.execute("swapoff " .. swap_on) end
+        if ctx.swap_on then os.execute("swapoff " .. ctx.swap_on) end
         -- Deepest mounts first. Leaves nothing of the new drive in use.
         os.execute(("awk -v t=%s '$2 == t || index($2, t \"/\") == 1 {print $2}' /proc/mounts | sort -r | while read -r p; do umount \"$p\" 2>/dev/null || umount -l \"$p\"; done"):format(target))
     end
+    return ctx, release
+end
+
+-- Passwords and keys for root and the regular user.
+function M.accounts(ctx, options, log)
+    local stock = options.stock
+    ctx.chroot(("useradd -m -s /bin/bash -G %s %s"):format(stock.admin_group, options.user))
+    if options.password_file then
+        ctx.chroot("chpasswd", source.read(options.password_file))
+    else
+        for _, name in ipairs({ "root", options.user }) do
+            -- A refused or mistyped password must not undo the install.
+            local tries = 0
+            repeat
+                tries = tries + 1
+                assert(tries <= 10, "no password was set for " .. name)
+                log("Password for " .. name .. ":")
+            until pcall(ctx.chroot, "passwd " .. name)
+        end
+    end
+    for option, account in pairs({ ssh_key = options.user, root_ssh_key = "root" }) do
+        if options[option] then
+            ctx.chroot(("h=$(getent passwd %s | cut -d: -f6); umask 077; mkdir -p $h/.ssh;"
+                .. " cat >$h/.ssh/authorized_keys; chown -R %s: $h/.ssh"):format(account, account),
+                source.read(options[option]))
+        end
+    end
+end
+
+function M.put_bud(ctx, options)
+    local target, run = ctx.target, ctx.run
+    run(("mkdir -p %s/opt/tam-bud/docs && cp -r %s %s/opt/tam-bud/ && cp %s %s/opt/tam-bud/docs/")
+        :format(target, quote(options.bud .. "/grow"), target, quote(options.bud .. "/docs/install-help.txt"), target))
+    run(("chown -R 0:0 %s/opt/tam-bud && chmod -R u=rwX,go=rX %s/opt/tam-bud"):format(target, target))
+end
+
+function M.describe(chosen, options, stock)
+    return table.concat({
+        ("This ERASES %s: %s, %.1f GB, serial %s, %d partition(s).")
+            :format(chosen.path, chosen.model, chosen.size / 1e9, chosen.serial, chosen.partitions),
+        ("It then holds: 1 GB boot (Limine), %d MB swap, and %s on the rest."):format(options.swap, stock.title),
+        ("Files come from %s."):format(options.source.base),
+        ("Computer name %s, regular user %s."):format(options.hostname, options.user),
+    }, "\n")
+end
+
+function M.run(options, log)
+    local stock = options.stock
+    local run = M.runner(log)
+    local target = M.target
+    assert(os.execute("test -d /sys/firmware/efi") or options.allow_bios,
+        "this computer started without UEFI, and tam-bud sets up UEFI drives only")
+    local wanted = {}
+    for _, name in ipairs(base_tools) do wanted[#wanted + 1] = name end
+    for _, name in ipairs(stock.tools) do wanted[#wanted + 1] = name end
+    tools.ensure(options.name, wanted, run)
+
+    -- Look again: the drive may have changed since the plan was shown.
+    local chosen = drive.select(drive.list(), options)
+    local ctx, release = M.context(options, target, run, log)
+    local step = ctx.step
 
     local ok, reason = xpcall(function()
         run(tools.batch_writes)
         step("Partition and format " .. chosen.path)
         local parts = drive.format(chosen, drive.layout(chosen, options.swap), run)
         run("swapon " .. parts.swap)
-        swap_on = parts.swap
+        ctx.swap_on = parts.swap
         local ids = { boot = drive.uuid(parts.boot), swap = drive.uuid(parts.swap), root = drive.uuid(parts.root) }
         -- noinit_itable: do not fill in empty file tables in the background.
         run(("mkdir -p %s && mount -o noatime,noinit_itable %s %s"):format(target, parts.root, target))
@@ -149,33 +189,10 @@ function M.run(options, log)
         ctx.chroot(stock.kernel_hook)
 
         step("Set up accounts")
-        ctx.chroot(("useradd -m -s /bin/bash -G %s %s"):format(stock.admin_group, options.user))
-        if options.password_file then
-            ctx.chroot("chpasswd", source.read(options.password_file))
-        else
-            for _, name in ipairs({ "root", options.user }) do
-                -- A refused or mistyped password must not undo the install.
-                local tries = 0
-                repeat
-                    tries = tries + 1
-                    assert(tries <= 10, "no password was set for " .. name)
-                    log("Password for " .. name .. ":")
-                until pcall(ctx.chroot, "passwd " .. name)
-            end
-        end
-        for option, account in pairs({ ssh_key = options.user, root_ssh_key = "root" }) do
-            if options[option] then
-                ctx.chroot(("h=$(getent passwd %s | cut -d: -f6); umask 077; mkdir -p $h/.ssh;"
-                    .. " cat >$h/.ssh/authorized_keys; chown -R %s: $h/.ssh"):format(account, account),
-                    source.read(options[option]))
-            end
-        end
+        M.accounts(ctx, options, log)
 
         step("Put tam-bud on the new drive")
-        run(("mkdir -p %s/opt/tam-bud/docs && cp -r %s %s/opt/tam-bud/ && cp %s %s/opt/tam-bud/docs/")
-            :format(target, quote(options.bud .. "/grow"), target, quote(options.bud .. "/docs/install-help.txt"), target))
-        run(("chown -R 0:0 %s/opt/tam-bud && chmod -R u=rwX,go=rX %s/opt/tam-bud"):format(target, target))
-
+        M.put_bud(ctx, options)
         step("Test the compiler and C library on the new drive")
         ctx.chroot(tools.compiler_test)
         run("rm -f " .. target .. "/etc/resolv.conf")

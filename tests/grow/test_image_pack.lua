@@ -1,0 +1,111 @@
+local T = require("tam_test")
+package.path = "grow/lua/?.lua;" .. package.path
+local pack = require("tam_rootstock.pack")
+local S = T.suite("Rootstock images")
+
+local function file(path, text)
+    assert(os.execute("mkdir -p '" .. path:match("^(.*)/") .. "'"))
+    local handle = assert(io.open(path, "wb"))
+    handle:write(text)
+    handle:close()
+end
+
+local function text(path)
+    local handle = assert(io.open(path, "rb"))
+    local found = handle:read("a")
+    handle:close()
+    return found
+end
+
+local function fails(wanted, ...)
+    local ok, reason = pcall(...)
+    T.ok(not ok, "expected a refusal: " .. wanted)
+    T.contains(tostring(reason), wanted)
+end
+
+local function image(folder)
+    file(folder .. "/info", "rootstock=gentoo\nproduct=81f2818abcde\nkernel=6.18.68\n")
+    for _, name in ipairs({ "root.tar.zst", "boot.tar", "BOOTX64.EFI" }) do file(folder .. "/" .. name, name) end
+    assert(os.execute("cd '" .. folder .. "' && sha256sum " .. table.concat(pack.files, " ") .. " >SHA256SUMS"))
+end
+
+S.test("a whole image is read", function()
+    T.with_tempdir(function(folder)
+        image(folder)
+        local info = pack.read_image(folder)
+        T.eq(info.rootstock, "gentoo")
+        T.eq(info.product, "81f2818abcde")
+    end)
+end)
+
+S.test("a damaged, short or unlisted image is refused", function()
+    T.with_tempdir(function(folder)
+        image(folder)
+        file(folder .. "/root.tar.zst", "changed")
+        fails("damaged or changed", pack.read_image, folder)
+        image(folder)
+        assert(os.remove(folder .. "/boot.tar"))
+        fails("boot.tar", pack.read_image, folder)
+        image(folder)
+        assert(os.execute("sed -i '/BOOTX64/d' '" .. folder .. "/SHA256SUMS'"))
+        fails("does not list BOOTX64.EFI", pack.read_image, folder)
+    end)
+end)
+
+S.test("build options are checked before anything is run", function()
+    local good = { rootstock = "gentoo", work = "/w", out = "/o", ref = "origin/dev", jobs = "1" }
+    pack.check_build(good)
+    for field, value in pairs({ rootstock = "arch", work = "w", out = "/o;rm", ref = "a b", jobs = "0" }) do
+        local bad = {}
+        for key, item in pairs(good) do bad[key] = item end
+        bad[field] = value
+        fails("", pack.check_build, bad)
+    end
+    local command = pack.grow_command({ ref = "abc", git_base = "git://10.0.2.2", jobs = "1" }, "http://10.0.2.2:8093")
+    T.contains(command, "TAM_SOURCE='http://10.0.2.2:8093' sh /opt/tam-bud/grow/start.sh grow --user tambuild --apply")
+    T.contains(command, "--ref abc --git-base 'git://10.0.2.2' --jobs 1")
+end)
+
+S.test("an image holds no identity or cache", function()
+    for _, path in ipairs({ "ssh_host_", "/etc/machine-id", "/root/.ssh", "seedrng", "distfiles",
+        "system-connections" }) do
+        T.contains(pack.scrub, path)
+    end
+end)
+
+S.test("each system mounts its own subvolume and kernel folder", function()
+    local fstab = pack.fstab({ root = "r-uuid", boot = "B-UUID" }, "gentoo", "extra line\n")
+    T.contains(fstab, "UUID=r-uuid / btrfs noatime,subvol=@gentoo 0 0\n")
+    T.contains(fstab, "/efi/gentoo /boot none bind 0 0\n")
+    T.contains(fstab, "/swap/swapfile none swap sw 0 0\nextra line\n")
+    local entry = pack.menu_entry("gentoo", "Gentoo Linux", "r-uuid", "forcedeth.msi=0")
+    T.contains(entry, "cmdline: root=UUID=r-uuid rootflags=subvol=@gentoo ro noresume forcedeth.msi=0\n")
+end)
+
+-- The menu script on a drive holding several systems.
+S.test("a system rewrites only its own part of a shared Limine menu", function()
+    T.with_tempdir(function(root)
+        local other = pack.menu_entry("void", "Void Linux", "r-uuid"):gsub("# tam%-bud kernels void: end",
+            "/Void Linux\n    path: boot():/void/vmlinuz-1\n%0")
+        file(root .. "/efi/limine.conf", "timeout: 3\n\n" .. other .. pack.menu_entry("gentoo", "Gentoo Linux", "r-uuid"))
+        file(root .. "/settings", "name=gentoo\nconf=" .. root .. "/efi/limine.conf\n")
+        file(root .. "/boot/vmlinuz-6.18.68", string.rep("\0", 514) .. "HdrS")
+        file(root .. "/boot/initramfs-6.18.68.img", "x")
+        file(root .. "/modules/6.18.68/x", "x")
+        T.ok(os.execute(("TAM_SETTINGS='%s/settings' TAM_BOOT='%s/boot' TAM_MODULES='%s/modules'"
+            .. " sh grow/limine-menu.sh >/dev/null"):format(root, root, root)))
+        local after = text(root .. "/efi/limine.conf")
+        T.contains(after, "path: boot():/gentoo/vmlinuz-6.18.68\n")
+        T.contains(after, "module_path: boot():/gentoo/initramfs-6.18.68.img\n")
+        T.contains(after, other)
+    end)
+end)
+
+S.test("Gentoo leaves out the parts that would bring GTK or Qt", function()
+    local use = require("tam_rootstock.gentoo").package_use
+    for _, flag in ipairs({ "sys-auth/polkit -gtk", "media-libs/libpulse -gtk", "net-wireless/wpa_supplicant -gui" }) do
+        T.contains(use, flag)
+    end
+end)
+
+return S

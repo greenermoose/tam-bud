@@ -1,0 +1,43 @@
+W113 GENTOO IMAGE: BUILD ONCE, RESTORE TO A DRIVE
+
+Date: 2026-12-23
+AI harness: Claude Code 2.1.357
+AI model: claude-sonnet-5-6
+
+GUIDANCE
+
+  Fred wrote: "Plan: do the next work slice toward Tamlinux 0.8.11.
+  Coordinate with the other claude session that is also working toward
+  tamlinux 0.8.11." After reading the plan: "Start the plan".
+  The slice (Plan 78 row 29): the Gentoo image.
+
+DONE, COMMAND 0.102.0
+
+  - grow/start.sh image build and image restore. prepare shares their
+    code for placing a system and setting accounts.
+  - limine-menu.sh rewrites one system's marks when /etc/tam-bud-boot
+    names it, and behaves as before without that file.
+  - Gentoo turns off gtk for polkit and libpulse and gui for
+    wpa_supplicant, and installs librsvg first so the icon theme does not
+    choose GTK 4.
+
+FOUND IN THE VM RUNS, FIXED
+
+  - OpenRC's swap service runs before the mounts, so the swap file was
+    not used. restore makes it wait for localmount.
+  - The first image held GTK 3 and Qt 6, from the three flags above.
+  - Without GTK 3, Portage chose GTK 4 for the icon theme.
+
+VERIFIED IN VMS on bosgame, with the Internet blocked
+
+  - image build from one command; restore to two disks; a damaged image
+    refused with the target untouched.
+  - An earlier restored disk: console login, tam grow verify, desktop test
+    7 of 7, and the browser checks after the three flags were set by hand.
+  - prepare then grow on a single-root drive, with these changes: verify
+    passed, desktop test 7 of 7, no GTK or Qt installed.
+
+PENDING at this commit
+
+  - Boot, Core 2, desktop and browser checks of the final image. The
+    results go in the private images report.
