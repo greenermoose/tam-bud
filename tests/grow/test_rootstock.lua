@@ -144,6 +144,22 @@ S.test("a chosen source is the only site for prebuilt packages", function()
     T.contains(assert(io.open("grow/start.sh")):read("a"), "unshare -m /bin/sh -c '" .. source.portage_only .. "' ")
 end)
 
+S.test("an unsigned stage3 list is passed over, never used", function()
+    local asked, signed = {}, {}
+    local get = { base = "SITE", exists = function() return true end,
+        get = function(path, to) asked[#asked + 1] = path:match("[^/]+$"); return to end }
+    local function run() assert(signed[asked[#asked]], "failed: gpg") end
+    signed["latest-stage3.txt"] = true
+    T.eq(gentoo.signed_list(get, "/w", run), "/w/stage3.txt")
+    T.eq(asked, { "latest-stage3-amd64-openrc.txt", "latest-stage3.txt" })
+    signed = {}
+    fails("no valid signature at SITE", gentoo.signed_list, get, "/w", run)
+    -- A USB folder may hold only the first list.
+    asked, get.exists = {}, function() return false end
+    fails("no valid signature", gentoo.signed_list, get, "/w", run)
+    T.eq(#asked, 1)
+end)
+
 S.test("checking signatures leaves no agent running on the new drive", function()
     local gpg = {}
     -- The run ends at the list, which does not exist here.

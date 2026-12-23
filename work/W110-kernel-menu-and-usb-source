@@ -52,6 +52,12 @@ FOUND IN THE VM RUNS, FIXED IN COMMAND 0.99.2
   grow/start.sh, prepare, grow, deps and the guided install all use the
   same line, which replaces the sites for that one command.
 
+FOUND IN THE VM RUNS, FIXED IN COMMAND 0.99.3
+
+  - Gentoo's site served latest-stage3-amd64-openrc.txt without its
+    signature, from a cache, for at least 40 minutes. prepare refused it.
+    It now tries latest-stage3.txt, which must be signed as well.
+
 VERIFIED WITHOUT A VM
 
   - All 15 Grow suites, make test-command and make check-repo.
@@ -71,11 +77,18 @@ VERIFIED IN A VM, 2026-12-23
   - The Alpine help's command on Alpine 3.25.1, with encryption: it
     starts from Limine, with a 1 GB /boot and no swap.
 
+  - prepare and grow from a USB drive, from a blank drive to the desktop,
+    at 0.99.2: grow took 617 s with Gentoo's file server blocked. grow
+    verify passed and the desktop test passed 7 of 7. Tamlinux's own
+    source still came from its Git host.
+  - A second kernel from Portage. The hook listed both, newest first, and
+    both started from the menu.
+  - prepare from the public Gentoo site only, at 0.99.3, while the list
+    above was unsigned: 68 s.
+
 NOT TESTED
 
-  - grow with a USB folder.
-  - prepare and grow from the public Gentoo site only.
-  - Starting an older kernel from the new menu.
+  - grow from the public Gentoo site only. It is running.
 
 HANDOFF
 

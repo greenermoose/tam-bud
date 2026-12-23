@@ -79,6 +79,21 @@ local function verify(gnupg, files, run)
     run(("GNUPGHOME=%s " .. gpg .. " --trust-model always --verify %s"):format(quote(gnupg), files))
 end
 
+-- Both name the plain OpenRC stage3. Gentoo's site now and then serves a list
+-- from just before it was signed; the other one is then still signed.
+M.stage3_lists = { "latest-stage3-amd64-openrc.txt", "latest-stage3.txt" }
+
+function M.signed_list(get, work, run)
+    for index, name in ipairs(M.stage3_lists) do
+        local path = "releases/amd64/autobuilds/" .. name
+        if index > 1 and not get.exists(path) then break end
+        local list = get.get(path, work .. "/stage3.txt")
+        if pcall(verify, work .. "/gnupg", list, run) then return list end
+    end
+    error("Gentoo's stage3 list has no valid signature at " .. tostring(get.base)
+        .. ". On Gentoo's own site this usually passes within an hour. Try again later.", 0)
+end
+
 function M.place(ctx)
     local run, get, target = ctx.run, ctx.source, ctx.target
     local work = target .. "/var/tmp/tam-bud"
@@ -86,9 +101,7 @@ function M.place(ctx)
     run(("GNUPGHOME=%s/gnupg " .. gpg .. " --import %s"):format(work, M.keys))
 
     ctx.step("Get the plain OpenRC stage3, with its compiler and C library")
-    local list = get.get("releases/amd64/autobuilds/latest-stage3-amd64-openrc.txt", work .. "/stage3.txt")
-    verify(work .. "/gnupg", list, run)
-    local path = M.stage3_path(source.read(list))
+    local path = M.stage3_path(source.read(M.signed_list(get, work, run)))
     get.get(path .. ".asc", work .. "/stage3.asc")
     get.get(path, work .. "/stage3.tar.xz")
     verify(work .. "/gnupg", work .. "/stage3.asc " .. work .. "/stage3.tar.xz", run)
