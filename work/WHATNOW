@@ -3,6 +3,9 @@ WHATNOW
 Updated: 2026-12-23, with command 0.102.3
 
 STATE
+  W117 on dev. The install help says why to encrypt the disk. It has steps
+  for Alpine only; Arch, Void and Gentoo need them.
+
   Command 0.102.3: Alpine and Void need no GTK portal, and Alpine accepts
   chromium-tamlinux. Unit tests only; no image or live picker yet. Pin
   with tamlinux's matching dependencies.json for 0.8.11.

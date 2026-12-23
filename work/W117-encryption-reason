@@ -1,0 +1,21 @@
+W117 THE INSTALL HELP SAYS WHY TO ENCRYPT THE DISK
+
+Date: 2026-12-23
+AI harness: Claude Code 2.1.357
+AI model: claude-opus-5-6
+
+GUIDANCE
+
+  Fred: "add the disk encryption reason to the install help"
+
+DONE
+
+  Tamlinux ships no password store, so Chromium's saved logins are only
+  as safe as the disk. The shared, Alpine, Void and Gentoo topics now say
+  so. The Gentoo topic says that prepare and image restore make a drive
+  that is not encrypted. A test checks each topic.
+  Documentation and a test only, so VERSION is unchanged.
+
+NOT DONE
+
+  Encryption steps for Arch, Void and Gentoo.

@@ -70,6 +70,15 @@ S.test("test_topics_are_found_by_number_title_and_text", function()
     T.ok(count <= 24, "the topic list must fit one console screen")
 end)
 
+S.test("test_every_rootstock_says_why_to_encrypt_the_disk", function()
+    for _, name in ipairs({ "getting the bud", "alpine", "void", "gentoo" }) do
+        local topic = help.render(text, name):gsub("%s+", " ")
+        T.contains(topic, "Tamlinux has no password store")
+        T.contains(topic, "encrypt")
+    end
+    T.contains(help.render(text, "gentoo"), "The drive it makes is not encrypted")
+end)
+
 S.test("test_command_prints_help_and_reports_unknown_topics", function()
     local lua = arg[-1] or "lua"
     local r = P.run({ lua, "-E", "grow/main.lua", "help" })

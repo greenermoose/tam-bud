@@ -150,6 +150,17 @@ repository path under `/mnt/var/` and `DisableSandbox` in the temporary
 
 GETTING THE BUD AND VERIFYING INSTALLATION MATERIALS
 
+Decide about disk encryption first
+Tamlinux has no password store, so Chromium keeps your website logins and
+passwords without real protection. If the disk is not encrypted, anyone who
+gets it, or a copy of it, can use them. Encrypting the disk prevents that.
+It does not protect a computer that is on and unlocked, or a backup kept
+elsewhere, so encrypt backups too.
+
+Decide before you install the operating system. Adding encryption later
+usually means starting again. Topic 6 has the steps for Alpine. This guide
+has none yet for Arch, Void or Gentoo, and Grow never encrypts a disk.
+
 Bootstrapping the bud on Void Linux (x86_64 glibc)
 If make cannot run tar or grep, install the matching Void packages. If the
 command builds but Guide assembly fails to load libpcre2-8.so, install
@@ -382,6 +393,11 @@ If the desktop finds no graphics driver, install mesa-dri-gallium.
 
 Encrypt the disk
 
+Do this if someone else could ever get the computer or its disk. Tamlinux
+has no password store, so Chromium keeps your website logins and passwords
+without real protection. An encrypted disk keeps them safe while the
+computer is off. Encrypt your backups too.
+
 This erases the whole disk. Save anything you want to keep first. Boot
 the Alpine USB in UEFI mode. Set the network, root password and a regular
 user before this step, because setup-disk copies them to the new system.
@@ -499,6 +515,14 @@ What Grow does not do on Void yet
 Only the Internet source works. The offline kit and the direct link carry
 Arch packages. tam chop, tam grow pack-media and tam grow serve refuse
 with "this Grow action is not ready for Void".
+
+Encrypt the disk when you install Void
+
+Tamlinux has no password store, so Chromium keeps your website logins and
+passwords without real protection. On a disk that is not encrypted, anyone
+who gets the disk can use them. Grow does not encrypt it, and this guide
+has no steps for Void yet. Decide before you install Void, because adding
+encryption later usually means starting again. Encrypt your backups too.
 
 Install with the guide
 
@@ -675,6 +699,12 @@ a computer name and your user name:
 This checks everything and shows the plan without changing the drive. To
 go ahead, run it again with --apply at the end. IT ERASES THAT DRIVE. It
 refuses a drive that is in use or whose size or serial number differs.
+
+The drive it makes is not encrypted, and neither is one written with image
+restore. Tamlinux has no password store, so Chromium keeps your website
+logins and passwords without real protection: anyone who gets the drive can
+use them. Do not save logins on a drive you could lose, and encrypt your
+backups.
 
 If the computer needs extra kernel settings, add them to prepare with
 --cmdline. They are kept in /boot/limine.conf on the new drive. An older
