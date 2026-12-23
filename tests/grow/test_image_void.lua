@@ -14,7 +14,7 @@ S.test("the base system leaves out GRUB, the meta packages and oo7", function()
         T.ok(not has(void.base, name), name)
     end
     for _, name in ipairs({ "base-minimal", "linux6.18", "binutils", "gcc", "make", "patch", "xz",
-        "procps-ng", "wireless-regdb", "intel-ucode" }) do
+        "procps-ng", "wireless-regdb", "intel-ucode", "iputils" }) do
         T.ok(has(void.base, name), name)
     end
 end)

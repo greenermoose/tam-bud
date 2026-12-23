@@ -1,0 +1,29 @@
+W123 PING ON THE VOID IMAGE
+
+Date: 2026-12-23
+AI harness: Claude Code 2.1.357
+AI model: claude-sonnet-5-6
+
+GUIDANCE
+
+  Fred: "Do an available work slice that takes us toward Tamlinux
+  0.8.11." and "Start the plan".
+
+DONE
+
+  - Command 0.105.3: void.base asks for iputils. The built Void image had
+    no ping because nothing else brought it.
+  - make test-grow and make check-repo passed.
+  - An offline install of the Void package list into an empty musl root,
+    signatures checked, installed 521 packages. ping answered on loopback
+    as root and as uid 65534, with cap_net_raw set on iputils-ping.
+  - A mirror of Void must now also hold iputils and libcap-progs.
+
+FAILED
+
+  - Nothing.
+
+HANDOFF
+
+  - No image has been built with this. Check ping on the next Void image.
+    Image packing keeps extended attributes, which ping needs for users.

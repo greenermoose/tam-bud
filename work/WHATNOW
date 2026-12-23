@@ -1,8 +1,11 @@
 WHATNOW
 
-Updated: 2026-12-23, with command 0.105.2
+Updated: 2026-12-23, with command 0.105.3
 
 STATE
+  W123 on dev. Command 0.105.3: the Void image asks for iputils, so it
+  has ping. Installed offline in a container; no image built with it.
+
   W121 on dev. Command 0.105.2: the Alpine image was restored and
   booted in a VM, with three boot faults fixed. No real hardware.
 

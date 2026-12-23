@@ -4,17 +4,17 @@
 standalone `/usr/bin/tam` and `/usr/share/doc/tamlinux/` on a bare
 rootstock.
 
-- **Current version:** `0.105.2` (branch `dev`)
+- **Current version:** `0.105.3` (branch `dev`)
 - **Progress:** 1 phase in progress (PH01: bootstrap and Guide split)
 - **Versioning:** `VERSION` tracks the program, not repository layout or
   documentation changes. `test` and `main` move only on Fred's word.
 
-**Current Command Version:** `0.105.2`.
+**Current Command Version:** `0.105.3`.
 **Current Corpus Version:** `0.188.3`.
 
 | Branch | Command / corpus |
 | --- | --- |
-| `dev` | 0.105.2 / 0.188.3 |
+| `dev` | 0.105.3 / 0.188.3 |
 
 ## Bear Swamp installation
 
@@ -64,6 +64,7 @@ closed the M1 trial for 0.8.7 with carries to 0.8.9.
 | **0.99.2 command** | On Gentoo, a chosen mirror or USB folder is the only site for prebuilt packages, and their signatures are required | Develop, tested in a VM |
 | **0.99.3 command** | `prepare` gets past a stage3 list that Gentoo's site serves unsigned, by using its other signed list | Develop, tested in a VM |
 | **0.105.2 command** | An Alpine image loads CPU microcode and keeps one initramfs, without the link FAT cannot hold | Develop, booted in a VM |
+| **0.105.3 command** | A Void image has `ping` | Develop, offline package install only |
 | **0.105.1 command** | `image restore` names the boot partition's file system when it mounts it | Develop, restored in a VM |
 | **0.105.0 command** | `image build` and `image restore` accept Void | Develop, built, restored and booted in a VM |
 | **0.104.0 command** | `image build` makes an Alpine image, and `image restore` accepts one | Develop, built in a container |

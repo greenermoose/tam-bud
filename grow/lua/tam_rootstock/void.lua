@@ -27,6 +27,7 @@ M.base = {
     "btrfs-progs", "dosfstools", "zstd", "openssh", "curl", "git", "dhcpcd", "eudev",
     "wireless-regdb", "b43-fwcutter", "bash", "binutils", "gcc", "make", "patch", "xz",
     "lua55", "lua55-devel", "procps-ng",
+    "iputils",
 }
 
 -- Firmware for hardware Arch does not install by default. Void keeps it in one
