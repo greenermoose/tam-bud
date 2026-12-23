@@ -77,7 +77,7 @@ S.test("the kernel hook waits for a menu and lists what is installed", function(
             assert(file:close())
         end
         put("hook", void.hook)
-        put("menu", '#!/bin/sh\necho "$@" >>"$(dirname "$0")/called"\n')
+        put("menu", '#!/bin/sh\necho "$#" >>"$(dirname "$0")/called"\n')
         assert(os.execute("chmod 755 '" .. root .. "/menu'"))
         local function run(arguments)
             return os.execute(("TAM_SETTINGS='%s/settings' TAM_CONF='%s/conf' TAM_MENU='%s/menu' sh '%s/hook' %s")
@@ -88,7 +88,8 @@ S.test("the kernel hook waits for a menu and lists what is installed", function(
         put("settings", "name=void\n")
         T.ok(run("linux6.18 6.18.70_1"))
         local file = assert(io.open(root .. "/called"))
-        T.eq(file:read("a"), "\n")
+        -- No argument at all: the menu script looks for a kernel it is given.
+        T.eq(file:read("a"), "0\n")
         file:close()
     end)
 end)

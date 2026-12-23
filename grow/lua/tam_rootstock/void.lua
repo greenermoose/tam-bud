@@ -51,7 +51,7 @@ M.hook = [=[
 # Added by tam-bud.
 set -eu
 [ -e "${TAM_SETTINGS:-/etc/tam-bud-boot}" ] || [ -e "${TAM_CONF:-/boot/limine.conf}" ] || exit 0
-exec "${TAM_MENU:-/usr/lib/tam-bud/limine-menu}" ""
+exec "${TAM_MENU:-/usr/lib/tam-bud/limine-menu}"
 ]=]
 
 local function repositories(url)
