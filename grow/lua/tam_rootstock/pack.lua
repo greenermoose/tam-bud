@@ -303,7 +303,7 @@ function M.restore(options, info, log)
 
         step("Unpack the system")
         run(("zstd -q -dc %s/root.tar.zst | %s -C %s -xpf -"):format(image, tar, target))
-        run(("mkdir -p %s/efi %s/boot %s/swap && mount -o umask=0077 %s %s/efi"):format(target, target, target, boot, target))
+        run(("mkdir -p %s/efi %s/boot %s/swap && mount -t vfat -o umask=0077 %s %s/efi"):format(target, target, target, boot, target))
         run(("mkdir -p %s/efi/%s %s/efi/EFI/BOOT && mount --bind %s/efi/%s %s/boot")
             :format(target, name, target, target, name, target))
         -- FAT holds no owners, modes or links to restore.

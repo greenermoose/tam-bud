@@ -19,4 +19,4 @@ DONE
 
 HANDOFF
 
-  - No Void image is built or booted yet.
+  - Built, restored and booted in a VM. No real hardware.
