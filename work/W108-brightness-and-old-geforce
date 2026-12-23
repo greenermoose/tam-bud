@@ -1,0 +1,40 @@
+W108 BRIGHTNESS KEYS AND THE GEFORCE 9400M ON GENTOO
+
+Date: 2026-12-22
+AI harness: Claude Code 2.1.356
+AI model: claude-opus-5-6
+
+GUIDANCE
+
+  The first desktop on a MacBook5,1 was blank, and its brightness keys
+  did nothing. Asked whether to build both fixes into tam-bud, Fred
+  said: "yes, do both".
+
+FOUND
+
+  - Gentoo gives the brightness file to the video group. The install did
+    not add the user to it.
+  - Mesa's hardware driver faults on the GeForce 9400M, as topic 3 of the
+    install help says. The settings that avoid it were left to the reader.
+
+DONE, COMMAND 0.98.5
+
+  - grow/start.sh grow adds the user to video as well as plugdev. The
+    guided install prints the command for people who run it themselves.
+  - grow/start.sh grow adds /etc/profile.d/tam-bud-graphics.sh. At each
+    login it turns on software drawing if every graphics card is a
+    GeForce 9400M. The same USB drive draws at full speed elsewhere.
+    Settings the user already has are kept.
+
+VERIFIED
+
+  - The rootstock, guide, help, start and verify tests pass.
+  - On the MacBook5,1 the same three settings gave a working desktop,
+    with no driver faults, and tam-desktop-test passed 7 of 7.
+    The login script itself sets them there too.
+
+NOT TESTED
+
+  - A whole grow run with this version.
+  - Brightness needs a new login on the MacBook5,1 first.
+  - Alpine and Void may need the same brightness step.

@@ -4,17 +4,17 @@
 standalone `/usr/bin/tam` and `/usr/share/doc/tamlinux/` on a bare
 rootstock.
 
-- **Current version:** `0.98.4` (branch `dev`)
+- **Current version:** `0.98.5` (branch `dev`)
 - **Progress:** 1 phase in progress (PH01: bootstrap and Guide split)
 - **Versioning:** `VERSION` tracks the program, not repository layout or
   documentation changes. `test` and `main` move only on Fred's word.
 
-**Current Command Version:** `0.98.4`.
+**Current Command Version:** `0.98.5`.
 **Current Corpus Version:** `0.185.4`.
 
 | Branch | Command / corpus |
 | --- | --- |
-| `dev` | 0.98.4 / 0.185.4 |
+| `dev` | 0.98.5 / 0.185.4 |
 
 ## Bear Swamp installation
 
@@ -59,6 +59,7 @@ closed the M1 trial for 0.8.7 with carries to 0.8.9.
 | **0.96.3 command** | Grow verify accepts a Gentoo system without a browser | Done |
 | **0.97.0 command** | `grow/start.sh` prepares a drive from the Gentoo live system: partitions, minimal glibc Gentoo, Limine; browser required again on Gentoo | Done in a VM |
 | **0.98.0 command** | `grow/start.sh grow` takes a prepared Gentoo drive to the Tamlinux desktop | Done in a VM |
+| **0.98.5 command** | `grow/start.sh grow` lets the user set brightness, and draws in software on a GeForce 9400M | Settings in use on a MacBook5,1 |
 | **0.98.4 command** | Gentoo preflight and verify require the icon font | Develop |
 | **0.98.3 command** | Pin the `tam-alot` corpus 0.188.0 in `source-build.json` | Develop |
 | **0.98.2 command** | Portage stops flushing the drive after every package | Same setting in use on a MacBook5,1 |

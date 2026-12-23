@@ -1136,6 +1136,8 @@ function M.run_confirmed(plan, hooks, io_out, opts)
                 table.concat(network, "\n  "),
                 "\nTo go back to the network services you have now:\n  ", table.concat(revert, "\n  "), "\n")
         end
+        io_out:write("\nSo that the brightness keys work, run this as root, with your user name in place of NAME:\n"
+            .. "  usermod -aG video NAME\n")
         io_out:write("\nThen restart the computer so newly installed udev and seat rules take effect.\n"
             .. "After the restart, log in on a text console as a regular user and run tam-desktop.\n")
     end

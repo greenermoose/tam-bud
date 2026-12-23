@@ -886,6 +886,7 @@ S.test("Gentoo uses lua5.5, emerge with mirror env, bounded jobs, and reversible
         T.contains(text, "rc-update add dbus default && rc-service dbus start")
         T.contains(text, "rc-update add elogind default && rc-service elogind start")
         T.contains(text, "usermod -aG plugdev NAME")
+        T.contains(text, "usermod -aG video NAME")
         T.contains(text, "rc-update del dhcpcd default && rc-service dhcpcd stop")
         T.contains(text, "rc-update add NetworkManager default && rc-service NetworkManager start")
         T.contains(text, "rc-service NetworkManager stop && rc-update del NetworkManager default")

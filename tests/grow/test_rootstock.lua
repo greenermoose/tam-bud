@@ -178,6 +178,43 @@ S.test("Portage does not flush the drive after every package", function()
     T.contains(assert(io.open("grow/lua/tam_rootstock/grow.lua")):read("a"), 'run("sync")')
 end)
 
+S.test("only a lone GeForce 9400M draws in software", function()
+    local function login(cards, before)
+        local found
+        T.with_tempdir(function(root)
+            assert(os.execute("mkdir -p " .. root .. "/sys/class/drm"))
+            for index, card in ipairs(cards) do
+                local device = ("%s/sys/class/drm/card%d/device"):format(root, index - 1)
+                file(device .. "/vendor", card[1] .. "\n")
+                file(device .. "/device", card[2] .. "\n")
+            end
+            file(root .. "/graphics.sh", (gentoo.graphics:gsub("/sys/class/drm", root .. "/sys/class/drm")))
+            local pipe = assert(io.popen("env -i PATH=/usr/bin:/bin " .. (before or "") .. " sh -euc '. " .. root
+                .. "/graphics.sh; echo ${MESA_LOADER_DRIVER_OVERRIDE:-} ${LIBGL_ALWAYS_SOFTWARE:-}"
+                .. " ${GALLIUM_DRIVER:-} ${tam_old:-}${tam_card:-}'"))
+            found = pipe:read("l")
+            assert(pipe:close())
+        end)
+        return found
+    end
+    local old, new = { "0x10de", "0x0863" }, { "0x8086", "0x0166" }
+    T.eq(login({ old }), "kms_swrast 1 llvmpipe")
+    T.eq(login({ { "0x10de", "0x0861" } }), "kms_swrast 1 llvmpipe")
+    T.eq(login({ old }, "GALLIUM_DRIVER=softpipe"), "kms_swrast 1 softpipe")
+    T.eq(login({}), "")
+    T.eq(login({ new }), "")
+    T.eq(login({ old, new }), "")
+    T.eq(login({ new, old }), "")
+end)
+
+S.test("the desktop user may set brightness and save networks", function()
+    local ran, wrote = {}, {}
+    gentoo.desktop_services({ user = "fred", run = function(c) ran[#ran + 1] = c end,
+        write = function(path, text) wrote[path] = text end })
+    T.contains(table.concat(ran, "\n"), "usermod -aG plugdev,video fred")
+    T.eq(wrote[gentoo.graphics_file], gentoo.graphics)
+end)
+
 S.test("grow reads pins, and refuses a live system or a bad name", function()
     local grow = require("tam_rootstock.grow")
     local revision = ("a1"):rep(20)

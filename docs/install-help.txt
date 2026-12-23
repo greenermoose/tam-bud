@@ -637,8 +637,8 @@ you left them.
 This plain-text guide is readable before bootstrap (docs/install-help.txt)
 and after installation with tam grow help gentoo without a network. A
 clean install to the desktop passed in a virtual machine on 2026-12-22.
-The same day prepare made a USB drive that starts a MacBook5,1. Growing
-Tamlinux on physical hardware is still untested.
+The same day it also passed on a MacBook5,1 that starts from a USB drive.
+No other computer has been tried.
 
 What Grow does not do on Gentoo yet
 
@@ -699,8 +699,13 @@ do not support Gentoo.
 This shows what it will do. Run it again with --apply at the end. It gets
 Lua 5.5 and the package recipes Gentoo lacks, builds tam-moon, and runs the
 guided install as described below. Builds run as NAME, not as root. It also
-turns on the desktop's services for the next start. Restart, log in as NAME
-and run tam-desktop.
+turns on the desktop's services for the next start, and lets NAME change the
+screen's brightness. Restart, log in as NAME and run tam-desktop.
+
+On a computer whose only graphics card is a GeForce 9400M, the processor
+draws the desktop, because the card's OpenGL driver leaves it blank. Menus
+and browsers are slow there. The setting is in
+/etc/profile.d/tam-bud-graphics.sh and does nothing on other computers.
 
 If grow stops, fix the cause it names and run the same command again. It
 continues with what is already installed.
@@ -725,8 +730,9 @@ On an older MacBook5,1 (NVIDIA MCP79 / GeForce 9400M), keep these settings:
   - Boot with forcedeth.msi=0 forcedeth.msix=0 (and keep them in the
     installed bootloader command line) so Ethernet does not hang.
   - Boot with nouveau.atomic=1 so tam-pane can use atomic modesetting.
-  - For GeForce 9400M 3D faults, set Mesa software rendering in
-    ~/.bash_profile (MESA_LOADER_DRIVER_OVERRIDE=kms_swrast,
+  - For GeForce 9400M 3D faults, use Mesa software rendering.
+    grow/start.sh grow sets it up. Otherwise put it in ~/.bash_profile
+    (MESA_LOADER_DRIVER_OVERRIDE=kms_swrast,
     LIBGL_ALWAYS_SOFTWARE=1, GALLIUM_DRIVER=llvmpipe). Chromium remains
     unsupported on that GPU.
 
@@ -858,6 +864,10 @@ NetworkManager, and add your user to plugdev:
 
   usermod -aG plugdev NAME
 
+For the brightness keys, add your user to video as well:
+
+  usermod -aG video NAME
+
 Run those commands on the computer itself because SSH can drop briefly.
 Copy the revert commands the guide prints before running the handover. If a
 runlevel entry is not a plain symlink, the guide stops safely and directs
@@ -882,9 +892,10 @@ finish or undo the pending transaction as root:
 To undo a NetworkManager handover, run the exact revert commands printed by
 the guide (stopping and removing NetworkManager from default, then re-adding
 and starting the prior dhcpcd, wpa_supplicant or net.<iface> services). To
-remove the plugdev group membership later, run as root and log in again:
+remove the group memberships later, run as root and log in again:
 
   gpasswd -d NAME plugdev
+  gpasswd -d NAME video
 
 To remove Tamlinux, run tam grow uninstall --root / as root. Installed
 Portage packages stay yours, stock /etc/issue is restored, and

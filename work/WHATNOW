@@ -1,8 +1,11 @@
 WHATNOW
 
-Updated: 2026-12-22, with W107
+Updated: 2026-12-22, with W108
 
 STATE
+  W108 on dev. Command 0.98.5: on Gentoo, grow sets up the brightness
+  keys and software drawing on a GeForce 9400M. A whole run is to do.
+
   W107 on dev. Command 0.98.4: Gentoo preflight and verify require the
   icon font.
 

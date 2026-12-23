@@ -178,10 +178,35 @@ function M.grow_packages(ctx)
         .. " sys-auth/pambase sys-libs/pam sys-apps/util-linux sys-process/procps")
 end
 
+-- Read at each login, so a USB drive draws at full speed on other computers.
+-- Mesa's driver for the GeForce 9400M faults and leaves the desktop blank.
+M.graphics_file = "/etc/profile.d/tam-bud-graphics.sh"
+M.graphics = [=[
+# Added by tam-bud. When a GeForce 9400M is the only graphics card, let the
+# processor draw: the card's OpenGL driver leaves the desktop blank.
+# To turn this off, empty this file.
+tam_old=
+for tam_card in /sys/class/drm/card[0-9] /sys/class/drm/card[0-9][0-9]; do
+    [ -r "$tam_card/device/vendor" ] || continue
+    case "$(cat "$tam_card/device/vendor"):$(cat "$tam_card/device/device" 2>/dev/null)" in
+        0x10de:0x0861|0x10de:0x0863) tam_old=yes ;;
+        *) tam_old=; break ;;
+    esac
+done
+if [ -n "$tam_old" ]; then
+    export MESA_LOADER_DRIVER_OVERRIDE="${MESA_LOADER_DRIVER_OVERRIDE:-kms_swrast}"
+    export LIBGL_ALWAYS_SOFTWARE="${LIBGL_ALWAYS_SOFTWARE:-1}"
+    export GALLIUM_DRIVER="${GALLIUM_DRIVER:-llvmpipe}"
+fi
+unset tam_old tam_card
+]=]
+
 -- Change what starts next time, and leave the running network alone.
 function M.desktop_services(ctx)
     ctx.run("rc-update add dbus default && rc-update add elogind default")
-    ctx.run("usermod -aG plugdev " .. ctx.user)
+    -- plugdev may save networks; video may set the screen's brightness.
+    ctx.run("usermod -aG plugdev,video " .. ctx.user)
+    ctx.write(M.graphics_file, M.graphics)
     local pipe = assert(io.popen("ls /etc/runlevels/boot /etc/runlevels/default"))
     local names = "\n" .. pipe:read("a") .. "\n"
     pipe:close()
