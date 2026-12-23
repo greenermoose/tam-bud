@@ -1,8 +1,11 @@
 WHATNOW
 
-Updated: 2026-12-23, with W113
+Updated: 2026-12-23, with W114
 
 STATE
+  W114 on dev. Command 0.102.1: Grow's Void check matches the shorter
+  package list in tamlinux (its W131). Pin both together for 0.8.11.
+
   W113 on dev. Command 0.102.0: grow/start.sh image build and image
   restore make and write a Gentoo image, tested in VMs. Gentoo installs
   no GTK or Qt. Real hardware and the other rootstocks are to do.

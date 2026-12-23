@@ -1,0 +1,23 @@
+W114 VOID CHECK MATCHES THE SHORTER PACKAGE LIST
+
+Date: 2026-12-23
+AI harness: Claude Code 2.1.357
+AI model: claude-opus-5-6
+
+GUIDANCE
+
+  Fred: "yes, make the five easy cuts for 0.8.11"
+  Fred: "finish the tam-bud half"
+
+DONE, COMMAND 0.102.1
+
+  - Grow's Void check looks for Noto Sans Mono, not DejaVu Sans Mono.
+  - Its hints name libgbm-devel, gcc, make and binutils, not
+    MesaLib-devel and base-devel.
+  - The install help's first Void command installs gcc, make and
+    pkgconf, not base-devel.
+  The list itself is in tamlinux dependencies.json (W131 there).
+
+NOT TESTED
+
+  No Void image or boot. How the terminal looks in Noto Sans Mono.

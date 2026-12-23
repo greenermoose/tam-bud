@@ -289,11 +289,10 @@ local alpine_packages = {
 }
 
 local void_packages = {
-    binutils = "base-devel", gcc = "base-devel", make = "base-devel",
     lua = "lua55", diffutils = "diffutils",
     dbus = "dbus-devel", ["systemd-libs"] = "elogind-devel",
     libpipewire = "pipewire-devel", libpng = "libpng-devel", ncurses = "ncurses-devel",
-    zlib = "zlib-devel", libglvnd = "libglvnd-devel", mesa = "MesaLib-devel",
+    zlib = "zlib-devel", libglvnd = "libglvnd-devel", mesa = "libgbm-devel",
     libinput = "libinput-devel", wayland = "wayland-devel", glib2 = "glib-devel", file = "file-devel",
 }
 
@@ -1141,7 +1140,7 @@ local void_runtime_executables = {
 local void_runtime_files = {
     { "usr/share/icons/Adwaita/cursors/left_ptr", "adwaita-icon-theme" },
     { "usr/share/fonts/noto/NotoSans-Regular.ttf", "noto-fonts-ttf" },
-    { "usr/share/fonts/TTF/DejaVuSansMono.ttf", "dejavu-fonts-ttf" },
+    { "usr/share/fonts/noto/NotoSansMono-Regular.ttf", "noto-fonts-ttf" },
     { "usr/share/fonts/NerdFonts/ttf/symbols/SymbolsNerdFontMono-Regular.ttf", "nerd-fonts-symbols-ttf" },
 }
 

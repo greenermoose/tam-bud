@@ -17,7 +17,7 @@ local packages = {
     xz = { arch = "xz", alpine = "xz", void = "xz" },
     git = { arch = "git", alpine = "git", void = "git" },
     make = { arch = "make", alpine = "make", void = "make" },
-    cc = { arch = "gcc", alpine = "build-base", void = "base-devel" },
+    cc = { arch = "gcc", alpine = "build-base", void = "gcc" },
 }
 
 local install = {

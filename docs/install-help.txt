@@ -508,7 +508,7 @@ a regular user:
 
   xbps-install -Su xbps
   xbps-install -Su
-  xbps-install -S base-devel git lua55 lua55-devel dbus-devel ncurses-devel zlib-devel
+  xbps-install -S gcc make pkgconf git lua55 lua55-devel dbus-devel ncurses-devel zlib-devel
   xbps-install -S tar gzip grep sed findutils diffutils gawk pcre2-devel
   useradd -m builder
   passwd builder

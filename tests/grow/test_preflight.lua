@@ -89,7 +89,7 @@ local function make_void_root(root, pkgdb_body, files_plists)
     for _, path in ipairs({
         "usr/share/icons/Adwaita/cursors/left_ptr",
         "usr/share/fonts/noto/NotoSans-Regular.ttf",
-        "usr/share/fonts/TTF/DejaVuSansMono.ttf",
+        "usr/share/fonts/noto/NotoSansMono-Regular.ttf",
         "usr/share/fonts/NerdFonts/ttf/symbols/SymbolsNerdFontMono-Regular.ttf",
     }) do
         file(root .. "/" .. path, "data\n", "644")
@@ -108,7 +108,7 @@ S.test("Void keeps unsupported actions blocked and never suggests pacman", funct
         local problems = table.concat(preflight.runtime_problems(root), "\n")
         T.contains(problems, "missing Void executable /usr/libexec/xdg-desktop-portal")
         T.contains(problems, "missing Void executable /usr/bin/lua5.5")
-        T.contains(problems, "missing Void file /usr/share/fonts/TTF/DejaVuSansMono.ttf")
+        T.contains(problems, "missing Void file /usr/share/fonts/noto/NotoSansMono-Regular.ttf")
         T.contains(problems, "missing Void file /usr/share/fonts/noto/NotoSans-Regular.ttf")
         T.contains(problems, "missing Void file /usr/share/fonts/NerdFonts/ttf/symbols/SymbolsNerdFontMono-Regular.ttf")
         T.contains(problems, "cannot read the local XBPS database")
@@ -196,7 +196,7 @@ end)
 
 S.test("Void build preflight checks lua5.5, diffutils cmp, and xbps package hints", function()
     local problems = preflight.build_problems({ PATH = "/does-not-exist" }, "void-runit")
-    T.contains(problems, "cc (xbps package: base-devel)")
+    T.contains(problems, "cc (xbps package: gcc)")
     T.contains(problems, "lua5.5 (xbps package: lua55)")
     T.contains(problems, "cmp (xbps package: diffutils)")
     T.contains(problems, "pkg-config (xbps package: pkgconf)")
@@ -711,7 +711,7 @@ S.test("Void transaction install enforces rootstock, runtime, and W48 ownership 
             for _, rel in ipairs({
                 "usr/share/icons/Adwaita/cursors/left_ptr",
                 "usr/share/fonts/noto/NotoSans-Regular.ttf",
-                "usr/share/fonts/TTF/DejaVuSansMono.ttf",
+                "usr/share/fonts/noto/NotoSansMono-Regular.ttf",
                 "usr/share/fonts/NerdFonts/ttf/symbols/SymbolsNerdFontMono-Regular.ttf",
             }) do
                 file(r .. "/" .. rel, "data", "644")
