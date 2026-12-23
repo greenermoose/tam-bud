@@ -1,0 +1,29 @@
+W121 ALPINE IMAGE
+
+Date: 2026-12-23
+AI harness: Claude Code 2.1.357
+AI model: claude-sonnet-5-6
+
+GUIDANCE
+
+  Fred: "Do an available work slice that takes us toward Tamlinux
+  0.8.11. Coordinate with the other claude sessions that are also
+  working toward 0.8.11."
+  Fred: "Start the plan"
+
+DONE
+
+  - image build and image restore accept Alpine (command 0.104.0).
+  - Grow tests pass. An image built offline in a rootless container,
+    with Tamlinux grown inside it, in about 7 minutes.
+
+FAILED
+
+  - A build folder in memory makes Grow take the new system for a live
+    one. Build on disk.
+  - A key lookup with two ls patterns stopped the browser repack under
+    set -e. It uses find now.
+
+HANDOFF
+
+  - The image has not been booted. Restore, boot and check it next.

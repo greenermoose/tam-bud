@@ -51,10 +51,22 @@ M.systems = {
         keys = "systemd-machine-id-setup && ssh-keygen -q -A && pacman-key --init"
             .. " && pacman-key --populate archlinux && gpgconf --homedir /etc/pacman.d/gnupg --kill all",
     },
+    alpine = {
+        scrub = "rm -rf /var/cache/apk/*\n",
+        groups = "plugdev,video",
+        -- Its /lib is a folder of its own, not a link into /usr.
+        modules = "/lib/modules",
+        identity = function(ctx)
+            -- The swap file is on a subvolume, so swap must wait for the mounts.
+            ctx.append("/etc/conf.d/swap", 'rc_before="!localmount"\nrc_need="localmount"\n')
+        end,
+        keys = "dbus-uuidgen --ensure=/etc/machine-id && mkdir -p /var/lib/dbus"
+            .. " && cp /etc/machine-id /var/lib/dbus/machine-id && ssh-keygen -q -A",
+    },
 }
 
 function M.check_build(options)
-    assert(M.systems[options.rootstock], "image build works for gentoo and arch so far, not "
+    assert(M.systems[options.rootstock], "image build works for gentoo, arch and alpine so far, not "
         .. tostring(options.rootstock))
     if options.rootstock == "arch" then
         local folder = options.local_packages
@@ -74,8 +86,8 @@ end
 -- The command that grows Tamlinux inside the new system.
 function M.grow_command(options, env)
     local words = {}
-    -- Grow on Arch is for image builds only so far.
-    if options.rootstock == "arch" then words[#words + 1] = "TAM_IMAGE=1" end
+    -- Grow on Arch and Alpine is for image builds only so far.
+    if options.rootstock == "arch" or options.rootstock == "alpine" then words[#words + 1] = "TAM_IMAGE=1" end
     if env and env ~= "" then words[#words + 1] = "TAM_SOURCE=" .. quote(env) end
     words[#words + 1] = "sh /opt/tam-bud/grow/start.sh grow --user " .. M.builder .. " --apply"
     if options.ref then words[#words + 1] = "--ref " .. options.ref end
@@ -162,9 +174,11 @@ function M.build(options, log)
         end
         ctx.chroot(M.scrub .. (system.scrub or ""))
         -- A mirror used for the build is not where this system updates from.
-        if stock.server then ctx.write("/etc/pacman.d/mirrorlist", stock.server(stock.official)) end
+        if stock.server then
+            ctx.write(stock.server_file or "/etc/pacman.d/mirrorlist", stock.server(stock.official))
+        end
         local used = capture("du -sxk " .. quote(target) .. " --exclude=proc --exclude=sys --exclude=dev | cut -f1")
-        local kernels = ctx.capture("ls /usr/lib/modules"):gsub("%s+", " ")
+        local kernels = ctx.capture("ls " .. (system.modules or "/usr/lib/modules")):gsub("%s+", " ")
         local boot = capture("du -sk " .. quote(target .. "/boot") .. " | cut -f1")
         release()
 
@@ -308,7 +322,8 @@ function M.restore(options, info, log)
         step("Add it to the Limine menu")
         ctx.write("/etc/tam-bud-boot", ("name=%s\nconf=/efi/limine.conf\n"):format(name))
         ctx.write("/efi/limine.conf", "timeout: 3\n\n"
-            .. M.menu_entry(name, stock.title, ids.root, options.cmdline))
+            .. M.menu_entry(name, stock.title, ids.root,
+                table.concat({ stock.cmdline, options.cmdline }, " ")))
         ctx.chroot(stock.kernel_hook)
         run("rm -f " .. target .. "/etc/resolv.conf")
     end, os.getenv("TAM_DEBUG") and debug.traceback or report)

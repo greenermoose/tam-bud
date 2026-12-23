@@ -1,8 +1,11 @@
 WHATNOW
 
-Updated: 2026-12-23, with command 0.102.5
+Updated: 2026-12-23, with command 0.104.0
 
 STATE
+  W121 on dev. Command 0.104.0: image build makes an Alpine image with
+  Tamlinux in it. Built in a container; not booted or restored yet.
+
   W120 on dev. Corpus 0.188.3: a one-page Guide build takes about 2.4
   seconds instead of 12. The page cache is split into small files, and
   an install writes only what changed. Build ids are computed a new
