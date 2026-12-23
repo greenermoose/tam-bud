@@ -1,5 +1,5 @@
 W124: one restore puts several rootstock images on one drive
-Date: 2026-12-23. Command 0.106.0.
+Date: 2026-12-23. Command 0.106.0 and 0.106.1.
 
 PROMPTS
   "Plan: Do an available work slice that takes us toward Tamlinux 0.8.11.
@@ -20,6 +20,8 @@ DONE
 FAILED ON THE WAY
   The first menu builder lost the shared kernel settings for a system with
   none of its own. The new test caught it.
+  0.106.0 stopped on every --image: table.insert got assert's second value.
+  A VM trial found it; a test now runs the command line. Fixed in 0.106.1.
 
 LIMITS
   Not yet restored or booted in a VM with more than one image. Passwords

@@ -84,6 +84,14 @@ S.test("one drive takes each rootstock once, all from one Tamlinux commit", func
     end)
 end)
 
+S.test("the command line takes --image more than once", function()
+    local pipe = assert(io.popen("TAM_STOCK=arch " .. (arg[-1] or "lua")
+        .. " grow/drive.lua image restore --image /nonexistent/a --image /nonexistent/b 2>&1"))
+    local said = pipe:read("a")
+    pipe:close()
+    T.contains(said, "/nonexistent/a")
+end)
+
 S.test("a new drive's menu has a marked part for each system", function()
     local images = {
         { rootstock = "arch", stock = { title = "Arch Linux" } },

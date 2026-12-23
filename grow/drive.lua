@@ -52,7 +52,8 @@ local function parse(argv, first)
         elseif name == "image" then
             index = index + 1
             options.images = options.images or {}
-            table.insert(options.images, assert(argv[index], "--image needs a value"))
+            local value = assert(argv[index], "--image needs a value")
+            table.insert(options.images, value)
         elseif name and takes[name] then
             index = index + 1
             options[name:gsub("-", "_")] = assert(argv[index], "--" .. name .. " needs a value")
