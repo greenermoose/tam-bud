@@ -4,17 +4,17 @@
 standalone `/usr/bin/tam` and `/usr/share/doc/tamlinux/` on a bare
 rootstock.
 
-- **Current version:** `0.102.3` (branch `dev`)
+- **Current version:** `0.102.4` (branch `dev`)
 - **Progress:** 1 phase in progress (PH01: bootstrap and Guide split)
 - **Versioning:** `VERSION` tracks the program, not repository layout or
   documentation changes. `test` and `main` move only on Fred's word.
 
-**Current Command Version:** `0.102.3`.
+**Current Command Version:** `0.102.4`.
 **Current Corpus Version:** `0.185.4`.
 
 | Branch | Command / corpus |
 | --- | --- |
-| `dev` | 0.102.3 / 0.185.4 |
+| `dev` | 0.102.4 / 0.185.4 |
 
 ## Bear Swamp installation
 
@@ -63,6 +63,7 @@ closed the M1 trial for 0.8.7 with carries to 0.8.9.
 | **0.99.1 command** | After a failed `prepare`, the drive is free to be prepared again; a warning from `mount` no longer ends up in the USB folder's name | Develop, tested in a VM |
 | **0.99.2 command** | On Gentoo, a chosen mirror or USB folder is the only site for prebuilt packages, and their signatures are required | Develop, tested in a VM |
 | **0.99.3 command** | `prepare` gets past a stage3 list that Gentoo's site serves unsigned, by using its other signed list | Develop, tested in a VM |
+| **0.102.4 command** | A Gentoo image leaves out about 930 MiB of firmware that Arch does not install by default | Develop, built and booted in a VM |
 | **0.102.3 command** | Alpine and Void need no GTK portal: verify checks our file picker there, and Alpine accepts `chromium-tamlinux` for `chromium` | Develop, unit tests only |
 | **0.102.2 command** | Gentoo installs Noto in regular, bold and italic only, 55 MiB instead of 445 | Develop, installed in a clean Gentoo system |
 | **0.102.1 command** | Grow asks Void for `libgbm-devel`, `gcc` and Noto Sans Mono in place of `MesaLib-devel`, `base-devel` and DejaVu | Develop, built in clean Void and Arch systems |

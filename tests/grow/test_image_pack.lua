@@ -108,6 +108,21 @@ S.test("Gentoo leaves out the parts that would bring GTK or Qt", function()
     end
 end)
 
+S.test("a Gentoo image skips firmware Arch leaves out, and keeps AMD microcode", function()
+    local gentoo = require("tam_rootstock.gentoo")
+    local written = {}
+    gentoo.image_settings({ target = "/t", run = function() end,
+        write = function(path, body) written[path] = body end })
+    T.eq(written["/etc/portage/package.env/tam-bud-image"], "sys-kernel/linux-firmware tam-bud-firmware\n")
+    local mask = written["/etc/portage/env/tam-bud-firmware"]
+    for _, path in ipairs({ "/usr/share/doc", "/lib/firmware/qcom", "/lib/firmware/ql2*_fw.bin", "/usr/lib/firmware/mellanox", "/lib/firmware/a300_pm4.fw" }) do
+        T.contains(mask, path)
+    end
+    for _, name in ipairs({ "amd-ucode", "amdgpu", "intel", "i915", "nvidia", "brcm", "rtw89", "ath11k", "mediatek" }) do
+        T.eq(mask:find("firmware/" .. name, 1, true), nil, name)
+    end
+end)
+
 S.test("Gentoo's Noto keeps regular, bold and italic and skips other weights", function()
     local written = {}
     local gentoo = require("tam_rootstock.gentoo")

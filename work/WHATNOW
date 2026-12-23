@@ -1,8 +1,12 @@
 WHATNOW
 
-Updated: 2026-12-23, with command 0.102.3
+Updated: 2026-12-23, with command 0.102.4
 
 STATE
+  W118 on dev. Command 0.102.4: a Gentoo image leaves out about 930 MiB
+  of firmware Arch does not install. Built and booted in a VM; no real
+  hardware.
+
   W117 on dev. The install help says why to encrypt the disk. It has steps
   for Alpine only; Arch, Void and Gentoo need them.
 

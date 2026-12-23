@@ -184,9 +184,34 @@ end
 M.image_packages = "sys-fs/btrfs-progs sys-kernel/linux-firmware net-wireless/wireless-regdb"
     .. " net-wireless/b43-fwcutter =sys-firmware/b43-firmware-6.30.163.46"
 
+-- Firmware for hardware Arch does not install by default: Snapdragon boards,
+-- data center network cards and switches, Marvell and old QLogic parts. About
+-- 930 MiB. amd-ucode stays, though Arch ships it apart: on Gentoo this package
+-- is where AMD microcode comes from.
+M.firmware_dropped = {
+    "qcom", "mellanox", "netronome", "liquidio", "qed", "mrvl", "libertas", "mwl8k",
+    "mwlwifi", "qlogic", "ql2*_fw.bin",
+    -- Links to Qualcomm files, which would be left pointing at nothing.
+    "a300_pfp.fw", "a300_pm4.fw",
+}
+
+-- Portage skips these paths when it installs or updates linux-firmware. The
+-- ebuild installs below /lib; /usr/lib is named in case that changes.
+function M.firmware_env()
+    local masks = { "/usr/share/doc", "/usr/share/info", "/usr/share/gtk-doc" }
+    for _, name in ipairs(M.firmware_dropped) do
+        masks[#masks + 1] = "/lib/firmware/" .. name
+        masks[#masks + 1] = "/usr/lib/firmware/" .. name
+    end
+    return 'INSTALL_MASK="' .. table.concat(masks, " ") .. '"\n'
+end
+
 function M.image_settings(ctx)
     ctx.run("mkdir -p " .. ctx.target .. "/etc/portage/package.license "
-        .. ctx.target .. "/etc/portage/package.accept_keywords")
+        .. ctx.target .. "/etc/portage/package.accept_keywords "
+        .. ctx.target .. "/etc/portage/package.env " .. ctx.target .. "/etc/portage/env")
+    ctx.write("/etc/portage/env/tam-bud-firmware", M.firmware_env())
+    ctx.write("/etc/portage/package.env/tam-bud-image", "sys-kernel/linux-firmware tam-bud-firmware\n")
     -- With udev, Portage would build btrfs-progs and its documentation tools.
     ctx.write("/etc/portage/package.use/tam-bud-image", "sys-fs/btrfs-progs -udev\n")
     ctx.write("/etc/portage/package.license/tam-bud-image",

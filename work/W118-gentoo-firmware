@@ -1,0 +1,28 @@
+W118 GENTOO IMAGE LEAVES OUT FIRMWARE ARCH DOES NOT INSTALL
+
+Date: 2026-12-23
+AI harness: Claude Code 2.1.357
+AI model: claude-sonnet-5-6
+
+GUIDANCE
+
+  Fred: "I want the image smalle. Do the trace."
+  Fred, offered the firmware cut as its own slice: "Add the firmware cut
+  to the plan and do it."
+
+DONE, COMMAND 0.102.4
+
+  image build writes two Portage files so linux-firmware installs without
+  qcom, mellanox, netronome, liquidio, qed, mrvl, libertas, mwl8k,
+  mwlwifi, qlogic, ql2* and the two a300 links into qcom. amd-ucode stays:
+  on Gentoo it is the only source of AMD microcode.
+
+TESTED
+
+  Grow and command tests, check-repo. One image built offline, restored
+  and booted in a VM: none of the dropped names, no dangling link, no
+  crashed service, tam start --check passed.
+
+NOT TESTED
+
+  tam grow verify on this image. Real hardware, Wi-Fi, sound, graphics.
