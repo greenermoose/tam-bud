@@ -1,0 +1,26 @@
+W116 ALPINE AND VOID WITHOUT THE GTK PORTAL
+
+Date: 2026-12-23
+AI harness: Claude Code 2.1.357
+AI model: claude-sonnet-5-6
+
+GUIDANCE
+
+  Fred asked for an available 0.8.11 work slice and approved this one.
+
+DONE, COMMAND 0.102.3
+
+  - Grow no longer requires the GTK portal on Void.
+  - Installed verify requires tam-file-portal-picker on Alpine and Void.
+  - On Alpine an installed chromium-tamlinux counts as chromium.
+  The list itself is in tamlinux dependencies.json (W135 there).
+
+NOT TESTED
+
+  No image, boot or live file picker.
+
+FOUND
+
+  make test fails one corpus tooling test, "corpus-and-test regenerates
+  before checks", also on unchanged b46bc66. make corpus-tool-tests
+  passes alone. make test hands TAM_ALOT_SRC on to the fixture.

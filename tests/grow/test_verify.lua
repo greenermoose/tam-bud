@@ -86,6 +86,11 @@ S.test("Alpine checks the OpenRC session files instead of a systemd target", fun
         T.eq(verify.session_problems(system), {})
         file(payload .. "/share/tamlinux/session/session-owner.lua", "\n")
         T.contains(table.concat(verify.session_problems(system), "\n"), "missing native session executable")
+        local problems = table.concat(verify.session_problems(system), "\n")
+        T.contains(problems, "bin/tam-file-portal-picker")
+        T.not_contains(problems, "tam-input")
+        T.contains(problems, "portals/tamlinux.portal")
+        T.contains(problems, "tam-pane-portals.conf")
     end)
 end)
 
@@ -96,6 +101,11 @@ S.test("Void checks the runit session files instead of a systemd target", functi
         T.eq(verify.session_problems(system), {})
         file(payload .. "/share/tamlinux/session/session-owner.lua", "\n")
         T.contains(table.concat(verify.session_problems(system), "\n"), "missing native session executable")
+        local problems = table.concat(verify.session_problems(system), "\n")
+        T.contains(problems, "bin/tam-file-portal-picker")
+        T.not_contains(problems, "tam-input")
+        T.contains(problems, "portals/tamlinux.portal")
+        T.contains(problems, "tam-pane-portals.conf")
     end)
 end)
 
@@ -106,6 +116,8 @@ S.test("Gentoo checks the OpenRC session files instead of a systemd target", fun
         T.eq(verify.session_problems(system), {})
         file(payload .. "/share/tamlinux/session/session-owner.lua", "\n")
         T.contains(table.concat(verify.session_problems(system), "\n"), "missing native session executable")
+        local problems = table.concat(verify.session_problems(system), "\n")
+        T.not_contains(problems, "tam-file-portal-picker")
     end)
 end)
 

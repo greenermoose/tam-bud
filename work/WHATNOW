@@ -1,8 +1,12 @@
 WHATNOW
 
-Updated: 2026-12-23, with W115
+Updated: 2026-12-23, with command 0.102.3
 
 STATE
+  Command 0.102.3: Alpine and Void need no GTK portal, and Alpine accepts
+  chromium-tamlinux. Unit tests only; no image or live picker yet. Pin
+  with tamlinux's matching dependencies.json for 0.8.11.
+
   W115 on dev. Command 0.102.2: Gentoo installs Noto without its extra
   weights and widths, 55 MiB instead of 445. No image built with it yet.
 

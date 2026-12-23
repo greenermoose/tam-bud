@@ -82,7 +82,7 @@ local function make_void_root(root, pkgdb_body, files_plists)
         "usr/bin/xbps-install", "usr/bin/xbps-query", "usr/bin/runit", "usr/bin/sv",
         "etc/sv/dbus/run", "etc/sv/elogind/run", "etc/sv/polkitd/run", "etc/sv/NetworkManager/run",
         "usr/bin/dbus-run-session", "usr/bin/loginctl", "usr/bin/lua5.5",
-        "usr/libexec/xdg-desktop-portal", "usr/libexec/xdg-desktop-portal-gtk",
+        "usr/libexec/xdg-desktop-portal",
     }) do
         file(root .. "/" .. path, "#!/bin/sh\n", "755")
     end
@@ -99,6 +99,22 @@ local function make_void_root(root, pkgdb_body, files_plists)
         file(root .. "/var/db/xbps/." .. pkg .. "-files.plist", plist_doc(body))
     end
 end
+
+S.test("Void asks for no GTK portal", function()
+    T.with_tempdir(function(root)
+        make_void_root(root)
+        T.not_contains(table.concat(preflight.runtime_problems(root), "\n"), "xdg-desktop-portal")
+    end)
+end)
+
+S.test("Alpine accepts the Chromium repack in place of the stock package", function()
+    T.with_tempdir(function(root)
+        file(root .. "/lib/apk/db/installed", "P:chromium-common\n\n")
+        T.eq(preflight.missing_apk_packages(root, { "chromium" }), { "chromium" })
+        file(root .. "/lib/apk/db/installed", "P:chromium-tamlinux\n\n")
+        T.eq(preflight.missing_apk_packages(root, { "chromium", "grim" }), { "grim" })
+    end)
+end)
 
 S.test("Void keeps unsupported actions blocked and never suggests pacman", function()
     T.with_tempdir(function(root)
@@ -704,7 +720,7 @@ S.test("Void transaction install enforces rootstock, runtime, and W48 ownership 
                 "usr/bin/xbps-install", "usr/bin/xbps-query", "usr/bin/runit", "usr/bin/sv",
                 "etc/sv/dbus/run", "etc/sv/elogind/run", "etc/sv/polkitd/run", "etc/sv/NetworkManager/run",
                 "usr/bin/dbus-run-session", "usr/bin/loginctl", "usr/bin/lua5.5",
-                "usr/libexec/xdg-desktop-portal", "usr/libexec/xdg-desktop-portal-gtk",
+                "usr/libexec/xdg-desktop-portal",
             }) do
                 file(r .. "/" .. rel, "#!/bin/sh\n", "755")
             end

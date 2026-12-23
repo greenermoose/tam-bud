@@ -1134,7 +1134,6 @@ local void_runtime_executables = {
     "usr/bin/loginctl",
     "usr/bin/lua5.5",
     "usr/libexec/xdg-desktop-portal",
-    "usr/libexec/xdg-desktop-portal-gtk",
 }
 
 local void_runtime_files = {
@@ -1239,12 +1238,16 @@ local function apk_database(root, wanted)
     return installed, owners
 end
 
+-- Our repack of a distribution package stands in for it. Asking apk for the
+-- stock one would bring back the toolkit the repack leaves out.
+local apk_replacements = { chromium = "chromium-tamlinux" }
+
 function M.missing_apk_packages(root, packages)
     local installed = apk_database(root)
     local missing = {}
     for _, name in ipairs(packages) do
         assert(name:match("^[%w][%w+._-]*$"), "invalid apk package name")
-        if not installed[name] then missing[#missing + 1] = name end
+        if not installed[name] and not installed[apk_replacements[name]] then missing[#missing + 1] = name end
     end
     return missing
 end

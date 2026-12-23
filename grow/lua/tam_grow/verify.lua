@@ -169,7 +169,10 @@ function M.session_problems(system)
     local native = fs.is_file(session)
     if native then
         local commands = { "tam-app", "xdg-desktop-portal-tamlinux", "tam-capture-portal-picker" }
-        if not non_systemd and preflight.native_browser(system.root) then
+        -- Alpine and Void have no GTK portal, so their file picker is ours.
+        if stock == "alpine-openrc" or stock == "void-runit" then
+            commands[#commands + 1] = "tam-file-portal-picker"
+        elseif not non_systemd and preflight.native_browser(system.root) then
             commands[#commands + 1] = "tam-file-portal-picker"
             commands[#commands + 1] = "tam-input"
         end
