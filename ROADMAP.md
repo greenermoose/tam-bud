@@ -4,17 +4,17 @@
 standalone `/usr/bin/tam` and `/usr/share/doc/tamlinux/` on a bare
 rootstock.
 
-- **Current version:** `0.99.3` (branch `dev`)
+- **Current version:** `0.100.0` (branch `dev`)
 - **Progress:** 1 phase in progress (PH01: bootstrap and Guide split)
 - **Versioning:** `VERSION` tracks the program, not repository layout or
   documentation changes. `test` and `main` move only on Fred's word.
 
-**Current Command Version:** `0.99.3`.
+**Current Command Version:** `0.100.0`.
 **Current Corpus Version:** `0.185.4`.
 
 | Branch | Command / corpus |
 | --- | --- |
-| `dev` | 0.99.3 / 0.185.4 |
+| `dev` | 0.100.0 / 0.185.4 |
 
 ## Bear Swamp installation
 
@@ -63,6 +63,7 @@ closed the M1 trial for 0.8.7 with carries to 0.8.9.
 | **0.99.1 command** | After a failed `prepare`, the drive is free to be prepared again; a warning from `mount` no longer ends up in the USB folder's name | Develop, tested in a VM |
 | **0.99.2 command** | On Gentoo, a chosen mirror or USB folder is the only site for prebuilt packages, and their signatures are required | Develop, tested in a VM |
 | **0.99.3 command** | `prepare` gets past a stage3 list that Gentoo's site serves unsigned, by using its other signed list | Develop, tested in a VM |
+| **0.100.0 command** | `grow/start.sh grow --git-base URL` clones every repository from that address instead of GitHub | Develop, fetch tested offline |
 | **0.98.6 command** | Grow can update an installed system to a newer revision named by its hash | Develop |
 | **0.98.5 command** | `grow/start.sh grow` lets the user set brightness, and draws in software on a GeForce 9400M | Settings in use on a MacBook5,1 |
 | **0.98.4 command** | Gentoo preflight and verify require the icon font | Develop |

@@ -710,6 +710,11 @@ Then log in as root on the new system and grow Tamlinux:
 Keep --ref origin/dev until Tamlinux 0.8.10 is released. Earlier releases
 do not support Gentoo.
 
+To clone from your own server instead of GitHub, add --git-base URL. The
+server holds each repository as URL/NAME.git, with tamlinux, libtam,
+tam-moon and every other component it pins. URL starts with https://,
+http://, git:// or file:///. A missing commit stops grow.
+
 This shows what it will do. Run it again with --apply at the end. It gets
 Lua 5.5 and the package recipes Gentoo lacks, builds tam-moon, and runs the
 guided install as described below. Builds run as NAME, not as root. It also

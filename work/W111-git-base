@@ -1,0 +1,48 @@
+W111 ONE GIT ADDRESS FOR BOOTSTRAP AND GROW
+
+Date: 2026-12-23
+AI harness: Claude Code 2.1.357
+AI model: claude-sonnet-5-6
+
+GUIDANCE
+
+  Fred wrote: "Plan: do the next work slice toward Tamlinux 0.8.11.
+  Coordinate with the other claude session that is also working toward
+  Tamlinux 0.8.11." After reading the plan: "Start the plan".
+  The slice: bootstrap and Grow use one explicit Git base, and a product
+  commit with all its pins fetches from empty folders without GitHub.
+
+FOUND
+
+  - grow/drive.lua always set GitHub as the base.
+  - The clone commands were joined with ";", so a failed fetch was ignored
+    and Grow carried on with what an older clone held.
+  - Any libtam folder beside tam-bud was accepted, whatever its revision.
+  - The guided fetch already takes the address as --base-url and fetches
+    by URL, so an old origin does not matter there.
+
+DONE, COMMAND 0.100.0
+
+  - grow/start.sh grow --git-base URL (https, http, git or file).
+  - Clones from an earlier run are pointed at the base before fetching.
+  - libtam must be a clean clone at the pinned revision. Grow moves its
+    own detached clone there, and stops at a branch or local changes.
+  - A failed fetch from your own server names that server.
+
+VERIFIED
+
+  - make test-grow, make test-command and make check-repo.
+  - With only loopback up, bare copies served by git daemon: the guided
+    fetch of product f26158f and its 21 pins into empty folders, and the
+    bootstrap clones of tamlinux, libtam and tam-moon. An empty tam-math
+    repository on the server stopped the fetch.
+
+NOT TESTED
+
+  - A whole grow run with --git-base.
+
+HANDOFF
+
+  - The server holds every repository as NAME.git. git daemon does not
+    find a working clone's NAME/.git when asked for NAME.git.
+  - prepare accepts the option and ignores it; give it to grow.

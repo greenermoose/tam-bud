@@ -24,10 +24,12 @@ list. Restart from the prepared drive, then use grow there.
 For grow:
   --ref REVISION        Tamlinux version (default origin/main)
   --jobs N              programs to compile at once
+  --git-base URL        clone from URL/NAME.git (default: GitHub)
 ]]
 
 local takes = { drive = 1, size = 1, serial = 1, hostname = 1, user = 1, cmdline = 1, swap = 1,
-    ["ssh-key"] = 1, ["root-ssh-key"] = 1, ["password-file"] = 1, ref = 1, jobs = 1 }
+    ["ssh-key"] = 1, ["root-ssh-key"] = 1, ["password-file"] = 1, ref = 1, jobs = 1,
+    ["git-base"] = 1 }
 
 local function parse(argv)
     local options, index = { swap = 4096 }, 2
@@ -66,7 +68,7 @@ local function grow_here()
     assert(options.name == "gentoo", "grow works on Gentoo so far; on " .. tostring(options.name)
         .. " follow: tam grow help")
     options.stock = require("tam_rootstock.gentoo")
-    options.repositories = grow.repositories
+    options.repositories = grow.git_base(options.git_base)
     options.main = assert(arg[0]:match("^(.*)/[^/]+$")) .. "/main.lua"
     grow.check(options)
     assert(grow.installed(source.read("/proc/mounts")),

@@ -75,6 +75,10 @@ local function retry_hint(source, opts, kind)
     elseif source == "local" then
         return "confirm the idol host's transient HTTP/Git units and SSH reverse tunnel (ExitOnForwardFailure=yes) are active, then retry"
     end
+    local base = (opts.base_url or M.default_internet_base):gsub("/+$", "")
+    if base ~= M.default_internet_base then
+        return "confirm that " .. base .. " can be reached and holds every pinned commit, then retry"
+    end
     return "confirm Internet connectivity and public mirror access, then retry with --source internet"
 end
 

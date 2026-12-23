@@ -1,8 +1,12 @@
 WHATNOW
 
-Updated: 2026-12-23, with W110
+Updated: 2026-12-23, with W111
 
 STATE
+  W111 on dev. Command 0.100.0: grow/start.sh grow --git-base URL clones
+  from your own server. Fetch tested offline from a local server; a whole
+  grow run with the option is still to do.
+
   W110 on dev. Command 0.99.3: new kernels join the Limine menu on a
   prepared Gentoo drive, a USB folder works for source files, and the
   Alpine help installs Limine. Whole VM runs from USB and from the

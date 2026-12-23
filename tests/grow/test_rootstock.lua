@@ -369,4 +369,62 @@ S.test("grow reads pins, and refuses a live system or a bad name", function()
     fails("--jobs", grow.check, { user = "fred", jobs = "0" })
 end)
 
+S.test("the Git base is GitHub unless a plain address is given", function()
+    local grow = require("tam_rootstock.grow")
+    T.eq(grow.git_base(nil), "https://github.com/greenermoose")
+    T.eq(grow.git_base("git://bosgame:9418/"), "git://bosgame:9418")
+    T.eq(grow.git_base("http://192.168.1.5:8079/git"), "http://192.168.1.5:8079/git")
+    T.eq(grow.git_base("file:///mnt/tam-git"), "file:///mnt/tam-git")
+    for _, bad in ipairs({ "", "bosgame", "ssh://host/x", "ext::sh -c id", "https://", "https://-x/y",
+        "https://a@host/y", "https://host/a b", "https://host/$(id)", "https://host/';id", "https://host/a/../b",
+        "https://host/?x", "file://host/x", "file:///x\nid" }) do
+        fails("--git-base", grow.git_base, bad)
+    end
+end)
+
+local function sh(command)
+    local pipe = assert(io.popen("export GIT_CONFIG_GLOBAL=/dev/null GIT_AUTHOR_NAME=T GIT_COMMITTER_NAME=T"
+        .. " GIT_AUTHOR_EMAIL=t@example.invalid GIT_COMMITTER_EMAIL=t@example.invalid; " .. command))
+    local text = pipe:read("a")
+    T.ok(pipe:close(), "failed: " .. command)
+    return (text:gsub("%s+$", ""))
+end
+
+S.test("grow's clones move to the Git base and to the pinned libtam", function()
+    local grow = require("tam_rootstock.grow")
+    T.with_tempdir(function(root)
+        local work, server, parent = root .. "/work", root .. "/server", root .. "/opt"
+        sh(("mkdir -p %s/lua %s %s && git init -q -b main %s && echo one >%s/lua/a && git -C %s add . &&"
+            .. " git -C %s commit -qm one"):format(work, server, parent, work, work, work, work))
+        local function head(dir) return sh("git -C " .. dir .. " rev-parse HEAD") end
+        local first = head(work)
+        local function run(command) sh(command) end
+        sh(("git clone -q --bare %s %s/libtam.git"):format(work, server))
+        grow.libtam("file://" .. server, parent, first, run)
+        T.eq(head(parent .. "/libtam"), first)
+        -- Already pinned: nothing is fetched.
+        grow.libtam("file://" .. root .. "/absent", parent, first, function() error("fetched") end)
+
+        sh(("echo two >%s/lua/a && git -C %s commit -qam two && git -C %s push -q %s/libtam.git main")
+            :format(work, work, work, server))
+        local second = head(work)
+        sh(("git -C %s/libtam remote set-url origin file://%s/old"):format(parent, root))
+        grow.libtam("file://" .. server, parent, second, run)
+        T.eq(head(parent .. "/libtam"), second)
+        T.eq(sh(("git -C %s/libtam remote get-url origin"):format(parent)), "file://" .. server .. "/libtam.git")
+
+        fails("failed", grow.clone, "file://" .. server, "libtam", parent, ("0"):rep(40), run)
+        fails("failed", grow.clone, "file://" .. root .. "/absent", "libtam", parent, first, run)
+
+        local edited = assert(io.open(parent .. "/libtam/lua/a", "a"))
+        edited:write("mine\n")
+        edited:close()
+        fails("has changes", grow.libtam, "file://" .. server, parent, first, run)
+        sh(("git -C %s/libtam checkout -qf main"):format(parent))
+        fails("is on a branch", grow.libtam, "file://" .. server, parent, second, run)
+        sh(("rm -rf %s/libtam/.git"):format(parent))
+        fails("not a Git clone", grow.libtam, "file://" .. server, parent, second, run)
+    end)
+end)
+
 return S

@@ -28,6 +28,51 @@ function M.installed(mounts)
         and kind ~= "ramfs" and kind ~= "rootfs"
 end
 
+-- The address that component repositories are under, as base/NAME.git. It goes
+-- into shell commands, so only plain addresses are accepted.
+function M.git_base(value)
+    if not value then return M.repositories end
+    local base = value:gsub("/+$", "")
+    local scheme, rest = base:match("^(%l+)://(.+)$")
+    local plain = rest and not rest:find("[^%w._~:/-]") and not ("/" .. rest .. "/"):find("/../", 1, true)
+    if plain and scheme == "file" then
+        plain = rest:match("^/[^:]+$") ~= nil
+    elseif plain and (scheme == "https" or scheme == "http" or scheme == "git") then
+        local host = rest:match("^[^/]*")
+        plain = (host:match("^%w[%w.-]*$") or host:match("^%w[%w.-]*:%d+$")) ~= nil
+    else
+        plain = false
+    end
+    assert(plain, "--git-base needs a plain https://, http://, git:// or file:/// address")
+    return base
+end
+
+-- Make parent/name a checkout of the pinned revision, fetching from base. A
+-- clone left by an earlier run is pointed at base first. run takes a command.
+function M.clone(base, name, parent, revision, run)
+    local path = parent .. "/" .. name
+    local url = base .. "/" .. name .. ".git"
+    run(("{ test -d %s/.git || git clone -q --no-checkout %s %s; } && git -C %s remote set-url origin %s"
+        .. " && git -C %s fetch -q origin && git -C %s checkout -q --detach %s")
+        :format(path, url, path, path, url, path, path, revision))
+end
+
+-- libtam beside tam-bud holds the modules Grow loads, so it must be the pinned
+-- one. A clone on a branch or with changes is someone's work and is not moved.
+function M.libtam(base, parent, revision, run)
+    local path = parent .. "/libtam"
+    if os.execute("test -d " .. quote(path .. "/lua")) then
+        assert(os.execute("test -d " .. quote(path .. "/.git")),
+            path .. " is not a Git clone; move it away so that Grow can fetch the pinned one")
+        local git = "git -C " .. quote(path)
+        local clean = os.execute(('test -z "$(%s status --porcelain)"'):format(git))
+        if clean and os.execute(('test "$(%s rev-parse HEAD)" = %s'):format(git, revision)) then return end
+        assert(clean and not os.execute(git .. " symbolic-ref -q HEAD >/dev/null"),
+            path .. " is on a branch or has changes, and is not the pinned " .. revision .. "; move it away")
+    end
+    M.clone(base, "libtam", parent, revision, run)
+end
+
 function M.check(options)
     local user = options.user
     assert(user and #user <= 32 and user:match("^%l[%l%d_-]*$") and user ~= "root",
@@ -72,12 +117,6 @@ function M.run(options, log)
         run(("cd / && runuser -u %s -- env -i HOME=%s USER=%s LOGNAME=%s LANG=C.UTF-8 PATH=/usr/bin:/bin"
             .. " GIT_TERMINAL_PROMPT=0 sh -ec %s"):format(options.user, home, options.user, options.user, quote(command)))
     end
-    local function clone(name, folder, revision, as)
-        local path = folder .. "/" .. name
-        as(("test -d %s/.git || git clone -q --no-checkout %s/%s.git %s; git -C %s fetch -q origin;"
-            .. " git -C %s checkout -q --detach %s"):format(
-            path, options.repositories, name, path, path, path, revision))
-    end
     local ctx = { run = run, step = step, source = options.source, user = options.user }
     function ctx.write(path, text)
         local file = assert(io.open(path, "wb"))
@@ -91,23 +130,21 @@ function M.run(options, log)
     run(tools.batch_writes)
     step("Get the Tamlinux version to grow")
     -- Root's own copy: package recipes must not be writable by a user.
-    clone("tamlinux", "/opt", options.ref or "origin/main", run)
+    M.clone(options.repositories, "tamlinux", "/opt", options.ref or "origin/main", run)
     ctx.cultivar = "/opt/tamlinux"
     local ref = read_pipe("git -C /opt/tamlinux rev-parse HEAD")
     local lock = source.read("/opt/tamlinux/components.lock")
     local moon = M.pin(lock, "tam-moon")
     -- Grow loads shared modules from the libtam folder beside tam-bud.
     local parent = assert(options.main:match("^(.*)/[^/]+/grow/main%.lua$"), "keep tam-bud in a folder of its own")
-    if not os.execute("test -d " .. quote(parent .. "/libtam/lua")) then
-        clone("libtam", parent, M.pin(lock, "libtam"), run)
-    end
+    M.libtam(options.repositories, parent, M.pin(lock, "libtam"), run)
 
     step("Get Lua 5.5")
     stock.grow_packages(ctx)
 
     step("Build tam-moon, whose modules Grow needs")
     as_user("mkdir -p " .. repos .. " " .. work .. "/work")
-    clone("tam-moon", repos, moon, as_user)
+    M.clone(options.repositories, "tam-moon", repos, moon, as_user)
     as_user(("make -j\"$(nproc)\" -C %s/tam-moon LUA=lua5.5 MAKE_TIMER= && make -C %s/tam-moon LUA=lua5.5 MAKE_TIMER= install")
         :format(repos, repos))
     run(("install -D -m 755 -t /root/.local/lib/lua/5.5 %s/.local/lib/lua/5.5/ffi.so %s/.local/lib/lua/5.5/bit.so")
