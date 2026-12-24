@@ -67,7 +67,8 @@ function M.context(options, target, run, log)
         return text
     end
     function ctx.enter()
-        run("cp -L /etc/resolv.conf " .. target .. "/etc/resolv.conf")
+        -- A computer with no network may have none.
+        run("test ! -e /etc/resolv.conf || cp -L /etc/resolv.conf " .. target .. "/etc/resolv.conf")
         for _, name in ipairs({ "proc", "sys", "dev" }) do
             run(("mkdir -p %s/%s"):format(target, name))
         end

@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html><head>
+<title>Installing from an image</title>
+<meta name="topic" content="image-install">
+<meta name="summary" content="Write a built Tamlinux image to a drive here or in another computer, and recover a stopped write">
+<meta name="keywords" content="image, image restore, image send, network install, install over SSH, idol, USB drive, offline install, recovery">
+<meta name="level" content="learner, expert">
+<meta name="track" content="tamlinux">
+<meta name="parent" content="tamlinux/install.html">
+<meta name="kind" content="how-to">
+</head><body>
+<nav aria-label="Breadcrumb"><p><a href="index.html">Guide</a> / <a href="tamlinux/index.html">Tamlinux</a> / <a href="tamlinux/install.html">Installing Tamlinux</a> / Installing from an image</p></nav>
+<p>An image holds one Linux system with Tamlinux already on it, so writing it needs no package downloads and no compiling. This route is <em>untested</em> on real hardware; both forms below have been run in virtual machines.</p>
+<p><strong>Writing an image erases the whole drive you name.</strong> Copy what you want to keep from it first. The new drive is not encrypted.</p>
+<h2>Before you start</h2>
+<p>You need a computer holding the images, a checkout of <code>tam-bud</code> on it, and one folder per system. The <code>sh grow/start.sh</code> commands run in that checkout. A drive needs at least 40&nbsp;GiB.</p>
+<h2>Preview</h2>
+<p>Every command shows its plan and changes no drive until you add <code>--apply</code>. Copy <code>--drive</code>, <code>--size</code> and <code>--serial</code> from the drive list, and match them to the drive you mean. A drive marked <code>IN USE</code> is refused.</p>
+<h2>Write a drive plugged into this computer</h2>
+<p>Run these as root:</p>
+<pre class="session" data-risk="destructive"># sh grow/start.sh drives
+# sh grow/start.sh image restore --drive /dev/NAME --size BYTES \
+    --serial TEXT --image DIR --hostname NAME --user NAME</pre>
+<h2>Write a drive inside another computer</h2>
+<p>Start the other computer (the target) from a USB drive that was written with <code>image restore</code> and <code>--root-ssh-key</code> holding your public key. Put both computers on the same network. On the target, find its address and its SSH key fingerprint:</p>
+<pre class="session" data-risk="read-only"># ip -4 addr
+# ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub</pre>
+<p>On the computer with the images, log in once and compare the fingerprint, list the target&rsquo;s drives, then preview:</p>
+<pre class="session" data-risk="read-only">$ ssh root@ADDRESS true
+$ ssh root@ADDRESS sh /opt/tam-bud/grow/start.sh drives</pre>
+<pre class="session" data-risk="destructive">$ sh grow/start.sh image send --target root@ADDRESS --drive /dev/NAME \
+    --size BYTES --serial TEXT --image DIR --hostname NAME --user NAME</pre>
+<p>With <code>--apply</code> it copies the images to the target, about 2&nbsp;GB each into <code>/var/tmp</code>, restores them there and asks for the passwords. Afterwards shut the target down, remove the USB drive and start it again.</p>
+<h2>If it stops</h2>
+<ul>
+<li><strong>A message about a digest or <code>SHA256SUMS</code>:</strong> the image is damaged or incomplete. Nothing was written. Copy the image again.</li>
+<li><strong><code>the copy stopped at</code>:</strong> nothing on a drive changed. Run the same command again; files that arrived whole are not copied twice.</li>
+<li><strong><code>is not ready</code>:</strong> the drive is erased and only partly written. Do not start from it. Fix the cause and run the same command again; it starts the write over.</li>
+<li><strong><code>no package known for</code> or <code>failed: apk add</code>:</strong> the system doing the write lacks a disk tool and cannot fetch it. Start the target from another system on the USB drive, or connect it to the internet.</li>
+</ul>
+<h2>Check the result</h2>
+<p>Restore reads each system back from the drive and compares it with its image before it reports <code>Done</code>. Then start from the new drive alone, pick a system in the menu and log in. The digests catch a damaged copy but do not show who made an image, so use images only from a computer you trust.</p>
+<p>The plain-text form of these steps, with every option, is <code>docs/install-help.txt</code> in <code>tam-bud</code>.</p>
+</body></html>

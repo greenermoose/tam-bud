@@ -890,13 +890,72 @@ and is only partly written. Do not start from it. Fix the cause, run
 over. It also cannot add a system to a drive later, so name every image you
 want in one command.
 
+Restore reads each system back from the drive and compares it with its
+image before it goes on. A difference stops it, and the drive is not ready.
+
 The digests catch a damaged copy, but do not show who made an image. Use
-images only from a computer you trust. Restore does not read the drive back
-to check it after writing.
+images only from a computer you trust.
 
 Two routes. For a local write, plug the drive into the computer that holds
-the images and follow the steps above. There is no command yet to install
-from images over a network.
+the images and follow the steps above. To write a drive that stays inside
+another computer, install over the network.
+
+Install over the network. You need three things:
+  - this computer, with the images and your SSH key;
+  - the other computer (the target), started from a USB drive that image
+    restore made with --root-ssh-key and your public key, and on the same
+    network;
+  - room in /var/tmp on that USB drive for the images, about 2 GB each.
+
+On the target, log in and find its address:
+
+  ip -4 addr
+
+Also read the fingerprint of its SSH key, so that you can tell it is the
+right computer when this computer asks:
+
+  ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub
+
+Then, on this computer, check the login once and compare the fingerprint:
+
+  ssh root@ADDRESS true
+
+List the target's drives. tam-bud is in /opt/tam-bud there:
+
+  ssh root@ADDRESS sh /opt/tam-bud/grow/start.sh drives
+
+Preview. This reads the images here and copies only small files to the
+target. It changes no drive there:
+
+  sh grow/start.sh image send --target root@ADDRESS --drive /dev/NAME \
+      --size BYTES --serial TEXT --image DIR --hostname NAME --user NAME
+
+Match the model, size and serial to the drive inside the target. The USB
+drive it started from shows IN USE and is refused. Add one --image for each
+system, and --ssh-key, --cmdline or --swap as for image restore.
+
+Write. Run the same command with --apply. It copies the images, then runs
+image restore on the target, which ERASES that drive and asks you here for
+the passwords. When it says Done, shut the target down, remove the USB
+drive and start it again. The copy of the
+images is deleted from the USB drive after a good write.
+
+If it stops:
+  "cannot log in to ..."
+      Check the address and that your key is on that USB drive.
+  "the copy stopped at ..."
+      Nothing on a drive changed. Run the same command again. Files that
+      arrived whole are not copied twice.
+  "... is not ready"
+      The target's drive is erased and partly written. Keep the USB drive
+      in, fix the cause and run the same command again.
+  "no package known for ..." or "failed: apk add ..."
+      The system on the USB drive lacks a disk tool and cannot fetch it.
+      Nothing on a drive changed. Start the target from another system on
+      that drive, or connect it to the internet.
+
+Lines saying "Files from: nowhere yet" are expected on a target with no
+internet connection. The images are all it needs.
 
 Keep baseline x86-64 flags (-march=x86-64 -mtune=generic). Older Penryn
 Core 2 Duo CPUs lack SSE4.2 and POPCNT, so x86-64-v2 binaries will not run.

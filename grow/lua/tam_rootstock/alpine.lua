@@ -20,7 +20,7 @@ M.cmdline = "modules=sd-mod,usb-storage,btrfs rootfstype=btrfs"
 -- What Grow and the builder need before Grow adds Tamlinux's own packages.
 M.base = {
     "alpine-base", "linux-lts", "mkinitfs", "amd-ucode", "intel-ucode",
-    "btrfs-progs", "dosfstools", "zstd", "openssh", "curl", "git", "dhcpcd",
+    "btrfs-progs", "dosfstools", "sfdisk", "blkid", "zstd", "openssh", "curl", "git", "dhcpcd",
     "wireless-regdb", "b43-fwcutter", "shadow", "bash", "build-base", "linux-headers",
     "lua5.5", "lua5.5-dev", "util-linux-login", "runuser", "procps-ng", "coreutils",
     "eudev", "udev-init-scripts", "udev-init-scripts-openrc",

@@ -1,0 +1,37 @@
+W126 IMAGE READBACK AND INSTALL OVER THE NETWORK
+
+Date: 2026-12-23
+AI harness: Claude Code 2.1.357
+AI model: claude-sonnet-5-6
+Commits: this one
+Continues: W125
+
+GUIDANCE
+
+  Fred: "Do an available work slice that takes us toward Tamlinux 0.8.11."
+  Fred: "Start the plan" (copy the images over SSH, restore on the target).
+
+DONE
+
+  - image send: copies images over SSH and runs image restore on the
+    target. Command 0.107.0.
+  - image restore reads each system back and compares it with its image.
+  - Guide page tamlinux/image-install.html, corpus 0.189.0, and the help.
+  - make test, corpus-and-test, test-grow and check-repo pass.
+  - In VMs: local write; network preview, wrong serial, drive in use,
+    damaged image, dropped copy and retry; Arch and Alpine started from
+    the new drive alone. Then repeated by following the help, with
+    passwords typed at the prompts.
+
+FAILED
+
+  - Writing from an installed Alpine stopped three ways: wipefs had no
+    package name (it was never used, now not asked for), the image lacked
+    sfdisk and util-linux blkid, and no resolv.conf stopped the chroot.
+  - --to-command runs in tar's starting folder, not the -C folder.
+
+HANDOFF
+
+  - No Alpine image has been built with sfdisk and blkid yet. The VM
+    installer got them from the packages by hand.
+  - No real hardware. Void and Gentoo were not written over the network.

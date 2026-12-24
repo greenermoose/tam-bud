@@ -11,7 +11,7 @@ local M = {}
 M.builder = "tambuild"
 M.target = "/mnt/tamlinux"
 M.files = { "info", "root.tar.zst", "boot.tar", "BOOTX64.EFI" }
-M.restore_tools = { "sfdisk", "wipefs", "blkid", "mkfs.fat", "mkfs.btrfs", "btrfs", "tar", "zstd", "sha256sum" }
+M.restore_tools = { "sfdisk", "blkid", "mkfs.fat", "mkfs.btrfs", "btrfs", "tar", "zstd", "sha256sum" }
 
 local tar = "tar --numeric-owner --xattrs --xattrs-include='*.*' --acls"
 
@@ -218,15 +218,17 @@ function M.build(options, log)
         .. quote(options.work .. "/limine.tar.xz"))
 end
 
--- Every file the image must hold, checked before any drive is touched.
-function M.read_image(folder)
+-- Every file the image must hold, checked before any drive is touched. With
+-- unchecked, only SHA256SUMS and info need be there: a preview for images that
+-- are not copied to this computer yet.
+function M.read_image(folder, unchecked)
     assert(folder, "name the folder holding the image: --image is missing")
     local sums = {}
     local text = source.read(folder .. "/SHA256SUMS")
     for sum, name in text:gmatch("(%x+) [ *]([%w._-]+)\n") do sums[name] = sum end
     for _, name in ipairs(M.files) do
         assert(sums[name], folder .. "/SHA256SUMS does not list " .. name)
-        source.check("sha256", folder .. "/" .. name, sums[name])
+        if not unchecked then source.check("sha256", folder .. "/" .. name, sums[name]) end
     end
     local info = {}
     for key, value in source.read(folder .. "/info"):gmatch("([%w_]+)=([^\n]*)") do info[key] = value end
@@ -239,11 +241,11 @@ end
 
 -- Every image for one drive, in the order of the layout: each rootstock once,
 -- and all from the same Tamlinux commit.
-function M.read_images(folders)
+function M.read_images(folders, unchecked)
     assert(folders and #folders > 0, "name the folder holding an image: --image is missing")
     local found, product = {}, nil
     for _, folder in ipairs(folders) do
-        local info = M.read_image(folder)
+        local info = M.read_image(folder, unchecked)
         assert(M.systems[info.rootstock], "restoring a " .. info.rootstock .. " image is not built yet")
         local other = found[info.rootstock]
         if other then error("two images hold " .. info.rootstock .. ": " .. other.folder .. " and " .. folder, 0) end
@@ -309,12 +311,27 @@ function M.describe_restore(chosen, plan, images, options)
         ("It then holds a shared boot partition and Btrfs with %s."):format(table.concat(plan.subvolumes, " ")),
     }
     for _, info in ipairs(images) do
-        lines[#lines + 1] = ("Image for @%s: %s, Tamlinux %s, checked."):format(info.rootstock,
-            info.stock.title, info.product:sub(1, 12))
+        lines[#lines + 1] = ("Image for @%s: %s, Tamlinux %s, %s."):format(info.rootstock,
+            info.stock.title, info.product:sub(1, 12), options.unchecked and "not copied yet" or "checked")
     end
     lines[#lines + 1] = ("Computer name %s, regular user %s."):format(options.hostname, options.user)
     return table.concat(lines, "\n")
 end
+
+-- Read the system back from the drive itself and compare it with its image.
+-- The caller must have dropped the file cache first.
+function M.compare_root(image, target)
+    return ("zstd -q -dc %s/root.tar.zst | %s -C %s -df -"):format(quote(image), tar, quote(target))
+end
+
+-- FAT keeps no owners or modes, so only the contents of boot files count.
+-- tar runs cmp in its own folder, not the one -C names.
+function M.compare_boot(image, target)
+    return ([=[t=$(readlink -f %s/boot.tar) && cd %s && tar -xf "$t" --to-command='cmp - "$TAR_FILENAME"']=])
+        :format(quote(image), quote(target))
+end
+
+M.forget_cache = "sync && echo 3 >/proc/sys/vm/drop_caches"
 
 -- Unpack one image into its subvolume and give it an identity and passwords.
 local function place(options, info, ids, roots, boot, menu, log)
@@ -332,6 +349,10 @@ local function place(options, info, ids, roots, boot, menu, log)
 
         step("Unpack " .. stock.title)
         run(("zstd -q -dc %s/root.tar.zst | %s -C %s -xpf -"):format(image, tar, target))
+        -- Before anything changes the new system or mounts over a folder of it.
+        step("Read " .. stock.title .. " back from the drive")
+        run(M.forget_cache)
+        run(M.compare_root(info.folder, target))
         run(("mkdir -p %s/efi %s/boot %s/swap && mount -t vfat -o umask=0077 %s %s/efi"):format(target, target, target, boot, target))
         run(("mkdir -p %s/efi/%s %s/efi/EFI/BOOT && mount --bind %s/efi/%s %s/boot")
             :format(target, name, target, target, name, target))
@@ -339,6 +360,11 @@ local function place(options, info, ids, roots, boot, menu, log)
         run(("tar --no-same-owner --no-same-permissions -C %s -xf %s/boot.tar"):format(target, image))
         if menu then
             run(("cp %s/BOOTX64.EFI %s/efi/EFI/BOOT/BOOTX64.EFI"):format(image, target))
+        end
+        run(M.forget_cache)
+        run(M.compare_boot(info.folder, target))
+        if menu then
+            run(("cmp %s/BOOTX64.EFI %s/efi/EFI/BOOT/BOOTX64.EFI"):format(image, target))
             ctx.write("/efi/limine.conf", menu)
         end
 

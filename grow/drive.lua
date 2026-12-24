@@ -6,6 +6,8 @@ local source = require("tam_rootstock.source")
 local prepare = require("tam_rootstock.prepare")
 local image = require("tam_rootstock.image")
 local pack = require("tam_rootstock.pack")
+local send = require("tam_rootstock.send")
+local tools = require("tam_rootstock.tools")
 
 local usage = [[
 sh grow/start.sh drives
@@ -18,6 +20,9 @@ sh grow/start.sh image build --rootstock gentoo|arch|alpine|void --work FOLDER -
     [--local-packages FOLDER] [--ref REVISION] [--git-base URL] [--jobs N] [--apply]
 sh grow/start.sh image restore --drive /dev/NAME --size BYTES --serial TEXT
     --image FOLDER [--image FOLDER ...] --hostname NAME --user NAME [--apply]
+sh grow/start.sh image send --target root@HOST [--staging FOLDER]
+    --drive /dev/NAME --size BYTES --serial TEXT
+    --image FOLDER [--image FOLDER ...] --hostname NAME --user NAME [--apply]
 
 Without --apply they check everything and show the plan. With --apply,
 prepare ERASES that drive. Copy --drive, --size and --serial from the drives
@@ -27,6 +32,10 @@ the room to build it in. image build makes one rootstock with Tamlinux
 already on it, and changes no drive. image restore ERASES a drive and writes
 one image for each --image to it, up to one of each rootstock. An arch image needs --local-packages, holding the built
 chromium-tamlinux and ibus-tamlinux packages (tamlinux packaging/arch).
+image send is image restore over the network: it copies the images to the
+computer --target names, over SSH, and restores them there onto its drive.
+--drive, --size and --serial name a drive of that computer. --staging is a
+folder there for the copy (default /var/tmp/tam-image-send).
 
   --cmdline TEXT        extra kernel settings
   --swap MB             swap size (default 4096)
@@ -42,13 +51,14 @@ For grow:
 
 local takes = { drive = 1, size = 1, serial = 1, hostname = 1, user = 1, cmdline = 1, swap = 1,
     ["ssh-key"] = 1, ["root-ssh-key"] = 1, ["password-file"] = 1, ref = 1, jobs = 1,
-    ["git-base"] = 1, work = 1, out = 1, rootstock = 1, ["local-packages"] = 1 }
+    ["git-base"] = 1, work = 1, out = 1, rootstock = 1, ["local-packages"] = 1,
+    target = 1, staging = 1 }
 
 local function parse(argv, first)
     local options, index = { swap = 4096 }, first or 2
     while argv[index] do
         local name = argv[index]:match("^%-%-(.+)$")
-        if name == "apply" or name == "help" then options[name] = true
+        if name == "apply" or name == "help" or name == "unchecked" then options[name] = true
         elseif name == "image" then
             index = index + 1
             options.images = options.images or {}
@@ -123,7 +133,8 @@ local function image_restore()
     local options = parse(arg, 3)
     if options.help then io.write(usage); return end
     options.name = os.getenv("TAM_STOCK")
-    local images = pack.read_images(options.images)
+    assert(not (options.apply and options.unchecked), "--unchecked is only for a preview")
+    local images = pack.read_images(options.images, options.unchecked)
     for _, info in ipairs(images) do info.stock = require("tam_rootstock." .. info.rootstock) end
     prepare.check_names(options)
     for _, key in ipairs({ "ssh_key", "root_ssh_key", "password_file" }) do
@@ -134,15 +145,28 @@ local function image_restore()
     local plan = image.layout(chosen, options.swap)
     pack.check_room(plan, images)
     print(pack.describe_restore(chosen, plan, images, options))
+    local missing = tools.missing(pack.restore_tools)
+    if #missing > 0 then
+        print("Missing here, and needed to write: " .. table.concat(missing, " ")
+            .. ". --apply installs them first, which needs the package source.")
+    end
     if not options.apply then print("Nothing was changed. Add --apply to do it."); return end
     local started = os.time()
     pack.restore(options, images, print)
     print(("Done in %d s."):format(os.time() - started))
 end
 
+local function image_send()
+    local options = parse(arg, 3)
+    if options.help then io.write(usage); return end
+    options.bud = assert(arg[0]:match("^(.*)/grow/[^/]+$"), "run sh grow/start.sh")
+    send.run(options, print)
+end
+
 local function image_plan()
     if arg[2] == "build" then return image_build() end
     if arg[2] == "restore" then return image_restore() end
+    if arg[2] == "send" then return image_send() end
     local options = parse(arg)
     if options.help then io.write(usage); return end
     assert(not options.apply, "writing images is not built yet; leave out --apply to see the plan")

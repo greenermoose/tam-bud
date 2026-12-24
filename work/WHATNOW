@@ -1,11 +1,16 @@
 WHATNOW
 
-Updated: 2026-12-23, with command 0.106.3
+Updated: 2026-12-23, with command 0.107.0
 
 STATE
+  W126 on dev. Command 0.107.0: image send installs over the network and
+  restore reads each system back. Arch and Alpine written that way in VMs.
+  Rebuild the Alpine image: it now needs sfdisk and blkid. No real
+  hardware.
+
   W125 on dev. Command 0.106.3: the install help covers preview, stops
-  and recovery for image restore. Not followed on a VM or hardware. There
-  is no network install route and no readback after writing.
+  and recovery for image restore. Not followed on a VM or hardware. The
+  network route and readback came with W126.
 
   W124 on dev. Command 0.106.0: image restore takes one --image for each
   rootstock and writes them all to one drive. All four start from the menu
