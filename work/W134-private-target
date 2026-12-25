@@ -1,0 +1,33 @@
+W134 RESTORE LEAVES NOTHING OF THE NEW DRIVE IN USE
+
+Date: 2026-12-25
+AI harness: Claude Code 2.1.358
+AI model: claude-opus-5-6
+
+GUIDANCE
+
+  Fred: "Yes, go on to rebuilding the four images"
+
+DONE, command 0.109.3
+
+  - image restore --encrypt, run from Arch, wrote all four systems and then
+    could not close the encrypted partition. systemd repeats every mount to
+    services that have their own view of the files. Grow detached only its
+    own copy of /sys and /dev, so theirs stayed and held the drive.
+
+  - The new system's root is now mounted privately, in image restore and in
+    prepare. What is mounted on top of it is seen by Grow alone. Image
+    builds already did this.
+
+  - Without --encrypt the same mounts were left, with no message. The new
+    drive then stayed in use until the next start.
+
+VERIFIED
+
+  - On a small Btrfs in an Arch VM: 224 mounts were left in other views
+    before, and none after.
+
+  - In an Arch VM with no network, image restore --encrypt wrote four new
+    images to a drive that held an older encrypted system, and closed it.
+
+  - make test, make test-grow and make check-repo pass.

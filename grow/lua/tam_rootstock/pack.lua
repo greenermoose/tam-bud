@@ -363,7 +363,7 @@ local function place(options, info, ids, roots, boot, menu, log)
     local step = ctx.step
 
     local ok, reason = xpcall(function()
-        run(("mkdir -p %s && mount -o noatime,subvol=@%s %s %s"):format(target, name, roots, target))
+        prepare.mount(target, "noatime,subvol=@" .. name, roots, run)
 
         step("Unpack " .. stock.title)
         run(("zstd -q -dc %s/root.tar.zst | %s -C %s -xpf -"):format(image, tar, target))

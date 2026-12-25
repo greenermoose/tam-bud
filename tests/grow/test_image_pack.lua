@@ -181,6 +181,22 @@ S.test("a Gentoo image skips firmware Arch leaves out, and keeps AMD microcode",
     end
 end)
 
+S.test("the new system is mounted out of sight of running services", function()
+    local ran = {}
+    require("tam_rootstock.prepare").mount("/mnt/new", "noatime,subvol=@void", "/dev/x2", function(command) ran[#ran + 1] = command end)
+    T.eq(#ran, 1)
+    T.eq(ran[1], "mkdir -p /mnt/new && mount -o noatime,subvol=@void /dev/x2 /mnt/new && mount --make-private /mnt/new")
+    -- Both ways to a new drive use it, and nothing else mounts the root.
+    for _, name in ipairs({ "pack", "prepare" }) do
+        local source = assert(io.open("grow/lua/tam_rootstock/" .. name .. ".lua"))
+        local text = source:read("a")
+        source:close()
+        T.contains(text, name == "pack" and "prepare.mount(target, " or "    M.mount(target, ")
+        T.eq(text:find("mount -o noatime,subvol", 1, true), nil, name)
+        T.eq(text:find("mount -o noatime,noinit_itable", 1, true), nil, name)
+    end
+end)
+
 S.test("Gentoo's Noto keeps regular, bold and italic and skips other weights", function()
     local written = {}
     local gentoo = require("tam_rootstock.gentoo")

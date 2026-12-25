@@ -1,8 +1,12 @@
 WHATNOW
 
-Updated: 2026-12-25, with command 0.109.2
+Updated: 2026-12-25, with command 0.109.3
 
 STATE
+  W134 on dev. Command 0.109.3: image restore and prepare leave nothing of
+  the new drive in use when they run on a systemd system such as Arch.
+  With --encrypt, 0.109.2 stopped there at its last step.
+
   W133 on dev. Command 0.109.2: Tamlinux 0.8.11 and older, which have no
   chronyd, grow on Void and Gentoo again. Images can be built in a
   container without root, with no local patch.

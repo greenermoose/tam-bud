@@ -95,6 +95,13 @@ function M.context(options, target, run, log)
     return ctx, release
 end
 
+-- Private: systemd repeats mounts to services with their own view of the files.
+-- What is mounted on top of this, such as /sys, would stay there after release
+-- and keep the drive in use.
+function M.mount(target, options, device, run)
+    run(("mkdir -p %s && mount -o %s %s %s && mount --make-private %s"):format(target, options, device, target, target))
+end
+
 -- Passwords and keys for root and the regular user.
 function M.accounts(ctx, options, log)
     local stock = options.stock
@@ -162,7 +169,7 @@ function M.run(options, log)
         ctx.swap_on = parts.swap
         local ids = { boot = drive.uuid(parts.boot), swap = drive.uuid(parts.swap), root = drive.uuid(parts.root) }
         -- noinit_itable: do not fill in empty file tables in the background.
-        run(("mkdir -p %s && mount -o noatime,noinit_itable %s %s"):format(target, parts.root, target))
+        M.mount(target, "noatime,noinit_itable", parts.root, run)
         run(("mkdir -p %s/boot %s/etc && mount -o umask=0077 %s %s/boot"):format(target, target, parts.boot, target))
         function ctx.save_fstab()
             ctx.write("/etc/fstab", ("UUID=%s / ext4 noatime,noinit_itable 0 1\nUUID=%s /boot vfat noatime,umask=0077 0 2\n"
