@@ -5,6 +5,7 @@ local drive = require("tam_rootstock.drive")
 local source = require("tam_rootstock.source")
 local pack = require("tam_rootstock.pack")
 local prepare = require("tam_rootstock.prepare")
+local luks = require("tam_rootstock.luks")
 local quote = drive.quote
 local M = {}
 
@@ -25,6 +26,9 @@ function M.check(options)
         assert(options[field], "name the drive exactly: --" .. field .. " is missing")
     end
     prepare.check_names(options)
+    assert(options.encrypt or not options.passphrase_file, "--passphrase-file is only for --encrypt")
+    assert(options.password_file or not options.passphrase_file,
+        "image send with --passphrase-file cannot ask for passwords; add --password-file")
     return target, (staging:gsub("/+$", ""))
 end
 
@@ -40,11 +44,14 @@ function M.arrived(folder, name)
         :format(quote(folder), quote(name), (name:gsub("%.", "\\.")))
 end
 
+-- The passphrase goes from its file through SSH to the restore there. It is
+-- never copied to a drive or written in a command.
 function M.restore_command(options, staging, images, apply)
     local words = { "sh " .. quote(staging .. "/bud/grow/start.sh") .. " image restore" }
     for _, field in ipairs(passed) do
         if options[field] then words[#words + 1] = "--" .. field .. " " .. quote(tostring(options[field])) end
     end
+    if options.encrypt then words[#words + 1] = "--encrypt" end
     for _, info in ipairs(images) do
         words[#words + 1] = "--image " .. quote(staging .. "/images/" .. info.rootstock)
     end
@@ -52,6 +59,7 @@ function M.restore_command(options, staging, images, apply)
         for _, file in ipairs(files) do
             if options[file[1]] then words[#words + 1] = file[2] .. " " .. quote(staging .. "/files/" .. file[1]) end
         end
+        if options.passphrase_file then words[#words + 1] = "--passphrase-file -" end
         words[#words + 1] = "--apply"
     else
         words[#words + 1] = "--unchecked"
@@ -78,7 +86,9 @@ function M.run(options, log)
     for _, file in ipairs(files) do
         if options[file[1]] then source.read(options[file[1]]) end
     end
+    if options.passphrase_file then luks.read(options.passphrase_file) end
     local images = pack.read_images(options.images)
+    if options.encrypt then pack.check_encrypt(images) end
 
     local function there(command) return M.remote(ssh, target, command) end
     local function must(command, why)
@@ -142,7 +152,8 @@ function M.run(options, log)
         if options[file[1]] then put(options[file[1]], staging .. "/files/" .. file[1]) end
     end
     local restored = os.execute(M.remote(ssh, target, M.restore_command(options, staging, images, true),
-        not options.password_file))
+        not options.password_file or options.encrypt and not options.passphrase_file)
+        .. (options.passphrase_file and " <" .. quote(options.passphrase_file) or ""))
     os.execute(there("rm -rf " .. quote(staging .. "/files")))
     assert(restored, "the restore on " .. target .. " failed. The images are still in " .. staging
         .. " there, so running this again does not copy them twice.")

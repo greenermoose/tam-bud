@@ -791,11 +791,11 @@ This checks everything and shows the plan without changing the drive. To
 go ahead, run it again with --apply at the end. IT ERASES THAT DRIVE. It
 refuses a drive that is in use or whose size or serial number differs.
 
-The drive it makes is not encrypted, and neither is one written with image
-restore. Tamlinux has no password store, so Chromium keeps your website
-logins and passwords without real protection: anyone who gets the drive can
-use them. Do not save logins on a drive you could lose, and encrypt your
-backups.
+The drive it makes is not encrypted. Only image restore and image send, both
+described below, can make an encrypted one. Tamlinux has no password store,
+so Chromium keeps your website logins and passwords without real protection:
+anyone who gets a drive that is not encrypted can use them. Do not save
+logins on a drive like that if you could lose it, and encrypt your backups.
 
 If the computer needs extra kernel settings, add them to prepare with
 --cmdline. They are kept in /boot/limine.conf on the new drive. An older
@@ -879,8 +879,33 @@ passwords of each system in turn. The Limine menu then lists them all.
 It checks every image first. With --apply it ERASES that drive and makes one
 boot partition and one Btrfs file system that has room for all four Linux
 rootstocks, then sets the computer name, passwords, keys and a swap file.
-The drive needs at least 40 GiB. It is not encrypted. Copy anything you
-want to keep from it somewhere else first.
+The drive needs at least 40 GiB, or 44 GiB with --encrypt. Copy anything
+you want to keep from it somewhere else first.
+
+Encrypt the drive. Without --encrypt, anyone who gets the drive can read
+it. To encrypt it, add --encrypt to the preview and to the write:
+
+  sh grow/start.sh image restore --drive /dev/NAME --size BYTES \
+      --serial TEXT --image DIR --hostname NAME --user NAME --encrypt
+
+One encrypted partition then holds all the systems, your files and the swap
+file. The boot partition, with the Limine menu and the kernels, is not
+encrypted and is 8 GiB instead of 4. This choice is for good: changing it
+later means erasing the drive.
+
+With --apply it asks for the passphrase twice before it erases anything.
+Use 8 characters or more: plain letters, digits, spaces and signs. After
+that, each start asks for the passphrase once, after you pick a system in
+the menu. Type it as on a US keyboard, because your own keyboard layout is
+not set yet. Keep a copy of it away from the computer: nobody can recover
+the drive without it.
+
+For a write without questions, --passphrase-file FILE reads the passphrase
+from the first and only line of a file, along with --password-file. Remove
+the file afterwards.
+
+Images built before tam-bud 0.109.0 cannot start from an encrypted drive.
+Restore refuses them with "build that image again".
 
 Preview. Without --apply, nothing on the drive changes. Restore checks each
 image's digests, the drive's name, size and serial, and the room, then
@@ -901,6 +926,8 @@ If it stops before it starts to partition, the drive is unchanged:
       The image is damaged or incomplete. Copy that image again.
   "... was built from Tamlinux ..., not ..."
       Use images that were all built from the same commit.
+  "/dev/mapper/tam-restore is left from an earlier restore"
+      Run the cryptsetup command it shows, then try again.
 
 Recovery. If it says "/dev/NAME is not ready", the drive has been erased
 and is only partly written. Do not start from it. Fix the cause, run
@@ -950,7 +977,9 @@ target. It changes no drive there:
 
 Match the model, size and serial to the drive inside the target. The USB
 drive it started from shows IN USE and is refused. Add one --image for each
-system, and --ssh-key, --cmdline or --swap as for image restore.
+system, and --ssh-key, --cmdline, --swap or --encrypt as for image restore.
+With --encrypt you type the passphrase here and it goes to the target over
+SSH.
 
 Write. Run the same command with --apply. It copies the images, then runs
 image restore on the target, which ERASES that drive and asks you here for

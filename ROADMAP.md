@@ -4,17 +4,17 @@
 standalone `/usr/bin/tam` and `/usr/share/doc/tamlinux/` on a bare
 rootstock.
 
-- **Current version:** `0.108.3` (branch `dev`)
+- **Current version:** `0.109.0` (branch `dev`)
 - **Progress:** 1 phase in progress (PH01: bootstrap and Guide split)
 - **Versioning:** `VERSION` tracks the program, not repository layout or
   documentation changes. `test` and `main` move only on Fred's word.
 
-**Current Command Version:** `0.108.3`.
-**Current Corpus Version:** `0.189.1`.
+**Current Command Version:** `0.109.0`.
+**Current Corpus Version:** `0.189.2`.
 
 | Branch | Command / corpus |
 | --- | --- |
-| `dev` | 0.108.3 / 0.189.1 |
+| `dev` | 0.109.0 / 0.189.2 |
 
 ## Bear Swamp installation
 
@@ -64,6 +64,7 @@ closed the M1 trial for 0.8.7 with carries to 0.8.9.
 | **0.99.2 command** | On Gentoo, a chosen mirror or USB folder is the only site for prebuilt packages, and their signatures are required | Develop, tested in a VM |
 | **0.99.3 command** | `prepare` gets past a stage3 list that Gentoo's site serves unsigned, by using its other signed list | Develop, tested in a VM |
 | **0.105.2 command** | An Alpine image loads CPU microcode and keeps one initramfs, without the link FAT cannot hold | Develop, booted in a VM |
+| **0.109.0 command** | `image restore` and `image send` can encrypt the drive, and every system asks for its passphrase at the start | Develop, tested in a VM |
 | **0.108.3 command** | `chronyd` sets the clock from the network on Void and Gentoo | Develop |
 | **0.108.2 command** | Alpine gets the time zone files, and its clock is set from the network | Develop |
 | **0.108.1 command** | Guide pages open about three times faster; the suite no longer pauses | Develop |
@@ -213,6 +214,7 @@ closed the M1 trial for 0.8.7 with carries to 0.8.9.
 | **0.185.1 corpus** | Non-author review of the keybindings and configuration reference (P09/PH07 third slice, tam-alot W75) by a fresh Muse Code session (tam-alot W88): the shipped-defaults checker rerun clean at tam-twig `94e737d` (defaults unchanged since `844b0d2`), every printed command rerun, and one correction — `bind_list_set` replacement also keys on press-or-release, so the hotkeys page now says a release binding replaces only the packaged release binding; subject to Fred acceptance | Develop |
 | **0.185.2 corpus** | Non-author reviews of W76, W77, W79-W83 and W85-W87 (tam-alot W89), with their corrections, then a correction pass against the running desktop: notifications and on-screen display marked as not working, unbound shortcuts and missing `tam-hyprland-*` commands removed, display mirroring and the touchpad switch marked unavailable | Done (2026-12-21), subject to Fred acceptance |
 | **0.185.4 corpus** | Notifications and the on-screen display work in tam-dock 0.4.35 (tam-alot W91): the Everyday desktop tasks hub and navigation rows no longer say notifications are missing (0.185.3 changed only Volume 1) | Done (2026-12-22) |
+| **0.189.2 corpus** | The page on installing from an image explains `--encrypt` and the passphrase | Develop |
 | **0.189.1 corpus** | Rollback, resume and uninstall take --apply | Develop |
 | **0.189.0 corpus** | New Guide page, Installing from an image | Develop |
 | **0.188.3 corpus** | Faster Guide builds (W120): a one-page build takes about 2.4 seconds instead of 12, an unchanged one under a second, and an install writes only the files that changed; no page changed (0.186.0-0.188.2 changed only Volume 1) | Done (2026-12-23) |

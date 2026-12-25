@@ -8,6 +8,7 @@ local image = require("tam_rootstock.image")
 local pack = require("tam_rootstock.pack")
 local send = require("tam_rootstock.send")
 local tools = require("tam_rootstock.tools")
+local luks = require("tam_rootstock.luks")
 
 local usage = [[
 sh grow/start.sh drives
@@ -15,14 +16,16 @@ sh grow/start.sh prepare --drive /dev/NAME --size BYTES --serial TEXT
     --hostname NAME --user NAME [--apply]
 sh grow/start.sh grow --user NAME [--apply]
 sh grow/start.sh image --drive /dev/NAME --size BYTES --serial TEXT
-    --work FOLDER
+    --work FOLDER [--encrypt]
 sh grow/start.sh image build --rootstock gentoo|arch|alpine|void --work FOLDER --out FOLDER
     [--local-packages FOLDER] [--ref REVISION] [--git-base URL] [--jobs N] [--apply]
 sh grow/start.sh image restore --drive /dev/NAME --size BYTES --serial TEXT
-    --image FOLDER [--image FOLDER ...] --hostname NAME --user NAME [--apply]
+    --image FOLDER [--image FOLDER ...] --hostname NAME --user NAME
+    [--encrypt] [--apply]
 sh grow/start.sh image send --target root@HOST [--staging FOLDER]
     --drive /dev/NAME --size BYTES --serial TEXT
-    --image FOLDER [--image FOLDER ...] --hostname NAME --user NAME [--apply]
+    --image FOLDER [--image FOLDER ...] --hostname NAME --user NAME
+    [--encrypt] [--apply]
 
 Without --apply they check everything and show the plan. With --apply,
 prepare ERASES that drive. Copy --drive, --size and --serial from the drives
@@ -42,6 +45,11 @@ folder there for the copy (default /var/tmp/tam-image-send).
   --ssh-key FILE        public key that may log in as the regular user
   --root-ssh-key FILE   public key that may log in as root
   --password-file FILE  lines of name:password, instead of asking
+  --encrypt             for image restore and send: encrypt all but the boot
+                        partition, which is then 8 GiB. Every start asks for
+                        the passphrase
+  --passphrase-file FILE  that passphrase, instead of asking; - reads it from
+                        standard input
 
 For grow:
   --ref REVISION        Tamlinux version (default origin/main)
@@ -50,7 +58,7 @@ For grow:
 ]]
 
 local takes = { drive = 1, size = 1, serial = 1, hostname = 1, user = 1, cmdline = 1, swap = 1,
-    ["ssh-key"] = 1, ["root-ssh-key"] = 1, ["password-file"] = 1, ref = 1, jobs = 1,
+    ["ssh-key"] = 1, ["root-ssh-key"] = 1, ["password-file"] = 1, ["passphrase-file"] = 1, ref = 1, jobs = 1,
     ["git-base"] = 1, work = 1, out = 1, rootstock = 1, ["local-packages"] = 1,
     target = 1, staging = 1 }
 
@@ -58,7 +66,7 @@ local function parse(argv, first)
     local options, index = { swap = 4096 }, first or 2
     while argv[index] do
         local name = argv[index]:match("^%-%-(.+)$")
-        if name == "apply" or name == "help" or name == "unchecked" then options[name] = true
+        if name == "apply" or name == "help" or name == "unchecked" or name == "encrypt" then options[name] = true
         elseif name == "image" then
             index = index + 1
             options.images = options.images or {}
@@ -71,6 +79,12 @@ local function parse(argv, first)
         index = index + 1
     end
     return options
+end
+
+-- Nobody may take a drive for encrypted that is not.
+local function no_encrypt(options)
+    assert(not options.encrypt and not options.passphrase_file,
+        "--encrypt works with image restore and image send only")
 end
 
 local function drives()
@@ -92,6 +106,7 @@ local function grow_here()
     local grow = require("tam_rootstock.grow")
     local options = parse(arg)
     if options.help then io.write(usage); return end
+    no_encrypt(options)
     options.name = os.getenv("TAM_STOCK")
     local imaged = options.name == "arch" or options.name == "alpine" or options.name == "void"
     assert(options.name == "gentoo" or (imaged and os.getenv("TAM_IMAGE")),
@@ -114,6 +129,7 @@ end
 local function image_build()
     local options = parse(arg, 3)
     if options.help then io.write(usage); return end
+    no_encrypt(options)
     options.name = os.getenv("TAM_STOCK")
     assert(options.name == options.rootstock,
         "build a " .. tostring(options.rootstock) .. " image on that system, not on " .. tostring(options.name))
@@ -134,18 +150,23 @@ local function image_restore()
     if options.help then io.write(usage); return end
     options.name = os.getenv("TAM_STOCK")
     assert(not (options.apply and options.unchecked), "--unchecked is only for a preview")
+    assert(options.encrypt or not options.passphrase_file, "--passphrase-file is only for --encrypt")
     local images = pack.read_images(options.images, options.unchecked)
     for _, info in ipairs(images) do info.stock = require("tam_rootstock." .. info.rootstock) end
+    if options.encrypt then pack.check_encrypt(images) end
     prepare.check_names(options)
     for _, key in ipairs({ "ssh_key", "root_ssh_key", "password_file" }) do
         if options[key] then source.read(options[key]) end
     end
     local chosen = drive.select(drive.list(), options)
     options.swap = math.tointeger(tonumber(options.swap))
-    local plan = image.layout(chosen, options.swap)
+    local plan = image.layout(chosen, options.swap, options.encrypt)
     pack.check_room(plan, images)
     print(pack.describe_restore(chosen, plan, images, options))
-    local missing = tools.missing(pack.restore_tools)
+    -- Standard input can be read once, so that one waits for the restore.
+    local path = options.passphrase_file
+    if path and path ~= "-" then luks.read(path) end
+    local missing = tools.missing(pack.needs(options))
     if #missing > 0 then
         print("Missing here, and needed to write: " .. table.concat(missing, " ")
             .. ". --apply installs them first, which needs the package source.")
@@ -182,6 +203,7 @@ local function main()
     if arg[1] ~= "prepare" then io.write(usage); return end
     local options = parse(arg)
     if options.help then io.write(usage); return end
+    no_encrypt(options)
     options.name = os.getenv("TAM_STOCK")
     assert(options.name == "gentoo", "preparing a drive works from the Gentoo live system so far, not "
         .. tostring(options.name))

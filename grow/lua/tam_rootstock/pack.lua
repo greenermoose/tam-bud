@@ -5,6 +5,7 @@ local source = require("tam_rootstock.source")
 local tools = require("tam_rootstock.tools")
 local prepare = require("tam_rootstock.prepare")
 local layout = require("tam_rootstock.image")
+local luks = require("tam_rootstock.luks")
 local quote = drive.quote
 local M = {}
 
@@ -205,6 +206,8 @@ function M.build(options, log)
             "kernel=" .. kernels:gsub("%s+$", ""),
             "installed_kib=" .. used,
             "boot_kib=" .. boot,
+            -- Its start-up files can ask for the passphrase of an encrypted drive.
+            "unlocks=luks2",
             "",
         }, "\n")))
         assert(file:close())
@@ -270,16 +273,26 @@ function M.check_room(plan, images)
     end
     assert(installed + plan.swap < plan.shared, ("the images need %.1f GiB with swap, and the drive has %.1f GiB")
         :format((installed + plan.swap) / 2 ^ 30, plan.shared / 2 ^ 30))
-    assert(boot <= layout.boot - layout.boot // 50, ("the images' boot files need %.1f GiB"):format(boot / 2 ^ 30))
+    assert(boot <= plan.boot - plan.boot // 50, ("the images' boot files need %.1f GiB"):format(boot / 2 ^ 30))
+end
+
+-- An image from before encryption would start and never ask for a passphrase.
+function M.check_encrypt(images)
+    for _, info in ipairs(images) do
+        assert(info.unlocks == "luks2", info.folder .. " cannot start from an encrypted drive; build that image again")
+    end
 end
 
 -- The whole menu of a new drive: a marked part for each system it will hold.
-function M.menu_config(images, uuid, extra)
+-- locked is the UUID of the encrypted partition, if there is one.
+function M.menu_config(images, uuid, extra, locked)
     local parts = { "timeout: 3\n" }
     for _, info in ipairs(images) do
-        local own = info.stock.cmdline
-        local cmdline = own and extra and own .. " " .. extra or own or extra
-        parts[#parts + 1] = M.menu_entry(info.rootstock, info.stock.title, uuid, cmdline)
+        local words = {}
+        if locked then words[1] = info.stock.unlock:format(locked) end
+        words[#words + 1] = info.stock.cmdline
+        words[#words + 1] = extra
+        parts[#parts + 1] = M.menu_entry(info.rootstock, info.stock.title, uuid, table.concat(words, " "))
     end
     return table.concat(parts, "\n")
 end
@@ -308,8 +321,13 @@ function M.describe_restore(chosen, plan, images, options)
     local lines = {
         ("This ERASES %s: %s, %.1f GB, serial %s, %d partition(s).")
             :format(chosen.path, chosen.model, chosen.size / 1e9, chosen.serial, chosen.partitions),
-        ("It then holds a shared boot partition and Btrfs with %s."):format(table.concat(plan.subvolumes, " ")),
+        ("It then holds a shared boot partition and %sBtrfs with %s.")
+            :format(plan.encrypt and "an encrypted " or "", table.concat(plan.subvolumes, " ")),
     }
+    if plan.encrypt then
+        lines[#lines + 1] = "The boot partition is not encrypted. Every start asks for one passphrase,"
+        lines[#lines + 1] = "and without it nothing on the encrypted partition can be read again."
+    end
     for _, info in ipairs(images) do
         lines[#lines + 1] = ("Image for @%s: %s, Tamlinux %s, %s."):format(info.rootstock,
             info.stock.title, info.product:sub(1, 12), options.unchecked and "not copied yet" or "checked")
@@ -389,14 +407,28 @@ local function place(options, info, ids, roots, boot, menu, log)
     assert(ok, reason)
 end
 
+-- The commands a restore needs.
+function M.needs(options)
+    local wanted = { table.unpack(M.restore_tools) }
+    if options.encrypt then wanted[#wanted + 1] = luks.tool end
+    return wanted
+end
+
 function M.restore(options, images, log)
     local run = prepare.runner(log)
     local target = M.target
-    tools.ensure(options.name, M.restore_tools, run)
+    tools.ensure(options.name, M.needs(options), run)
     -- Look again: the drive may have changed since the plan was shown.
     local chosen = drive.select(drive.list(), options)
-    local plan = layout.layout(chosen, options.swap)
+    local plan = layout.layout(chosen, options.swap, options.encrypt)
     M.check_room(plan, images)
+    local passphrase
+    if options.encrypt then
+        M.check_encrypt(images)
+        luks.ready(run)
+        local path = options.passphrase_file
+        passphrase = path and luks.read(path) or luks.ask(log)
+    end
     local function step(text) log("== " .. text) end
     local top = target .. ".top"
 
@@ -407,8 +439,15 @@ function M.restore(options, images, log)
         if os.execute("command -v udevadm >/dev/null") then run("udevadm settle") end
         local boot, roots = drive.partition(chosen.path, 1), drive.partition(chosen.path, 2)
         run("mkfs.fat -F 32 -n TAM_BOOT " .. boot)
+        local ids = { boot = drive.uuid(boot) }
+        if options.encrypt then
+            step("Encrypt " .. roots)
+            luks.format(roots, passphrase, run)
+            ids.locked = drive.uuid(roots)
+            roots = luks.open(roots, passphrase, run)
+        end
         run("mkfs.btrfs -q -f -L TAM_ROOTS " .. roots)
-        local ids = { boot = drive.uuid(boot), root = drive.uuid(roots) }
+        ids.root = drive.uuid(roots)
         run(("mkdir -p %s && mount -o noatime %s %s"):format(top, roots, top))
         for _, subvolume in ipairs(plan.subvolumes) do
             run(("btrfs -q subvolume create %s/%s"):format(top, subvolume))
@@ -416,13 +455,15 @@ function M.restore(options, images, log)
         run(("btrfs filesystem mkswapfile --size %d %s/@swap/swapfile"):format(plan.swap, top))
         run("umount " .. top .. " && rmdir " .. top)
 
-        local menu = M.menu_config(images, ids.root, options.cmdline)
+        local menu = M.menu_config(images, ids.root, options.cmdline, ids.locked)
         for index, info in ipairs(images) do
             place(options, info, ids, roots, boot, index == 1 and menu or nil, log)
         end
+        if options.encrypt then luks.close(run) end
     end)
     os.execute("mountpoint -q " .. top .. " && umount " .. top)
     if not ok then
+        if options.encrypt then luks.abandon() end
         error(report(reason) .. "\n" .. chosen.path .. " is not ready. Fix the cause and restore again.", 0)
     end
 end

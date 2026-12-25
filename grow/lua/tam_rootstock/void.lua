@@ -17,6 +17,8 @@ M.admin_group = "wheel"
 M.kernel_hook = "/usr/lib/tam-bud/limine-menu"
 M.hooks = { "/etc/kernel.d/post-install/95-tam-limine", "/etc/kernel.d/post-remove/95-tam-limine" }
 M.cmdline = "rootfstype=btrfs"
+-- What dracut needs to ask for the passphrase of an encrypted drive.
+M.unlock = "rd.luks.uuid=%s"
 
 -- What Grow and the builder need before Grow adds Tamlinux's own packages.
 -- base-system would bring GRUB.
@@ -24,7 +26,7 @@ M.base = {
     "base-minimal", "linux6.18", "dracut", "intel-ucode",
     "linux-firmware", "linux-firmware-amd", "linux-firmware-broadcom",
     "linux-firmware-intel", "linux-firmware-network", "linux-firmware-nvidia",
-    "btrfs-progs", "dosfstools", "zstd", "openssh", "curl", "git", "dhcpcd", "eudev",
+    "btrfs-progs", "cryptsetup", "dosfstools", "zstd", "openssh", "curl", "git", "dhcpcd", "eudev",
     "wireless-regdb", "b43-fwcutter", "bash", "binutils", "gcc", "make", "patch", "xz",
     "lua55", "lua55-devel", "procps-ng",
     "iputils",
@@ -38,7 +40,10 @@ for _, folder in ipairs({ "mellanox", "mrvl", "qed", "qcom", "netronome", "liqui
     M.noextract = M.noextract .. "noextract=/usr/lib/firmware/" .. folder .. "/*\n"
 end
 
-M.dracut = 'hostonly="no"\nadd_drivers+=" btrfs usb-storage uas sd_mod ahci xhci_pci ehci_pci usbhid "\n'
+M.dracut = 'hostonly="no"\nadd_dracutmodules+=" crypt "\nadd_drivers+=" btrfs usb-storage uas sd_mod ahci xhci_pci ehci_pci usbhid "\n'
+
+-- dracut only warns when it leaves a part out.
+M.unlock_check = "for i in /boot/initramfs-[0-9]*.img; do lsinitrd $i | grep -q bin/cryptsetup || exit 1; done"
 
 -- The Wi-Fi firmware for the Broadcom BCM4322, which no package may carry.
 M.b43 = require("tam_rootstock.alpine").b43
@@ -88,6 +93,7 @@ function M.place(ctx)
     run("rm -rf " .. target .. "/var/cache/xbps/*")
     -- The menu lists kernels by version; without these no restore could start.
     run("ls " .. target .. "/boot/vmlinuz-[0-9]* " .. target .. "/boot/initramfs-[0-9]*.img")
+    ctx.chroot(M.unlock_check)
 
     ctx.step("Keep the Limine menu's kernel list up to date")
     for _, path in ipairs(M.hooks) do

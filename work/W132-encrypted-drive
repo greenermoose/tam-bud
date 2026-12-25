@@ -1,0 +1,61 @@
+W132 AN ENCRYPTED DRIVE FROM IMAGE RESTORE
+
+Date: 2026-12-25
+AI harness: Claude Code 2.1.358
+AI model: claude-opus-5-6
+
+GUIDANCE
+
+  Fred: "I want slowhp to have an encrypted drive. macpeggy is not
+  encrypted; slowhp is encrypted. We should never have to repartition or
+  re-encrypt."
+
+  Fred: "We don't need the boot partition to be encrypted"
+
+  Fred: "Yes, go on to adding encryption to tam-bud"
+
+DONE, command 0.109.0, Guide 0.189.2
+
+  - image restore and image send take --encrypt. The drive gets an 8 GiB
+    boot partition and one LUKS2 partition with the Btrfs file system of
+    all the systems and the swap file. Without it, the layout is the same
+    as before, with 4 GiB for boot.
+  - It asks for the passphrase twice before it erases anything, or reads
+    it with --passphrase-file. The passphrase goes to cryptsetup, and
+    through SSH, on standard input only.
+  - Trying a passphrase needs at most 512 MiB of memory, so that a
+    computer with 2 GiB can start.
+  - Arch, Alpine, Void and Gentoo images hold cryptsetup and an initramfs
+    that asks for the passphrase. The build stops if it is not in there.
+    Each image says so in its info file, and --encrypt refuses one that
+    does not. prepare, grow and image build refuse --encrypt.
+  - The encrypted device is closed after a failed write too.
+
+VERIFIED
+
+  - make test, make test-grow and make check-repo pass.
+  - In an offline VM with an internal SATA disk: four images written with
+    --encrypt in 184 s. Older images, a short passphrase and a missing
+    terminal were refused, and a preview changed nothing. A write stopped
+    by a bad password file left nothing open or mounted. The passphrase
+    was in no log and in no process's command line or environment.
+  - The four images were older ones. Each restored system was then given
+    cryptsetup and the new start-up settings by script. All four started
+    from the Limine menu with 2 GiB of memory, refused a wrong passphrase,
+    asked again, opened with the right one, turned on the shared swap and
+    had no failed service.
+  - The same four without --encrypt: the 4 GiB layout, no encryption in
+    the menu, and all four start without a question.
+  - image send --encrypt wrote one image over SSH to that VM. The
+    passphrase was in no log and in no file it left behind.
+
+FAILED ON THE WAY
+
+  - A test helper waited for ever, because the folder it watched was
+    removed first. It now has a time limit.
+
+NOT DONE
+
+  - No image was built with this version. No kernel update was run on an
+    encrypted system; a test covers that the menu keeps the settings.
+  - No real hardware.

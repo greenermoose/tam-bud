@@ -14,19 +14,21 @@ M.admin_group = "wheel"
 -- pack puts limine-menu.sh here. The apk hook below calls it.
 M.kernel_hook = "/usr/lib/tam-bud/limine-menu"
 M.apk_hook = "/etc/apk/commit_hooks.d/95-tam-limine"
+-- What its initramfs needs to ask for the passphrase of an encrypted drive.
+M.unlock = "cryptroot=UUID=%s cryptdm=tam-roots"
 -- Alpine's initramfs loads only what it is told to before it mounts the root.
 M.cmdline = "modules=sd-mod,usb-storage,btrfs rootfstype=btrfs"
 
 -- What Grow and the builder need before Grow adds Tamlinux's own packages.
 M.base = {
     "alpine-base", "linux-lts", "mkinitfs", "amd-ucode", "intel-ucode",
-    "btrfs-progs", "dosfstools", "sfdisk", "blkid", "zstd", "openssh", "curl", "git", "dhcpcd",
+    "btrfs-progs", "cryptsetup", "dosfstools", "sfdisk", "blkid", "zstd", "openssh", "curl", "git", "dhcpcd",
     "wireless-regdb", "b43-fwcutter", "shadow", "bash", "build-base", "linux-headers",
     "lua5.5", "lua5.5-dev", "util-linux-login", "runuser", "procps-ng", "coreutils",
     "eudev", "udev-init-scripts", "udev-init-scripts-openrc", "tzdata",
 }
 
-M.mkinitfs = 'features="ata base btrfs ext4 keymap kms mmc nvme scsi usb virtio"\n'
+M.mkinitfs = 'features="ata base btrfs cryptsetup ext4 keymap kms mmc nvme scsi usb virtio"\n'
 
 -- Firmware for hardware Arch does not install by default. amd-ucode is also a
 -- package of its own, which M.base names.
@@ -146,6 +148,7 @@ function M.place(ctx)
     ctx.step("Build the initramfs for any computer")
     ctx.write("/etc/mkinitfs/mkinitfs.conf", M.mkinitfs)
     ctx.chroot('mkinitfs -o /boot/initramfs-lts "$(cat /usr/share/kernel/lts/kernel.release)"')
+    ctx.chroot("zcat /boot/initramfs-lts | cpio -t 2>/dev/null | grep -q sbin/cryptsetup")
 
     ctx.step("Keep the Limine menu's kernel names up to date")
     run("mkdir -p " .. target .. "/etc/apk/commit_hooks.d")

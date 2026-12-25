@@ -46,7 +46,7 @@ local function machine(root)
     file(root .. "/proc/self/mountinfo", "20 1 8:32 / / rw - ext4 /dev/sdc1 rw\n")
     file(root .. "/proc/swaps", "Filename Type Size Used Priority\n")
     file(root .. "/etc/os-release", "ID=arch\n")
-    for _, tool in ipairs({ "sfdisk", "wipefs", "mkfs.fat", "mkfs.btrfs", "mkswap", "btrfs", "mount", "umount", "dd" }) do
+    for _, tool in ipairs({ "sfdisk", "wipefs", "mkfs.fat", "mkfs.btrfs", "mkswap", "btrfs", "cryptsetup", "mount", "umount", "dd" }) do
         file(root .. "/bin/" .. tool, "#!/bin/sh\necho " .. tool .. " >>'" .. root .. "/changed'\n")
     end
     -- df as a 500 GiB disk with the free space in the df-free file.
@@ -114,7 +114,12 @@ S.test("the preview shows the plan and changes nothing", function()
             T.ok(ok, text)
             T.contains(text, "@arch @alpine @void @gentoo @swap")
             T.contains(text, "Nothing was changed")
+            T.not_contains(text, "encrypted")
         end
+        local ok, text = command(root, arguments(root, "sdb", disk, "DISK1") .. " --encrypt")
+        T.ok(ok, text)
+        T.contains(text, "Partition 1: FAT, 8.0 GiB")
+        T.contains(text, "Partition 2: encrypted Btrfs")
         T.eq(snapshot(root), before)
     end)
 end)

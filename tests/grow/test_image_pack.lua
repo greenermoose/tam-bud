@@ -73,7 +73,7 @@ S.test("one drive takes each rootstock once, all from one Tamlinux commit", func
         file(gentoo .. "/boot.tar", "changed")
         fails("damaged or changed", pack.read_images, { arch, gentoo })
 
-        local plan = { swap = 1024 ^ 3, shared = 4 * 1024 ^ 3 }
+        local plan = { swap = 1024 ^ 3, shared = 4 * 1024 ^ 3, boot = 4 * 1024 ^ 3 }
         pack.check_room(plan, images)
         plan.shared = 3 * 1024 ^ 3
         fails("the drive has 3.0 GiB", pack.check_room, plan, images)

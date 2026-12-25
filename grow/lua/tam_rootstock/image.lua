@@ -1,6 +1,7 @@
 -- Plan the drive that holds all four rootstocks, and the room needed to build
 -- one image of it. Nothing here writes to a drive or a folder.
 local drive = require("tam_rootstock.drive")
+local luks = require("tam_rootstock.luks")
 local M = {}
 
 local MiB = 1024 * 1024
@@ -8,6 +9,8 @@ local GiB = 1024 * MiB
 
 M.rootstocks = { "arch", "alpine", "void", "gentoo" }
 M.boot = 4 * GiB
+-- An encrypted drive is a computer's own, and is never partitioned again.
+M.encrypted_boot = 8 * GiB
 M.loader = 16 * MiB
 -- Kernels kept for each rootstock: the current one, the one before, and one
 -- more while an update is being written.
@@ -52,10 +55,12 @@ function M.check_boot(size, kernels)
     return need
 end
 
-function M.layout(chosen, swap_mib)
+function M.layout(chosen, swap_mib, encrypt)
+    local boot = encrypt and M.encrypted_boot or M.boot
+    local taken = boot + 2 * MiB + (encrypt and luks.header or 0)
     local swap = math.tointeger(tonumber(swap_mib))
     assert(swap and swap >= 512, "swap must be 512 MiB or more")
-    local need = M.boot + swap * MiB + #M.rootstocks * M.root_minimum + 2 * MiB
+    local need = taken + swap * MiB + #M.rootstocks * M.root_minimum
     assert(chosen.size >= need, ("%s is too small for four systems: it holds %s and they need %s")
         :format(chosen.path, gib(chosen.size), gib(need)))
     local subvolumes = {}
@@ -64,13 +69,15 @@ function M.layout(chosen, swap_mib)
     return {
         partitions = table.concat({
             "label: gpt",
-            ('size=%dM, type=U, name="TAM_BOOT"'):format(M.boot // MiB),
+            ('size=%dM, type=U, name="TAM_BOOT"'):format(boot // MiB),
             'type=L, name="TAM_ROOTS"',
         }, "\n") .. "\n",
         subvolumes = subvolumes,
+        boot = boot,
+        encrypt = encrypt,
         swap = swap * MiB,
-        shared = chosen.size - M.boot - 2 * MiB,
-        boot_need = M.check_boot(M.boot, M.kernels),
+        shared = chosen.size - taken,
+        boot_need = M.check_boot(boot, M.kernels),
     }
 end
 
@@ -141,11 +148,11 @@ end
 function M.describe(chosen, plan, work, room, limit)
     return table.concat({
         ("Drive %s: %s, %s, serial %s."):format(chosen.path, chosen.model, gib(chosen.size), chosen.serial),
-        ("Partition 1: FAT, %s, Limine and a kernel folder for each of %s."):format(gib(M.boot),
+        ("Partition 1: FAT, %s, Limine and a kernel folder for each of %s."):format(gib(plan.boot),
             table.concat(M.rootstocks, ", ")),
         ("  The kernels need %s, with %d kept for each. Initramfs sizes are estimates.")
             :format(gib(plan.boot_need), M.kept),
-        ("Partition 2: Btrfs, %s, with subvolumes %s."):format(gib(plan.shared),
+        ("Partition 2: %sBtrfs, %s, with subvolumes %s."):format(plan.encrypt and "encrypted " or "", gib(plan.shared),
             table.concat(plan.subvolumes, " ")),
         ("  The four systems share it. %s of it is swap, in @swap."):format(gib(plan.swap)),
         ("Building: one system at a time in %s, which needs %s of the %s there (%s).")
@@ -157,7 +164,7 @@ end
 -- or busy drive is named before anything else.
 function M.preview(options, root)
     local chosen = drive.select(drive.list(root), options)
-    local plan = M.layout(chosen, options.swap or M.swap)
+    local plan = M.layout(chosen, options.swap or M.swap, options.encrypt)
     assert(options.work, "name the folder to build in: --work is missing")
     local room, limit = M.measure(options.work, root)
     M.check_space(options.work, room, limit)

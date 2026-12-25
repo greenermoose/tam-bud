@@ -171,6 +171,7 @@ objcopy usr/src/linux-$release/arch/x86/boot/uki.efi ../spare.efi --dump-section
 depmod $release
 dracut --quiet --force /boot/initramfs-$release.img $release
 ]=])
+    if ctx.image then ctx.chroot(require("tam_rootstock.void").unlock_check) end
     -- Portage takes over the kernel at the next system update.
     ctx.append("/var/lib/portage/world", "sys-kernel/gentoo-kernel-bin\n")
     run("rm -rf " .. target .. "/var/cache/binhost/* " .. target .. "/var/cache/distfiles/* " .. work)
@@ -181,7 +182,8 @@ end
 
 -- An image goes to computers that are not this one: it carries their firmware,
 -- and the tools for the Btrfs file system the four systems share.
-M.image_packages = "sys-fs/btrfs-progs sys-kernel/linux-firmware net-wireless/wireless-regdb"
+-- cryptsetup opens an encrypted drive.
+M.image_packages = "sys-fs/btrfs-progs sys-fs/cryptsetup sys-kernel/linux-firmware net-wireless/wireless-regdb"
     .. " net-wireless/b43-fwcutter =sys-firmware/b43-firmware-6.30.163.46"
 
 -- Firmware for hardware Arch does not install by default: Snapdragon boards,
@@ -217,7 +219,7 @@ function M.image_settings(ctx)
     ctx.write("/etc/portage/package.license/tam-bud-image",
         "sys-firmware/b43-firmware Broadcom\nsys-kernel/linux-firmware linux-fw-redistributable no-source-code\n")
     ctx.write("/etc/portage/package.accept_keywords/tam-bud-image", "sys-firmware/b43-firmware **\n")
-    ctx.write("/etc/dracut.conf.d/tam-bud-image.conf", 'add_dracutmodules+=" btrfs "\nadd_drivers+=" btrfs "\n')
+    ctx.write("/etc/dracut.conf.d/tam-bud-image.conf", 'add_dracutmodules+=" btrfs crypt "\nadd_drivers+=" btrfs "\n')
 end
 
 -- The desktop profile's defaults bring GTK through polkit's agent and libpulse,
@@ -307,6 +309,8 @@ function M.desktop_services(ctx)
 end
 
 M.admin_group = "wheel"
+-- What dracut needs to ask for the passphrase of an encrypted drive.
+M.unlock = "rd.luks.uuid=%s"
 -- Gentoo's installkernel runs this after it puts a kernel in /boot.
 M.kernel_hook = "/etc/kernel/postinst.d/95-tam-limine.install"
 

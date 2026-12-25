@@ -1,8 +1,13 @@
 WHATNOW
 
-Updated: 2026-12-25, with command 0.108.3
+Updated: 2026-12-25, with command 0.109.0
 
 STATE
+  W132 on dev. Command 0.109.0, Guide 0.189.2: image restore and image
+  send take --encrypt. Images must be built again to use it. Checked in a
+  VM on four restored systems that were given the new start-up files; no
+  image was built with this version yet. No real hardware.
+
   W131 on dev. Command 0.108.3: Void and Gentoo set the clock from the
   network with chronyd. No image was rebuilt.
 

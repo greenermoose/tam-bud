@@ -24,7 +24,7 @@ M.broadcom = {
 -- What an image needs before Grow runs. binutils, gcc and make are for the
 -- compiler test and tam-moon. There is no base-devel.
 M.packages = { "base", "linux", "linux-firmware", "amd-ucode", "intel-ucode", "mkinitcpio",
-    "btrfs-progs", "dosfstools", "openssh", "curl", "git", "networkmanager", "wpa_supplicant",
+    "btrfs-progs", "cryptsetup", "dosfstools", "openssh", "curl", "git", "networkmanager", "wpa_supplicant",
     "wireless-regdb", "iw", "efibootmgr", "sudo", "b43-fwcutter", "binutils", "gcc", "make",
     "lua", "procps-ng" }
 
@@ -44,9 +44,12 @@ function M.pacman_conf(base, hooks)
         .. "DisableSandbox\n[core]\n" .. server .. "[extra]\n" .. server
 end
 
+-- What its initramfs needs to ask for the passphrase of an encrypted drive.
+M.unlock = "cryptdevice=UUID=%s:tam-roots"
+
 -- No autodetect: the image starts on computers other than the builder.
 M.initcpio = "MODULES=(btrfs)\n"
-    .. "HOOKS=(base udev microcode modconf kms keyboard keymap block filesystems fsck)\n"
+    .. "HOOKS=(base udev microcode modconf kms keyboard keymap block encrypt filesystems fsck)\n"
 
 -- tam-bud names each kernel and initramfs by version, so that the menu can
 -- hold more than one. This replaces mkinitcpio's own pacman hooks.
@@ -140,6 +143,7 @@ function M.place(ctx)
     run("rm -rf " .. target .. "/var/cache/pacman/pkg/*")
     -- The menu lists kernels by version; without these no restore could start.
     run("ls " .. target .. "/boot/vmlinuz-[0-9]* " .. target .. "/boot/initramfs-[0-9]*.img")
+    ctx.chroot("for i in /boot/initramfs-[0-9]*.img; do lsinitcpio $i | grep -q bin/cryptsetup || exit 1; done")
 
     ctx.step("Cut the Broadcom Wi-Fi firmware")
     get.get(M.broadcom.path, work .. "/broadcom-wl.tar.bz2")
