@@ -165,8 +165,9 @@ function M.service_commands(enabled)
     local commands = {}
     for _, name in ipairs({ "dbus", "elogind", "polkitd" }) do commands[#commands + 1] = enable(name) end
     -- chronyd sets the clock from the network, unless another service does.
+    -- Tamlinux 0.8.11 and older do not install it.
     if not (enabled.ntpd or enabled.openntpd or enabled["isc-ntpd"]) then
-        commands[#commands + 1] = enable("chronyd")
+        commands[#commands + 1] = "test ! -d /etc/sv/chronyd || " .. enable("chronyd")
     end
     if enabled.NetworkManager then return commands, false end
     if enabled.wpa_supplicant then return commands, true end

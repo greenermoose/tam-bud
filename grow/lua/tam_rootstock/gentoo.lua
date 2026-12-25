@@ -295,8 +295,9 @@ function M.desktop_services(ctx)
     local names = "\n" .. pipe:read("a") .. "\n"
     pipe:close()
     -- chronyd sets the clock from the network, unless another service does.
+    -- Tamlinux 0.8.11 and older do not install it.
     if not (names:find("\nntpd\n", 1, true) or names:find("\nntp-client\n", 1, true)) then
-        ctx.run("rc-update add chronyd default")
+        ctx.run("test ! -e /etc/init.d/chronyd || rc-update add chronyd default")
     end
     if names:find("\nNetworkManager\n", 1, true) then return end
     if names:find("\nwpa_supplicant\n", 1, true) or names:gsub("\nnet%.lo\n", "\n"):find("\nnet%.") then

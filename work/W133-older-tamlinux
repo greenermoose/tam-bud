@@ -1,0 +1,20 @@
+W133 OLDER TAMLINUX WITHOUT CHRONYD
+
+Date: 2026-12-25
+AI harness: Claude Code 2.1.358
+AI model: claude-opus-5-6
+
+GUIDANCE
+
+  Fred: "Yes, go on to rebuilding the four images"
+
+DONE, command 0.109.1
+
+  - Grow turns chronyd on only if it is installed. Since 0.108.3 it did so
+    always, but Tamlinux 0.8.11 and older do not install chrony. Gentoo
+    would have stopped at the last step, and Void would have kept a link
+    to nothing. Found before the 0.8.11 images were built with it.
+
+VERIFIED
+
+  - make test, make test-grow and make check-repo pass.

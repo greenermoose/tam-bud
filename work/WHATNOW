@@ -1,8 +1,11 @@
 WHATNOW
 
-Updated: 2026-12-25, with command 0.109.0
+Updated: 2026-12-25, with command 0.109.1
 
 STATE
+  W133 on dev. Command 0.109.1: Tamlinux 0.8.11 and older, which have no
+  chronyd, grow on Void and Gentoo again.
+
   W132 on dev. Command 0.109.0, Guide 0.189.2: image restore and image
   send take --encrypt. Images must be built again to use it. Checked in a
   VM on four restored systems that were given the new start-up files; no

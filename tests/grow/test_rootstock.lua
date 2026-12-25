@@ -351,7 +351,7 @@ S.test("the desktop user may set brightness and save networks", function()
     gentoo.desktop_services({ user = "fred", run = function(c) ran[#ran + 1] = c end,
         write = function(path, text) wrote[path] = text end })
     T.contains(table.concat(ran, "\n"), "usermod -aG plugdev,video fred")
-    T.contains(table.concat(ran, "\n"), "rc-update add chronyd default")
+    T.contains(table.concat(ran, "\n"), "test ! -e /etc/init.d/chronyd || rc-update add chronyd default")
     T.eq(wrote[gentoo.graphics_file], gentoo.graphics)
 end)
 

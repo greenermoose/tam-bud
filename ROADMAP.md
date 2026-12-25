@@ -4,17 +4,17 @@
 standalone `/usr/bin/tam` and `/usr/share/doc/tamlinux/` on a bare
 rootstock.
 
-- **Current version:** `0.109.0` (branch `dev`)
+- **Current version:** `0.109.1` (branch `dev`)
 - **Progress:** 1 phase in progress (PH01: bootstrap and Guide split)
 - **Versioning:** `VERSION` tracks the program, not repository layout or
   documentation changes. `test` and `main` move only on Fred's word.
 
-**Current Command Version:** `0.109.0`.
+**Current Command Version:** `0.109.1`.
 **Current Corpus Version:** `0.189.2`.
 
 | Branch | Command / corpus |
 | --- | --- |
-| `dev` | 0.109.0 / 0.189.2 |
+| `dev` | 0.109.1 / 0.189.2 |
 
 ## Bear Swamp installation
 
@@ -64,6 +64,7 @@ closed the M1 trial for 0.8.7 with carries to 0.8.9.
 | **0.99.2 command** | On Gentoo, a chosen mirror or USB folder is the only site for prebuilt packages, and their signatures are required | Develop, tested in a VM |
 | **0.99.3 command** | `prepare` gets past a stage3 list that Gentoo's site serves unsigned, by using its other signed list | Develop, tested in a VM |
 | **0.105.2 command** | An Alpine image loads CPU microcode and keeps one initramfs, without the link FAT cannot hold | Develop, booted in a VM |
+| **0.109.1 command** | Tamlinux 0.8.11 and older, which have no `chronyd`, can be grown on Void and Gentoo again | Develop |
 | **0.109.0 command** | `image restore` and `image send` can encrypt the drive, and every system asks for its passphrase at the start | Develop, tested in a VM |
 | **0.108.3 command** | `chronyd` sets the clock from the network on Void and Gentoo | Develop |
 | **0.108.2 command** | Alpine gets the time zone files, and its clock is set from the network | Develop |

@@ -70,7 +70,7 @@ S.test("the desktop takes over the network only from dhcpcd", function()
 end)
 
 S.test("chronyd sets the clock unless another service does", function()
-    T.contains(table.concat(void.service_commands({}), "\n"), "ln -sfn /etc/sv/chronyd ")
+    T.contains(table.concat(void.service_commands({}), "\n"), "test ! -d /etc/sv/chronyd || ln -sfn /etc/sv/chronyd ")
     for _, name in ipairs({ "ntpd", "openntpd", "isc-ntpd" }) do
         T.not_contains(table.concat(void.service_commands({ [name] = true }), "\n"), "chronyd")
     end
