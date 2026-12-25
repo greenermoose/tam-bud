@@ -8,13 +8,20 @@ GUIDANCE
 
   Fred: "Yes, go on to rebuilding the four images"
 
-DONE, command 0.109.1
+DONE, commands 0.109.1 and 0.109.2
 
   - Grow turns chronyd on only if it is installed. Since 0.108.3 it did so
     always, but Tamlinux 0.8.11 and older do not install chrony. Gentoo
     would have stopped at the last step, and Void would have kept a link
     to nothing. Found before the 0.8.11 images were built with it.
 
+  - Grow asked the kernel to collect more data before writing, and stopped
+    where that is not allowed, as in a container without root. Earlier
+    image builds used a changed copy of tam-bud, which stayed in the
+    images. Now it goes on.
+
 VERIFIED
 
-  - make test, make test-grow and make check-repo pass.
+  - make test, make test-grow and make check-repo pass. The pty tests
+    failed once with all three running at the same time, then passed
+    three times alone and once more in the whole suite.

@@ -117,6 +117,13 @@ S.test("build options are checked before anything is run", function()
     T.contains(command, "--ref abc --git-base 'git://10.0.2.2' --jobs 1")
 end)
 
+S.test("a system that keeps its write settings does not stop a build", function()
+    local command = require("tam_rootstock.tools").batch_writes:gsub("/proc/sys/vm", "/nonexistent")
+    local pipe = assert(io.popen(command .. " 2>&1"))
+    T.eq(pipe:read("a"), "The write settings stay as they are.\n")
+    T.ok(pipe:close())
+end)
+
 S.test("an image holds no identity or cache", function()
     for _, path in ipairs({ "ssh_host_", "/etc/machine-id", "/root/.ssh", "seedrng", "distfiles",
         "system-connections" }) do
