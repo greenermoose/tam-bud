@@ -23,7 +23,7 @@ M.base = {
     "btrfs-progs", "dosfstools", "sfdisk", "blkid", "zstd", "openssh", "curl", "git", "dhcpcd",
     "wireless-regdb", "b43-fwcutter", "shadow", "bash", "build-base", "linux-headers",
     "lua5.5", "lua5.5-dev", "util-linux-login", "runuser", "procps-ng", "coreutils",
-    "eudev", "udev-init-scripts", "udev-init-scripts-openrc",
+    "eudev", "udev-init-scripts", "udev-init-scripts-openrc", "tzdata",
 }
 
 M.mkinitfs = 'features="ata base btrfs ext4 keymap kms mmc nvme scsi usb virtio"\n'
@@ -111,11 +111,12 @@ local function repositories(url)
     return url(M.release .. "/main") .. "\n" .. url(M.release .. "/community") .. "\n"
 end
 
--- A computer without a set-up network would start with none.
-local services = {
+-- A computer without a set-up network would start with none. ntpd is BusyBox's
+-- own, and sets the clock from the network.
+M.services = {
     sysinit = { "devfs", "dmesg", "udev", "udev-trigger", "udev-settle" },
     boot = { "modules", "hwclock", "swap", "hostname", "sysctl", "bootmisc", "seedrng", "localmount", "fsck", "root" },
-    default = { "udev-postmount", "dhcpcd", "sshd" },
+    default = { "udev-postmount", "dhcpcd", "sshd", "ntpd" },
     shutdown = { "mount-ro", "killprocs", "savecache" },
 }
 
@@ -164,7 +165,7 @@ function M.place(ctx)
     ctx.chroot(("b43-fwcutter -w /lib/firmware /var/tmp/tam-bud/%s.wl_apsta.o >/dev/null"):format(M.b43.name))
     run("rm -rf " .. work)
 
-    for level, names in pairs(services) do
+    for level, names in pairs(M.services) do
         ctx.chroot(("for s in %s; do rc-update -q add $s %s; done"):format(table.concat(names, " "), level))
     end
     ctx.write("/etc/hostname", ctx.hostname .. "\n")

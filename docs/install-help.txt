@@ -564,6 +564,17 @@ To go back, stop networkmanager, remove it from the default runlevel,
 restore /etc/network/interfaces.before-networkmanager and restart the
 networking service.
 
+Time zone and clock on Alpine
+
+The clock shows UTC until you choose a time zone. Middle-click the clock,
+choose your zone and enter your password. The guide installs the zones
+(the tzdata package) and prints the command that turns on ntpd, which
+sets the clock from the network:
+
+  rc-update add ntpd default && rc-service ntpd start
+
+If chronyd or openntpd already starts at boot, the guide leaves it alone.
+
 Closing the lid turns off the screen but does not suspend
 
 elogind ignores the lid for 30 seconds after the computer starts or

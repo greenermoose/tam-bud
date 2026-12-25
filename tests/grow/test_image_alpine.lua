@@ -87,6 +87,9 @@ S.test("the image starts from its Btrfs subvolume and leaves out GTK's makers", 
     T.ok(not base:find(" linux-firmware ", 1, true))
     T.ok(not base:find(" oo7 ", 1, true))
     T.contains(base, " procps-ng ")
+    -- The clock: zones to choose from, and the time from the network.
+    T.contains(base, " tzdata ")
+    T.contains(table.concat(alpine.services.default, " "), "ntpd")
 end)
 
 S.test("a finished image asks Alpine's own site for updates", function()

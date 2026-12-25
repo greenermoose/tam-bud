@@ -854,13 +854,16 @@ S.test("Alpine uses the target apk records and checks OpenRC before installation
         file(root .. "/bin/login", "", "755")
         T.ok(not login())
         T.eq(preflight.lua_command(root), "/usr/bin/lua5.5")
-        T.eq(#preflight.openrc_service_commands(root), 4)
+        T.eq(#preflight.openrc_service_commands(root), 5)
         file(root .. "/etc/runlevels/sysinit/udev", "")
         file(root .. "/etc/runlevels/default/dbus", "")
         T.eq(preflight.openrc_service_commands(root), {
             "rc-update add elogind default && rc-service elogind start",
             "rc-update add polkit default && rc-service polkit start",
+            "rc-update add ntpd default && rc-service ntpd start",
         })
+        file(root .. "/etc/runlevels/default/chronyd", "")
+        T.eq(#preflight.openrc_service_commands(root), 2)
         local wpa = "rc-update add wpa_supplicant default && rc-service wpa_supplicant start"
         local manager = "rc-update add networkmanager default && rc-service networkmanager start"
         T.eq(preflight.openrc_network_commands(root), { wpa, manager })

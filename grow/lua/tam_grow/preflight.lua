@@ -1281,6 +1281,12 @@ function M.openrc_service_commands(root)
             commands[#commands + 1] = ("rc-update add %s default && rc-service %s start"):format(service, service)
         end
     end
+    -- BusyBox's ntpd sets the clock from the network, unless another does.
+    local timed = false
+    for _, service in ipairs({ "ntpd", "chronyd", "openntpd" }) do
+        timed = timed or openrc_service_enabled(root, service)
+    end
+    if not timed then commands[#commands + 1] = "rc-update add ntpd default && rc-service ntpd start" end
     return commands
 end
 

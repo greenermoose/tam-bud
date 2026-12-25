@@ -1,0 +1,29 @@
+W130 TIME ZONES AND NETWORK TIME ON ALPINE
+
+Date: 2026-12-25
+AI harness: Claude Code 2.1.358
+AI model: claude-opus-5-6
+
+GUIDANCE
+
+  Fred: "fix the time zone and clock issue on dev"
+
+DONE, command 0.108.2
+
+  - Alpine's base installs tzdata. Tamlinux's dependencies.json asks for
+    it too, so the guide adds it to a system that is already installed.
+  - A new Alpine image starts BusyBox's ntpd, which needs no package.
+  - The guide prints the command that turns ntpd on, unless ntpd, chronyd
+    or openntpd already starts at boot.
+  - The install help explains both.
+
+VERIFIED
+
+  - make test passes. In the 0.8.10 Alpine image, tzdata installed from
+    the local mirror and ntpd joined the default runlevel.
+
+NOT DONE
+
+  - Void and Gentoo have no program that sets the clock from the network.
+    Each needs one more package.
+  - No image was rebuilt, and ntpd has not set a real clock yet.

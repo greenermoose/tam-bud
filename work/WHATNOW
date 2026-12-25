@@ -1,8 +1,12 @@
 WHATNOW
 
-Updated: 2026-12-25, with command 0.108.1
+Updated: 2026-12-25, with command 0.108.2
 
 STATE
+  W130 on dev. Command 0.108.2: Alpine gets time zone files and sets its
+  clock from the network. Void and Gentoo still need a time service. No
+  image was rebuilt.
+
   W129 on dev. Command 0.108.1: pages open without reading the search
   index, and the tests run side by side. Not installed.
 
