@@ -652,8 +652,8 @@ tam grow verify as the regular user after installation.
 Turn on the desktop services
 
 The guide ends with the commands that enable the services the desktop
-needs, only for those that are off. They link udevd, dbus, elogind and
-polkitd into /var/service, for example:
+needs, only for those that are off. They link udevd, dbus, elogind,
+polkitd and chronyd into /var/service, for example:
 
   ln -s /etc/sv/elogind /var/service/
 
@@ -674,6 +674,13 @@ After the restart, log in on a text console as a regular user and check
 with loginctl show-session self: expect Active=yes and Seat=seat0. Run
 tam-desktop. The login prompt shows the Tamlinux welcome from /etc/issue.
 Void has no /etc/motd, and Grow does not add one.
+
+Time zone and clock on Void
+
+The clock shows UTC until you choose a time zone. Middle-click the clock,
+choose your zone and enter your password. chronyd sets the clock from the
+network. If another time service, such as isc-ntpd or openntpd, is already
+linked into /var/service, the guide leaves it alone.
 
 Wi-Fi and the network menu on Void
 
@@ -1115,11 +1122,17 @@ tam grow verify as the regular user after installation.
 Desktop services, NetworkManager and first desktop
 
 The guide ends with the commands for OpenRC desktop services that are not
-already enabled. It handles dbus and elogind only (udev is already in
+already enabled. It handles dbus, elogind and chronyd (udev is already in
 sysinit on Gentoo, and polkit is D-Bus-activated with no init script):
 
   rc-update add dbus default && rc-service dbus start
   rc-update add elogind default && rc-service elogind start
+  rc-update add chronyd default && rc-service chronyd start
+
+chronyd sets the clock from the network. If another time service, such as
+ntpd, already starts at boot, the guide leaves it alone. The clock shows
+UTC until you choose a time zone: middle-click the clock, choose your zone
+and enter your password.
 
 The network menu uses NetworkManager. When NetworkManager is not enabled,
 the guide lists the exact commands to stop and remove conflicting dhcpcd,

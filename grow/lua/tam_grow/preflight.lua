@@ -1038,6 +1038,21 @@ local function openrc_service_enabled(root, service)
     return false
 end
 
+-- One program sets the clock from the network. These are the services, on any
+-- of the rootstocks, that do.
+local clock_services = { "chronyd", "ntpd", "openntpd", "isc-ntpd", "ntp-client", "busybox-ntpd" }
+
+local function sets_clock(enabled)
+    for _, service in ipairs(clock_services) do
+        if enabled(service) then return true end
+    end
+    return false
+end
+
+local function openrc_sets_clock(root)
+    return sets_clock(function(service) return openrc_service_enabled(root, service) end)
+end
+
 local gentoo_runtime_executables = {
     "usr/bin/emerge",
     "usr/bin/rc-update",
@@ -1072,14 +1087,17 @@ function M.gentoo_openrc_problems(root)
     return problems
 end
 
--- Commands that enable Gentoo's desktop OpenRC services. udev is already in
--- sysinit on Gentoo and sys-auth/polkit is D-Bus-activated (no init script).
+-- Commands that enable Gentoo's desktop OpenRC services and chrony. udev is
+-- already in sysinit on Gentoo and sys-auth/polkit is D-Bus-activated (no init script).
 function M.gentoo_openrc_service_commands(root)
     local commands = {}
     for _, service in ipairs({ "dbus", "elogind" }) do
         if not openrc_service_enabled(root, service) then
             commands[#commands + 1] = ("rc-update add %s default && rc-service %s start"):format(service, service)
         end
+    end
+    if not openrc_sets_clock(root) then
+        commands[#commands + 1] = "rc-update add chronyd default && rc-service chronyd start"
     end
     return commands
 end
@@ -1184,6 +1202,9 @@ function M.runit_service_commands(root)
             commands[#commands + 1] = ("ln -s /etc/sv/%s /var/service/"):format(service)
         end
     end
+    if not sets_clock(enabled) then
+        commands[#commands + 1] = "ln -s /etc/sv/chronyd /var/service/"
+    end
     return commands
 end
 
@@ -1281,12 +1302,10 @@ function M.openrc_service_commands(root)
             commands[#commands + 1] = ("rc-update add %s default && rc-service %s start"):format(service, service)
         end
     end
-    -- BusyBox's ntpd sets the clock from the network, unless another does.
-    local timed = false
-    for _, service in ipairs({ "ntpd", "chronyd", "openntpd" }) do
-        timed = timed or openrc_service_enabled(root, service)
+    -- This ntpd is BusyBox's own.
+    if not openrc_sets_clock(root) then
+        commands[#commands + 1] = "rc-update add ntpd default && rc-service ntpd start"
     end
-    if not timed then commands[#commands + 1] = "rc-update add ntpd default && rc-service ntpd start" end
     return commands
 end
 

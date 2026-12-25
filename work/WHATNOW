@@ -1,11 +1,13 @@
 WHATNOW
 
-Updated: 2026-12-25, with command 0.108.2
+Updated: 2026-12-25, with command 0.108.3
 
 STATE
+  W131 on dev. Command 0.108.3: Void and Gentoo set the clock from the
+  network with chronyd. No image was rebuilt.
+
   W130 on dev. Command 0.108.2: Alpine gets time zone files and sets its
-  clock from the network. Void and Gentoo still need a time service. No
-  image was rebuilt.
+  clock from the network.
 
   W129 on dev. Command 0.108.1: pages open without reading the search
   index, and the tests run side by side. Not installed.

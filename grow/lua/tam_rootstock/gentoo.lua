@@ -292,6 +292,10 @@ function M.desktop_services(ctx)
     local pipe = assert(io.popen("ls /etc/runlevels/boot /etc/runlevels/default"))
     local names = "\n" .. pipe:read("a") .. "\n"
     pipe:close()
+    -- chronyd sets the clock from the network, unless another service does.
+    if not (names:find("\nntpd\n", 1, true) or names:find("\nntp-client\n", 1, true)) then
+        ctx.run("rc-update add chronyd default")
+    end
     if names:find("\nNetworkManager\n", 1, true) then return end
     if names:find("\nwpa_supplicant\n", 1, true) or names:gsub("\nnet%.lo\n", "\n"):find("\nnet%.") then
         print("This system has its own network services, so NetworkManager stays off."

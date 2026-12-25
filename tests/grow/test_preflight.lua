@@ -150,6 +150,7 @@ S.test("Void runit service commands enable only missing services", function()
             "ln -s /etc/sv/dbus /var/service/",
             "ln -s /etc/sv/elogind /var/service/",
             "ln -s /etc/sv/polkitd /var/service/",
+            "ln -s /etc/sv/chronyd /var/service/",
         })
         cmd({ "mkdir", "-p", root .. "/var/service" })
         cmd({ "ln", "-s", "/etc/sv/udevd", root .. "/var/service/udevd" })
@@ -157,7 +158,11 @@ S.test("Void runit service commands enable only missing services", function()
         T.eq(preflight.runit_service_commands(root), {
             "ln -s /etc/sv/elogind /var/service/",
             "ln -s /etc/sv/polkitd /var/service/",
+            "ln -s /etc/sv/chronyd /var/service/",
         })
+        -- Another program that sets the clock is left alone.
+        cmd({ "ln", "-s", "/etc/sv/isc-ntpd", root .. "/var/service/isc-ntpd" })
+        T.eq(#preflight.runit_service_commands(root), 2)
     end)
 end)
 
@@ -1577,11 +1582,14 @@ S.test("Gentoo rejects wrong init while accepting sys-apps/systemd-utils", funct
         T.eq(preflight.gentoo_openrc_service_commands(root), {
             "rc-update add dbus default && rc-service dbus start",
             "rc-update add elogind default && rc-service elogind start",
+            "rc-update add chronyd default && rc-service chronyd start",
         })
         file(root .. "/etc/runlevels/default/dbus", "")
         T.eq(preflight.gentoo_openrc_service_commands(root), {
             "rc-update add elogind default && rc-service elogind start",
+            "rc-update add chronyd default && rc-service chronyd start",
         })
+        file(root .. "/etc/runlevels/default/ntpd", "")
         file(root .. "/etc/runlevels/default/elogind", "")
         T.eq(preflight.gentoo_openrc_service_commands(root), {})
     end)

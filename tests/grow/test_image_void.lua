@@ -69,6 +69,13 @@ S.test("the desktop takes over the network only from dhcpcd", function()
     T.ok(not text:find("dhcpcd", 1, true))
 end)
 
+S.test("chronyd sets the clock unless another service does", function()
+    T.contains(table.concat(void.service_commands({}), "\n"), "ln -sfn /etc/sv/chronyd ")
+    for _, name in ipairs({ "ntpd", "openntpd", "isc-ntpd" }) do
+        T.not_contains(table.concat(void.service_commands({ [name] = true }), "\n"), "chronyd")
+    end
+end)
+
 S.test("the kernel hook waits for a menu and lists what is installed", function()
     T.with_tempdir(function(root)
         local function put(path, text)

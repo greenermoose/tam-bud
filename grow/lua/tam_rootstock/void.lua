@@ -158,6 +158,10 @@ end
 function M.service_commands(enabled)
     local commands = {}
     for _, name in ipairs({ "dbus", "elogind", "polkitd" }) do commands[#commands + 1] = enable(name) end
+    -- chronyd sets the clock from the network, unless another service does.
+    if not (enabled.ntpd or enabled.openntpd or enabled["isc-ntpd"]) then
+        commands[#commands + 1] = enable("chronyd")
+    end
     if enabled.NetworkManager then return commands, false end
     if enabled.wpa_supplicant then return commands, true end
     if enabled.dhcpcd then commands[#commands + 1] = "rm -f " .. enabled_in .. "dhcpcd" end
