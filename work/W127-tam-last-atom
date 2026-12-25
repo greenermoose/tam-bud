@@ -1,0 +1,31 @@
+W127 BUILD TAM-LAST WITH TAM-ATOM
+
+Date: 2026-12-25
+AI harness: Claude Code 2.1.358
+AI model: claude-opus-5-6
+Commits: this one
+
+GUIDANCE
+
+  Fred: "tam-keys works well, start on tam-last" (LG06 of libtam's P11).
+  tam-last 0.3.27 takes its window code from tam-atom.
+
+DONE
+
+  - Grow passes ATOM_PREFIX to tam-last, and a new tam-atom pin rebuilds
+    it. Command 0.107.1.
+
+VERIFIED
+
+  The same make call, in a scratch folder with an empty environment, builds
+  and installs tam-last 0.3.27. Without ATOM_PREFIX it stops. Older
+  tam-last pins do not read the option.
+
+FAILED
+
+  Nothing.
+
+HANDOFF
+
+  No full delivery has been built with 0.107.1. A delivery that pins
+  tam-last 0.3.27 needs tam-bud 0.107.1, tam-atom 0.6.20 and libtam 0.43.1.

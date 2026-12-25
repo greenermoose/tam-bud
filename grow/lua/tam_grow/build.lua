@@ -421,7 +421,7 @@ function M.build(repos, work, grow_dir, explicit, ref, selected, opts)
     local specs = {
         { name = "tam-bud", guide = true },
         { name = "tam-edit", opts = { "PKG_CONFIG_PATH=" .. fs.join(library, "lib/pkgconfig") }, desktop = true },
-        { name = "tam-last", opts = { "TERMINFODIR=/usr/share/terminfo", link }, terminal = true },
+        { name = "tam-last", atom = true, opts = { "TERMINFODIR=/usr/share/terminfo" }, terminal = true },
         { name = "tam-clam", opts = { link } },
         { name = "tam-pane", opts = { link, "XWAYLAND=0" } },
         { name = "tam-grid", opts = { link, "TD_BUILD_ID=" .. pins["tam-grid"]:sub(1, 12) } },
@@ -465,7 +465,11 @@ function M.build(repos, work, grow_dir, explicit, ref, selected, opts)
                         "DATADIR=/" .. payload .. "/share/doc/knowledge", "DOCDIR=/" .. payload .. "/share/doc")
                 end
             else
-                local opts = spec.atom and { link, atom_prefix } or spec.opts or {}
+                local opts = { table.unpack(spec.opts or {}) }
+                if spec.atom then
+                    opts[#opts + 1] = link
+                    opts[#opts + 1] = atom_prefix
+                end
                 run_make(src, temporary, library, "install", prefix, "DESTDIR=" .. dest, table.unpack(opts))
             end
             if spec.session then

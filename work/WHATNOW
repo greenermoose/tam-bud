@@ -1,8 +1,11 @@
 WHATNOW
 
-Updated: 2026-12-23, with command 0.107.0
+Updated: 2026-12-25, with command 0.107.1
 
 STATE
+  W127 on dev. Command 0.107.1: Grow gives tam-last the tam-atom folder,
+  which tam-last 0.3.27 needs. No full delivery has been built with it.
+
   W126 on dev. Command 0.107.0: image send installs over the network and
   restore reads each system back. Arch and Alpine written that way in VMs.
   Rebuild the Alpine image: it now needs sfdisk and blkid. No real
