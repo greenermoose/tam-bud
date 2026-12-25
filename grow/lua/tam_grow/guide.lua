@@ -598,19 +598,19 @@ function M.format_preview(plan)
     if void or gentoo then lines[#lines + 1] = "    - Show the Tamlinux welcome at the login prompt, unless you have changed /etc/issue" end
 
     if plan.active_scion then
-        lines[#lines + 1] = ("  Recovery point: active scion Tamlinux %s (%s) — roll back anytime with 'tam grow rollback'")
+        lines[#lines + 1] = ("  Recovery point: active scion Tamlinux %s (%s) — roll back anytime with 'tam grow rollback --apply'")
             :format(plan.active_scion.version, plan.active_scion.digest:sub(1, 12))
     elseif plan.container then
-        lines[#lines + 1] = ("  Recovery point: container (%s) — remove the container to undo, or run 'tam grow uninstall'")
+        lines[#lines + 1] = ("  Recovery point: container (%s) — remove the container to undo, or run 'tam grow uninstall --apply'")
             :format(plan.container)
     elseif alpine then
-        lines[#lines + 1] = "  Recovery point: Alpine without Tamlinux. Undo with 'tam grow uninstall'. Installed packages stay."
+        lines[#lines + 1] = "  Recovery point: Alpine without Tamlinux. Undo with 'tam grow uninstall --apply'. Installed packages stay."
     elseif void then
-        lines[#lines + 1] = "  Recovery point: Void without Tamlinux. Undo with 'tam grow uninstall'. Installed packages stay."
+        lines[#lines + 1] = "  Recovery point: Void without Tamlinux. Undo with 'tam grow uninstall --apply'. Installed packages stay."
     elseif gentoo then
-        lines[#lines + 1] = "  Recovery point: Gentoo without Tamlinux. Undo with 'tam grow uninstall'. Installed packages stay."
+        lines[#lines + 1] = "  Recovery point: Gentoo without Tamlinux. Undo with 'tam grow uninstall --apply'. Installed packages stay."
     else
-        lines[#lines + 1] = "  Recovery point: bare Arch rootstock (no active scion) — create a Snapper snapshot first if desired; undo with 'tam chop' or 'tam grow uninstall'"
+        lines[#lines + 1] = "  Recovery point: bare Arch rootstock (no active scion) — create a Snapper snapshot first if desired; undo with 'tam chop' or 'tam grow uninstall --apply'"
     end
 
     return table.concat(lines, "\n") .. "\n"

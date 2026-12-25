@@ -87,7 +87,7 @@
 <dt>&ldquo;upgrade helper is missing beside this command&rdquo;</dt>
 <dd><code>tam upgrade</code> and <code>tam switch</code> are thin dispatchers: they exec a <code>tam-upgrade</code> helper installed beside the <code>tam</code> binary (or <code>../bin/tam-upgrade</code> in a source build). A command copied without its helper cannot upgrade or switch; reinstall the pair together.</dd>
 <dt>You want the previous whole system back, not the previous command</dt>
-<dd>That is a different rollback. <code>tam switch --rollback</code> manages per-user command generations under <code>~/.local</code>. Returning a scion is <code>tam grow rollback</code>, covered on the <a href="tamlinux/install.html">install page</a>; confusing the two changes the wrong thing, or nothing.</dd>
+<dd>That is a different rollback. <code>tam switch --rollback</code> manages per-user command generations under <code>~/.local</code>. Returning a scion is <code>tam grow rollback --apply</code>, covered on the <a href="tamlinux/install.html">install page</a>; confusing the two changes the wrong thing, or nothing.</dd>
 </dl>
 
 <aside class="tamlinux">
@@ -127,7 +127,7 @@
 <tr><td><code>tam upgrade --apply --channel STAGE</code></td><td>Apply a named channel instead of the recorded stage; <code>develop</code> is accepted as an alias of <code>development</code></td><td><code>VALID_STAGES</code> in <code>bin/tam-upgrade</code></td></tr>
 <tr><td><code>tam switch STAGE [--version X.Y.Z --corpus-version A.B.C]</code></td><td>Explicitly select Development, Test, Run, or Release source. The version pair is valid only for Release, and <code>--corpus-version</code> requires <code>--version</code></td><td><code>parse_switch_args()</code>; refusals exit 2</td></tr>
 <tr><td><code>tam switch --rollback</code></td><td>Switch to the previous managed generation, or the packaged fallback, from local state with no network; requires an interactive terminal and confirmation</td><td><code>M.rollback()</code>, under a lock, in <code>bin/tam-upgrade</code></td></tr>
-<tr><td><code>tam grow rollback [--root DIR] [--digest HASH]</code></td><td>Return a whole scion to the previous installed copy (or a pending switch in reverse)</td><td><code>do_recovery()</code> in Grow&rsquo;s <code>main.lua</code>; see the <a href="tamlinux/install.html">install page</a></td></tr>
+<tr><td><code>tam grow rollback [--apply] [--root DIR] [--digest HASH]</code></td><td>Return a whole scion to the previous installed copy (or a pending switch in reverse). Without <code>--apply</code> it only says what it would do</td><td><code>do_recovery()</code> in Grow&rsquo;s <code>main.lua</code>; see the <a href="tamlinux/install.html">install page</a></td></tr>
 </table>
 <p>Exit codes: argument refusals exit 2; a source change attempted without an interactive terminal, a failed check answer, and a refused downgrade exit 1; a declined confirmation prints &ldquo;Cancelled; installation unchanged&rdquo; and exits 0, because nothing was asked to change. The full <code>tam</code> exit-code contract is on the <a href="help/tam.html">tam command family page</a>.</p>
 

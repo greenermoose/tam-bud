@@ -387,6 +387,17 @@ local function apply_stage(settings, stage, digest)
     end
 end
 
+-- What a live recovery would do, for a caller who has not passed --apply.
+function M.live_recovery_notice(action, target)
+    local what = {
+        rollback = "switch this computer to installation " .. (target and target:sub(1, 12) or "recorded as previous"),
+        resume = "finish the interrupted change on this computer",
+        uninstall = "remove Tamlinux from this computer",
+    }
+    return ("Nothing was changed. This would %s. To do it, run: tam grow %s --apply"):format(what[action],
+        action .. (action == "rollback" and target and " --digest " .. target or ""))
+end
+
 local function do_recovery(settings, action)
     local target = settings.digest
     local system = transaction.new(settings.root)
@@ -401,6 +412,8 @@ local function do_recovery(settings, action)
         end
     end
     local live = settings.root == "/"
+    -- On 2026-12-25 a test script removed the running installation this way.
+    assert(not live or settings.apply, M.live_recovery_notice(action, target))
     if live and C.geteuid() ~= 0 then
         local args = { "transaction", action, "--root", "/", "--live-recovery" }
         if target then
@@ -537,6 +550,9 @@ function M.run(argv, grow_dir, script)
         return
     end
     if action == "check" then action = "preflight" elseif action == "apply" then action = "install" end
+    -- Only the guide can rehearse. Every other action would do its work.
+    assert(not parsed["dry-run"] or action == "guide",
+        "--dry-run works only with guide; " .. action .. " did nothing")
     local settings = {
         root = assert(fs.realpath(parsed.root or "/")),
         repos = fs.abspath(parsed.repos or ".."), work = fs.abspath(parsed.work or "/tmp/tam-bud-grow"),

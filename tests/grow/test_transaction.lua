@@ -242,6 +242,25 @@ S.test("the rollback command undoes an interrupted installation", function()
     end)
 end)
 
+S.test("live recovery without --apply only says what it would do", function()
+    local main = require("tam_grow.main")
+    local digest = ("ab"):rep(32)
+    for action, says in pairs({ rollback = "switch this computer to installation abababababab.",
+        resume = "finish the interrupted change", uninstall = "remove Tamlinux from this computer" }) do
+        local notice = main.live_recovery_notice(action, digest)
+        T.contains(notice, "Nothing was changed.")
+        T.contains(notice, says)
+        T.contains(notice, "tam grow " .. action)
+        T.contains(notice, " --apply")
+    end
+    -- pkexec cannot give root here, so a regression cannot remove anything.
+    for _, action in ipairs({ "resume", "uninstall" }) do
+        local r = P.run({ "setpriv", "--no-new-privs", (arg and arg[-1]) or "lua", "-E", "grow/main.lua", action })
+        T.eq(r.code, 1, action)
+        T.contains(r.stderr, "Nothing was changed.", action)
+    end
+end)
+
 S.test("uninstall restores a bare rootstock", function()
     fixture(function(f)
         f.write(f.root .. "/usr/bin/tam", "bud-elf", "644")

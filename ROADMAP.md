@@ -4,17 +4,17 @@
 standalone `/usr/bin/tam` and `/usr/share/doc/tamlinux/` on a bare
 rootstock.
 
-- **Current version:** `0.107.1` (branch `dev`)
+- **Current version:** `0.108.0` (branch `dev`)
 - **Progress:** 1 phase in progress (PH01: bootstrap and Guide split)
 - **Versioning:** `VERSION` tracks the program, not repository layout or
   documentation changes. `test` and `main` move only on Fred's word.
 
-**Current Command Version:** `0.107.1`.
-**Current Corpus Version:** `0.189.0`.
+**Current Command Version:** `0.108.0`.
+**Current Corpus Version:** `0.189.1`.
 
 | Branch | Command / corpus |
 | --- | --- |
-| `dev` | 0.107.1 / 0.189.0 |
+| `dev` | 0.108.0 / 0.189.1 |
 
 ## Bear Swamp installation
 
@@ -64,6 +64,7 @@ closed the M1 trial for 0.8.7 with carries to 0.8.9.
 | **0.99.2 command** | On Gentoo, a chosen mirror or USB folder is the only site for prebuilt packages, and their signatures are required | Develop, tested in a VM |
 | **0.99.3 command** | `prepare` gets past a stage3 list that Gentoo's site serves unsigned, by using its other signed list | Develop, tested in a VM |
 | **0.105.2 command** | An Alpine image loads CPU microcode and keeps one initramfs, without the link FAT cannot hold | Develop, booted in a VM |
+| **0.108.0 command** | Grow changes the live system only with --apply, and --dry-run never does work | Develop |
 | **0.107.1 command** | The release build gives tam-last tam-atom's folder; tam-last 0.3.27 needs it | Develop |
 | **0.107.0 command** | `image send` installs over the network through SSH; `image restore` reads each system back; Alpine images carry `sfdisk` and `blkid` | Develop |
 | **0.106.3 command** | The install help covers preview, stops and recovery for `image restore` | Develop |
@@ -209,6 +210,7 @@ closed the M1 trial for 0.8.7 with carries to 0.8.9.
 | **0.185.1 corpus** | Non-author review of the keybindings and configuration reference (P09/PH07 third slice, tam-alot W75) by a fresh Muse Code session (tam-alot W88): the shipped-defaults checker rerun clean at tam-twig `94e737d` (defaults unchanged since `844b0d2`), every printed command rerun, and one correction — `bind_list_set` replacement also keys on press-or-release, so the hotkeys page now says a release binding replaces only the packaged release binding; subject to Fred acceptance | Develop |
 | **0.185.2 corpus** | Non-author reviews of W76, W77, W79-W83 and W85-W87 (tam-alot W89), with their corrections, then a correction pass against the running desktop: notifications and on-screen display marked as not working, unbound shortcuts and missing `tam-hyprland-*` commands removed, display mirroring and the touchpad switch marked unavailable | Done (2026-12-21), subject to Fred acceptance |
 | **0.185.4 corpus** | Notifications and the on-screen display work in tam-dock 0.4.35 (tam-alot W91): the Everyday desktop tasks hub and navigation rows no longer say notifications are missing (0.185.3 changed only Volume 1) | Done (2026-12-22) |
+| **0.189.1 corpus** | Rollback, resume and uninstall take --apply | Develop |
 | **0.189.0 corpus** | New Guide page, Installing from an image | Develop |
 | **0.188.3 corpus** | Faster Guide builds (W120): a one-page build takes about 2.4 seconds instead of 12, an unchanged one under a second, and an install writes only the files that changed; no page changed (0.186.0-0.188.2 changed only Volume 1) | Done (2026-12-23) |
 | **0.180.0 corpus** | tam-pane architecture (P10/PH08 first slice, tam-alot W81): new Volume 1 `tamlinux/development/tam-pane.html` ladder covering explicit backend selection, native Wayland protocol groups and fail-closed access policy, tag/slot/scene state, input and output paths, measured quantities at tam-pane 0.8.47, failure catalog and trade-offs; development hub row and one `neutral-keep` manifest row in tam-alot; no Volume 0 page changed | Develop |

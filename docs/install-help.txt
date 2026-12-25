@@ -729,7 +729,7 @@ return to the previous version, run as root:
 
   lua5.5 -E tam-bud/grow/main.lua rollback --root /
 
-To remove Tamlinux, run tam grow uninstall as root. Plain Void starts
+To remove Tamlinux, run tam grow uninstall --apply as root. Plain Void starts
 as before, with its own /etc/issue and the services in /var/service as
 you left them.
 
@@ -1150,7 +1150,7 @@ remove the group memberships later, run as root and log in again:
   gpasswd -d NAME plugdev
   gpasswd -d NAME video
 
-To remove Tamlinux, run tam grow uninstall --root / as root. Installed
+To remove Tamlinux, run tam grow uninstall --apply as root. Installed
 Portage packages stay yours, stock /etc/issue is restored, and
 /etc/portage, /etc/fstab, /usr/local, OpenRC runlevels and user files stay
 untouched.

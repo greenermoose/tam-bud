@@ -1,8 +1,12 @@
 WHATNOW
 
-Updated: 2026-12-25, with command 0.107.1
+Updated: 2026-12-25, with command 0.108.0
 
 STATE
+  W128 on dev. Command 0.108.0, Guide 0.189.1: Grow changes the live
+  system only with --apply. Installed copies up to 0.107.1 do not have
+  this.
+
   W127 on dev. Command 0.107.1: Grow gives tam-last the tam-atom folder,
   which tam-last 0.3.27 needs. No full delivery has been built with it.
 

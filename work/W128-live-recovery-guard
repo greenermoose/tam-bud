@@ -1,0 +1,43 @@
+W128 STOP GROW REMOVING A RUNNING SYSTEM BY ACCIDENT
+
+Date: 2026-12-25
+AI harness: Claude Code 2.1.358
+AI model: claude-opus-5-6
+Commits: this one
+
+GUIDANCE
+
+  Fred: "Do not remove working files from bosgame. Figure out why you did
+  that and install guardrails to minimize the risk of that happening again."
+
+CAUSE
+
+  An agent wanted to know why one Grow test took 14 seconds. It ran each
+  action the test runs, in a loop, with --dry-run. The test uses a
+  temporary root. The loop used the real one.
+  Grow accepted --dry-run for every action, and only "guide" obeyed it.
+  "uninstall" asked for root and removed Tamlinux. The password prompt did
+  not say what it was for.
+
+DONE
+
+  - rollback, resume and uninstall on the live system change nothing
+    without --apply. They say what they would do and stop with status 1.
+  - --dry-run stops every action but "guide" before it does anything.
+  - Two tests hold these rules. The old test that ran every action with
+    --dry-run also downloaded sources. It now uses an empty medium.
+  - Command 0.108.0, Guide 0.189.1.
+
+VERIFIED
+
+  All Grow tests pass, with temporary roots and without root rights.
+
+FAILED
+
+  Nothing.
+
+HANDOFF
+
+  Installed copies up to 0.107.1 still ignore --dry-run.
+  "transaction rollback --live-recovery", which the undo scripts use as
+  root, does not need --apply.

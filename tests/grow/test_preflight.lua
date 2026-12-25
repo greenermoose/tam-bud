@@ -1450,12 +1450,36 @@ S.test("Gentoo detects single/double/unquoted os-release and keeps unsupported a
             "grow", "guide", "build", "install", "deps", "verify",
             "rollback", "resume", "uninstall", "fetch", "check-sources", "delivery",
         }) do
+            -- An empty medium keeps the source actions off the network.
             local r = P.run({
                 (arg and arg[-1]) or "lua", "-E", "grow/main.lua", action,
-                "--root", root, "--repos", empty_repos, "--work", empty_work, "--dry-run",
+                "--root", root, "--repos", empty_repos, "--work", empty_work,
+                "--source", "media", "--media", empty_repos, action == "guide" and "--dry-run" or nil,
             })
             T.not_contains(r.stderr, preflight.gentoo_runtime_problem)
         end
+    end)
+end)
+
+-- On 2026-12-25 "uninstall --dry-run" removed a live installation.
+S.test("--dry-run stops every action but guide before it does anything", function()
+    T.with_tempdir(function(root)
+        file(root .. "/usr/lib/os-release", "ID=arch\n")
+        file(root .. "/usr/lib/tamlinux/versions/keep", "kept\n")
+        local function tree() return P.run({ "find", root, "-printf", "%p %T@ %s\n" }).stdout end
+        local before = tree()
+        for _, action in ipairs({
+            "grow", "build", "install", "apply", "deps", "preflight", "status", "verify", "rollback",
+            "resume", "uninstall", "chop", "fetch", "check-sources", "delivery", "pack-media",
+        }) do
+            local r = P.run({
+                (arg and arg[-1]) or "lua", "-E", "grow/main.lua", action, "--root", root,
+                "--repos", root .. "/repos", "--work", root .. "/work", "--dry-run",
+            })
+            T.eq(r.code, 1, action)
+            T.contains(r.stderr, "--dry-run works only with guide", action)
+        end
+        T.eq(tree(), before)
     end)
 end)
 

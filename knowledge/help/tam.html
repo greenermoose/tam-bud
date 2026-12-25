@@ -100,7 +100,7 @@ Tamlinux cultivar Bear Swamp 0.8.9</out>
 <tr><td><strong>tam chop</strong></td><td><code>tam chop [--baseline FILE | --snapshot-db DIR] [--keep PKG] [--root DIR] [--self] [--archive-user-config] [--no-snapshot] [--json] [--apply]</code></td><td>Cuts a host back to a bare rootstock. Dry run by default; only <code>--apply</code> from a text console executes.</td></tr>
 <tr><td><strong>tam upgrade</strong></td><td><code>tam upgrade [--check|--apply] [--channel STAGE] [--json]</code></td><td>Checks stage source metadata over bounded HTTPS; <code>--apply</code> builds and switches after interactive confirmation.</td></tr>
 <tr><td><strong>tam switch</strong></td><td><code>tam switch STAGE [--version X.Y.Z --corpus-version A.B.C]</code>; <code>tam switch --rollback</code></td><td>Builds and selects a source generation under the user prefix. Downgrades require confirmation; rollback is offline.</td></tr>
-<tr><td><strong>tam rollback</strong></td><td><code>tam rollback [--digest HASH] [--root DIR]</code></td><td>Rolls the active cultivar back to the previous installed version.</td></tr>
+<tr><td><strong>tam rollback</strong></td><td><code>tam rollback [--apply] [--digest HASH] [--root DIR]</code></td><td>Rolls the active cultivar back to the previous installed version. Without <code>--apply</code> it only says what it would do.</td></tr>
 <tr><td><strong>tam uninstall</strong></td><td><code>tam uninstall [--self] [--root DIR]</code></td><td>Removes the installed scion; <code>--self</code> also removes the tam binary and bud docs.</td></tr>
 <tr><td><strong>tam run</strong> COMMAND</td><td><code>tam run COMMAND [ARGS...]</code></td><td>Launches a command from the installed cultivar.</td></tr>
 </table>

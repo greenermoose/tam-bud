@@ -156,8 +156,12 @@ int tam_cmd_grow(int argc, char **argv)
              "  tam grow delivery [--cultivar C] [--repos DIR] [--work DIR]\n"
              "  tam grow apply [--cultivar C] [--repos DIR] [--root DIR]\n"
              "  tam grow verify [--root DIR]\n"
-             "  tam grow rollback [--digest HASH] [--root DIR]\n"
+             "  tam grow rollback [--apply] [--digest HASH] [--root DIR]\n"
+             "  tam grow resume [--apply] [--root DIR]\n"
+             "  tam grow uninstall [--apply] [--root DIR]\n"
              "  tam grow status [--root DIR]\n\n"
+             "On this computer, rollback, resume and uninstall change nothing\n"
+             "without --apply.\n\n"
              "Installation help, readable without a network:\n"
              "  tam grow help [TOPIC]");
         return 0;
@@ -183,8 +187,9 @@ int tam_cmd_chop(int argc, char **argv)
 int tam_cmd_rollback(int argc, char **argv)
 {
     if (argc == 1 && (strcmp(argv[0], "--help") == 0 || strcmp(argv[0], "-h") == 0)) {
-        puts("Usage: tam rollback [--digest HASH] [--root DIR]\n"
-             "Roll back the active Tamlinux cultivar to the previous installed version.");
+        puts("Usage: tam rollback [--apply] [--digest HASH] [--root DIR]\n"
+             "Roll back the active Tamlinux cultivar to the previous installed version.\n"
+             "On this computer, nothing changes without --apply.");
         return 0;
     }
     return run_grow_helper("rollback", argc, argv);
