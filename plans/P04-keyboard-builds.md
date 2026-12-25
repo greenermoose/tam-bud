@@ -1,7 +1,7 @@
 # P04 — Build the keyboard libraries in order
 
-**Status** — Planned. Next: KB28, after tam-twig KB10 and KB20. The
-version is set when it lands.
+**Status** — Planned. Next: KB28, which can start: tam-twig KB10 and KB20
+are done. The version is set when it lands.
 
 ## Goal
 

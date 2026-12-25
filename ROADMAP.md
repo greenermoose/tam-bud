@@ -18,9 +18,9 @@ rootstock.
 
 ## Bear Swamp installation
 
-Tamlinux `0.8.9` is in Test with command 0.94.4, Guide 0.166.8, Lua 5.5
-and tam-moon; `0.8.8` was tested previously (command 0.91.10); `0.8.7`
-remains in Run (command 0.90.4). The dev table
+Tamlinux `0.8.10` is in Test with command 0.98.5 and Guide 0.188.0;
+`0.8.9` (command 0.94.4) and `0.8.8` (command 0.91.10) were tested
+previously; `0.8.7` remains in Run (command 0.90.4). The dev table
 above tracks this repository’s Volume 0 version separately.
 [Guided installation](docs/plans/bear-swamp.md) covers the 0.8 series.
 The [tam-zest trial](https://github.com/greenermoose/tam-zest/blob/dev/work/WHATNOW)
