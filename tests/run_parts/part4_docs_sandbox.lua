@@ -975,7 +975,8 @@ exit 1
                 TERM = "xterm-256color",
             }),
         })
-        local text = pty_read_until(pty, "Results for pipelines", 3.0)
+        local text, found = pty_read_until(pty, "Results for pipelines", 3.0, strip_ansi)
+        H.assert_eq(found, true, "B3: the pager did not show Results for pipelines")
         pty:write("q")
         pty:close(2.0)
         local plain = re.sub("\\x1b\\[[0-9;?]*[A-Za-z]|\\x1b\\([A-Za-z0-9]", "", text)

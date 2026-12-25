@@ -392,6 +392,19 @@ S.test("corrupt cache and concurrent processes recover", function()
     end)
 end)
 
+S.test("shared work gives the same answers and passes errors on", function()
+    local function answer(i) return { i, ("x"):rep(i * 40), i % 2 == 0 } end
+    local alone, shared = pipeline.share_work(300, answer, 1), pipeline.share_work(300, answer, 7)
+    T.eq(#shared, 300)
+    T.eq(shared, alone)
+    T.eq(pipeline.share_work(0, answer), {})
+    local ok, err = pcall(pipeline.share_work, 20, function(i)
+        if i == 13 then error("page 13 is bad", 0) end
+        return i
+    end, 4)
+    T.eq({ ok, err }, { false, "page 13 is bad" })
+end)
+
 S.test("one edit rewrites one shard, and a damaged shard is parsed again", function()
     with_fixture(function(ctx)
         for i = 1, 12 do

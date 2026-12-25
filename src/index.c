@@ -377,12 +377,14 @@ static void load_paths_projection(tam_index_t *idx, const char *root)
     free(content);
 }
 
-static void load_search_projection(tam_index_t *idx, const char *root)
+/* Reading the search terms takes most of the time an index needs, and only
+ * tam_index_search() uses them, so the first search loads them. */
+static void load_search_projection(tam_index_t *idx)
 {
-    char *path = tam_path_join(root, "index.search.tsv");
-    if (path == NULL) return;
-    char *content = tam_fs_read(path, 0, NULL);
-    free(path);
+    if (idx->search_path == NULL) return;
+    char *content = tam_fs_read(idx->search_path, 0, NULL);
+    free(idx->search_path);
+    idx->search_path = NULL;
     if (content == NULL) return; /* Older corpora have no search projection. */
 
     char *line = content;
@@ -584,7 +586,7 @@ tam_index_t *tam_index_load(const char *root)
     load_parent_projection(idx, root);
     load_kind_projection(idx, root);
     load_paths_projection(idx, root);
-    load_search_projection(idx, root);
+    idx->search_path = tam_path_join(root, "index.search.tsv");
     free(content);
     return idx;
 }
@@ -593,6 +595,7 @@ void tam_index_free(tam_index_t *idx)
 {
     if (idx == NULL) return;
     free(idx->by_path);
+    free(idx->search_path);
     for (size_t i = 0; i < idx->count; i++) {
         tam_index_entry_t *e = &idx->entries[i];
         free(e->topic);
@@ -1222,6 +1225,7 @@ size_t tam_index_search(const tam_index_t *idx, const char *query,
     snprintf(buf, sizeof(buf), "%s", query);
     char *q = normalize_query(buf);
     if (*q == '\0') return 0;
+    load_search_projection((tam_index_t *)idx);
 
     query_token_t tokens[16];
     size_t n = query_tokens(q, tokens);

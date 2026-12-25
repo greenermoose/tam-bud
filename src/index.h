@@ -65,6 +65,7 @@ typedef struct {
     size_t by_path_count;
     tam_path_def_t *paths;
     size_t num_paths;
+    char *search_path; /* index.search.tsv, until the first search reads it */
 } tam_index_t;
 
 typedef struct {

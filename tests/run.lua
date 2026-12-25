@@ -1,5 +1,5 @@
 #!/usr/bin/env lua
--- tests/run.lua: Behavior checks for the tam command foundation, interactive
+-- tests/run.lua TAM [PART]: Behavior checks for the tam command foundation, interactive
 -- pager, search, man/info/tldr/archwiki, sandbox, and start menu.
 
 local here = (debug.getinfo(1, "S").source:match("^@?(.*)/[^/]+$") or ".")
@@ -26,8 +26,8 @@ base_env.XDG_RUNTIME_DIR = tmp .. "/runtime-default"
 base_env.TAM_LEVEL = nil
 
 -- The command version is asserted here (checked by tools/check-repo.lua):
--- ^tam command 0.108.0
-local EXPECTED_COMMAND_VERSION = "0.108.0"
+-- ^tam command 0.108.1
+local EXPECTED_COMMAND_VERSION = "0.108.1"
 
 local H = helpers.new({
     TAM = TAM,
@@ -44,10 +44,14 @@ local ok, err = pcall(function()
     local part2 = require("part2_pty")
     local part3 = require("part3_search_man")
     local part4 = require("part4_docs_sandbox")
-    part1(H)
-    part2(H)
-    part3(H)
-    part4(H)
+    -- The parts share nothing, so make runs them beside each other.
+    local parts = { cli = part1, pty = part2, search = part3, docs = part4 }
+    local only = arg[2]
+    assert(not only or parts[only] or only == "views", "unknown part: " .. tostring(only))
+    for _, name in ipairs({ "cli", "pty", "search", "docs" }) do
+        if not only or only == name then parts[name](H) end
+    end
+    if only and only ~= "views" then return end
 
     -- HTML template override & fallback integration test
     local tmpl_dir = tmp .. "/custom-templates"

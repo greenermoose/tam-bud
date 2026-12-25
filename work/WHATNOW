@@ -1,8 +1,11 @@
 WHATNOW
 
-Updated: 2026-12-25, with command 0.108.0
+Updated: 2026-12-25, with command 0.108.1
 
 STATE
+  W129 on dev. Command 0.108.1: pages open without reading the search
+  index, and the tests run side by side. Not installed.
+
   W128 on dev. Command 0.108.0, Guide 0.189.1: Grow changes the live
   system only with --apply. Installed copies up to 0.107.1 do not have
   this.

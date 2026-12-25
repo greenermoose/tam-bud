@@ -99,6 +99,10 @@ TEST_OBJS := $(filter-out $(BUILD)/identity.o,$(OBJS)) $(BUILD)/identity-test.o
 MAKE_TIMER  := $(if $(wildcard $(CURDIR)/tools/make-timer.lua),$(LUA) $(CURDIR)/tools/make-timer.lua,)
 RUN_SESSION  = $(if $(MAKE_TIMER),$(MAKE_TIMER) session,sh -c 'shift; exec "$$@"' _)
 RUN_STAGE    = $(if $(MAKE_TIMER),$(MAKE_TIMER) run,sh -c 'shift; exec "$$@"' _)
+RUN_EACH     = $(if $(MAKE_TIMER),$(MAKE_TIMER) each,sh -c 'shift; for c; do sh -c "$$c" || exit 1; done' _)
+# Build stages use every CPU, or share the jobs of an outer "make -j".
+JOBS        ?= $(shell nproc)
+PAR          = $(if $(findstring jobserver,$(MAKEFLAGS)),,-j$(JOBS))
 
 # A build from a Git checkout reports its commit in --version; packaged
 # builds have no .git and report the plain version. Only the command's own
@@ -151,7 +155,7 @@ all:
 	+@$(RUN_SESSION) "tam-bud: all" $(MAKE) --no-print-directory _all-bootstrap
 
 _all-bootstrap:
-	@$(RUN_STAGE) "Build bootstrap bud" $(MAKE) --no-print-directory build
+	@$(RUN_STAGE) "Build bootstrap bud" $(MAKE) $(PAR) --no-print-directory build
 	@printf '%s\n' \
 	  'tam-bud built for bare rootstock (static /usr/bin/tam + Volume 0 essential Guide).' \
 	  'Next: run "make install" for guided Tamlinux installation.'
@@ -223,7 +227,7 @@ command:
 	+@$(RUN_SESSION) "tam-bud: command" $(MAKE) --no-print-directory _command
 
 _command:
-	@$(RUN_STAGE) "Build tam command" $(MAKE) --no-print-directory $(TAM)
+	@$(RUN_STAGE) "Build tam command" $(MAKE) $(PAR) --no-print-directory $(TAM)
 $(BUILD)/start_cmd.o: private CPPFLAGS += -I$(BUILD)
 $(BUILD)/start_cmd.o: $(BUILD)/go_catalog.h
 $(BUILD)/go_catalog.h: data/start/menu.json | $(BUILD)/.directory
@@ -325,17 +329,19 @@ _test: _test-command
 	+@$(MAKE) --no-print-directory _corpus-check CORPUS_CACHE=0
 	+@$(MAKE) --no-print-directory corpus-tool-tests
 
-_test-full: _test
-	@$(RUN_STAGE) "Bud lifecycle tests (test_bud_lifecycle.lua)" $(LUA) tests/test_bud_lifecycle.lua
+# The same tests as _test and the lifecycle tests, with the long ones together.
+_test-full: _command _corpus $(BUILD)/tam-test $(BUILD)/test_wipe $(BUILD)/test_look $(BUILD)/test_start $(BUILD)/test_template
+	@$(RUN_EACH) "Command, tooling and lifecycle tests" $(COMMAND_TESTS) "$(LUA) tests/test_bud_lifecycle.lua" \
+		$(if $(SKIP_UNIT_TESTS),,$(foreach t,$(CORPUS_TOOL_TESTS),"$(CORPUS_LUA) tools/lib/test.lua -q $(t)"))
+	+@$(MAKE) --no-print-directory _corpus-check CORPUS_CACHE=0
+
+# Each of these runs beside the others.
+COMMAND_TESTS = $(foreach p,cli pty search docs views,"env TAM_TEST_KNOWLEDGE_DIR='$(abspath $(BUILD)/guide)' $(LUA) tests/run.lua '$(abspath $(BUILD)/tam-test)' $(p)") \
+	$(BUILD)/test_wipe $(BUILD)/test_look $(BUILD)/test_start $(BUILD)/test_template \
+	"$(LUA) tools/lib/test.lua -q tests/test_upgrade.lua" "$(LUA) tests/render.lua $(CURDIR)/$(TAM)"
 
 _test-command: _command _corpus $(BUILD)/tam-test $(BUILD)/test_wipe $(BUILD)/test_look $(BUILD)/test_start $(BUILD)/test_template
-	@$(RUN_STAGE) "Command integration tests (tests/run.lua)" env TAM_TEST_KNOWLEDGE_DIR="$(abspath $(BUILD)/guide)" $(LUA) tests/run.lua "$(abspath $(BUILD)/tam-test)"
-	@$(RUN_STAGE) "Wipe C unit tests (test_wipe)" $(BUILD)/test_wipe
-	@$(RUN_STAGE) "Look C unit tests (test_look)" $(BUILD)/test_look
-	@$(RUN_STAGE) "Start C unit tests (test_start)" $(BUILD)/test_start
-	@$(RUN_STAGE) "Template C unit tests (test_template)" $(BUILD)/test_template
-	@$(RUN_STAGE) "Upgrade tests (test_upgrade.lua)" $(LUA) tools/lib/test.lua -q tests/test_upgrade.lua
-	@$(RUN_STAGE) "Renderer golden tests" $(LUA) tests/render.lua $(CURDIR)/$(TAM)
+	@$(RUN_EACH) "Command tests" $(COMMAND_TESTS)
 
 _command-checks: _test-command
 	@$(MAKE) --no-print-directory check-repo
@@ -344,9 +350,11 @@ _corpus-and-test: _corpus-check
 	+@$(MAKE) --no-print-directory corpus-tool-tests
 	@$(MAKE) --no-print-directory check-repo
 
+CORPUS_TOOL_TESTS = tools/lib/test_lib.lua $(foreach n,lint_corpus build_index component_coverage corpus_pipeline glossary_index corpus_metrics volume_manifests keybinding_reference,tests/test_$(n).lua)
+
 corpus-tool-tests:
 ifeq ($(SKIP_UNIT_TESTS),)
-	@$(RUN_STAGE) "Corpus tooling unit tests" $(CORPUS_LUA) tools/lib/test.lua -q tools/lib/test_lib.lua tests/test_lint_corpus.lua tests/test_build_index.lua tests/test_component_coverage.lua tests/test_corpus_pipeline.lua tests/test_glossary_index.lua tests/test_corpus_metrics.lua tests/test_volume_manifests.lua tests/test_keybinding_reference.lua
+	@$(RUN_EACH) "Corpus tooling unit tests" $(foreach t,$(CORPUS_TOOL_TESTS),"$(CORPUS_LUA) tools/lib/test.lua -q $(t)")
 else
 	@printf '%s\n' 'tam: tooling unit tests skipped (SKIP_UNIT_TESTS).'
 endif
@@ -371,8 +379,8 @@ check-repo:
 	$(LUA) tools/check-repo.lua
 
 _check: _test
-	@$(RUN_STAGE) "Developer and build guard unit tests" $(LUA) tools/lib/test.lua -q tests/test_dev.lua tests/test_install_guard.lua tests/test_check_repo.lua tests/test_command_build.lua tests/test_update.lua
-	@$(RUN_STAGE) "Grow tests (test-grow)" $(LUA) tests/vendor/tam_test/run.lua tests/grow/test_*.lua
+	@$(RUN_EACH) "Developer and build guard unit tests" $(foreach t,$(foreach n,dev install_guard check_repo command_build update,tests/test_$(n).lua),"$(LUA) tools/lib/test.lua -q $(t)")
+	@$(RUN_EACH) "Grow tests (test-grow)" $(foreach t,$(wildcard tests/grow/test_*.lua),"$(LUA) tests/vendor/tam_test/run.lua $(t)")
 	@$(MAKE) --no-print-directory check-repo
 
 # A checkout installs only committed sources, so the installed --version names
@@ -472,7 +480,10 @@ grow-verify:
 	$(LUA) -E "$(abspath grow/main.lua)" verify $(if $(SOURCE_ROOT),--root "$(SOURCE_ROOT)")
 
 test-grow:
-	$(LUA) tests/vendor/tam_test/run.lua tests/grow/test_*.lua
+	+@$(RUN_SESSION) "tam-bud: test-grow" $(MAKE) --no-print-directory _test-grow
+
+_test-grow:
+	@$(RUN_EACH) "Grow tests (test-grow)" $(foreach t,$(wildcard tests/grow/test_*.lua),"$(LUA) tests/vendor/tam_test/run.lua $(t)")
 
 build:
 	$(LUA) src/build_bud.lua --repos "$(or $(REPOS),..)" --out "$(BUILD)/bootstrap"

@@ -50,6 +50,61 @@ end
 M.RACY_SECONDS = 2
 local file_hashes = {}
 
+-- Return { fn(1), fn(2), ... fn(count) }, worked out by one process for each
+-- processor. fn must depend only on data already in memory and must return
+-- something JSON can hold. A small count is not worth the processes.
+function M.share_work(count, fn, workers)
+    local C = posix.C
+    local results = {}
+    workers = math.min(workers or (count >= 64 and posix.cpu_count() or 1), count)
+    if workers <= 1 then
+        for i = 1, count do results[i] = fn(i) end
+        return results
+    end
+    local jobs = {}
+    for w = 1, workers do
+        local p = ffi.new("int[2]")
+        assert(C.pipe(p) == 0, "pipe failed")
+        local pid = C.fork()
+        assert(pid >= 0, "fork failed")
+        if pid == 0 then
+            local ok, out = pcall(function()
+                local mine = json.array()
+                for i = w, count, workers do mine[#mine + 1] = { i, fn(i) } end
+                return json.encode(mine)
+            end)
+            local data = (ok and "+" or "-") .. tostring(out)
+            local at, ptr = 0, ffi.cast("const char *", data)
+            while at < #data do
+                local n = tonumber(C.write(p[1], ptr + at, #data - at))
+                if n > 0 then at = at + n elseif ffi.errno() ~= posix.EINTR then C._exit(1) end
+            end
+            C._exit(0)
+        end
+        C.close(p[1])
+        jobs[w] = { pid = pid, fd = p[0] }
+    end
+    local buf, status, failure = ffi.new("char[65536]"), ffi.new("int[1]"), nil
+    for _, job in ipairs(jobs) do
+        local chunks = {}
+        while true do
+            local n = tonumber(C.read(job.fd, buf, 65536))
+            if n > 0 then chunks[#chunks + 1] = ffi.string(buf, n)
+            elseif n == 0 or ffi.errno() ~= posix.EINTR then break end
+        end
+        C.close(job.fd)
+        while C.waitpid(job.pid, status, 0) < 0 and ffi.errno() == posix.EINTR do end
+        local data = table.concat(chunks)
+        if status[0] ~= 0 or data:sub(1, 1) ~= "+" then
+            failure = failure or (data:sub(1, 1) == "-" and data:sub(2) or "a worker process died")
+        else
+            for _, pair in ipairs(json.decode(data:sub(2))) do results[pair[1]] = pair[2] end
+        end
+    end
+    if failure then error(failure, 0) end
+    return results
+end
+
 function M.cache_enabled() return (os.getenv("CORPUS_CACHE") or "1") ~= "0" end
 
 local function identity_of(path)
@@ -779,22 +834,21 @@ function M.process(root, mode, state, snap, reader, opts)
     elseif mode == "check" then
         local rules = linter.load_rules(root, entity_source)
         local findings = {}
-        local lint_count = 0
+        local to_lint = {}
         for rel, row in pairs(pages) do
-            if not only_set or only_set[rel] then
-                if not row.lint or only_set then
-                    lint_count = lint_count + 1
-                end
-            end
+            if (not only_set or only_set[rel]) and (not row.lint or only_set) then to_lint[#to_lint + 1] = rel end
         end
-        progress(string.format("linting %d page(s) & checking links...", lint_count))
+        progress(string.format("linting %d page(s) & checking links...", #to_lint))
+        local linted = M.share_work(#to_lint, function(i)
+            return linter.check_page("knowledge/" .. to_lint[i], snap.texts[to_lint[i]], rules, available)
+        end)
+        for i, rel in ipairs(to_lint) do
+            pages[rel].lint = linted[i]
+            touched[rel] = true
+        end
         for rel, row in pairs(pages) do
             local should_lint = (not only_set) or only_set[rel]
             if should_lint then
-                if not row.lint or only_set then
-                    row.lint = linter.check_page("knowledge/" .. rel, snap.texts[rel], rules, available)
-                    touched[rel] = true
-                end
                 for i = 1, #row.lint do findings[#findings + 1] = row.lint[i] end
             end
             if should_lint or check_all_links then
@@ -882,7 +936,7 @@ function M.process(root, mode, state, snap, reader, opts)
                     tag = pending[i].rel,
                 }
             end
-            local workers = math.min(8, posix.cpu_count())
+            local workers = posix.cpu_count()
             local done_count = 0
             local total_pending = #pending
             local ok, perr = proc.run_pool(specs, workers, function(spec, res)
