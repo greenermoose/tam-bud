@@ -1,0 +1,25 @@
+W146 DOUBLED WELCOME ON VOID AND GENTOO
+
+Date: 2026-12-26
+AI harness: Claude Code
+AI model: claude-sonnet-5-6
+Continues: W145
+
+GUIDANCE
+
+  Fred: "Fix the doubled welcome message."
+
+DONE
+
+  Grow writes an empty /etc/issue.d/70-tamlinux.issue on Void and Gentoo and
+  removes it on uninstall. Command 0.114.2.
+
+VERIFIED
+
+  agetty 2.42.4 --show-issue in a private mount: an empty file of that name
+  in /etc/issue.d hides the /usr/lib one. make test-grow, make test-command
+  and make check-repo, before commit.
+
+NOT PROVED
+
+  No grow or upgrade on Void or Gentoo with this command.

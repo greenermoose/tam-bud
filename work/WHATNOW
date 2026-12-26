@@ -1,8 +1,10 @@
 WHATNOW
 
-Updated: 2026-12-26, with command 0.114.1
+Updated: 2026-12-26, with command 0.114.2
 
 STATE
+  W146 on dev. Command 0.114.2: the welcome prints once on Void and Gentoo.
+
   W145 on dev. Command 0.114.1: a tam-image-update of Tamlinux builds with the
   pinned tam-bud and keeps it. Unit tests only; not run on a shared drive.
 

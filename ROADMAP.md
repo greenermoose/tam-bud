@@ -4,17 +4,17 @@
 standalone `/usr/bin/tam` and `/usr/share/doc/tamlinux/` on a bare
 rootstock.
 
-- **Current version:** `0.114.1` (branch `dev`)
+- **Current version:** `0.114.2` (branch `dev`)
 - **Progress:** 1 phase in progress (PH01: bootstrap and Guide split)
 - **Versioning:** `VERSION` tracks the program, not repository layout or
   documentation changes. `test` and `main` move only on Fred's word.
 
-**Current Command Version:** `0.114.1`.
+**Current Command Version:** `0.114.2`.
 **Current Corpus Version:** `0.189.3`.
 
 | Branch | Command / corpus |
 | --- | --- |
-| `dev` | 0.114.1 / 0.189.3 |
+| `dev` | 0.114.2 / 0.189.3 |
 
 ## Bear Swamp installation
 
@@ -66,6 +66,7 @@ closed the M1 trial for 0.8.7 with carries to 0.8.9.
 | **0.105.2 command** | An Alpine image loads CPU microcode and keeps one initramfs, without the link FAT cannot hold | Develop, booted in a VM |
 | **0.113.2 command** | Grow and `tam upgrade` name `tam-alot` `4ee195e` | Develop |
 | **0.113.1 command** | `/etc/profile.d/tamlinux.sh` prepends `~/.local/bin` to `PATH` when it exists, so local development builds work in login shells on every rootstock including Alpine's `ash` | Develop |
+| **0.114.2 command** | On Void and Gentoo the welcome prints once before login | Develop |
 | **0.114.1 command** | A `tam-image-update` of Tamlinux builds with the `tam-bud` it pins and keeps it for the next update | Develop |
 | **0.114.0 command** | `tam-image-update` takes its files and Git repositories from `/etc/tamlinux/mirrors` when that file is there | Develop |
 | **0.113.0 command** | Grow builds `tam-balm`, the text console, when a cultivar pins it | Develop |

@@ -1907,6 +1907,8 @@ S.test("Gentoo transaction install enforces rootstock, runtime, and Portage owne
         T.eq(P.read(canonical_root .. "/etc/issue"),
             "\nWelcome to Tamlinux 0.8.10!\nRootstock: \\S{PRETTY_NAME}\nKernel: \\r\n")
         T.eq(P.read(canonical_root .. "/etc/issue"):find("Build:", 1, true), nil)
+        -- agetty would print the welcome a second time from /usr/lib/issue.d.
+        T.eq(P.read(canonical_root .. "/etc/issue.d/70-tamlinux.issue"), "")
     end)
 end)
 

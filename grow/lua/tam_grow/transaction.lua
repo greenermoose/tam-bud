@@ -209,6 +209,25 @@ local function sync_console_text(root, state, present, kind, stock)
     if record then assert(fs.unlink(record_path)) end
 end
 
+-- util-linux agetty prints /etc/issue and then the issue.d files, so on Void and
+-- Gentoo the welcome copied to /etc/issue would show twice. An empty file of the
+-- same name in /etc/issue.d hides the one under /usr/lib.
+local function sync_welcome_mask(root, state, present, stock)
+    if stock ~= "void-runit" and stock ~= "gentoo-openrc" then return end
+    local path, record_path = fs.join(root, "etc/issue.d/70-tamlinux.issue"), fs.join(state, "issue-mask.json")
+    if present and fs.lexists(fs.join(root, welcome_path)) then
+        if fs.lexists(path) then return end
+        files.write_json(record_path, { path = "etc/issue.d/70-tamlinux.issue" })
+        mkdir_public(fs.dirname(path))
+        files.write(path, files.data, "")
+        return
+    end
+    if not files.read_json(record_path) then return end
+    local info = fs.lstat(path)
+    if info and info.is_file and assert(fs.read_file(path)) == "" then assert(fs.unlink(path)) end
+    assert(fs.unlink(record_path))
+end
+
 local function split_files(all)
     local prefix = payload .. "/"
     local cultivar, integration = {}, {}
@@ -558,6 +577,7 @@ function Installation:switch_files(old, new)
     local stock = preflight.detect_rootstock(self.root)
     if stock == "alpine-openrc" or stock == "void-runit" or stock == "gentoo-openrc" then
         for _, kind in ipairs(console_texts) do sync_console_text(self.root, self.state, new ~= nil, kind, stock) end
+        sync_welcome_mask(self.root, self.state, new ~= nil, stock)
     end
     self:log(2, ("Switch complete (%.2fs)."):format(fs.monotonic() - t0))
 end
