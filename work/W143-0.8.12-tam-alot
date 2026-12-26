@@ -1,0 +1,25 @@
+W143 NAME TAM-ALOT 4ee195e FOR TAMLINUX 0.8.12
+
+Date: 2026-12-26
+AI harness: Claude Code 2.1.358
+AI model: claude-sonnet-5-6
+Continues: W142
+
+GUIDANCE
+
+  Fred: "Package up and test Tamlinux 0.8.12 on bosgame." Asked which
+  tam-alot revision 0.8.12 should ship, he chose "Ship 4ee195e".
+
+DONE
+
+  source-build.json names tam-alot 4ee195e instead of 962ec07. Grow
+  refuses a cultivar whose tam-alot pin differs from this revision.
+  Command 0.113.2.
+
+VERIFIED
+
+  make test-grow, make test-command and make check-repo, before commit.
+
+NOT PROVED
+
+  No grow or upgrade from this revision yet.

@@ -1,8 +1,11 @@
 WHATNOW
 
-Updated: 2026-12-26, with command 0.113.1
+Updated: 2026-12-26, with command 0.113.2
 
 STATE
+  W143 on dev. Command 0.113.2 names tam-alot 4ee195e in
+  source-build.json, so Grow accepts that Guide revision.
+
   W142 on dev. Command 0.113.1: /etc/profile.d/tamlinux.sh prepends
   ~/.local/bin to PATH when the directory exists and is not already
   listed, so development builds work in login shells on every rootstock
