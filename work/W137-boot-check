@@ -1,0 +1,33 @@
+W137 CHECK THE SHARED BOOT PARTITION
+
+Date: 2026-12-25
+AI harness: codex 0.180.0
+AI model: gpt-6.3-astra
+Continues: W136
+
+GUIDANCE
+
+  Fred: "Do the next work slice to get four rootstocks to be able to boot
+  on slowhp from its internal drive. Plan carefully and explain what you
+  are doing so I can understand where we are in the project. The goal is
+  for me to be able to choose in limine when booting slowhp which
+  rootstock to use."
+
+DONE
+
+  Added sh grow/start.sh image check-boot for a four-system drive.
+  All four choices started in disposable encrypted VMs and checked eight
+  entries each. The partitions, encryption header and Limine stayed the
+  same. Half copies of all four initramfs files failed as expected.
+  Grow tests and check-repo passed. The new suite passed under both Lua
+  and tam-moon.
+
+FAILED
+
+  No failed checks. No physical drive tested. File checks cannot prove
+  that a kernel will run or that every driver it needs is present.
+
+HANDOFF
+
+  Use the check before and after an in-place update. Grow still refuses
+  installed Arch, Alpine and Void outside the image builder.

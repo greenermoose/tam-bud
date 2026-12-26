@@ -1,8 +1,12 @@
 WHATNOW
 
-Updated: 2026-12-25, with command 0.110.0
+Updated: 2026-12-25, with command 0.111.0
 
 STATE
+  W137 on dev. Command 0.111.0 checks all four Limine sections, startup
+  files and boot space with image check-boot. All four systems passed
+  in encrypted VMs. The update command still needs to call it.
+
   W136 on dev. Command 0.110.0, Guide 0.189.3: image replace writes one
   system of a shared drive again from a new image and leaves the others
   alone; image undo and image drop-old finish it. Checked in VMs on an

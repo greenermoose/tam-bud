@@ -30,6 +30,7 @@ sh grow/start.sh image send --target root@HOST [--staging FOLDER]
 sh grow/start.sh image replace --image FOLDER [--apply]
 sh grow/start.sh image undo --rootstock NAME [--apply]
 sh grow/start.sh image drop-old [--apply]
+sh grow/start.sh image check-boot
 
 Without --apply they check everything and show the plan. With --apply,
 prepare ERASES that drive. Copy --drive, --size and --serial from the drives
@@ -48,6 +49,8 @@ a new image, and leaves the drive's other systems alone. Run it from one of
 those. It keeps the people, passwords, SSH host keys and home folders, and the
 old system. Then start the new one: image drop-old there removes the old one.
 If it does not work, image undo puts the old one back, from another system.
+image check-boot checks the four systems’ Limine entries and free space on
+/efi without changing anything. It cannot guarantee a successful restart.
 
   --cmdline TEXT        extra kernel settings
   --swap MB             swap size (default 4096)
@@ -234,6 +237,11 @@ local function image_drop()
 end
 
 local function image_plan()
+    if arg[2] == "check-boot" then
+        assert(not arg[3], "image check-boot takes no options")
+        print(require("tam_rootstock.boot_check").run())
+        return
+    end
     if arg[2] == "replace" then return image_replace() end
     if arg[2] == "undo" then return image_undo() end
     if arg[2] == "drop-old" then return image_drop() end
