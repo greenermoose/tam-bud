@@ -1,8 +1,13 @@
 WHATNOW
 
-Updated: 2026-12-26, with command 0.113.0
+Updated: 2026-12-26, with command 0.113.1
 
 STATE
+  W142 on dev. Command 0.113.1: /etc/profile.d/tamlinux.sh prepends
+  ~/.local/bin to PATH when the directory exists and is not already
+  listed, so development builds work in login shells on every rootstock
+  (including Alpine's ash).
+
   W141 on dev. Command 0.113.0: Grow builds tam-balm, the text console,
   when a cultivar pins it. All four rootstocks grew it in VMs. It has not
   been started on a display from a grown system.

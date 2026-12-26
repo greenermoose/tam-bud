@@ -1,0 +1,29 @@
+W142 PREPEND ~/.local/bin IN LOGIN PROFILE
+
+Date: 2026-12-26
+AI harness: Antigravity 1.6.4
+AI model: Gemini
+Continues: W141
+
+GUIDANCE
+
+  Fred: "Do 1, add." (Choosing option 1: prepend ~/.local/bin in
+  /etc/profile.d/tamlinux.sh when the directory exists.)
+
+DONE
+
+  Updated profile_script in grow/lua/tam_grow/layout.lua so
+  /etc/profile.d/tamlinux.sh prepends $HOME/.local/bin to PATH when
+  HOME is non-empty, $HOME/.local/bin exists as a directory, and it is
+  not already on PATH. Added a POSIX shell test in
+  tests/grow/test_layout.lua covering presence, absence, and idempotence.
+  Bumped command version to 0.113.1.
+
+VERIFIED
+
+  make test-grow, make test-command, and make check-repo passed.
+
+NOT PROVED
+
+  Not yet run in an interactive Alpine ash login on hardware; verified
+  with POSIX shell mode in tests/grow/test_layout.lua.

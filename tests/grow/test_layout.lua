@@ -37,6 +37,33 @@ S.test("the login profile offers hi at an interactive prompt when the name is fr
     end)
 end)
 
+S.test("the login profile prepends ~/.local/bin when present without duplicating it", function()
+    T.with_tempdir(function(root)
+        local profile = root .. "/tamlinux.sh"
+        file(profile, layout.profile_script)
+        local function path_after(home, start_path, repeat_source)
+            local cmd = ". '" .. profile .. "'"
+            if repeat_source then cmd = cmd .. "; . '" .. profile .. "'" end
+            cmd = cmd .. "; printf '%s' \"$PATH\""
+            return run({ "/usr/bin/bash", "--norc", "--noprofile", "--posix", "-c", cmd },
+                { env = { PATH = start_path, HOME = home, TERM = "dumb" }, clear_env = true })
+        end
+        local without = root .. "/no-local"
+        run({ "mkdir", "-p", without })
+        T.eq(path_after(without, "/usr/bin:/bin"):find(without .. "/.local/bin", 1, true), nil)
+
+        local with_local = root .. "/with-local"
+        local local_bin = with_local .. "/.local/bin"
+        run({ "mkdir", "-p", local_bin })
+        local got = path_after(with_local, "/usr/bin:/bin")
+        T.eq(got:sub(1, #local_bin + 1), local_bin .. ":")
+        T.eq(path_after(with_local, "/usr/bin:/bin", true), got)
+        local already = path_after(with_local, "/usr/bin:" .. local_bin .. ":/bin")
+        local _, count = already:gsub(local_bin:gsub("(%W)", "%%%1"), "")
+        T.eq(count, 1)
+    end)
+end)
+
 S.test("the login profile greets a first login and remembers it", function()
     T.with_tempdir(function(root)
         local profile, bin = root .. "/tamlinux.sh", root .. "/bin"

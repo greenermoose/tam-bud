@@ -20,6 +20,13 @@ local profile_script = [=[
 # Tamlinux cultivar commands and shared data (preserves ~/.local/bin precedence).
 # Including /usr/lib/tamlinux/current/bin in PATH lets man-db discover
 # /usr/lib/tamlinux/current/share/man automatically after /etc/profile unsets MANPATH.
+if [ -n "${HOME:-}" ] && [ -d "$HOME/.local/bin" ]; then
+  case ":${PATH:-}:" in
+    *":$HOME/.local/bin:"*) ;;
+    *) PATH="$HOME/.local/bin${PATH:+:$PATH}" ;;
+  esac
+  export PATH
+fi
 if [ -d /usr/bin/tamlinux ]; then
   case ":${PATH:-}:" in
     *:/usr/bin/tamlinux:*) ;;
