@@ -973,6 +973,27 @@ it too if the power fails during image replace and the system no longer
 starts. If /opt/tam-bud is older than 0.110.0, run these from a newer copy
 of tam-bud instead.
 
+On a drive restored with tam-bud 0.112.0 or later, log into the system you
+want to update and run one of these as root:
+
+  tam-image-update --rootstock --apply
+  tam-image-update --scion COMMIT --user NAME --apply
+  tam-image-update --rootstock --scion COMMIT --user NAME --apply
+
+These update the distribution packages, Tamlinux, or both. NAME is your
+regular account for the build. COMMIT can be a Git commit, tag or a remote
+branch such as origin/dev. Leave out --apply to see the plan. By default
+packages come from the configured repositories. To use a mirror with
+distro/NAME folders, set TAM_SOURCE to its address. --git-base sets the Git
+server for Tamlinux and its pinned components.
+
+Wait for the Limine check to pass. Restart into the updated system and check
+that it works. Run tam-image-update --accept --apply there to remove the
+saved copy. If the update fails, boot another system on the same drive and
+run tam-image-update --undo NAME --apply, where NAME is the rootstock
+(arch, alpine, void or gentoo). This restores the saved system and its
+Limine files and carries over the current home folders and /srv.
+
 Two routes. For a local write, plug the drive into the computer that holds
 the images and follow the steps above. To write a drive that stays inside
 another computer, install over the network.

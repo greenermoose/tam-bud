@@ -108,7 +108,10 @@ function M.run(options, log)
         .. " " .. quote(staging .. "/files") .. " && mkdir " .. quote(staging .. "/bud") .. " " .. quote(staging .. "/files")),
         "cannot make " .. staging .. " on " .. target)
     local bud = assert(options.bud)
-    must("tar -C " .. quote(bud) .. " -cf - grow | " .. there("tar --no-same-owner -C " .. quote(staging .. "/bud") .. " -xf -"),
+    local help = prepare.bud_help(bud)
+    local files = help:match("^docs/") and "grow " .. help or "grow"
+    must("tar -C " .. quote(bud) .. " -cf - " .. files .. " | "
+        .. there("tar --no-same-owner -C " .. quote(staging .. "/bud") .. " -xf -"),
         "cannot copy tam-bud to " .. target)
 
     local function put(from, to)

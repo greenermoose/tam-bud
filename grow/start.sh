@@ -130,7 +130,8 @@ say "Running on: $stock"
 kind=none
 source=
 # A plan needs no files, and searching for them can mount a USB drive.
-if [ "${1:-}" = image ] && [ "${2:-}" != build ] && [ "${2:-}" != restore ]; then
+if { [ "${1:-}" = image ] && [ "${2:-}" != build ] && [ "${2:-}" != restore ]; } ||
+    { [ "${1:-}" = update ] && { [ "${2:-}" = --undo ] || [ "${2:-}" = --accept ] || [ "${2:-}" = --help ]; }; }; then
     :
 elif [ -n "${TAM_SOURCE:-}" ]; then
     source=${TAM_SOURCE%/}
@@ -141,6 +142,9 @@ elif [ -n "${TAM_SOURCE:-}" ]; then
            kind=usb ;;
     esac
     say "Files from: $source (you chose it)"
+elif [ "${1:-}" = update ]; then
+    kind=network
+    say "Packages from: the sites this system is set to use"
 elif source=$(find_usb); then
     kind=usb
     say "Files from: $source (USB drive or folder)"
@@ -166,6 +170,7 @@ if [ $# -eq 0 ]; then
 fi
 
 if [ -z "$lua" ]; then
+    [ "${1:-}" != update ] || stop "Install Lua before running the update."
     [ "$kind" != none ] || stop "Lua is missing and there is nowhere to get it from."
     get_lua
     lua=$(find_lua) || stop "Lua was installed but does not run."
@@ -173,4 +178,15 @@ fi
 
 TAM_STOCK=$stock TAM_SOURCE_KIND=$kind TAM_SOURCE=$source
 export TAM_STOCK TAM_SOURCE_KIND TAM_SOURCE
+case "${1:-}:${2:-}" in
+    update:*|image:replace|image:undo|image:drop-old)
+        for flag do
+            [ "$flag" = --apply ] || continue
+            [ "$(id -u)" = 0 ] || stop "Run this command as root."
+            exec 9>/run/tam-bud-shared.lock
+            flock -n 9 || stop "Another shared-drive operation is running."
+            "$lua" -E "$here/drive.lua" "$@" 9>&-
+            exit $?
+        done ;;
+esac
 exec "$lua" -E "$here/drive.lua" "$@"

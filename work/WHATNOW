@@ -1,15 +1,20 @@
 WHATNOW
 
-Updated: 2026-12-25, with command 0.111.1
+Updated: 2026-12-26, with command 0.112.0
 
 STATE
+  W139 on dev. Command 0.112.0 adds tam-image-update for a shared Limine
+  drive. It saves the system, updates one or both layers, then checks the
+  entire menu before restart. All four encrypted VM systems restarted
+  after a combined update. Each also recovered from another system.
+
   W138 on dev. Command 0.111.1: on Arch, Alpine and Void, Grow installs
   packages from the mirror it was given, and refreshes Void's package
   list first. Tried in containers, not in a whole grow.
 
   W137 on dev. Command 0.111.0 checks all four Limine sections, startup
   files and boot space with image check-boot. All four systems passed
-  in encrypted VMs. The update command still needs to call it.
+  in encrypted VMs. W139 uses it before and after each update.
 
   W136 on dev. Command 0.110.0, Guide 0.189.3: image replace writes one
   system of a shared drive again from a new image and leaves the others

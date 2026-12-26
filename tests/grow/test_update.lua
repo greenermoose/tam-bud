@@ -1,0 +1,45 @@
+local T = require("tam_test")
+package.path = "grow/lua/?.lua;" .. package.path
+local update = require("tam_rootstock.update")
+local S = T.suite("Shared drive updates")
+
+local function parse(...)
+    return update.parse({ "update", ... })
+end
+
+local function fails(message, ...)
+    local ok, reason = pcall(parse, ...)
+    T.ok(not ok)
+    T.contains(tostring(reason), message)
+end
+
+S.test("all three update modes and the recovery commands have separate options", function()
+    T.ok(parse("--rootstock").rootstock)
+    T.eq(parse("--scion", "origin/dev", "--user", "tester").ref, "origin/dev")
+    local both = parse("--rootstock", "--scion", "abc123", "--user", "tester", "--apply")
+    T.ok(both.rootstock and both.apply)
+    T.eq(both.ref, "abc123")
+    T.eq(parse("--undo", "alpine", "--apply").undo, "alpine")
+    T.ok(parse("--accept").accept)
+    fails("choose --rootstock", "--apply")
+    fails("--scion needs a value", "--scion", "--apply")
+    fails("--user needs", "--scion", "abc123")
+    fails("--git-base and --jobs", "--rootstock", "--jobs", "4")
+    fails("separate commands", "--rootstock", "--accept")
+    fails("separate commands", "--undo", "arch", "--accept")
+    fails("repeated option", "--scion", "abc", "--scion", "def")
+end)
+
+S.test("each rootstock runs its native package update", function()
+    local function command(name)
+        return update.package_command({ name = name, source = { official = true } })
+    end
+    T.eq(command("arch"), "pacman -Syu --noconfirm")
+    T.eq(command("alpine"), "apk update && apk upgrade")
+    T.eq(command("void"), "xbps-install -Suy && xbps-install -Suy")
+    T.contains(command("gentoo"), "emerge --sync")
+    T.contains(command("gentoo"), "-uD @world")
+    T.ok(not command("gentoo"):find("-uDN", 1, true))
+end)
+
+return S

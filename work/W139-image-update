@@ -1,0 +1,49 @@
+W139 UPDATE ONE SYSTEM ON A SHARED LIMINE DRIVE
+
+Date: 2026-12-26
+AI harness: codex 0.180.0
+AI model: gpt-6.2-sol
+Continues: W137, W138
+Transcript: Retained privately by the author.
+
+GUIDANCE
+
+  Fred: "Continue [redacted: private plan], row 39j, toward getting all four rootstocks
+  bootable from [redacted: personal detail]’s internal drive through
+  Limine. Row 39j-a is complete. Pick up from there and work through the
+  remaining parts of 39j until the single update command is implemented
+  and verified on all four rootstocks in encrypted VMs. Plan carefully,
+  explain your progress in plain English, and record the results. Do not
+  change [redacted: personal detail] or advance to 39k."
+
+  Fred: "continue"
+
+DONE
+
+  Added tam-image-update on drives written with image restore. It updates
+  distribution packages, Grow, or both. It saves the running system and
+  its boot files, checks all Limine entries before and after, and lets a
+  different system on the drive restore the saved copy.
+
+  A later image restore installs the current update launcher even when
+  the rootstock image carries an older copy of the Grow tools.
+
+VERIFIED
+
+  All four encrypted VM systems updated both layers and restarted
+  into the trial scion. Limine checks, Grow verify, tam start --check,
+  and desktop smoke tests passed. After interrupted updates, all four
+  recovered from another system and kept their home files. Gentoo also
+  kept its /srv subvolume after recovery from a truncated initramfs.
+
+  All 26 Grow suites, test-command and check-repo passed. The update
+  argument and package command tests passed with Lua and tam-moon.
+
+FAILED
+
+  The first VM fixture's HTTP Git fetch stalled. A VM-only Git daemon
+  served the same pinned source trees for the successful trials.
+
+HANDOFF
+
+  The VM command is ready for the later delivery rehearsal.

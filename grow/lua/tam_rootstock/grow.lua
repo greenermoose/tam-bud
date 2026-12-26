@@ -121,7 +121,7 @@ function M.run(options, log)
     local home = read_pipe("getent passwd " .. quote(options.user) .. " | cut -d: -f6")
     assert(home:match("^/[%w._/-]+$"), "no usable home directory for " .. options.user)
 
-    local work = home .. "/.cache/tamlinux"
+    local work = options.work or home .. "/.cache/tamlinux"
     local repos = work .. "/repos"
     -- Builds and clones run as the regular user, never as root.
     local function as_user(command)

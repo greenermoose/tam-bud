@@ -408,6 +408,7 @@ function M.place(options, info, ids, roots, boot, log, how)
         if system.identity then system.identity(ctx, options.hostname) end
         ctx.enter()
         how.people(ctx, system)
+        if options.bud then prepare.put_bud(ctx, options) end
 
         step("Add " .. stock.title .. " to the Limine menu")
         ctx.write("/etc/tam-bud-boot", ("name=%s\nconf=/efi/limine.conf\n"):format(name))

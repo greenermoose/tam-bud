@@ -209,7 +209,7 @@ local function carry(ctx, info, system, old, log)
 end
 
 -- Mount the whole Btrfs, run work(top), and let go of it whatever happens.
-local function with_top(device, run, work)
+function M.with_top(device, run, work)
     assert(not os.execute("mountpoint -q " .. M.top), M.top .. " is in use; is another replacement running?")
     prepare.mount(M.top, "noatime,subvolid=5", device, run)
     local ok, reason = xpcall(work, os.getenv("TAM_DEBUG") and debug.traceback or function(text)
@@ -282,7 +282,7 @@ function M.replace(options, info, here, menu, log)
     local run = prepare.runner(log)
     local name = info.rootstock
     local efi = M.efi
-    with_top(here.device, run, function(top)
+    M.with_top(here.device, run, function(top)
         local old, new = top .. "/@" .. name, top .. "/@" .. name .. "-new"
         assert(not exists(old .. "-old") and not exists(efi .. "/" .. name .. "-old"),
             ("an old %s is still here. Drop it from the new one, or undo that replacement first"):format(name))
@@ -300,15 +300,13 @@ function M.replace(options, info, here, menu, log)
         local hostname = source.read(old .. "/etc/hostname"):match("^%s*([%w.-]+)")
         assert(hostname, "the old system has no computer name")
         local ids = { root = drive.uuid(here.device), boot = drive.uuid(boot) }
-        local ok, reason = pcall(pack.place, { hostname = hostname }, info, ids, here.device, boot, log, {
+        local ok, reason = pcall(pack.place, { hostname = hostname, bud = options.bud }, info, ids,
+            here.device, boot, log, {
             subvolume = "@" .. name .. "-new",
             folder = name .. "-new",
             conf = "/efi/" .. M.new_conf,
             people = function(ctx, system)
                 carry(ctx, info, system, old, log)
-                -- The image may hold an older tam-bud, which cannot drop the old system.
-                run("rm -rf " .. ctx.target .. "/opt/tam-bud/grow")
-                prepare.put_bud(ctx, options)
             end,
         })
         os.execute("rmdir " .. pack.target .. " 2>/dev/null")
@@ -342,7 +340,7 @@ end
 function M.undo(name, here, log)
     local run = prepare.runner(log)
     local efi = M.efi
-    with_top(here.device, run, function(top)
+    M.with_top(here.device, run, function(top)
         local now, old, new = top .. "/@" .. name, top .. "/@" .. name .. "-old", top .. "/@" .. name .. "-new"
         local kernels = efi .. "/" .. name
         local saved = kernels .. "-old/" .. M.menu_file
@@ -379,7 +377,7 @@ end
 -- Only the new system itself may drop the old one: that it runs shows it starts.
 function M.drop(here, log)
     local run = prepare.runner(log)
-    with_top(here.device, run, function(top)
+    M.with_top(here.device, run, function(top)
         local old = top .. "/@" .. here.name .. "-old"
         assert(exists(old) or exists(M.efi .. "/" .. here.name .. "-old"), "there is no old " .. here.name
             .. ". This removes the old copy of the system that is running")

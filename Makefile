@@ -515,7 +515,7 @@ define INSTALL_FULL_LAYOUT
 	install -m 755 bin/tam-upgrade "$(DESTDIR)$(BINDIR)/tam-upgrade"
 	rm -rf "$(DESTDIR)$(PREFIX)/lib/tamlinux/grow"
 	install -d "$(DESTDIR)$(PREFIX)/lib/tamlinux/grow"
-	install -m 644 grow/main.lua grow/start.sh grow/limine-menu.sh grow/drive.lua grow/arch-packages grow/arch-rootstock docs/install-help.txt "$(DESTDIR)$(PREFIX)/lib/tamlinux/grow/"
+	install -m 644 grow/main.lua grow/start.sh grow/update.sh grow/limine-menu.sh grow/drive.lua grow/arch-packages grow/arch-rootstock docs/install-help.txt "$(DESTDIR)$(PREFIX)/lib/tamlinux/grow/"
 	install -d "$(DESTDIR)$(PREFIX)/lib/tamlinux/grow/lua/tam_grow"
 	install -m 644 grow/lua/tam_grow/*.lua "$(DESTDIR)$(PREFIX)/lib/tamlinux/grow/lua/tam_grow/"
 	install -d "$(DESTDIR)$(PREFIX)/lib/tamlinux/grow/lua/tam_rootstock"

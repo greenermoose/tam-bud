@@ -31,6 +31,10 @@ sh grow/start.sh image replace --image FOLDER [--apply]
 sh grow/start.sh image undo --rootstock NAME [--apply]
 sh grow/start.sh image drop-old [--apply]
 sh grow/start.sh image check-boot
+tam-image-update [--rootstock] [--scion REVISION --user NAME]
+    [--git-base URL] [--jobs N] [--apply]
+tam-image-update --undo NAME [--apply]
+tam-image-update --accept [--apply]
 
 Without --apply they check everything and show the plan. With --apply,
 prepare ERASES that drive. Copy --drive, --size and --serial from the drives
@@ -51,6 +55,11 @@ old system. Then start the new one: image drop-old there removes the old one.
 If it does not work, image undo puts the old one back, from another system.
 image check-boot checks the four systems’ Limine entries and free space on
 /efi without changing anything. It cannot guarantee a successful restart.
+tam-image-update updates one running system from a shared Limine drive.
+Choose --rootstock for distribution packages, --scion for Tamlinux, or both.
+It saves the system and checks the whole menu before and after the update.
+Restart into the updated system before using --accept. If it cannot start,
+boot another system on the drive and run tam-image-update --undo NAME --apply.
 
   --cmdline TEXT        extra kernel settings
   --swap MB             swap size (default 4096)
@@ -122,7 +131,7 @@ local function grow_here()
     options.name = os.getenv("TAM_STOCK")
     local imaged = options.name == "arch" or options.name == "alpine" or options.name == "void"
     assert(options.name == "gentoo" or (imaged and os.getenv("TAM_IMAGE")),
-        "grow works on Gentoo so far; on " .. tostring(options.name) .. " follow: tam grow help")
+        "on a restored image use tam-image-update --scion REVISION --user NAME; otherwise run tam grow help")
     options.stock = require("tam_rootstock." .. options.name)
     options.repositories = grow.git_base(options.git_base)
     options.main = assert(arg[0]:match("^(.*)/[^/]+$")) .. "/main.lua"
@@ -184,6 +193,9 @@ local function image_restore()
             .. ". --apply installs them first, which needs the package source.")
     end
     if not options.apply then print("Nothing was changed. Add --apply to do it."); return end
+    options.bud = assert(arg[0]:match("^(.*)/grow/[^/]+$"), "run sh grow/start.sh")
+    prepare.bud_help(options.bud)
+    source.read(options.bud .. "/grow/update.sh")
     local started = os.time()
     pack.restore(options, images, print)
     print(("Done in %d s."):format(os.time() - started))
@@ -258,6 +270,13 @@ end
 
 local function main()
     if arg[1] == "image" then return image_plan() end
+    if arg[1] == "update" then
+        local update = require("tam_rootstock.update")
+        local options = update.parse(arg)
+        if options.help then io.write(usage); return end
+        options.main = assert(arg[0]:match("^(.*)/[^/]+$")) .. "/main.lua"
+        return update.run(options, print)
+    end
     if arg[1] == "drives" then return drives() end
     if arg[1] == "grow" then return grow_here() end
     if arg[1] ~= "prepare" then io.write(usage); return end

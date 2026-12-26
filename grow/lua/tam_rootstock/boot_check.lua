@@ -144,7 +144,7 @@ function M.menu(text, running, free, probe)
         :format(count, free // 1048576, (need + 1048575) // 1048576)
 end
 
-function M.run()
+function M.mounts()
     local here = replace.running()
     local mounts = {}
     for line in source.read("/proc/self/mountinfo"):gmatch("[^\n]+") do
@@ -153,6 +153,11 @@ function M.run()
     end
     assert(mounts["/efi"] and mounts["/boot"] == mounts["/efi"] .. here.name,
         "/efi and /boot must mount the shared boot partition and this system's folder")
+    return here
+end
+
+function M.run()
+    M.mounts()
     local pipe = assert(io.popen("df -Pk /efi"))
     local free = pipe:read("a"):match("%s(%d+)%s+%d+%%%s+/efi%s*$")
     assert(pipe:close() and free, "cannot measure /efi")
