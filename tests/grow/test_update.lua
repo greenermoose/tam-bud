@@ -42,4 +42,23 @@ S.test("each rootstock runs its native package update", function()
     T.ok(not command("gentoo"):find("-uDN", 1, true))
 end)
 
+S.test("a mirror that does not answer stops the update before any change", function()
+    local asked = {}
+    local function options(name, found)
+        return { name = name, scion = "abc", repositories = "git://127.0.0.1:1", source = {
+            official = false,
+            exists = function(path) asked[#asked + 1] = path; return found end,
+            url = function(path) return "http://127.0.0.1:1/" .. path end,
+        } }
+    end
+    local ok, reason = pcall(update.reach, options("arch", false))
+    T.ok(not ok)
+    T.contains(tostring(reason), "the mirror does not answer")
+    ok, reason = pcall(update.reach, options("void", true), true, function() return false end)
+    T.ok(not ok)
+    T.contains(tostring(reason), "the Git server does not answer")
+    T.eq(asked[#asked], "current/musl/x86_64-musl-repodata")
+    update.reach(options("gentoo", true), false, function() return true end)
+end)
+
 return S

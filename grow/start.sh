@@ -12,6 +12,10 @@
 #
 # Settings: TAM_SOURCE=DIR or URL   use this source; skip the search
 #           TAM_PROBE_ROOT=DIR      read system files below DIR (tests)
+#
+# /etc/tamlinux/mirrors, if it is there, says where tam-image-update gets its
+# files (files=URL) and Git repositories (git=URL). TAM_SOURCE and --git-base
+# win over it; TAM_MIRRORS=off ignores it.
 set -eu
 # The new system's files must be readable by its own users and tools.
 umask 022
@@ -126,6 +130,17 @@ get_lua() {
 stock=$(rootstock)
 say "Running on: $stock"
 [ "$stock" != unknown ] || stop "This is not Arch, Alpine, Void or Gentoo."
+
+mirrors=$probe/etc/tamlinux/mirrors
+if [ "${1:-}" = update ] && [ "${TAM_MIRRORS:-}" != off ] && [ -f "$mirrors" ]; then
+    say "Mirrors: $mirrors"
+    [ -n "${TAM_SOURCE:-}" ] || TAM_SOURCE=$(sed -n 's/^files=//p' "$mirrors" | head -n 1)
+    TAM_GIT_BASE=${TAM_GIT_BASE:-$(sed -n 's/^git=//p' "$mirrors" | head -n 1)}
+    # A half-written file must not send an update to the internet.
+    [ -n "$TAM_SOURCE" ] && [ -n "$TAM_GIT_BASE" ] ||
+        stop "$mirrors needs a files= line and a git= line."
+    export TAM_GIT_BASE
+fi
 
 kind=none
 source=

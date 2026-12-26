@@ -1,0 +1,25 @@
+W144 MIRRORS FILE FOR TAM-IMAGE-UPDATE
+
+Date: 2026-12-26
+AI harness: Claude Code
+AI model: claude-sonnet-5-6
+Continues: W143
+
+GUIDANCE
+
+  Fred: "yes, make tam-image-update use bosgame mirrors by default".
+
+DONE
+
+  /etc/tamlinux/mirrors (files= and git=) sets the update's sources, and a
+  mirror or Git server that does not answer stops it before any change.
+  The address stays out of this public repository. Command 0.114.0.
+
+VERIFIED
+
+  make test-grow, make test-command and make check-repo, before commit.
+
+NOT PROVED
+
+  No update on a shared drive with this command. A scion update does not
+  refresh /opt/tam-bud, so installed images keep their older updater.

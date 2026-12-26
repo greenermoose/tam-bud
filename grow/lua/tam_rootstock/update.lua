@@ -166,12 +166,37 @@ local function restore(name, root, copy, log, run)
     discard(copy, run)
 end
 
+-- A file every mirror of a rootstock has.
+local indexes = {
+    arch = "core/os/x86_64/core.db",
+    alpine = "v3.25/main/x86_64/APKINDEX.tar.gz",
+    void = "current/x86_64-repodata",
+    gentoo = "releases/amd64/binpackages/23.0/x86-64/Packages",
+}
+
+-- Stop before anything is saved or changed if a chosen mirror does not answer.
+-- A failure later would leave a saved copy to undo from another system.
+function M.reach(options, musl, answers)
+    answers = answers or function(command) return os.execute(command) == true end
+    if not options.source.official then
+        local index = indexes[options.name]
+        if options.name == "void" and musl then index = "current/musl/x86_64-musl-repodata" end
+        assert(options.source.exists(index),
+            "the mirror does not answer: " .. options.source.url(index) .. "\nNothing was changed.")
+    end
+    if options.scion and options.repositories ~= grow.repositories then
+        local url = options.repositories .. "/tamlinux.git"
+        assert(answers("GIT_TERMINAL_PROMPT=0 git ls-remote " .. quote(url) .. " >/dev/null 2>&1"),
+            "the Git server does not answer: " .. url .. "\nNothing was changed.")
+    end
+end
+
 local function update_options(options, name)
     options.name = name
     options.stock = require("tam_rootstock." .. name)
     options.source = source.new(os.getenv("TAM_SOURCE_KIND"), os.getenv("TAM_SOURCE"), name, options.stock.official,
         function(command) assert(os.execute(command), "failed: " .. command) end)
-    options.repositories = grow.git_base(options.git_base)
+    options.repositories = grow.git_base(options.git_base or os.getenv("TAM_GIT_BASE"))
     if options.rootstock then options.packages = M.package_command(options) end
 end
 
@@ -190,6 +215,7 @@ function M.run(options, log)
         log(boot.run())
     else
         update_options(options, name)
+        M.reach(options, os.execute("test -e /lib/ld-musl-x86_64.so.1") == true)
         assert(not exists(pending), "finish or roll back the pending Grow transaction first")
         if options.scion then
             assert(os.execute("uid=$(id -u " .. quote(options.user) .. ") && test \"$uid\" != 0"),

@@ -60,6 +60,11 @@ Choose --rootstock for distribution packages, --scion for Tamlinux, or both.
 It saves the system and checks the whole menu before and after the update.
 Restart into the updated system before using --accept. If it cannot start,
 boot another system on the drive and run tam-image-update --undo NAME --apply.
+To update from your own mirrors, write /etc/tamlinux/mirrors with two lines:
+  files=http://ADDRESS    a server holding distro/NAME folders
+  git=git://ADDRESS       a Git server holding NAME.git repositories
+The update then uses only these, and stops before any change if they do not
+answer. TAM_MIRRORS=off ignores the file.
 
   --cmdline TEXT        extra kernel settings
   --swap MB             swap size (default 4096)

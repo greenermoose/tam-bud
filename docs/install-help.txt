@@ -994,6 +994,12 @@ run tam-image-update --undo NAME --apply, where NAME is the rootstock
 (arch, alpine, void or gentoo). This restores the saved system and its
 Limine files and carries over the current home folders and /srv.
 
+To update from your own mirrors, write /etc/tamlinux/mirrors with two lines:
+  files=http://ADDRESS    a server holding distro/NAME folders
+  git=git://ADDRESS       a Git server holding NAME.git repositories
+The update then uses only these, and stops before any change if they do not
+answer. TAM_MIRRORS=off ignores the file.
+
 Two routes. For a local write, plug the drive into the computer that holds
 the images and follow the steps above. To write a drive that stays inside
 another computer, install over the network.

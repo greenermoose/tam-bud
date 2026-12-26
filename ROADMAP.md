@@ -4,17 +4,17 @@
 standalone `/usr/bin/tam` and `/usr/share/doc/tamlinux/` on a bare
 rootstock.
 
-- **Current version:** `0.113.2` (branch `dev`)
+- **Current version:** `0.114.0` (branch `dev`)
 - **Progress:** 1 phase in progress (PH01: bootstrap and Guide split)
 - **Versioning:** `VERSION` tracks the program, not repository layout or
   documentation changes. `test` and `main` move only on Fred's word.
 
-**Current Command Version:** `0.113.2`.
+**Current Command Version:** `0.114.0`.
 **Current Corpus Version:** `0.189.3`.
 
 | Branch | Command / corpus |
 | --- | --- |
-| `dev` | 0.113.2 / 0.189.3 |
+| `dev` | 0.114.0 / 0.189.3 |
 
 ## Bear Swamp installation
 
@@ -66,6 +66,7 @@ closed the M1 trial for 0.8.7 with carries to 0.8.9.
 | **0.105.2 command** | An Alpine image loads CPU microcode and keeps one initramfs, without the link FAT cannot hold | Develop, booted in a VM |
 | **0.113.2 command** | Grow and `tam upgrade` name `tam-alot` `4ee195e` | Develop |
 | **0.113.1 command** | `/etc/profile.d/tamlinux.sh` prepends `~/.local/bin` to `PATH` when it exists, so local development builds work in login shells on every rootstock including Alpine's `ash` | Develop |
+| **0.114.0 command** | `tam-image-update` takes its files and Git repositories from `/etc/tamlinux/mirrors` when that file is there | Develop |
 | **0.113.0 command** | Grow builds `tam-balm`, the text console, when a cultivar pins it | Develop |
 | **0.112.1 command** | After a power cut during an update, `tam grow resume` and `rollback` run, and the build cache holds no half-written files | Develop |
 | **0.112.0 command** | `tam-image-update` updates the running system's packages, Tamlinux or both, saves a copy for recovery, and checks the whole Limine menu | Develop |

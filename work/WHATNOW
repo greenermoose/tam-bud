@@ -1,8 +1,11 @@
 WHATNOW
 
-Updated: 2026-12-26, with command 0.113.2
+Updated: 2026-12-26, with command 0.114.0
 
 STATE
+  W144 on dev. Command 0.114.0: tam-image-update takes its sources from
+  /etc/tamlinux/mirrors. Unit tests only; not run on a shared drive.
+
   W143 on dev. Command 0.113.2 names tam-alot 4ee195e in
   source-build.json, so Grow accepts that Guide revision.
 
