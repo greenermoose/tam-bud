@@ -304,6 +304,23 @@ function M.resolve_jobs(requested, cpu_count, mem_mib)
     return jobs
 end
 
+function M.check_keyboard_archives(library)
+    for _, name in ipairs({ "libtam-actions.a", "libtam-keymap.a" }) do
+        assert(fs.is_file(fs.join(library, "lib", name)),
+            "Grow: stage " .. name .. " from libtam before building keyboard programs")
+    end
+end
+
+function M.check_keyboard_programs(bin)
+    for _, name in ipairs({ "tam-macro", "tam-input" }) do
+        local path = fs.join(bin, name)
+        local result = proc.run({ "/usr/bin/readelf", "-dW", path }, { env = M.environment, capture = true })
+        assert(result.code == 0, "Grow: cannot inspect " .. path .. ": " .. result.stderr)
+        assert(not result.stdout:match("%(NEEDED%)[^\n]*%[libxkbcommon%.so"),
+            "Grow: " .. name .. " must not link to libxkbcommon")
+    end
+end
+
 function M.build(repos, work, grow_dir, explicit, ref, selected, opts)
     opts = opts or {}
     assert(C.geteuid() ~= 0, "run build as your regular user")
@@ -388,6 +405,10 @@ function M.build(repos, work, grow_dir, explicit, ref, selected, opts)
             "PREFIX=" .. target, "DESTDIR=" .. root)
         return fs.join(root, target:sub(2))
     end)
+    -- Older deliveries shipped a script for tam-macro and predate libtam-actions.
+    local keyboard = git(component_checkout(repos, "tam-twig"), "ls-tree", "--name-only",
+        pins["tam-twig"], "--", "src/commands/tam-macro/main.c") ~= ""
+    if keyboard then M.check_keyboard_archives(library) end
     local link = "LIBTAM_PREFIX=" .. library
 
     local atom_key = M.cache_key(cache_schema, "tam-atom", pins["tam-atom"], libtam_key, arch, payload)
@@ -512,6 +533,7 @@ function M.build(repos, work, grow_dir, explicit, ref, selected, opts)
             M.clone_tree(man, fs.join(stage, "usr/share/man"))
             M.clone_tree(man, fs.join(stage, payload, "share/doc/man"))
         end
+        if keyboard then M.check_keyboard_programs(fs.join(stage, payload, "bin")) end
         local receipt = { version = version, components = pins, files = manifest.inventory(stage) }
         -- Keep older stage digests stable. Their receipts predate this flag.
         receipt.native_pane = true

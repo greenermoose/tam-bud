@@ -1,7 +1,6 @@
 # P04 — Build the keyboard libraries in order
 
-**Status** — Planned. Next: KB28, which can start: tam-twig KB10 and KB20
-are done. The version is set when it lands.
+**Status** — Done on dev in command 0.109.4. See [W135](../work/W135-keyboard-builds).
 
 ## Goal
 
@@ -16,9 +15,9 @@ order](https://github.com/greenermoose/tamlinux/blob/dev/plans/P40-keyboard-acti
 covers the other repositories. If other work has taken a version, use the
 next free one and keep the KB number.
 
-### KB28 — Check the keyboard libraries in builds (set when it lands)
+### KB28 — Check the keyboard libraries in builds (0.109.4)
 
-- **Status:** todo
+- **Status:** done 2026-12-25, 0.109.4
 - **Who:** agent
 - **Needs:** KB10, KB20
 - **Claim:** source-build.json, grow/, tests/grow/

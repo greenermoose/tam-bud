@@ -1,8 +1,11 @@
 WHATNOW
 
-Updated: 2026-12-25, with command 0.109.3
+Updated: 2026-12-25, with command 0.109.4
 
 STATE
+  W135 on dev. Grow checks the keyboard archives and the packaged
+  programs for pins with the C tam-macro. See plans/P04-keyboard-builds.md.
+
   W134 on dev. Command 0.109.3: image restore and prepare leave nothing of
   the new drive in use when they run on a systemd system such as Arch.
   With --encrypt, 0.109.2 stopped there at its last step.
@@ -131,10 +134,6 @@ STATE
 
   W100 on dev, not VM tested. Gentoo preflight no longer requires the GTK portal (command 0.96.2).
   Gentoo is glibc again (Fred, 2026-12-22); Void is musl.
-
-  W99 (documents only). Keyboard slices are in
-  plans/P04-keyboard-builds.md.
-  KB28 waits for tam-twig KB10 and KB20.
 
   W98 on dev. Command 0.96.1 (corpus unchanged) fixes the Gentoo
   GENTOO_MIRRORS URL in guide.lua, main.lua, docs/install-help.txt, and

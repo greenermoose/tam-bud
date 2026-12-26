@@ -96,4 +96,36 @@ S.test("cache_dir separates non-Arch rootstocks and resolve_jobs bounds parallel
     end
 end)
 
+S.test("keyboard consumers wait for both staged archives", function()
+    T.with_tempdir(function(dir)
+        run({ "mkdir", dir .. "/lib" })
+        for _, name in ipairs({ "libtam-actions.a", "libtam-keymap.a" }) do
+            local ok, err = pcall(build.check_keyboard_archives, dir)
+            T.eq(ok, false)
+            T.contains(tostring(err), "stage " .. name .. " from libtam before building keyboard programs")
+            P.write(dir .. "/lib/" .. name, "!<arch>\n")
+        end
+        build.check_keyboard_archives(dir)
+    end)
+end)
+
+S.test("both packaged keyboard programs must be independent of libxkbcommon", function()
+    T.with_tempdir(function(dir)
+        local src, lib = dir .. "/main.c", dir .. "/mock.so"
+        P.write(src, "int main(void) { return 0; }\n")
+        run({ "cc", "-shared", "-fPIC", "-Wl,-soname,libxkbcommon.so.0", src, "-o", lib })
+        local macro, input = dir .. "/tam-macro", dir .. "/tam-input"
+        run({ "cc", src, "-o", macro })
+        run({ "cp", macro, input })
+        build.check_keyboard_programs(dir)
+        for _, name in ipairs({ "tam-input", "tam-macro" }) do
+            run({ "cc", src, "-Wl,--no-as-needed", lib, "-o", dir .. "/" .. name })
+            local ok, err = pcall(build.check_keyboard_programs, dir)
+            T.eq(ok, false)
+            T.contains(tostring(err), name .. " must not link to libxkbcommon")
+            run({ "cc", src, "-o", dir .. "/" .. name })
+        end
+    end)
+end)
+
 return S

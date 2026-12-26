@@ -1,0 +1,33 @@
+W135 KEYBOARD BUILD CHECKS
+
+Date: 2026-12-25
+AI harness: Codex 0.180.0
+AI model: gpt-6.3-astra
+
+GUIDANCE
+
+  Fred: "Coordinate with the other agents. Do the next work slice for tam-bud."
+
+DONE
+
+  - KB28, command 0.109.4. The libtam install already stages both
+    archives. Grow checks them before the first consumer and uses
+    readelf on the two packaged commands before writing the manifest.
+    Older pins with the script version of tam-macro skip these checks.
+    The bootstrap pin in source-build.json is separate and unchanged.
+  - Built from scratch with Grow using the Tamlinux 0.8.11 pins at
+    9acf2e7. Reassembling from cache gave the same stage, 65de4c43766c.
+    tam-macro needs libc. tam-input needs libc, libm and libwayland-client.
+  - Withheld each archive separately from the temporary cache. Each
+    build stopped and named the missing archive. Tests also link each
+    program fixture to a mock libxkbcommon and check rejection.
+  - make test-grow and make check passed. No live installation.
+
+FAILED
+
+  Nothing.
+
+HANDOFF
+
+  No keyboard slice remains in tam-bud. KB27 in tam-stem and KB29
+  in tam-alot can proceed independently.
