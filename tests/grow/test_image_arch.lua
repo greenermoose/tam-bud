@@ -54,6 +54,11 @@ S.test("the packages leave out what was decided", function()
     end
 end)
 
+S.test("a new image can look up names", function()
+    T.contains(arch.services, "systemd-resolved.service")
+    T.contains(arch.services, "NetworkManager.service")
+end)
+
 S.test("pacman reads a mirror in Arch's own layout", function()
     T.contains(arch.pacman_conf("http://host/distro/arch/"), "Server = http://host/distro/arch/$repo/os/$arch\n")
     T.contains(arch.pacman_conf("http://host/distro/arch"), "SigLevel = Required DatabaseOptional")

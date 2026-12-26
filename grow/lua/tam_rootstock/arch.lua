@@ -115,6 +115,11 @@ function M.local_files(folder)
     return files
 end
 
+-- What a new image starts. NetworkManager hands name lookups to systemd-resolved,
+-- and /etc/resolv.conf points at it from the first start, so without it no name
+-- resolves.
+M.services = "NetworkManager.service sshd.service systemd-timesyncd.service systemd-resolved.service"
+
 function M.place(ctx)
     local run, get, target = ctx.run, ctx.source, ctx.target
     local work = target .. "/var/tmp/tam-bud"
@@ -157,7 +162,7 @@ function M.place(ctx)
         or ctx.inside_url(""):match("^(.-)/*$")))
     ctx.chroot("pacman-key --init && pacman-key --populate archlinux")
     ctx.write("/etc/locale.conf", "LANG=C.UTF-8\n")
-    ctx.chroot("systemctl enable NetworkManager.service sshd.service systemd-timesyncd.service")
+    ctx.chroot("systemctl enable " .. M.services)
     run("rm -rf " .. work)
 end
 

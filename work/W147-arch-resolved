@@ -1,0 +1,24 @@
+W147 NAME LOOKUPS ON A NEW ARCH IMAGE
+
+Date: 2026-12-26
+AI harness: Claude Code
+AI model: claude-sonnet-5-6
+Continues: W146
+
+GUIDANCE
+
+  Fred: "yes, fix the Arch name lookups in tam-bud".
+
+DONE
+
+  The Arch image enables systemd-resolved. Command 0.114.3. Installed
+  systems are not changed by an update.
+
+VERIFIED
+
+  Enabling the service on slowhp's Arch made names resolve (Fred).
+  make test-grow, make test-command and make check-repo, before commit.
+
+NOT PROVED
+
+  No Arch image has been built with this command.
