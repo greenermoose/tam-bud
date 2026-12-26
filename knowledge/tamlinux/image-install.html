@@ -41,6 +41,14 @@ $ ssh root@ADDRESS sh /opt/tam-bud/grow/start.sh drives</pre>
 <li><strong><code>is not ready</code>:</strong> the drive is erased and only partly written. Do not start from it. Fix the cause and run the same command again; it starts the write over.</li>
 <li><strong><code>no package known for</code> or <code>failed: apk add</code>:</strong> the system doing the write lacks a disk tool and cannot fetch it. Start the target from another system on the USB drive, or connect it to the internet.</li>
 </ul>
+<h2>Replace one system later</h2>
+<p>A drive written this way can have one of its systems written again from a new image, while the others, the partitions and the encryption stay as they are. Start another system from the menu and run there as root:</p>
+<pre class="session" data-risk="system"># sh /opt/tam-bud/grow/start.sh image replace --image DIR</pre>
+<p>With <code>--apply</code> the new system takes over the people, passwords, SSH host keys, saved networks, and the <code>/home</code>, <code>/root</code> and <code>/srv</code> folders. Programs you installed and other settings under <code>/etc</code> are not taken over. The old system stays on the drive, out of the menu.</p>
+<p>Restart and choose the new system. If it works, remove the old one from there for good:</p>
+<pre class="session" data-risk="destructive"># sh /opt/tam-bud/grow/start.sh image drop-old --apply</pre>
+<p>If it does not, start another system and put the old one back. <code>NAME</code> is <code>arch</code>, <code>alpine</code>, <code>void</code> or <code>gentoo</code>:</p>
+<pre class="session" data-risk="system"># sh /opt/tam-bud/grow/start.sh image undo --rootstock NAME --apply</pre>
 <h2>Check the result</h2>
 <p>Restore reads each system back from the drive and compares it with its image before it reports <code>Done</code>. Then start from the new drive alone, pick a system in the menu and log in. The digests catch a damaged copy but do not show who made an image, so use images only from a computer you trust.</p>
 <p>The plain-text form of these steps, with every option, is <code>docs/install-help.txt</code> in <code>tam-bud</code>.</p>

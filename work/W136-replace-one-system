@@ -1,0 +1,66 @@
+W136 REPLACE ONE SYSTEM ON A SHARED DRIVE
+
+Date: 2026-12-25
+AI harness: Claude Code 2.1.358
+AI model: claude-opus-5-6
+
+GUIDANCE
+
+  Fred: "I want to do the partitioning and disk encryption once. Then I
+  want to keep the rootstocks and Tamlinux scion up to date with the
+  changes we're making."
+
+  Fred: "Do the next work slice toward Tamlinux 0.8.11 on slowhp with four
+  rootstocks in the limine bootloader."
+
+DONE, command 0.110.0, Guide 0.189.3
+
+  - image replace writes one system of the running computer's drive again
+    from a new image. It runs from another system on that drive. The new
+    system is built and read back beside the old one, and takes over its
+    people, passwords, SSH host keys, machine ID, time zone, saved
+    networks and Bluetooth devices, and /home, /root and /srv.
+  - The two then change places in five renames, each written to the drive
+    before the next. The old system stays as @NAME-old, out of the menu.
+  - image undo puts the old one back from another system, with the home
+    folders as they are now. It works from any point at which the change
+    or an earlier undo was cut off.
+  - image drop-old removes the old one. Only the new system can run it,
+    because that shows that it starts.
+  - The new system gets the tam-bud that replaced it, since an image may
+    hold an older one that has no drop-old.
+
+VERIFIED
+
+  - make test, make test-grow and make check-repo pass. The tests stop the
+    change after each rename, and undo after each of its commands.
+  - In offline VMs, on an encrypted drive with four systems: each system
+    was replaced from another one in 46 to 75 s with four VMs at once.
+    Each new one started with the same passphrase, kept all that it
+    should, and passed tam grow verify, tam start --check and the desktop
+    test 7 of 7. The partitions, the encryption header, Limine and the
+    other systems' kernels and menu lines did not change.
+  - A new Alpine that could not start was undone from Void, and kept a
+    file written on the new one.
+  - Power cut while Gentoo was unpacked: the old one still started, and
+    the next replacement removed what was left. Power cut between the
+    renames: Limine could not open Gentoo's kernel and showed its menu
+    again; undo from Alpine put the old Gentoo back.
+
+FAILED ON THE WAY
+
+  - An undo cut off at its last step could not be run again. A test found
+    it.
+  - /root was carried whole, with the Lua libraries that Grow keeps there.
+    Old ones would have hidden a newer image's. They now stay with their
+    own system.
+
+  - image restore shares code with this. It still wrote two systems to a
+    blank encrypted drive, and both started.
+
+NOT TRIED
+
+  - No real hardware. The images were built from the same Tamlinux commit
+    as the systems they replaced.
+  - Started from a USB drive, it replaces a system on the USB drive, not
+    on the internal one.

@@ -1,8 +1,13 @@
 WHATNOW
 
-Updated: 2026-12-25, with command 0.109.4
+Updated: 2026-12-25, with command 0.110.0
 
 STATE
+  W136 on dev. Command 0.110.0, Guide 0.189.3: image replace writes one
+  system of a shared drive again from a new image and leaves the others
+  alone; image undo and image drop-old finish it. Checked in VMs on an
+  encrypted drive with all four systems. No real hardware.
+
   W135 on dev. Grow checks the keyboard archives and the packaged
   programs for pins with the C tam-macro. See plans/P04-keyboard-builds.md.
 

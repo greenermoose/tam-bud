@@ -933,13 +933,45 @@ Recovery. If it says "/dev/NAME is not ready", the drive has been erased
 and is only partly written. Do not start from it. Fix the cause, run
 "drives" again and repeat the command. Restore cannot resume: it starts
 over. It also cannot add a system to a drive later, so name every image you
-want in one command.
+want in one command. To renew a system that is already there, use image
+replace, described next.
 
 Restore reads each system back from the drive and compares it with its
 image before it goes on. A difference stops it, and the drive is not ready.
 
 The digests catch a damaged copy, but do not show who made an image. Use
 images only from a computer you trust.
+
+Replace one system. On a drive that image restore wrote, one system can be
+written again from a new image while the others stay as they are. Start
+another system from the menu, and run this there as root:
+
+  sh /opt/tam-bud/grow/start.sh image replace --image DIR
+
+That shows the plan; add --apply to do it. The new system takes over from
+the old one:
+  - the people, their groups and passwords, and root's password;
+  - the /home, /root and /srv folders;
+  - the SSH host keys, computer name and time zone;
+  - saved networks and Bluetooth devices.
+Programs you installed and other settings under /etc are not taken over.
+They are still in the old system, which stays on the drive as @NAME-old.
+The partitions, the encryption and its passphrase do not change.
+
+Restart and choose the new system. If it works, remove the old one from
+there. It cannot be put back afterwards:
+
+  sh /opt/tam-bud/grow/start.sh image drop-old --apply
+
+If it does not start or work, start another system and put the old one
+back, where NAME is arch, alpine, void or gentoo:
+
+  sh /opt/tam-bud/grow/start.sh image undo --rootstock NAME --apply
+
+Undo keeps the /home, /root and /srv folders as they are at that moment. Run
+it too if the power fails during image replace and the system no longer
+starts. If /opt/tam-bud is older than 0.110.0, run these from a newer copy
+of tam-bud instead.
 
 Two routes. For a local write, plug the drive into the computer that holds
 the images and follow the steps above. To write a drive that stays inside

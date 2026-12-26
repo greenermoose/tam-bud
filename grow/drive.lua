@@ -9,6 +9,7 @@ local pack = require("tam_rootstock.pack")
 local send = require("tam_rootstock.send")
 local tools = require("tam_rootstock.tools")
 local luks = require("tam_rootstock.luks")
+local replace = require("tam_rootstock.replace")
 
 local usage = [[
 sh grow/start.sh drives
@@ -26,6 +27,9 @@ sh grow/start.sh image send --target root@HOST [--staging FOLDER]
     --drive /dev/NAME --size BYTES --serial TEXT
     --image FOLDER [--image FOLDER ...] --hostname NAME --user NAME
     [--encrypt] [--apply]
+sh grow/start.sh image replace --image FOLDER [--apply]
+sh grow/start.sh image undo --rootstock NAME [--apply]
+sh grow/start.sh image drop-old [--apply]
 
 Without --apply they check everything and show the plan. With --apply,
 prepare ERASES that drive. Copy --drive, --size and --serial from the drives
@@ -39,6 +43,11 @@ image send is image restore over the network: it copies the images to the
 computer --target names, over SSH, and restores them there onto its drive.
 --drive, --size and --serial name a drive of that computer. --staging is a
 folder there for the copy (default /var/tmp/tam-image-send).
+image replace writes one system of the running computer's drive again, from
+a new image, and leaves the drive's other systems alone. Run it from one of
+those. It keeps the people, passwords, SSH host keys and home folders, and the
+old system. Then start the new one: image drop-old there removes the old one.
+If it does not work, image undo puts the old one back, from another system.
 
   --cmdline TEXT        extra kernel settings
   --swap MB             swap size (default 4096)
@@ -184,7 +193,50 @@ local function image_send()
     send.run(options, print)
 end
 
+local function apply(options, work)
+    if not options.apply then print("Nothing was changed. Add --apply to do it."); return false end
+    local started = os.time()
+    work()
+    print(("Done in %d s."):format(os.time() - started))
+    return true
+end
+
+local function image_replace()
+    local options = parse(arg, 3)
+    if options.help then io.write(usage); return end
+    no_encrypt(options)
+    assert(options.images, "name the folder holding the image: --image is missing")
+    options.bud = assert(arg[0]:match("^(.*)/grow/[^/]+$"), "run sh grow/start.sh")
+    local info, here, menu = replace.check(options)
+    print(replace.describe(info, here))
+    if apply(options, function() replace.replace(options, info, here, menu, print) end) then
+        print(("Restart and choose %s. If it works, run there: sh /opt/tam-bud/grow/start.sh image drop-old --apply\n"
+            .. "If not, start another system and run: sh /opt/tam-bud/grow/start.sh image undo --rootstock %s --apply")
+            :format(info.stock.title, info.rootstock))
+    end
+end
+
+local function image_undo()
+    local options = parse(arg, 3)
+    if options.help then io.write(usage); return end
+    local here = replace.check_undo(options)
+    print(("Put the old %s back, with the home folders as they are now, and remove the new one.")
+        :format(options.rootstock))
+    apply(options, function() replace.undo(options.rootstock, here, print) end)
+end
+
+local function image_drop()
+    local options = parse(arg, 3)
+    if options.help then io.write(usage); return end
+    local here = replace.running()
+    print(("Remove the old %s, which this one replaced. It cannot be put back afterwards."):format(here.name))
+    apply(options, function() replace.drop(here, print) end)
+end
+
 local function image_plan()
+    if arg[2] == "replace" then return image_replace() end
+    if arg[2] == "undo" then return image_undo() end
+    if arg[2] == "drop-old" then return image_drop() end
     if arg[2] == "build" then return image_build() end
     if arg[2] == "restore" then return image_restore() end
     if arg[2] == "send" then return image_send() end

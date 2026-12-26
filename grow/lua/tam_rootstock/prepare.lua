@@ -47,6 +47,8 @@ local function write(path, text, mode)
     assert(file:close())
 end
 
+M.save = write
+
 -- What a rootstock needs to work on a system placed below target: its files,
 -- commands run inside it, and letting go of its mounts afterwards.
 function M.context(options, target, run, log)

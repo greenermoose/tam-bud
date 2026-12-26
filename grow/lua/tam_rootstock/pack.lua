@@ -351,9 +351,24 @@ end
 
 M.forget_cache = "sync && echo 3 >/proc/sys/vm/drop_caches"
 
--- Unpack one image into its subvolume and give it an identity and passwords.
-local function place(options, info, ids, roots, boot, menu, log)
+-- A new system's own keys, regular user and passwords.
+local function new_people(options, info, log)
+    return function(ctx, system)
+        ctx.chroot(system.keys)
+        local account = { stock = info.stock }
+        for key, value in pairs(options) do account[key] = account[key] or value end
+        prepare.accounts(ctx, account, log)
+        ctx.chroot("usermod -aG " .. system.groups .. " " .. options.user)
+    end
+end
+
+-- Unpack one image into its subvolume and give it an identity and people. how:
+-- menu, the text of a new drive's whole menu, which also installs Limine;
+-- subvolume and folder, when they are not named after the system yet; conf, a
+-- copy of the menu to change; and people(ctx, system).
+function M.place(options, info, ids, roots, boot, log, how)
     local stock, name = info.stock, info.rootstock
+    local menu, folder = how.menu, how.folder or name
     local system = M.systems[name]
     local run = prepare.runner(log)
     local target = M.target
@@ -363,7 +378,7 @@ local function place(options, info, ids, roots, boot, menu, log)
     local step = ctx.step
 
     local ok, reason = xpcall(function()
-        prepare.mount(target, "noatime,subvol=@" .. name, roots, run)
+        prepare.mount(target, "noatime,subvol=" .. (how.subvolume or "@" .. name), roots, run)
 
         step("Unpack " .. stock.title)
         run(("zstd -q -dc %s/root.tar.zst | %s -C %s -xpf -"):format(image, tar, target))
@@ -373,7 +388,7 @@ local function place(options, info, ids, roots, boot, menu, log)
         run(M.compare_root(info.folder, target))
         run(("mkdir -p %s/efi %s/boot %s/swap && mount -t vfat -o umask=0077 %s %s/efi"):format(target, target, target, boot, target))
         run(("mkdir -p %s/efi/%s %s/efi/EFI/BOOT && mount --bind %s/efi/%s %s/boot")
-            :format(target, name, target, target, name, target))
+            :format(target, folder, target, target, folder, target))
         -- FAT holds no owners, modes or links to restore.
         run(("tar --no-same-owner --no-same-permissions -C %s -xf %s/boot.tar"):format(target, image))
         if menu then
@@ -392,15 +407,13 @@ local function place(options, info, ids, roots, boot, menu, log)
         ctx.write("/etc/hostname", options.hostname .. "\n")
         if system.identity then system.identity(ctx, options.hostname) end
         ctx.enter()
-        ctx.chroot(system.keys)
-        local account = { stock = stock }
-        for key, value in pairs(options) do account[key] = account[key] or value end
-        prepare.accounts(ctx, account, log)
-        ctx.chroot("usermod -aG " .. system.groups .. " " .. options.user)
+        how.people(ctx, system)
 
         step("Add " .. stock.title .. " to the Limine menu")
         ctx.write("/etc/tam-bud-boot", ("name=%s\nconf=/efi/limine.conf\n"):format(name))
-        ctx.chroot(stock.kernel_hook)
+        if how.conf then
+            ctx.chroot(("cp /efi/limine.conf %s && TAM_CONF=%s %s"):format(how.conf, how.conf, stock.kernel_hook))
+        else ctx.chroot(stock.kernel_hook) end
         run("rm -f " .. target .. "/etc/resolv.conf")
     end, os.getenv("TAM_DEBUG") and debug.traceback or report)
     release()
@@ -457,7 +470,8 @@ function M.restore(options, images, log)
 
         local menu = M.menu_config(images, ids.root, options.cmdline, ids.locked)
         for index, info in ipairs(images) do
-            place(options, info, ids, roots, boot, index == 1 and menu or nil, log)
+            M.place(options, info, ids, roots, boot, log,
+                { menu = index == 1 and menu or nil, people = new_people(options, info, log) })
         end
         if options.encrypt then luks.close(run) end
     end)
