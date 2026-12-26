@@ -68,6 +68,8 @@ answer. TAM_MIRRORS=off ignores the file.
 A Tamlinux update builds with the tam-bud that COMMIT pins, and keeps it in
 /opt/tam-bud unless the one there is newer.
 
+  --timezone AREA/CITY  time zone of a new system, such as Europe/Paris (default:
+                        that of the computer doing the install)
   --cmdline TEXT        extra kernel settings
   --swap MB             swap size (default 4096)
   --ssh-key FILE        public key that may log in as the regular user
@@ -88,7 +90,7 @@ For grow:
 local takes = { drive = 1, size = 1, serial = 1, hostname = 1, user = 1, cmdline = 1, swap = 1,
     ["ssh-key"] = 1, ["root-ssh-key"] = 1, ["password-file"] = 1, ["passphrase-file"] = 1, ref = 1, jobs = 1,
     ["git-base"] = 1, work = 1, out = 1, rootstock = 1, ["local-packages"] = 1,
-    target = 1, staging = 1 }
+    target = 1, staging = 1, timezone = 1 }
 
 local function parse(argv, first)
     local options, index = { swap = 4096 }, first or 2

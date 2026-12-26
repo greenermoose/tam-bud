@@ -872,6 +872,10 @@ touches no drive. To write the image to a drive, copy --drive, --size and
   sh grow/start.sh image restore --drive /dev/NAME --size BYTES \
       --serial TEXT --image DIR --hostname NAME --user NAME
 
+The new system gets the time zone of the computer that runs the command. To
+choose another, add --timezone, such as --timezone Europe/Paris. A USB or live
+system often has none set; the plan then says it starts on UTC.
+
 To put several systems on one drive, give --image once for each, up to one
 of each rootstock, all built from the same Tamlinux commit. It asks for the
 passwords of each system in turn. The Limine menu then lists them all.
@@ -1039,7 +1043,7 @@ target. It changes no drive there:
 
 Match the model, size and serial to the drive inside the target. The USB
 drive it started from shows IN USE and is refused. Add one --image for each
-system, and --ssh-key, --cmdline, --swap or --encrypt as for image restore.
+system, and --ssh-key, --cmdline, --swap, --timezone or --encrypt as for image restore.
 With --encrypt you type the passphrase here and it goes to the target over
 SSH.
 

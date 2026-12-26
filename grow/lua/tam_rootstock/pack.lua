@@ -333,6 +333,7 @@ function M.describe_restore(chosen, plan, images, options)
             info.stock.title, info.product:sub(1, 12), options.unchecked and "not copied yet" or "checked")
     end
     lines[#lines + 1] = ("Computer name %s, regular user %s."):format(options.hostname, options.user)
+    lines[#lines + 1] = prepare.zone_line(options.timezone)
     return table.concat(lines, "\n")
 end
 
@@ -406,6 +407,7 @@ function M.place(options, info, ids, roots, boot, log, how)
         ctx.write("/etc/fstab", M.fstab(ids, name, extra))
         ctx.write("/etc/hostname", options.hostname .. "\n")
         if system.identity then system.identity(ctx, options.hostname) end
+        prepare.set_zone(target, options.timezone, run, log)
         ctx.enter()
         how.people(ctx, system)
         if options.bud then prepare.put_bud(ctx, options) end

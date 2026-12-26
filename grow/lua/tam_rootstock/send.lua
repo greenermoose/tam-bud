@@ -11,7 +11,7 @@ local M = {}
 
 M.staging = "/var/tmp/tam-image-send"
 -- What image restore takes, apart from the images themselves.
-local passed = { "drive", "size", "serial", "hostname", "user", "cmdline", "swap" }
+local passed = { "drive", "size", "serial", "hostname", "user", "cmdline", "swap", "timezone" }
 local files = { { "ssh_key", "--ssh-key" }, { "root_ssh_key", "--root-ssh-key" },
     { "password_file", "--password-file" } }
 

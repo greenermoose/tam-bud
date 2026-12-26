@@ -8,12 +8,54 @@ local M = {}
 M.target = "/mnt/tamlinux"
 local base_tools = { "sfdisk", "blkid", "mkswap", "mkfs.fat", "mkfs.ext4", "tar", "curl" }
 
+-- The time zone of the computer doing the install, or nil if it has none set.
+function M.here_zone(link, file)
+    if link == nil then
+        local pipe = assert(io.popen("readlink /etc/localtime 2>/dev/null"))
+        link = pipe:read("a")
+        pipe:close()
+    end
+    if file == nil then
+        local handle = io.open("/etc/timezone", "rb")
+        if handle then file = handle:read("a"); handle:close() end
+    end
+    local zone = link:match("zoneinfo/([^\n]+)") or (file or ""):match("^%s*([^\n]-)%s*\n")
+    return zone and (zone:gsub("^posix/", ""))
+end
+
+-- A zone name goes into shell commands, so only plain ones are accepted.
+function M.check_zone(zone)
+    local rest = zone:gsub("[%w_+-]+/", "")
+    assert(rest:match("^[%w_+-]+$"), "--timezone needs a name like Europe/Paris")
+    return zone
+end
+
+-- Set the zone of the system below root. A system without that zone's data
+-- stays on UTC; that does not stop an install.
+function M.set_zone(root, zone, run, log)
+    if not zone then return end
+    local data = "/usr/share/zoneinfo/" .. zone
+    if not os.execute("test -f " .. quote(root .. data)) then
+        log("No time zone data for " .. zone .. " in the new system, so it starts on UTC.")
+        return
+    end
+    run(("ln -sfn %s %s/etc/localtime"):format(data, quote(root)))
+    run(("echo %s >%s/etc/timezone"):format(zone, quote(root)))
+end
+
+function M.zone_line(zone)
+    return zone and "Time zone " .. zone .. "."
+        or "No time zone is set here, so the new system starts on UTC. Name one with --timezone."
+end
+
 function M.check_names(options)
     local host, user = options.hostname, options.user
     assert(host and #host <= 63 and host:match("^%l[%l%d-]*$"), "--hostname needs small letters, digits and dashes")
     assert(user and #user <= 32 and user:match("^%l[%l%d_-]*$"), "--user needs small letters, digits, _ and -")
     assert(user ~= "root", "--user is your regular account; root is set up as well")
     assert(not (options.cmdline or ""):find("[%c]"), "--cmdline must be one line")
+    options.timezone = options.timezone or M.here_zone()
+    if options.timezone then M.check_zone(options.timezone) end
 end
 
 -- The start of limine.conf. limine-menu.sh fills in the kernels between the
@@ -156,6 +198,7 @@ function M.describe(chosen, options, stock)
         ("It then holds: 1 GB boot (Limine), %d MB swap, and %s on the rest."):format(options.swap, stock.title),
         ("Files come from %s."):format(options.source.base),
         ("Computer name %s, regular user %s."):format(options.hostname, options.user),
+        M.zone_line(options.timezone),
     }, "\n")
 end
 
@@ -193,6 +236,7 @@ function M.run(options, log)
         stock.place(ctx)
         ctx.save_fstab()
         ctx.write("/etc/hostname", options.hostname .. "\n")
+        M.set_zone(target, options.timezone, run, log)
 
         step("Install Limine")
         local limine = target .. "/var/tmp/limine.tar.xz"
