@@ -46,6 +46,8 @@ VERIFIED
     the next replacement removed what was left. Power cut between the
     renames: Limine could not open Gentoo's kernel and showed its menu
     again; undo from Alpine put the old Gentoo back.
+  - image restore shares code with this. It still wrote two systems to a
+    blank encrypted drive, and both started.
 
 FAILED ON THE WAY
 
@@ -54,9 +56,6 @@ FAILED ON THE WAY
   - /root was carried whole, with the Lua libraries that Grow keeps there.
     Old ones would have hidden a newer image's. They now stay with their
     own system.
-
-  - image restore shares code with this. It still wrote two systems to a
-    blank encrypted drive, and both started.
 
 NOT TRIED
 
