@@ -395,27 +395,27 @@ end
 
 function M.validate_gentoo_mirror_url(pkg_url)
     if type(pkg_url) ~= "string" then
-        error("invalid Gentoo mirror URL (expected http://, https://, or file:// URL)", 0)
+        error("invalid mirror URL (expected http://, https://, or file:// URL)", 0)
     end
     local cleaned = trim(pkg_url):gsub("/+$", "")
     if cleaned == "" or cleaned:find("[%s%c?#]") or ("/" .. cleaned .. "/"):find("/../", 1, true) then
-        error("invalid Gentoo mirror URL: " .. tostring(pkg_url), 0)
+        error("invalid mirror URL: " .. tostring(pkg_url), 0)
     end
     if cleaned:sub(1, 7) == "file://" then
         local path = cleaned:sub(8)
         if path:sub(1, 1) ~= "/" or path == "/" then
-            error("invalid Gentoo file:// mirror URL (expected absolute path): " .. cleaned, 0)
+            error("invalid file:// mirror URL (expected absolute path): " .. cleaned, 0)
         end
         return cleaned, "file"
     end
     if cleaned:sub(1, 7) == "http://" or cleaned:sub(1, 8) == "https://" then
         local rest = cleaned:match("^https?://(.+)$")
         if not rest or rest == "" then
-            error("invalid Gentoo mirror URL: " .. cleaned, 0)
+            error("invalid mirror URL: " .. cleaned, 0)
         end
         return cleaned, "http"
     end
-    error("unsupported Gentoo mirror URL scheme (expected http://, https://, or file://): " .. cleaned, 0)
+    error("unsupported mirror URL scheme (expected http://, https://, or file://): " .. cleaned, 0)
 end
 
 M.portage_mirror = require("tam_rootstock.source").portage_mirror
@@ -426,6 +426,15 @@ function M.gentoo_emerge(mirror)
     table.move(require("tam_rootstock.source").portage_from(mirror .. "/" .. M.gentoo_binhost_rel), 1, 6, 3, argv)
     argv[#argv + 1] = "/usr/bin/emerge"
     return argv
+end
+
+-- The words to put in front of apk, xbps-install or pacman, so that it installs
+-- from this mirror. Without one there are none, and the system's own is used.
+function M.site_words(rootstock, pkg_url)
+    if not pkg_url or trim(pkg_url) == "" then return {} end
+    local name = rootstock == "alpine-openrc" and "alpine" or (rootstock == "void-runit" and "void" or "arch")
+    return require("tam_rootstock.source").site_from(require("tam_rootstock." .. name),
+        (M.validate_gentoo_mirror_url(pkg_url)))
 end
 
 local function verify_gentoo_mirror(pkg_url, label, opts)

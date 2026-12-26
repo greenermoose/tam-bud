@@ -70,6 +70,20 @@ function M.server(base)
     return "repository=" .. main .. "\nrepository=" .. nonfree .. "\n"
 end
 
+-- The first of these that is there is the one XBPS reads.
+M.server_files = { M.server_file, "/usr/share/xbps.d/00-repository-main.conf" }
+
+-- The same for a mirror that the running system, musl or glibc, installs from.
+function M.mirror(base, musl)
+    -- XBPS checks signatures only for a repository fetched over HTTP.
+    assert(base:match("^https?://"),
+        "Void does not check package signatures in a folder. Serve it over HTTP and set TAM_SOURCE to its address,"
+        .. " or remove the USB drive to use this system's own mirror")
+    if musl == nil then musl = os.execute("test -e /lib/ld-musl-x86_64.so.1") == true end
+    local text = M.server(base)
+    return musl and text or (text:gsub("/current/musl", "/current"))
+end
+
 local enabled_in = "/etc/runit/runsvdir/default/"
 local function enable(name) return "ln -sfn /etc/sv/" .. name .. " " .. enabled_in end
 
@@ -154,7 +168,8 @@ function M.grow_packages(ctx)
         ctx.run("sh -ec " .. quote(M.repack) .. " tam-repack " .. quote(folder .. recipe) .. " " .. name
             .. (inputs and " " .. inputs or ""))
     end
-    ctx.run("xbps-install -y lua55 lua55-devel openssl gcc chromium")
+    -- -S: the package list may be missing, or older than the site's packages.
+    ctx.run("xbps-install -Sy lua55 lua55-devel openssl gcc chromium")
     repack("ibus.lua", "ibus-tamlinux", "ibus ibus-hangul")
     repack("chromium-pwrite.lua", "chromium-tamlinux-pwrite")
 end

@@ -214,6 +214,10 @@ local function do_deps(settings)
     elseif settings.apply then
         assert(settings.root == "/", "--apply only installs packages on the live root /")
         for _, option in ipairs(missing) do argv[#argv + 1] = option end
+        if not gentoo then
+            local words = sources.site_words(stock, settings.pkg_url)
+            argv = table.move(argv, 1, #argv, #words + 1, words)
+        end
         if C.geteuid() ~= 0 then table.insert(argv, 1, "/usr/bin/pkexec") end
         run(argv)
     else

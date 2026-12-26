@@ -31,6 +31,7 @@ M.packages = { "base", "linux", "linux-firmware", "amd-ucode", "intel-ucode", "m
 -- The local packages Grow's Arch desktop needs. See tamlinux packaging/arch.
 M.local_packages = { "chromium-tamlinux", "ibus-tamlinux" }
 
+M.server_files = { "/etc/pacman.d/mirrorlist" }
 function M.server(base)
     return "Server = " .. base:gsub("/+$", "") .. "/$repo/os/$arch\n"
 end

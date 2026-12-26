@@ -1,8 +1,12 @@
 WHATNOW
 
-Updated: 2026-12-25, with command 0.111.0
+Updated: 2026-12-25, with command 0.111.1
 
 STATE
+  W138 on dev. Command 0.111.1: on Arch, Alpine and Void, Grow installs
+  packages from the mirror it was given, and refreshes Void's package
+  list first. Tried in containers, not in a whole grow.
+
   W137 on dev. Command 0.111.0 checks all four Limine sections, startup
   files and boot space with image check-boot. All four systems passed
   in encrypted VMs. The update command still needs to call it.

@@ -1,0 +1,51 @@
+W138 INSTALL FROM THE CHOSEN MIRROR
+
+Date: 2026-12-25
+AI harness: Claude Code
+AI model: claude-opus-5-6
+Continues: W137
+
+GUIDANCE
+
+  Fred: "yes, fix the mirror and Void index faults". Both are on the list
+  of 0.8.11 faults to fix in 0.8.12.
+
+DONE
+
+  On Arch, Alpine and Void, Grow named the mirror it was given but
+  installed packages from the system's own. Each package command now runs
+  in a private mount with the chosen mirror over the system's repository
+  file, as Gentoo already did. The system's settings do not change, and
+  signatures are checked as before. grow/start.sh grow, tam grow guide and
+  tam grow deps all do this. Without a chosen mirror the system's own is
+  used, and the preview now says so.
+
+  On Void, Grow refreshes the package list before it installs (-Sy).
+
+  Void refuses a USB folder, because XBPS checks no signatures there. The
+  message says to serve it over HTTP. Before, Grow ignored the folder.
+
+VERIFIED
+
+  In containers with no network but a loopback copy of each distribution,
+  Grow's own code installed Git and Make on Arch, Alpine and Void. The
+  systems' repository files were unchanged. Void started with no list for
+  that mirror. The browser and IBus repacks passed on Void, and the
+  browser repack on Alpine. make test-grow, test-command and check-repo
+  passed.
+
+NOT PROVED
+
+  A whole grow with a chosen mirror on an installed system, or an image
+  build with this version. Only musl Void was tried; glibc has a unit test.
+
+LIMITS
+
+  grow/start.sh gets a missing Lua from the system's own mirror.
+  Repositories set up in other files are still used as well.
+  On Arch the package list is not refreshed, as that would be a partial
+  upgrade. Update Arch first if the mirror no longer has a listed version.
+
+HANDOFF
+
+  grow still refuses installed Arch, Alpine and Void (row 39j).

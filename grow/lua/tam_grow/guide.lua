@@ -826,11 +826,13 @@ local function install_missing_packages(plan, io_out, opts)
     local argv
     if plan.rootstock == "alpine-openrc" then
         assert(plan.source == "internet", "Alpine packages come from the Internet source only")
-        argv = { "/sbin/apk", "add", "--" }
+        argv = sources.site_words(plan.rootstock, plan.pkg_url)
+        for _, word in ipairs({ "/sbin/apk", "add", "--" }) do argv[#argv + 1] = word end
         for _, pkg in ipairs(missing) do argv[#argv + 1] = pkg end
     elseif plan.rootstock == "void-runit" then
         assert(plan.source == "internet", "Void packages come from the Internet source only")
-        argv = { "/usr/bin/xbps-install", "-Sy", "--" }
+        argv = sources.site_words(plan.rootstock, plan.pkg_url)
+        for _, word in ipairs({ "/usr/bin/xbps-install", "-Sy", "--" }) do argv[#argv + 1] = word end
         for _, pkg in ipairs(missing) do argv[#argv + 1] = pkg end
     elseif plan.rootstock == "gentoo-openrc" then
         assert(plan.source == "internet", "Gentoo packages come from the Internet source (with optional --pkg-url mirror) only")
@@ -877,7 +879,8 @@ local function install_missing_packages(plan, io_out, opts)
         argv = { "/usr/bin/pacman", "--config", conf, "-Sy", "--needed", "--noconfirm", "--" }
         for _, pkg in ipairs(missing) do argv[#argv + 1] = pkg end
     else
-        argv = { "/usr/bin/pacman", "-S", "--needed", "--noconfirm", "--" }
+        argv = sources.site_words(plan.rootstock, plan.pkg_url)
+        for _, word in ipairs({ "/usr/bin/pacman", "-S", "--needed", "--noconfirm", "--" }) do argv[#argv + 1] = word end
         for _, pkg in ipairs(missing) do argv[#argv + 1] = pkg end
     end
     local euid = (opts and opts.euid ~= nil) and opts.euid or tonumber(C.geteuid())
@@ -1169,7 +1172,7 @@ function M.run(opts)
         io_out:flush()
         return { cancelled = true }
     end
-    if report.rootstock == "gentoo-openrc" and opts.pkg_url and trim(opts.pkg_url) ~= "" then
+    if source_choice.id == "internet" and opts.pkg_url and trim(opts.pkg_url) ~= "" then
         sources.validate_gentoo_mirror_url(opts.pkg_url)
     end
     if opts.jobs ~= nil then

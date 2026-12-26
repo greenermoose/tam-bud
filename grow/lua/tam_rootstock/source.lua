@@ -43,6 +43,22 @@ function M.portage_from(packages)
     return { "/usr/bin/unshare", "-m", "/bin/sh", "-c", M.portage_only, packages }
 end
 
+-- The same for pacman, apk and XBPS: one file names the distribution's site,
+-- so put another over it for this command only, in a private mount. Package
+-- signatures are checked as before, and repositories set up elsewhere stay.
+M.site_only = [[f=$(mktemp) && printf %s "$1" >"$f" && chmod 644 "$f" && mount --bind "$f" "$0" && rm "$f" && shift && exec "$@"]]
+
+-- The words to put in front of a package command, to use the site at base.
+function M.site_from(stock, base, exists)
+    exists = exists or function(path) return os.execute("test -f " .. quote(path)) == true end
+    for _, path in ipairs(stock.server_files) do
+        if exists(path) then
+            return { "/usr/bin/unshare", "-m", "/bin/sh", "-c", M.site_only, path, (stock.mirror or stock.server)(base) }
+        end
+    end
+    error("cannot use " .. base .. ": there is no " .. table.concat(stock.server_files, " or "), 0)
+end
+
 function M.read(path)
     local file = assert(io.open(path, "rb"))
     local text = file:read("a")

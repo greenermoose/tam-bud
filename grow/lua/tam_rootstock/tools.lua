@@ -25,7 +25,7 @@ local packages = {
 local install = {
     arch = "pacman -S --noconfirm --needed ",
     alpine = "apk add ",
-    void = "xbps-install -y ",
+    void = "xbps-install -Sy ",
 }
 
 function M.present(command)

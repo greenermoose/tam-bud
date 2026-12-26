@@ -176,6 +176,7 @@ end
 
 -- A mirror used for the build is not where this system updates from.
 M.server_file = "/etc/apk/repositories"
+M.server_files = { M.server_file }
 function M.server(base)
     return repositories(function(path) return base:gsub("/+$", "") .. "/" .. path end)
 end

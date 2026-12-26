@@ -7,7 +7,18 @@ package.path = "grow/lua/?.lua;tools/lib/?.lua;../libtam/lua/?.lua;"
 local fs = require("tam.posix")
 local json = require("tam.json")
 local guide = require("tam_grow.guide")
+local sources = require("tam_grow.sources")
+local source = require("tam_rootstock.source")
 local S = T.suite("Grow guided installation")
+
+-- Run work as if this computer had every distribution's repository file.
+local function with_site_words(work)
+    local real = source.site_from
+    source.site_from = function(stock, base) return real(stock, base, function() return true end) end
+    local ok, reason = pcall(work)
+    source.site_from = real
+    assert(ok, reason)
+end
 
 local function make_io(lines)
     local idx = 0
@@ -537,6 +548,17 @@ S.test("Alpine uses lua5.5 for the build user and apk for packages", function()
             apply = function() end, verify = function() end }, io_out, opts)
         T.eq(calls[2], "/sbin/apk add -- elogind")
         T.contains(io_out.text(), "run tam-desktop")
+        -- A chosen mirror goes in front, in this command's own mount.
+        T.eq(sources.site_words("alpine-openrc", nil), {})
+        local words = require("tam_rootstock.source").site_from(require("tam_rootstock.alpine"),
+            "http://mirror.example.invalid/alpine", function() return true end)
+        with_site_words(function()
+            calls = {}
+            plan.pkg_url = "http://mirror.example.invalid/alpine"
+            guide.run_confirmed(plan, { fetch = function() end, build = function() end,
+                apply = function() end, verify = function() end }, io_out, opts)
+        end)
+        T.eq(calls[2], table.concat(words, " ") .. " /sbin/apk add -- elogind")
     end)
 end)
 
@@ -614,6 +636,15 @@ S.test("Void uses lua5.5 for the build user and xbps-install for packages", func
         guide.run_confirmed(plan, { fetch = function() end, build = function() end,
             apply = function() end, verify = function() end }, io_out, opts)
         T.eq(calls[2], "/usr/bin/xbps-install -Sy -- elogind")
+        with_site_words(function()
+            calls = {}
+            plan.pkg_url = "http://mirror.example.invalid/void"
+            guide.run_confirmed(plan, { fetch = function() end, build = function() end,
+                apply = function() end, verify = function() end }, io_out, opts)
+            plan.pkg_url = nil
+        end)
+        T.contains(calls[2], " /etc/xbps.d/00-repository-main.conf repository=http://mirror.example.invalid/void/current")
+        T.contains(calls[2], " /usr/bin/xbps-install -Sy -- elogind")
         T.contains(io_out.text(), "usermod -aG network NAME")
         T.contains(io_out.text(), "To go back to the network services you have now:\n  rm -f /var/service/NetworkManager")
         T.not_contains(io_out.text(), "ln -s /etc/sv/dhcpcd /var/service/")
@@ -951,7 +982,7 @@ S.test("Gentoo guide offers only Internet, rejects bad routes/options before cha
 
         ok, result = attempt({ source = "internet", pkg_url = "ftp://bad/gentoo" })
         T.eq(ok, false)
-        T.contains(tostring(result), "unsupported Gentoo mirror URL scheme")
+        T.contains(tostring(result), "unsupported mirror URL scheme")
 
         ok, result = attempt({ source = "internet", jobs = "0" })
         T.eq(ok, false)

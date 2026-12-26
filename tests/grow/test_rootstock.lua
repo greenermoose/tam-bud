@@ -144,6 +144,66 @@ S.test("a chosen source is the only site for prebuilt packages", function()
     T.contains(assert(io.open("grow/start.sh")):read("a"), "unshare -m /bin/sh -c '" .. source.portage_only .. "' ")
 end)
 
+S.test("a chosen mirror is put over the system's own for one command", function()
+    local arch, alpine, void = require("tam_rootstock.arch"), require("tam_rootstock.alpine"), require("tam_rootstock.void")
+    local function any() return true end
+    T.with_tempdir(function(root)
+        file(root .. "/list", "the system's own\n")
+        local words = source.site_from({ server_files = { root .. "/none", root .. "/list" }, server = alpine.server },
+            "http://m/alpine")
+        for index, word in ipairs(words) do words[index] = drive.quote(word) end
+        words[2] = "-rm"
+        local pipe = assert(io.popen(table.concat(words, " ") .. " sh -c 'cat " .. root .. "/list; echo args: $1' x 'one two' 2>&1"))
+        T.eq(pipe:read("a"), alpine.server("http://m/alpine") .. "args: one two\n")
+        pipe:close()
+        T.eq(source.read(root .. "/list"), "the system's own\n")
+        fails("there is no " .. root .. "/none", source.site_from,
+            { server_files = { root .. "/none" }, server = alpine.server }, "http://m")
+    end)
+    local words = source.site_from(arch, "http://m/arch", any)
+    T.eq({ words[6], words[7] }, { "/etc/pacman.d/mirrorlist", "Server = http://m/arch/$repo/os/$arch\n" })
+    T.eq(source.site_from(alpine, "http://m/alpine", any)[6], "/etc/apk/repositories")
+    -- A new Void has only the packaged file; one in /etc is read instead of it.
+    words = source.site_from(void, "http://m/void", function(path) return path:match("^/usr") ~= nil end)
+    T.eq(words[6], "/usr/share/xbps.d/00-repository-main.conf")
+    T.eq(void.mirror("http://m/void", true), void.server("http://m/void"))
+    T.eq(void.mirror("http://m/void/", false),
+        "repository=http://m/void/current\nrepository=http://m/void/current/nonfree\n")
+    fails("does not check package signatures in a folder", void.mirror, "file:///usb/distro/void", true)
+end)
+
+S.test("Grow names and uses the chosen mirror, and refreshes Void's package list", function()
+    local grow, alpine, void = require("tam_rootstock.grow"), require("tam_rootstock.alpine"), require("tam_rootstock.void")
+    local function options(stock, name, address)
+        return { stock = stock, user = "fred", repositories = "GIT", ref = "abc",
+            source = source.new("network", address, name, stock.official) }
+    end
+    local own = options(alpine, "alpine")
+    T.eq(grow.site(own), nil)
+    T.contains(grow.describe(own, alpine), "Packages come from the sites this system is set to use.")
+    T.eq(grow.site(options(gentoo, "gentoo", "http://m")), nil)
+    local real = source.site_from
+    source.site_from = function(stock, base) return real(stock, base, function() return true end) end
+    local ok, reason = pcall(function()
+        local chosen = options(alpine, "alpine", "http://m/")
+        T.contains(grow.describe(chosen, alpine), "Packages come from http://m/distro/alpine.")
+        T.contains(grow.site(chosen), "'http://m/distro/alpine/v3.25/main\n")
+        local usb = options(void, "void", "/run/tam-source")
+        usb.source = source.new("usb", "/run/tam-source", "void", void.official)
+        fails("Serve it over HTTP", grow.describe, usb, void)
+    end)
+    source.site_from = real
+    assert(ok, reason)
+    T.eq(tools.plan("void", { "git" }), "xbps-install -Sy git")
+    local ran = {}
+    T.with_tempdir(function(root)
+        file(root .. "/packaging/void/ibus.lua", "")
+        file(root .. "/packaging/void/chromium-pwrite.lua", "")
+        void.grow_packages({ cultivar = root, run = function(command) ran[#ran + 1] = command end })
+    end)
+    T.contains(ran[1], "xbps-install -Sy lua55 ")
+end)
+
 S.test("an unsigned stage3 list is passed over, never used", function()
     local asked, signed = {}, {}
     local get = { base = "SITE", exists = function() return true end,

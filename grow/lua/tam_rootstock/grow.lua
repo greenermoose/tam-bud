@@ -81,11 +81,22 @@ function M.check(options)
     assert(not options.jobs or options.jobs:match("^[1-9]%d?$"), "--jobs needs a number from 1 to 99")
 end
 
+-- What goes in front of a package command so that it uses the chosen mirror or
+-- USB folder, or nil for the system's own. gentoo.lua does this for Portage.
+function M.site(options)
+    if options.source.official or not options.stock.server_files then return nil end
+    local words = source.site_from(options.stock, options.source.url(""):match("^(.-)/*$"))
+    for index, word in ipairs(words) do words[index] = quote(word) end
+    return table.concat(words, " ")
+end
+
 function M.describe(options, stock)
+    M.site(options) -- a source that cannot be used stops here, before any change
     return table.concat({
         ("Grow Tamlinux on this running %s, building as %s."):format(stock.title, options.user),
         ("Revision: %s from %s."):format(options.ref or "the newest on the main branch", options.repositories),
-        ("Packages come from %s."):format(options.source.base),
+        ("Packages come from %s."):format(options.source.official and "the sites this system is set to use"
+            or options.source.base),
         "It adds packages, builds Tamlinux, and turns on the desktop's services for",
         "the next start. Nothing that is running now is stopped.",
     }, "\n")
@@ -117,6 +128,12 @@ function M.run(options, log)
         run(("cd / && runuser -u %s -- env -i HOME=%s USER=%s LOGNAME=%s LANG=C.UTF-8 PATH=/usr/bin:/bin"
             .. " GIT_TERMINAL_PROMPT=0 sh -ec %s"):format(options.user, home, options.user, options.user, quote(command)))
     end
+    local site = M.site(options)
+    local function packages(command)
+        log("  " .. command)
+        local whole = site and site .. " /bin/sh -c " .. quote(command) or command
+        assert(os.execute(whole), "failed: " .. command)
+    end
     local ctx = { run = run, step = step, source = options.source, user = options.user }
     function ctx.write(path, text)
         local file = assert(io.open(path, "wb"))
@@ -126,7 +143,7 @@ function M.run(options, log)
 
     assert(os.execute(("cd / && runuser -u %s -- test -r %s"):format(options.user, quote(options.main))),
         options.user .. " cannot read " .. options.main .. "; copy tam-bud to /opt/tam-bud and run it there")
-    tools.ensure(options.name, { "git", "make", "cc" }, run)
+    tools.ensure(options.name, { "git", "make", "cc" }, packages)
     run(tools.batch_writes)
     step("Get the Tamlinux version to grow")
     -- Root's own copy: package recipes must not be writable by a user.
@@ -140,7 +157,7 @@ function M.run(options, log)
     M.libtam(options.repositories, parent, M.pin(lock, "libtam"), run)
 
     step("Get Lua 5.5")
-    stock.grow_packages(ctx)
+    stock.grow_packages(setmetatable({ run = packages }, { __index = ctx }))
 
     step("Build tam-moon, whose modules Grow needs")
     as_user("mkdir -p " .. repos .. " " .. work .. "/work")
