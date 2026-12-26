@@ -1,0 +1,25 @@
+W145 UPDATES REFRESH TAM-BUD
+
+Date: 2026-12-26
+AI harness: Claude Code
+AI model: claude-sonnet-5-6
+Continues: W144
+
+GUIDANCE
+
+  Fred: "fix it so updates refresh tam-bud too".
+
+DONE
+
+  A scion update runs the grow command of the tam-bud that the cultivar
+  pins, then copies it and its libtam to /opt, unless the installed
+  tam-bud is newer. Images now carry a VERSION file. Command 0.114.1.
+
+VERIFIED
+
+  make test-grow, make test-command and make check-repo, before commit.
+
+NOT PROVED
+
+  No update on a shared drive or VM with this command. An updater older
+  than 0.114.1 does not refresh itself; it has to be replaced once.

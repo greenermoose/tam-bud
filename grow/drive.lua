@@ -65,6 +65,8 @@ To update from your own mirrors, write /etc/tamlinux/mirrors with two lines:
   git=git://ADDRESS       a Git server holding NAME.git repositories
 The update then uses only these, and stops before any change if they do not
 answer. TAM_MIRRORS=off ignores the file.
+A Tamlinux update builds with the tam-bud that COMMIT pins, and keeps it in
+/opt/tam-bud unless the one there is newer.
 
   --cmdline TEXT        extra kernel settings
   --swap MB             swap size (default 4096)

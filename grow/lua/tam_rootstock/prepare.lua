@@ -144,6 +144,7 @@ function M.put_bud(ctx, options)
     run("rm -rf " .. target .. "/opt/tam-bud/grow")
     run(("mkdir -p %s/opt/tam-bud/docs && cp -r %s %s/opt/tam-bud/ && cp %s %s/opt/tam-bud/docs/")
         :format(target, quote(options.bud .. "/grow"), target, quote(help), target))
+    run(("cp %s %s/opt/tam-bud/"):format(quote(options.bud .. "/VERSION"), target))
     run(("chown -R 0:0 %s/opt/tam-bud && chmod -R u=rwX,go=rX %s/opt/tam-bud"):format(target, target))
     run(("install -m 755 %s/opt/tam-bud/grow/update.sh %s/usr/bin/tam-image-update"):format(target, target))
 end

@@ -1000,6 +1000,9 @@ To update from your own mirrors, write /etc/tamlinux/mirrors with two lines:
 The update then uses only these, and stops before any change if they do not
 answer. TAM_MIRRORS=off ignores the file.
 
+A Tamlinux update builds with the tam-bud that COMMIT pins, and keeps it in
+/opt/tam-bud unless the one there is newer.
+
 Two routes. For a local write, plug the drive into the computer that holds
 the images and follow the steps above. To write a drive that stays inside
 another computer, install over the network.

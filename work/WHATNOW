@@ -1,8 +1,11 @@
 WHATNOW
 
-Updated: 2026-12-26, with command 0.114.0
+Updated: 2026-12-26, with command 0.114.1
 
 STATE
+  W145 on dev. Command 0.114.1: a tam-image-update of Tamlinux builds with the
+  pinned tam-bud and keeps it. Unit tests only; not run on a shared drive.
+
   W144 on dev. Command 0.114.0: tam-image-update takes its sources from
   /etc/tamlinux/mirrors. Unit tests only; not run on a shared drive.
 

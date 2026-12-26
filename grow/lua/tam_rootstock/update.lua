@@ -113,19 +113,55 @@ local function save(name, root, copy, run)
     run("sync && mv " .. staging .. " " .. copy .. " && sync")
 end
 
+-- Where the tam-bud that a cultivar pins is kept, with its libtam beside it.
+M.pinned = "/opt/tam-bud-pin"
+
+local function version(text)
+    local major, minor, patch = tostring(text):match("^(%d+)%.(%d+)%.(%d+)")
+    assert(major, "not a tam-bud version: " .. tostring(text))
+    return tonumber(major) * 1000000 + tonumber(minor) * 1000 + tonumber(patch)
+end
+
+-- Whether the pinned tam-bud takes the installed one's place. An installed copy
+-- with no VERSION file is older than any that writes one. Never go back.
+function M.replaces(pinned, installed)
+    return installed == nil or version(pinned) >= version(installed)
+end
+
+-- The grow command of the pinned tam-bud.
+function M.grow_command(options, revision)
+    local words = { "sh", quote(M.pinned .. "/tam-bud/grow/start.sh"), "grow", "--user", quote(options.user),
+        "--ref", revision, "--git-base", quote(options.repositories) }
+    if options.jobs then words[#words + 1] = "--jobs " .. options.jobs end
+    words[#words + 1] = "--apply"
+    -- Outside Gentoo, grow runs on an image only when told that it is one.
+    if options.name ~= "gentoo" then table.insert(words, 1, "TAM_IMAGE=1") end
+    return table.concat(words, " ")
+end
+
+-- Grow with the tam-bud that the wanted cultivar pins, because the installed one
+-- may be too old to build it. Then keep that one for the next update.
 local function scion(options, log, run)
-    -- Each attempt gets its own build files. A cut can leave the older ones
-    -- incomplete, including in a home directory that survives recovery.
-    local pipe = assert(io.popen("mktemp -d /var/tmp/tam-image-grow.XXXXXXXX"))
-    options.work = pipe:read("l")
-    assert(pipe:close() and options.work and options.work:match("^/var/tmp/tam%-image%-grow%.%w+$"),
-        "cannot create the build directory")
-    local ok, reason = pcall(function()
-        run(("chown %s: %s"):format(options.user, options.work))
-        grow.run(options, log)
-    end)
-    run("rm -rf " .. options.work)
-    if not ok then error(reason, 0) end
+    grow.clone(options.repositories, "tamlinux", "/opt", options.ref, run)
+    local pipe = assert(io.popen("git -C /opt/tamlinux rev-parse HEAD"))
+    local revision = pipe:read("l")
+    assert(pipe:close() and revision and revision:match("^%x+$"), "cannot read the Tamlinux revision")
+    local lock = source.read("/opt/tamlinux/components.lock")
+    local libtam = grow.pin(lock, "libtam")
+    grow.clone(options.repositories, "tam-bud", M.pinned, grow.pin(lock, "tam-bud"), run)
+    grow.libtam(options.repositories, M.pinned, libtam, run)
+    run(M.grow_command(options, revision))
+
+    local bud = M.pinned .. "/tam-bud"
+    local wanted = source.read(bud .. "/VERSION"):match("%S+")
+    local installed = exists("/opt/tam-bud/VERSION") and source.read("/opt/tam-bud/VERSION"):match("%S+") or nil
+    if not M.replaces(wanted, installed) then
+        log("Keeping the installed tam-bud " .. installed .. ", which is newer than " .. wanted .. ".")
+        return
+    end
+    log("== Keep tam-bud " .. wanted .. " for the next update")
+    grow.libtam(options.repositories, "/opt", libtam, run)
+    prepare.put_bud({ target = "", run = run }, { bud = bud })
 end
 
 local function discard(copy, run)

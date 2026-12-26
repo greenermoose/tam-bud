@@ -61,4 +61,15 @@ S.test("a mirror that does not answer stops the update before any change", funct
     update.reach(options("gentoo", true), false, function() return true end)
 end)
 
+S.test("the pinned tam-bud grows its cultivar and never replaces a newer one", function()
+    local command = update.grow_command({ name = "void", user = "tester", repositories = "git://h:1" }, "abc123")
+    T.contains(command, "TAM_IMAGE=1 sh '/opt/tam-bud-pin/tam-bud/grow/start.sh' grow --user 'tester'")
+    T.contains(command, "--ref abc123 --git-base 'git://h:1' --apply")
+    T.ok(not update.grow_command({ name = "gentoo", user = "t", repositories = "x" }, "a"):find("TAM_IMAGE", 1, true))
+    T.ok(update.replaces("0.114.1", nil))
+    T.ok(update.replaces("0.114.1", "0.114.1"))
+    T.ok(update.replaces("0.120.0", "0.114.1"))
+    T.ok(not update.replaces("0.113.2", "0.114.1"))
+end)
+
 return S
