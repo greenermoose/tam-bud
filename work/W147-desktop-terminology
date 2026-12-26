@@ -1,0 +1,45 @@
+W147 DESKTOP TERMINOLOGY UPDATE
+
+Date: 2026-12-26
+AI harness: agy 1.6.4
+AI model: gemini-neon-medium
+
+GUIDANCE
+
+  Fred: "update our desktop terminology used through the Tamlinux project:
+  1) The physical screens that your computer can use to show images we call
+  \"displays.\" 2) By itself, a laptop usually has just one display. But
+  often it can be connected to a separate monitor, in which case it has two
+  displays. 3) The set of displays together and everything they can show we
+  call your \"desktop\". 4) What is showing on one display we call a
+  \"workspace\". 5) A workspace consists of a dock (bar) at the top or
+  bottom of the display (you can move it to the top or bottom to suit your
+  preference), zero or more windows in which programs show information, and
+  a backdrop (what shows on a display \"behind\" the windows; it may show
+  the Tamlinux wallpaper and may also show menus). 6) Each workspace can
+  show windows that have been \"tagged\" with a number from 1 to 9. Each
+  workspace is set to a tag number. If no windows match that tag, the
+  workspace shows just the dock and backdrop. Windows can be moved from
+  workspace to workspace by changing their tag number or change the tag
+  number of the workspace. Write all of this up and record it in the
+  appropriate places in Tamlinux repos."
+
+DONE
+
+  - Updated knowledge/desktop/navigation/index.html with the canonical
+    desktop terminology (displays, desktop, workspace, dock, windows,
+    backdrop, and tags 1 to 9).
+  - Added glossary hub rows in glossary/{b,d,t}/index.html for backdrop,
+    desktop, display, dock, and tag (workspace), and updated
+    knowledge/volume1-pages.tsv for the new cross-volume links.
+  - Bumped corpus version to 0.190.0 (paired with Volume 1 in tam-alot).
+  - Checked against: make check-repo, make corpus-check (with
+    TAM_ALOT_SRC=../tam-alot).
+
+FAILED
+
+  - Nothing.
+
+HANDOFF
+
+  - Continue with existing NEXT items in WHATNOW.

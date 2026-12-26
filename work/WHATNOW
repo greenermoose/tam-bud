@@ -1,8 +1,13 @@
 WHATNOW
 
-Updated: 2026-12-26, with command 0.114.2
+Updated: 2026-12-26, with command 0.114.2, Guide 0.190.0
 
 STATE
+  W147 on dev. Guide 0.190.0: updated desktop terminology in
+  knowledge/desktop/navigation/index.html and glossary letter hubs
+  (display, desktop, workspace, dock, window, backdrop, tag 1-9), paired
+  with tam-alot W98.
+
   W146 on dev. Command 0.114.2: the welcome prints once on Void and Gentoo.
 
   W145 on dev. Command 0.114.1: a tam-image-update of Tamlinux builds with the

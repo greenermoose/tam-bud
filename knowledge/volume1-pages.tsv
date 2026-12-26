@@ -37,6 +37,7 @@ glossary/a/abac.html	security/index.html	neutral-keep
 glossary/a/ansi.html	glossary/p/prompt.html	neutral-keep	
 glossary/a/ascii.html	desktop/tasks/screenshots.html	neutral-keep	
 glossary/a/index.html	glossary/index.html	neutral-keep	
+glossary/b/backdrop.html	desktop/navigation/index.html, glossary/b/index.html	neutral-keep	
 glossary/b/backlight.html	glossary/b/index.html	neutral-keep	
 glossary/b/backscatter.html	glossary/b/index.html	neutral-keep	
 glossary/b/bandgap.html	glossary/b/index.html	neutral-keep	
@@ -244,6 +245,7 @@ glossary/d/deploy.html	glossary/d/index.html	neutral-keep
 glossary/d/deployment.html	glossary/d/index.html	neutral-keep	
 glossary/d/depollution.html	glossary/d/index.html	neutral-keep	
 glossary/d/descender.html	glossary/d/index.html	neutral-keep	
+glossary/d/desktop.html	desktop/navigation/index.html, glossary/d/index.html	neutral-keep	
 glossary/d/desktop-environment.html	glossary/d/index.html	neutral-keep	
 glossary/d/destroy.html	glossary/d/index.html	neutral-keep	
 glossary/d/determinative.html	glossary/d/index.html	neutral-keep	
@@ -265,6 +267,7 @@ glossary/d/direct-to-device.html	glossary/d/index.html	neutral-keep
 glossary/d/disassembler.html	glossary/d/index.html	neutral-keep	
 glossary/d/discretionary-ligature.html	glossary/d/index.html	neutral-keep	
 glossary/d/disk-thrashing.html	glossary/d/index.html	neutral-keep	
+glossary/d/display.html	desktop/navigation/index.html, glossary/d/index.html	neutral-keep	
 glossary/d/display-manager.html	glossary/d/index.html	neutral-keep	
 glossary/d/display-mirroring.html	glossary/d/index.html	neutral-keep	
 glossary/d/displayport-link-rates.html	glossary/d/index.html	neutral-keep	
@@ -282,6 +285,7 @@ glossary/d/dns-sd.html	glossary/d/index.html	neutral-keep
 glossary/d/dns.html	glossary/d/index.html, help/commands.html	neutral-keep	
 glossary/d/dnsbl.html	glossary/d/index.html	neutral-keep	
 glossary/d/dnssec.html	glossary/d/index.html	neutral-keep	
+glossary/d/dock.html	desktop/navigation/index.html, glossary/d/index.html	neutral-keep	
 glossary/d/docsis.html	glossary/d/index.html	neutral-keep	
 glossary/d/document-database.html	glossary/d/index.html	neutral-keep	
 glossary/d/dom.html	glossary/d/index.html	neutral-keep	
@@ -798,6 +802,7 @@ glossary/s/sysv-abi.html	glossary/s/index.html	neutral-keep
 glossary/t/table.html	glossary/t/index.html	neutral-keep	
 glossary/t/tabular-figures.html	glossary/t/index.html	neutral-keep	
 glossary/t/tage.html	glossary/t/index.html	neutral-keep	
+glossary/t/window-tag.html	desktop/navigation/index.html, glossary/t/index.html	neutral-keep	
 glossary/t/take-back-system.html	glossary/t/index.html	neutral-keep	
 glossary/t/tap-to-click.html	glossary/t/index.html	neutral-keep	
 glossary/t/target.html	glossary/t/index.html	neutral-keep	
@@ -859,7 +864,9 @@ glossary/v/vfs.html	glossary/d/directory.html, glossary/f/file.html, glossary/o/
 glossary/w/index.html	glossary/index.html	neutral-keep	
 glossary/w/wayland.html	desktop/index.html, desktop/session/index.html, glossary/f/focus.html, glossary/m/meta.html, glossary/t/tiling.html	neutral-keep	Volume 1 page is protocol-neutral; Volume 0 links to it (resolves in the full Guide, stripped standalone per project_page).
 glossary/w/wi-fi.html	help/commands.html	neutral-keep	
+glossary/w/window.html	desktop/navigation/index.html	neutral-keep	
 glossary/w/word-splitting.html	glossary/s/shell.html	neutral-keep	
+glossary/w/workspace.html	desktop/navigation/index.html	neutral-keep	
 glossary/x/index.html	glossary/index.html	neutral-keep	
 glossary/x/x11.html	desktop/index.html	neutral-keep	
 glossary/x/xwayland.html	glossary/t/tiling.html	neutral-keep	

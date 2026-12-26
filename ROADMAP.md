@@ -10,11 +10,11 @@ rootstock.
   documentation changes. `test` and `main` move only on Fred's word.
 
 **Current Command Version:** `0.114.2`.
-**Current Corpus Version:** `0.189.3`.
+**Current Corpus Version:** `0.190.0`.
 
 | Branch | Command / corpus |
 | --- | --- |
-| `dev` | 0.114.2 / 0.189.3 |
+| `dev` | 0.114.2 / 0.190.0 |
 
 ## Bear Swamp installation
 
@@ -229,6 +229,7 @@ closed the M1 trial for 0.8.7 with carries to 0.8.9.
 | **0.185.1 corpus** | Non-author review of the keybindings and configuration reference (P09/PH07 third slice, tam-alot W75) by a fresh Muse Code session (tam-alot W88): the shipped-defaults checker rerun clean at tam-twig `94e737d` (defaults unchanged since `844b0d2`), every printed command rerun, and one correction — `bind_list_set` replacement also keys on press-or-release, so the hotkeys page now says a release binding replaces only the packaged release binding; subject to Fred acceptance | Develop |
 | **0.185.2 corpus** | Non-author reviews of W76, W77, W79-W83 and W85-W87 (tam-alot W89), with their corrections, then a correction pass against the running desktop: notifications and on-screen display marked as not working, unbound shortcuts and missing `tam-hyprland-*` commands removed, display mirroring and the touchpad switch marked unavailable | Done (2026-12-21), subject to Fred acceptance |
 | **0.185.4 corpus** | Notifications and the on-screen display work in tam-dock 0.4.35 (tam-alot W91): the Everyday desktop tasks hub and navigation rows no longer say notifications are missing (0.185.3 changed only Volume 1) | Done (2026-12-22) |
+| **0.190.0 corpus** | Updated desktop terminology in The Tamlinux Desktop hub and glossary letter hubs (display, desktop, workspace, dock, window, backdrop, and tag 1–9) | Develop |
 | **0.189.3 corpus** | The page on installing from an image explains how to replace one system | Develop |
 | **0.189.2 corpus** | The page on installing from an image explains `--encrypt` and the passphrase | Develop |
 | **0.189.1 corpus** | Rollback, resume and uninstall take --apply | Develop |
