@@ -190,6 +190,40 @@ S.test("fetch finds a newer cultivar for a clone left by an earlier installation
     end)
 end)
 
+S.test("a clone cut short is made again, and a damaged one is named", function()
+    T.with_tempdir(function(root)
+        local fx = make_fixture(root)
+        for _, name in ipairs(build.components) do
+            run({ "ln", "-s", name .. "/.git", fx.src_repos .. "/" .. name .. ".git" })
+        end
+        run({ "ln", "-s", "tamlinux/.git", fx.src_repos .. "/tamlinux.git" })
+        local repos = root .. "/repos"
+        local function fetch()
+            return pcall(sources.fetch, { source = "internet", base_url = "file://" .. fx.src_repos, repos = repos })
+        end
+        -- What a power cut leaves: a clone that never got its name.
+        run({ "mkdir", "-p", repos .. "/.tam-math.partial/.git" })
+        P.write(repos .. "/.tam-math.partial/.git/HEAD", "")
+        local ok, err = fetch()
+        T.ok(ok, tostring(err))
+        T.eq(P.run({ "test", "-e", repos .. "/.tam-math.partial" }).code, 1)
+
+        local dir = repos .. "/tam-math"
+        -- Objects as a small fetch leaves them, one file each, then emptied.
+        run({ "sh", "-ec", 'cd "$0/.git"; mv objects/pack/*.pack "$1"; rm -f objects/pack/*; git unpack-objects -q <"$1";'
+            .. ' find objects -type f -exec chmod u+w {} + -exec truncate -s 0 {} +', dir, root .. "/pack" })
+        ok, err = fetch()
+        T.eq(ok, false)
+        T.contains(tostring(err), "Source: the copy in " .. dir)
+        T.contains(tostring(err), "perhaps by a power cut")
+        T.contains(tostring(err), "move " .. dir .. " away")
+        T.not_contains(tostring(err), "confirm that")
+        run({ "mv", dir, dir .. ".damaged" })
+        ok, err = fetch()
+        T.ok(ok, tostring(err))
+    end)
+end)
+
 S.test("older cultivars without optional tam-moon pin resolve, pack, fetch, and verify", function()
     T.with_tempdir(function(root)
         local fx = make_fixture(root, { skip_optional = true, version = "0.8.5" })

@@ -628,6 +628,8 @@ function M.confirm(prompt, io_in, io_out)
 end
 
 function M.recovery_guidance(step_index, step_name, err, plan)
+    -- The live system changes only with --apply.
+    local root = plan.root == "/" and "/ --apply" or plan.root
     local lines = {
         "",
         ("=== Installation stopped at step [%d/5]: %s ==="):format(step_index, step_name),
@@ -655,11 +657,11 @@ function M.recovery_guidance(step_index, step_name, err, plan)
         lines[#lines + 1] = "    - The scion transaction did not complete."
         -- tam itself may not be installed yet.
         local grow = ("%s -E %s"):format(preflight.lua_command(plan.root), plan.script or "grow/main.lua")
-        lines[#lines + 1] = "    - If the installation was interrupted partway, finish it with '" .. grow .. " resume --root " .. plan.root .. "'."
-        lines[#lines + 1] = "    - Or undo it with '" .. grow .. " rollback --root " .. plan.root .. "'."
+        lines[#lines + 1] = "    - If the installation was interrupted partway, finish it with '" .. grow .. " resume --root " .. root .. "'."
+        lines[#lines + 1] = "    - Or undo it with '" .. grow .. " rollback --root " .. root .. "'."
     else
         lines[#lines + 1] = "    - Post-install verification reported problems."
-        lines[#lines + 1] = "    - Inspect with 'tam grow verify --root " .. plan.root .. "' or roll back with 'tam grow rollback --root " .. plan.root .. "'."
+        lines[#lines + 1] = "    - Inspect with 'tam grow verify --root " .. plan.root .. "' or roll back with 'tam grow rollback --root " .. root .. "'."
     end
     return table.concat(lines, "\n") .. "\n"
 end

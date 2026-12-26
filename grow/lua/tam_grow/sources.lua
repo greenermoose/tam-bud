@@ -1,5 +1,6 @@
 -- Acquire, pack, and verify Grow installation sources across Internet, local link, and offline media.
 local fs = require("tam.posix")
+local files = require("tam_grow.files")
 local json = require("tam.json")
 local proc = require("tam.proc")
 local build = require("tam_grow.build")
@@ -103,8 +104,10 @@ local function copy_file(src, dst)
     assert(result.code == 0, ("copy failed (%s -> %s): %s"):format(src, dst, trim(result.stderr)))
 end
 
+-- Git leaves small fetches to the system to write later. After a power cut they
+-- would be empty files that Git takes for complete ones.
 local function run_git(args)
-    local argv = { "/usr/bin/git" }
+    local argv = { "/usr/bin/git", "-c", "core.fsync=all" }
     for _, v in ipairs(args) do argv[#argv + 1] = v end
     return proc.run(argv, { env = git_env(), capture = true })
 end
@@ -113,6 +116,16 @@ local function has_commit(repo_dir, sha)
     if not fs.is_dir(repo_dir) then return false end
     local res = run_git({ "-C", repo_dir, "cat-file", "-e", sha .. "^{commit}" })
     return res.code == 0
+end
+
+-- Say so when the copy here is at fault, not the place it came from.
+local function check_copy(name, dir)
+    local res = run_git({ "-C", dir, "fsck", "--no-dangling", "--no-progress" })
+    if res.code ~= 0 then
+        source_error(name, "the copy in " .. dir, "move " .. dir .. " away, then retry",
+            "this copy is damaged, perhaps by a power cut. Git says: "
+                .. (trim(res.stderr):match("^[^\n]+") or "exit " .. res.code))
+    end
 end
 
 local function repo_url(source, name, opts)
@@ -144,11 +157,19 @@ local function fetch_repo(source, name, dst_dir, expected_commit, opts)
     local url = repo_url(source, name, opts)
     if not fs.is_dir(fs.join(dst_dir, ".git")) then
         assert(fs.makedirs(fs.dirname(dst_dir)))
-        local clone_args = { "clone", "--no-checkout", "--", url, dst_dir }
-        local res = run_git(clone_args)
+        -- It gets its name once it is complete and on the disk.
+        local partial = fs.join(fs.dirname(dst_dir), "." .. name .. ".partial")
+        if fs.lexists(partial) then assert(fs.rmtree(partial)) end
+        local res = run_git({ "clone", "--no-checkout", "--", url, partial })
         if res.code ~= 0 then
             source_error(name, label, retry_hint(source, opts),
                 "git clone failed from " .. url .. ": " .. trim(res.stderr))
+        end
+        files.sync_filesystem(partial)
+        local moved, message = fs.rename(partial, dst_dir)
+        if not moved then
+            fs.rmtree(partial)
+            error(("cannot put the %s clone in %s: %s"):format(name, dst_dir, tostring(message)), 0)
         end
     end
     if expected_commit then
@@ -159,6 +180,7 @@ local function fetch_repo(source, name, dst_dir, expected_commit, opts)
             end
         end
         if not has_commit(dst_dir, expected_commit) then
+            check_copy(name, dst_dir)
             source_error(name .. " (" .. expected_commit .. ")", label, retry_hint(source, opts),
                 "locked commit is missing after fetching from " .. url)
         end
@@ -177,6 +199,7 @@ local function resolve_fetched(source, dir, opts)
     local res = fetch_refs(dir, url)
     ok, product = pcall(build.resolve_cultivar_ref, dir, opts.cultivar, opts.cultivar_ref)
     if ok then return product end
+    check_copy("tamlinux", dir)
     if res.code == 0 then error(product, 0) end
     source_error("tamlinux", source_label(source, opts), retry_hint(source, opts),
         tostring(product) .. "; git fetch failed from " .. url .. ": " .. trim(res.stderr))

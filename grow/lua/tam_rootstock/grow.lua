@@ -49,12 +49,19 @@ end
 
 -- Make parent/name a checkout of the pinned revision, fetching from base. A
 -- clone left by an earlier run is pointed at base first. run takes a command.
+-- A new clone gets its name once its files are on the disk, or a power cut could
+-- leave a clone of empty files. Checkout keeps changed files, and so empty ones.
 function M.clone(base, name, parent, revision, run)
     local path = parent .. "/" .. name
+    local partial = parent .. "/." .. name .. ".partial"
     local url = base .. "/" .. name .. ".git"
-    run(("{ test -d %s/.git || git clone -q --no-checkout %s %s; } && git -C %s remote set-url origin %s"
-        .. " && git -C %s fetch -q origin && git -C %s checkout -q --detach %s")
-        :format(path, url, path, path, url, path, path, revision))
+    run(("{ test -d %s/.git || { rm -rf %s && git clone -q --no-checkout %s %s && git -C %s checkout -q --detach %s"
+        .. " && sync && mv -T %s %s; }; }"):format(path, partial, url, partial, partial, revision, partial, path)
+        .. (" && git -C %s remote set-url origin %s && git -C %s -c core.fsync=all fetch -q origin"
+        .. " && git -C %s checkout -q --detach %s && sync"):format(path, url, path, path, revision)
+        .. (" && { test -z \"$(git -C %s status --porcelain --untracked-files=no)\" ||"
+        .. " { echo '%s has changed or damaged files. Move it away and run this again.' >&2; exit 1; }; }")
+            :format(path, path))
 end
 
 -- libtam beside tam-bud holds the modules Grow loads, so it must be the pinned
@@ -162,8 +169,9 @@ function M.run(options, log)
     step("Build tam-moon, whose modules Grow needs")
     as_user("mkdir -p " .. repos .. " " .. work .. "/work")
     M.clone(options.repositories, "tam-moon", repos, moon, as_user)
-    as_user(("make -j\"$(nproc)\" -C %s/tam-moon LUA=lua5.5 MAKE_TIMER= && make -C %s/tam-moon LUA=lua5.5 MAKE_TIMER= install")
-        :format(repos, repos))
+    -- Start clean: an interrupted build may have left empty object files.
+    as_user(("rm -rf %s/tam-moon/build && make -j\"$(nproc)\" -C %s/tam-moon LUA=lua5.5 MAKE_TIMER="
+        .. " && make -C %s/tam-moon LUA=lua5.5 MAKE_TIMER= install"):format(repos, repos, repos))
     run(("install -D -m 755 -t /root/.local/lib/lua/5.5 %s/.local/lib/lua/5.5/ffi.so %s/.local/lib/lua/5.5/bit.so")
         :format(home, home))
 

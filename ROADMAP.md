@@ -4,17 +4,17 @@
 standalone `/usr/bin/tam` and `/usr/share/doc/tamlinux/` on a bare
 rootstock.
 
-- **Current version:** `0.112.0` (branch `dev`)
+- **Current version:** `0.112.1` (branch `dev`)
 - **Progress:** 1 phase in progress (PH01: bootstrap and Guide split)
 - **Versioning:** `VERSION` tracks the program, not repository layout or
   documentation changes. `test` and `main` move only on Fred's word.
 
-**Current Command Version:** `0.112.0`.
+**Current Command Version:** `0.112.1`.
 **Current Corpus Version:** `0.189.3`.
 
 | Branch | Command / corpus |
 | --- | --- |
-| `dev` | 0.112.0 / 0.189.3 |
+| `dev` | 0.112.1 / 0.189.3 |
 
 ## Bear Swamp installation
 
@@ -64,6 +64,7 @@ closed the M1 trial for 0.8.7 with carries to 0.8.9.
 | **0.99.2 command** | On Gentoo, a chosen mirror or USB folder is the only site for prebuilt packages, and their signatures are required | Develop, tested in a VM |
 | **0.99.3 command** | `prepare` gets past a stage3 list that Gentoo's site serves unsigned, by using its other signed list | Develop, tested in a VM |
 | **0.105.2 command** | An Alpine image loads CPU microcode and keeps one initramfs, without the link FAT cannot hold | Develop, booted in a VM |
+| **0.112.1 command** | After a power cut during an update, `tam grow resume` and `rollback` run, and the build cache holds no half-written files | Develop |
 | **0.112.0 command** | `tam-image-update` updates the running system's packages, Tamlinux or both, saves a copy for recovery, and checks the whole Limine menu | Develop |
 | **0.111.1 command** | On Arch, Alpine and Void, Grow installs packages from the mirror it was given, and refreshes Void's package list first | Develop, tried in containers |
 | **0.111.0 command** | `image check-boot` checks four Limine sections, their startup files and free space on the shared boot partition | Develop |

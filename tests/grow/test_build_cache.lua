@@ -61,6 +61,25 @@ S.test("cache hits skip the builder and prune stale entries", function()
     end)
 end)
 
+S.test("files reach the disk before a cache entry gets its name", function()
+    local files = require("tam_grow.files")
+    T.with_tempdir(function(dir)
+        local real, seen = files.sync_filesystem, {}
+        files.sync_filesystem = function(path)
+            seen[#seen + 1] = path
+            T.eq(P.run({ "test", "-e", dir .. "/cache/tam/key" }).code, 1)
+            real(path)
+        end
+        local ok, reason = pcall(function()
+            cache_entry(dir .. "/cache", "tam", "key", "v1")
+            T.eq(cache_entry(dir .. "/cache", "tam", "key", "v1").hit, true)
+        end)
+        files.sync_filesystem = real
+        T.ok(ok, tostring(reason))
+        T.eq(seen, { dir .. "/cache/tam" })
+    end)
+end)
+
 S.test("tree clones merge and reject collisions", function()
     T.with_tempdir(function(dir)
         local first, second, stage = dir .. "/c1", dir .. "/c2", dir .. "/stage"

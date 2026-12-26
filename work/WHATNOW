@@ -1,8 +1,12 @@
 WHATNOW
 
-Updated: 2026-12-26, with command 0.112.0
+Updated: 2026-12-26, with command 0.112.1
 
 STATE
+  W140 on dev. Command 0.112.1: after a power cut, tam grow resume and
+  rollback run, and the build cache and clones hold no half-written
+  files. Checked by cutting the power of Arch and Alpine VMs.
+
   W139 on dev. Command 0.112.0 adds tam-image-update for a shared Limine
   drive. It saves the system, updates one or both layers, then checks the
   entire menu before restart. All four encrypted VM systems restarted

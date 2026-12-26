@@ -1159,9 +1159,19 @@ static int help_topic(int argc, char **argv)
 
 int main(int argc, char **argv)
 {
-    /* A failed check is reported as such, not as a pending update. */
-    if (tam_install_guard("tam") != 0)
-        return 1;
+    /* Grow finishes or undoes an interrupted update, so it must still run.
+     * It checks for one itself before it installs or removes anything. */
+    bool recovery = argc > 1 && (strcmp(argv[1], "grow") == 0 ||
+                                 strcmp(argv[1], "rollback") == 0);
+    if (!recovery) {
+        /* A failed check is reported as such, not as a pending update. */
+        int guard = tam_install_guard("tam");
+        if (guard > 0)
+            fputs("To finish it, run as root: tam grow resume --apply\n"
+                  "To undo it, run as root: tam grow rollback --apply\n", stderr);
+        if (guard != 0)
+            return 1;
+    }
     (void)tam_locale_init();
     if (argc <= 1) {
         print_tam_help(HELP_STANDARD);

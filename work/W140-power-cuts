@@ -1,0 +1,56 @@
+W140 RECOVER AFTER A POWER CUT
+
+Date: 2026-12-26
+AI harness: Claude Code
+AI model: claude-opus-5-6
+Continues: W139
+
+GUIDANCE
+
+  Fred: "fix the two power-cut faults". Both are on the list of 0.8.11
+  faults to fix in 0.8.12.
+
+DONE
+
+  tam grow and tam rollback run while an update is interrupted. tam used
+  to refuse every command, also the two that recover. The others still
+  refuse, and now name those two. Grow's stop message and the install
+  help give --apply, without which nothing changes.
+
+  Grow writes a finished build, stage or new clone to the disk before it
+  gives it its final name. A cut used to leave empty files under names
+  that the next grow trusted. Git fetches write everything out too.
+  tam-moon is built from clean each time.
+
+  A clone that is damaged all the same is named, with what to do. Grow
+  used to blame the Git server. It never deletes a clone by itself.
+
+VERIFIED
+
+  In VMs with encrypted drives, by killing the VM as a power cut:
+  Arch and Alpine were cut three times during one grow, in the download
+  and twice in the build. No finished clone was damaged, and the grow
+  then completed. Each was cut again while switching to another version.
+  tam named the two commands; Alpine finished with resume and Arch went
+  back with rollback.
+
+  The build cache was compared file by file with a complete build. After
+  a cut on Alpine every finished entry was whole. On Arch, with the new
+  flush taken out, the libtam entry was damaged and the next grow stopped
+  in tam-stem. With it, the next grow used the kept entries and finished.
+
+  make test-grow, test-command and check-repo passed.
+
+NOT PROVED
+
+  Void and Gentoo were not cut. Nor was real hardware, whose drives can
+  also lose what they say they have written.
+
+LIMITS
+
+  A cache entry or clone damaged by an older Grow is not repaired. A
+  clone is named; for a cache entry, move ~/.cache/tamlinux/work away.
+
+HANDOFF
+
+  0.8.12 has tam 0.111.1 recorded. Fred decides whether it takes this.

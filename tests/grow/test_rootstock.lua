@@ -477,6 +477,15 @@ S.test("grow's clones move to the Git base and to the pinned libtam", function()
         fails("failed", grow.clone, "file://" .. server, "libtam", parent, ("0"):rep(40), run)
         fails("failed", grow.clone, "file://" .. root .. "/absent", "libtam", parent, first, run)
 
+        -- A clone cut short never got its name, and is made again.
+        sh(("mkdir -p %s/new/.libtam.partial/.git"):format(root))
+        grow.clone("file://" .. server, "libtam", root .. "/new", first, run)
+        T.eq(head(root .. "/new/libtam"), first)
+        T.eq(sh("ls -A " .. root .. "/new"), "libtam")
+        file(root .. "/new/libtam/lua/a", "")
+        fails("failed", grow.clone, "file://" .. server, "libtam", root .. "/new", first, run)
+        T.contains(sh(("cd %s/new/libtam && git status --porcelain"):format(root)), "M lua/a")
+
         local edited = assert(io.open(parent .. "/libtam/lua/a", "a"))
         edited:write("mine\n")
         edited:close()

@@ -229,6 +229,9 @@ function M.ensure_cached(root, component, key, builder)
     if not hit then
         with_tempdir(directory, ".tmp-", function(temporary)
             local output = builder(temporary, target)
+            -- A later grow trusts this name, so the files must be on the disk
+            -- first: after a power cut the name could outlive their contents.
+            files.sync_filesystem(directory)
             local moved, message = fs.rename(output, target)
             assert(moved or (fs.is_dir(target) and not fs.is_link(target)), message)
         end)
@@ -545,6 +548,7 @@ function M.build(repos, work, grow_dir, explicit, ref, selected, opts)
         assert(fs.makedirs(stages))
         write(fs.join(ready, "manifest.json"), bytes)
         assert(fs.rename(stage, fs.join(ready, "payload")))
+        files.sync_filesystem(ready)
         local destination = fs.join(stages, digest)
         local moved, message = fs.rename(ready, destination)
         if not moved then

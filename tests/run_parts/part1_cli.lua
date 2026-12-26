@@ -79,6 +79,21 @@ return function(H)
     local ver_out = H.assert_ok(H.tam({ "--version" })).stdout
     H.assert_re(ver_out, "^tam command " .. re.escape(H.EXPECTED_COMMAND_VERSION), "--version missing command version", re.M)
 
+    -- An interrupted update, in a /var/lib of this test's own.
+    local function interrupted(command)
+        return H.run({ "unshare", "-rm", "/bin/sh", "-c", "mount -t tmpfs none /var/lib && mkdir /var/lib/tamlinux"
+            .. " && echo '{}' >/var/lib/tamlinux/pending.json && \"$0\" " .. command, H.TAM })
+    end
+    local refused = interrupted("--version")
+    H.assert_fail(refused, "tam refuses during an interrupted update")
+    H.assert_has(refused.stderr, "tam grow resume --apply", "the refusal names the way forward")
+    H.assert_has(refused.stderr, "tam grow rollback --apply", "the refusal names the way back")
+    for _, command in ipairs({ "grow --help", "rollback --help" }) do
+        local allowed = interrupted(command)
+        H.assert_ok(allowed, "tam " .. command .. " runs during an interrupted update")
+        H.assert_has(allowed.stdout, "--apply", "tam " .. command .. " prints its help")
+    end
+
     H.assert_ok(H.run({ (arg and arg[-1]) or "lua", H.here .. "/test_bundle_identity.lua" }, { env = H.env({ TAM_TEST_BIN = H.TAM }), cwd = H.root }), "bundle identity and ownership")
     H.assert_ok(H.run({ (arg and arg[-1]) or "lua", H.here .. "/test_documentation.lua" }, { cwd = H.root }), "optional documentation and native identity")
 

@@ -583,7 +583,7 @@ wakes. Wait, then close the lid again. Suspend in the menu works at once.
 If the installation stops, it prints what to do next. To undo an
 interrupted installation, or to return to the previous version, run as root:
 
-  lua5.5 -E tam-bud/grow/main.lua rollback --root /
+  lua5.5 -E tam-bud/grow/main.lua rollback --root / --apply
 
 7. VOID LINUX WITH RUNIT (development)
 
@@ -745,7 +745,7 @@ If the installation stops
 It prints what to do next. To undo an interrupted installation, or to
 return to the previous version, run as root:
 
-  lua5.5 -E tam-bud/grow/main.lua rollback --root /
+  lua5.5 -E tam-bud/grow/main.lua rollback --root / --apply
 
 To remove Tamlinux, run tam grow uninstall --apply as root. Plain Void starts
 as before, with its own /etc/issue and the services in /var/service as
@@ -1245,8 +1245,8 @@ Check state read-only with tam grow status and tam grow verify (as your
 regular user, never root on /). If an install or update stops partway,
 finish or undo the pending transaction as root:
 
-  lua5.5 -E tam-bud/grow/main.lua resume --root /
-  lua5.5 -E tam-bud/grow/main.lua rollback --root /
+  lua5.5 -E tam-bud/grow/main.lua resume --root / --apply
+  lua5.5 -E tam-bud/grow/main.lua rollback --root / --apply
 
 To undo a NetworkManager handover, run the exact revert commands printed by
 the guide (stopping and removing NetworkManager from default, then re-adding
