@@ -1,8 +1,12 @@
 WHATNOW
 
-Updated: 2026-12-26, with command 0.112.1
+Updated: 2026-12-26, with command 0.113.0
 
 STATE
+  W141 on dev. Command 0.113.0: Grow builds tam-balm, the text console,
+  when a cultivar pins it. All four rootstocks grew it in VMs. It has not
+  been started on a display from a grown system.
+
   W140 on dev. Command 0.112.1: after a power cut, tam grow resume and
   rollback run, and the build cache and clones hold no half-written
   files. Checked by cutting the power of Arch and Alpine VMs.

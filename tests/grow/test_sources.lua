@@ -224,11 +224,12 @@ S.test("a clone cut short is made again, and a damaged one is named", function()
     end)
 end)
 
-S.test("older cultivars without optional tam-moon pin resolve, pack, fetch, and verify", function()
+S.test("older cultivars without tam-moon and tam-balm pins resolve, pack, fetch, and verify", function()
     T.with_tempdir(function(root)
         local fx = make_fixture(root, { skip_optional = true, version = "0.8.5" })
         local resolved = build.revisions(fx.src_repos)
         T.eq(resolved["tam-moon"], nil)
+        T.eq(resolved["tam-balm"], nil)
         T.eq(resolved.tamlinux, fx.product)
 
         local media = root .. "/usb-media"

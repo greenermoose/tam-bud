@@ -16,9 +16,11 @@ local components = {
     "libtam", "tam-moon", "tam-bud", "tam-alot", "tam-stem", "tam-edit", "tam-grid",
     "tam-last", "tam-clam", "tam-pane", "tam-view", "tam-knox", "tam-hide",
     "tam-keys", "tam-atom", "tam-clif", "tam-twig", "tam-dump", "tam-file", "tam-ring", "tam-math",
+    "tam-balm",
 }
 M.components = components
-local optional_components = { ["tam-moon"] = true }
+-- Cultivars from before a component was added do not pin it.
+local optional_components = { ["tam-moon"] = true, ["tam-balm"] = true }
 M.optional_components = optional_components
 local allowed_components = {}
 for _, name in ipairs(components) do allowed_components[name] = true end
@@ -460,6 +462,7 @@ function M.build(repos, work, grow_dir, explicit, ref, selected, opts)
         { name = "tam-ring", atom = true },
         { name = "tam-math", atom = true, desktop = true },
     }
+    if pins["tam-balm"] then specs[#specs + 1] = { name = "tam-balm", opts = { link } } end
     for _, spec in ipairs(specs) do
         local name = spec.name
         local dependencies = { cache_schema, name, pins[name], libtam_key }
