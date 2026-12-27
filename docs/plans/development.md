@@ -2253,3 +2253,4 @@ version, stage promotion and installation remain developer-directed.
 - **2026-12-26** — Command 0.114.3 (patch): a new Arch image did not enable `systemd-resolved`, while `/etc/resolv.conf` pointed at it, so no name resolved. The image now enables it.
 - **2026-12-26** — Command 0.115.0 (minor): `image restore`, `image send` and `prepare` set the new system's time zone, from `--timezone` or from the computer doing the install. `image replace` keeps the old system's zone, and `grow` on an installed system leaves it alone.
 - **2026-12-27** — Command 0.115.1 (patch): a new install and the guided Grow name the cultivar Newport Beauty, the name for 0.9.
+- **2026-12-27** — Command 0.115.2 (patch): source-build.json names the tam-alot revision of Guide 0.190.0, so Grow accepts it.

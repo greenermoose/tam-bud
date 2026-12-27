@@ -4,17 +4,17 @@
 standalone `/usr/bin/tam` and `/usr/share/doc/tamlinux/` on a bare
 rootstock.
 
-- **Current version:** `0.115.1` (branch `dev`)
+- **Current version:** `0.115.2` (branch `dev`)
 - **Progress:** 1 phase in progress (PH01: bootstrap and Guide split)
 - **Versioning:** `VERSION` tracks the program, not repository layout or
   documentation changes. `test` and `main` move only on Fred's word.
 
-**Current Command Version:** `0.115.1`.
+**Current Command Version:** `0.115.2`.
 **Current Corpus Version:** `0.190.0`.
 
 | Branch | Command / corpus |
 | --- | --- |
-| `dev` | 0.115.1 / 0.190.0 |
+| `dev` | 0.115.2 / 0.190.0 |
 
 ## Bear Swamp installation
 
@@ -68,6 +68,7 @@ closed the M1 trial for 0.8.7 with carries to 0.8.9.
 | **0.113.1 command** | `/etc/profile.d/tamlinux.sh` prepends `~/.local/bin` to `PATH` when it exists, so local development builds work in login shells on every rootstock including Alpine's `ash` | Develop |
 | **0.115.0 command** | An install sets the new system's time zone | Develop |
 | **0.115.1 command** | Grow names the Newport Beauty cultivar for 0.9 | Develop |
+| **0.115.2 command** | Grow accepts the 0.190.0 Guide revision | Develop |
 | **0.114.3 command** | A new Arch image enables `systemd-resolved`, so names resolve | Develop |
 | **0.114.2 command** | On Void and Gentoo the welcome prints once before login | Develop |
 | **0.114.1 command** | A `tam-image-update` of Tamlinux builds with the `tam-bud` it pins and keeps it for the next update | Develop |

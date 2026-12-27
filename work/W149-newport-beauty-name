@@ -10,6 +10,8 @@ GUIDANCE
 
 DONE
 
+  - Command 0.115.2 names the tam-alot revision of Guide 0.190.0 in
+    source-build.json.
   - Command 0.115.1. A new install and the guided Grow name the cultivar
     Newport Beauty, matching the CULTIVAR file for 0.9.
   - make test, make test-grow and make check-repo pass. No install was
