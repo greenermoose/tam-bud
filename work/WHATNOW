@@ -1,8 +1,11 @@
 WHATNOW
 
-Updated: 2026-12-27, with command 0.116.0, Guide 0.190.0
+Updated: 2026-12-27, with command 0.117.0, Guide 0.190.0
 
 STATE
+  W151 on dev. Command 0.117.0: Grow builds tam-lets when a version pins
+  it. Whoever packages 0.9.1 adds the tam-lets line to components.lock.
+
   W150 on dev. Command 0.116.0: tam-image-update works on a drive with one
   system, and a system on USB can undo an update of another drive.
 
