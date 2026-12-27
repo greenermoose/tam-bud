@@ -1,8 +1,11 @@
 WHATNOW
 
-Updated: 2026-12-27, with command 0.117.0, Guide 0.190.0
+Updated: 2026-12-27, with command 0.118.0, Guide 0.190.0
 
 STATE
+  W152 on dev. Command 0.118.0: Grow builds independent components together
+  under one job limit and hashes files in batches. Not installed.
+
   W151 on dev. Command 0.117.0: Grow builds tam-lets when a version pins
   it. Whoever packages 0.9.1 adds the tam-lets line to components.lock.
 

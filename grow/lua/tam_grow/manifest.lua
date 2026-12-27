@@ -54,46 +54,81 @@ end
 
 local sha256_env = { PATH = "/usr/bin:/bin", LC_ALL = "C.UTF-8" }
 local large_file_bytes = 65536
+local hash_batch = 256
 
-local function hash_file(path, size)
-    if size and size >= large_file_bytes then
-        local result = proc.run({ "/usr/bin/sha256sum", "--", path }, { env = sha256_env, capture = true })
+-- Hash many files with few processes. sha256sum prints one line per file in
+-- the order given. It escapes names with a backslash or a newline, so those,
+-- and any batch it cannot finish, go through the Lua code.
+function M.hash_files(paths)
+    local digests, plain = {}, {}
+    for _, path in ipairs(paths) do
+        if not path:find("[\\\n]") then plain[#plain + 1] = path end
+    end
+    for first = 1, #plain, hash_batch do
+        local argv = { "/usr/bin/sha256sum", "--" }
+        table.move(plain, first, math.min(first + hash_batch - 1, #plain), 3, argv)
+        local result = proc.run(argv, { env = sha256_env, capture = true })
         if result.code == 0 then
-            local digest = result.stdout:match("^([0-9a-f]+)%s")
-            if digest and #digest == 64 then return digest end
+            local index = first
+            for digest, path in result.stdout:gmatch("(%x+) [ *]([^\n]*)\n") do
+                if #digest == 64 and path == plain[index] then digests[path] = digest end
+                index = index + 1
+            end
         end
     end
-    return assert(sha256.file(path))
+    for _, path in ipairs(paths) do
+        digests[path] = digests[path] or assert(sha256.file(path))
+    end
+    return digests
 end
 
-function M.fingerprint(path)
+local function checked_info(path)
     local info, err = fs.lstat(path)
     if not info and err == 2 then return nil end
     assert(info, path .. ": " .. fs.strerror(err))
     assert(info.is_file and bit.band(info.perm, forbidden_mode) == 0,
         "unexpected file type or mode: " .. path)
-    return { info.perm, hash_file(path, info.size) }
+    return info
 end
 
-function M.inventory(stage)
-    assert(fs.is_dir(stage) and not fs.is_link(stage), "expected a staging directory: " .. stage)
-    local entries = {}
+function M.fingerprint(path)
+    local info = checked_info(path)
+    if not info then return nil end
+    local digest = info.size >= large_file_bytes and M.hash_files({ path })[path] or assert(sha256.file(path))
+    return { info.perm, digest }
+end
+
+-- Fingerprint every file below a directory, keyed by relative path. accept
+-- may reject a path before anything is read.
+function M.fingerprints(directory, accept)
+    local relatives, paths, modes = {}, {}, {}
     local function add(relative)
-        local directory = fs.join(stage, relative)
-        for _, name in ipairs(assert(fs.listdir(directory))) do
+        for _, name in ipairs(assert(fs.listdir(fs.join(directory, relative)))) do
             local item = fs.join(relative, name)
-            local path = fs.join(stage, item)
-            local info = assert(fs.lstat(path))
-            if info.is_dir then
+            local path = fs.join(directory, item)
+            if assert(fs.lstat(path)).is_dir then
                 add(item)
             else
-                assert(M.allowed(item), "path is outside the cultivar install locations: " .. item)
-                entries[item] = assert(M.fingerprint(path))
+                if accept then accept(item) end
+                relatives[#relatives + 1], paths[#paths + 1] = item, path
+                modes[#modes + 1] = assert(checked_info(path), path .. " disappeared").perm
             end
         end
     end
     add("")
+    local digests, entries = M.hash_files(paths), {}
+    for i, item in ipairs(relatives) do
+        local path = paths[i]
+        entries[item] = { modes[i], digests[path] }
+    end
     return entries
+end
+
+function M.inventory(stage)
+    assert(fs.is_dir(stage) and not fs.is_link(stage), "expected a staging directory: " .. stage)
+    return M.fingerprints(stage, function(item)
+        assert(M.allowed(item), "path is outside the cultivar install locations: " .. item)
+    end)
 end
 
 function M.clipboard_problems(receipt)

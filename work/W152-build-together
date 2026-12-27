@@ -1,0 +1,45 @@
+W152 GROW BUILDS COMPONENTS TOGETHER
+
+Date: 2026-12-27
+AI harness: Claude Code 2.1.358
+AI model: claude-opus-5-6
+Continues: W151
+
+GUIDANCE
+
+  Fred: "Reduce duplicated code, shorten clean Grow builds and everyday
+  rebuilds, and make libtam the common foundation for functionality shared
+  across Tamlinux."
+  Fred agreed to building components together "if fresh-build measurements
+  justify it and one shared job limit protects smaller machines."
+
+  The plan is tamlinux plans/P41-faster-builds.md.
+
+DONE
+
+  - tam-moon, libtam and tam-atom build first, one at a time, as before. The
+    other components need only those three, so they now build together. One
+    Make runs them all, so its job limit covers every one of them.
+  - With one or two jobs, Grow still builds one component at a time. That is
+    the limit it picks on a computer with little memory.
+  - When a component fails, the others finish and stay in the cache. Grow
+    names the failed ones and stages nothing.
+  - An interrupted build leaves a .batch- folder in the cache. The next
+    build deletes it, behind a lock.
+  - Grow hashes files with sha256sum, 256 at a time, instead of in Lua.
+    Names with a backslash or a newline still go through Lua.
+
+CHECKED
+
+  make test-grow, test-command, sanitize and check-repo pass. New tests cover
+  a failed component, an interrupted build, the job limit and odd file names.
+
+  The same pins built one at a time and together give the same 4,114 files,
+  apart from three that also differ between two builds made one at a time:
+  libatom.a and the Guide's index.json and index.tsv.
+
+NOT PROVED
+
+  Alpine, Void and Gentoo were not built this way. Nothing was installed.
+
+The measurements are in tamlinux work/W145-faster-builds.

@@ -273,20 +273,14 @@ function Installation:manifest(digest)
 end
 
 local function runtime_file_inventory(directory, progress_cb)
-    local result, count = {}, 0
-    local function visit(relative)
-        for _, name in ipairs(assert(fs.listdir(fs.join(directory, relative)))) do
-            local item = fs.join(relative, name)
-            local path = fs.join(directory, item)
-            if assert(fs.lstat(path)).is_dir then visit(item)
-            else
-                result[item] = assert(manifest.fingerprint(path))
-                count = count + 1
-                if progress_cb then progress_cb(item, count) end
-            end
+    local result = manifest.fingerprints(directory)
+    if progress_cb then
+        local count = 0
+        for item in pairs(result) do
+            count = count + 1
+            progress_cb(item, count)
         end
     end
-    visit("")
     return result
 end
 

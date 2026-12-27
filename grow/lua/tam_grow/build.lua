@@ -223,24 +223,115 @@ local function with_tempdir(directory, prefix, fn)
     return result
 end
 
-function M.ensure_cached(root, component, key, builder)
+local function cache_entry(root, component, key)
     local directory = fs.join(root, component)
     assert(fs.makedirs(directory))
     local target = fs.join(directory, key)
-    local hit = fs.is_dir(target) and not fs.is_link(target)
+    return directory, target, fs.is_dir(target) and not fs.is_link(target)
+end
+
+local function publish(output, target)
+    local moved, message = fs.rename(output, target)
+    assert(moved or (fs.is_dir(target) and not fs.is_link(target)), message)
+end
+
+local function mark_used(directory, target)
+    assert(C.utimensat(fs.AT_FDCWD, target, nil, 0) == 0, fs.strerror())
+    prune_cache(directory)
+end
+
+function M.ensure_cached(root, component, key, builder)
+    local directory, target, hit = cache_entry(root, component, key)
     if not hit then
         with_tempdir(directory, ".tmp-", function(temporary)
             local output = builder(temporary, target)
             -- A later grow trusts this name, so the files must be on the disk
             -- first: after a power cut the name could outlive their contents.
             files.sync_filesystem(directory)
-            local moved, message = fs.rename(output, target)
-            assert(moved or (fs.is_dir(target) and not fs.is_link(target)), message)
+            publish(output, target)
         end)
     end
-    assert(C.utimensat(fs.AT_FDCWD, target, nil, 0) == 0, fs.strerror())
-    prune_cache(directory)
+    mark_used(directory, target)
     return target, hit
+end
+
+-- Build several independent components together. Each item has a name, a key,
+-- prepare(temporary), which returns the command to run, and
+-- finish(temporary), which returns the finished tree. run(jobs) runs every
+-- job's command and creates job.done for each that succeeds. Components that
+-- succeeded are kept for the next grow even when another one fails.
+function M.ensure_batch(root, items, run)
+    assert(fs.makedirs(root))
+    return fs.with_flock(fs.join(root, ".batch.lock"), function()
+        -- An interrupted build leaves its directory behind. The lock shows
+        -- that no other build is using it.
+        for _, name in ipairs(assert(fs.listdir(root))) do
+            if name:match("^%.batch%-") then assert(fs.rmtree(fs.join(root, name))) end
+        end
+        local results, failed = {}, {}
+        with_tempdir(root, ".batch-", function(batch)
+            local jobs = {}
+            for i, item in ipairs(items) do
+                local directory, target, hit = cache_entry(root, item.name, item.key)
+                results[i] = { name = item.name, directory = directory, path = target, hit = hit }
+                if not hit then
+                    local temporary = fs.join(batch, item.name)
+                    assert(fs.mkdir(temporary))
+                    jobs[#jobs + 1] = { name = item.name, item = item, target = target, temporary = temporary,
+                        done = fs.join(temporary, ".done"), command = item.prepare(temporary) }
+                end
+            end
+            if #jobs == 0 then return end
+            run(jobs, batch)
+            local ready = {}
+            for _, job in ipairs(jobs) do
+                if fs.is_file(job.done) then
+                    ready[#ready + 1] = { job.item.finish(job.temporary), job.target }
+                else
+                    failed[#failed + 1] = job.name
+                end
+            end
+            -- As in ensure_cached, contents reach the disk before any name.
+            files.sync_filesystem(root)
+            for _, entry in ipairs(ready) do publish(entry[1], entry[2]) end
+        end)
+        if #failed > 0 then error("these components did not build: " .. table.concat(failed, ", "), 0) end
+        for _, result in ipairs(results) do mark_used(result.directory, result.path) end
+        return results
+    end)
+end
+
+local function shell_quote(text)
+    return "'" .. text:gsub("'", "'\\''") .. "'"
+end
+
+-- One Make runs every component's Make, so they all share its job limit.
+-- Output is held until a component ends, so that lines do not mix. A failed
+-- component does not stop the others; its missing done file shows it.
+function M.run_together(jobs, directory, limit)
+    local names, rules = {}, {}
+    for i, job in ipairs(jobs) do
+        local words = { "/usr/bin/env", "-i" }
+        local keys = {}
+        for key in pairs(job.command.env) do keys[#keys + 1] = key end
+        table.sort(keys)
+        for _, key in ipairs(keys) do words[#words + 1] = shell_quote(key .. "=" .. job.command.env[key]) end
+        words[#words + 1] = "\0"
+        for _, item in ipairs(job.command.argv) do words[#words + 1] = shell_quote(item) end
+        local line = table.concat(words, " ")
+        assert(not line:find("\n", 1, true), "invalid build argument for " .. job.name)
+        line = line:gsub("%$", "$$"):gsub("\0", function() return 'MAKEFLAGS="$$MAKEFLAGS"' end)
+        names[i] = job.name
+        rules[i] = ("%s:\n\t+@%s && : > %s || echo '%s did not build.'\n"):format(job.name, line,
+            (shell_quote(job.done):gsub("%$", "$$")), job.name)
+    end
+    local all = table.concat(names, " ")
+    local makefile = fs.join(directory, "Makefile")
+    assert(fs.atomic_write(makefile, (".PHONY: all %s\nall: %s\n%s"):format(all, all, table.concat(rules)), data_mode))
+    io.write(("Building %d components with %d shared jobs: %s\n"):format(#jobs, limit, table.concat(names, ", ")))
+    io.flush()
+    proc.run({ "/usr/bin/make", "--no-print-directory", "-Orecurse", "-j" .. limit, "-f", makefile, "all" },
+        { env = M.environment })
 end
 
 function M.clone_tree(source_dir, destination)
@@ -345,7 +436,7 @@ function M.build(repos, work, grow_dir, explicit, ref, selected, opts)
     assert(fs.makedirs(work))
     work = assert(fs.realpath(work))
     local cache = M.cache_dir(work, stock)
-    local jobs = "-j" .. M.resolve_jobs(opts.jobs, fs.cpu_count(), read_mem_mib())
+    local job_limit = M.resolve_jobs(opts.jobs, fs.cpu_count(), read_mem_mib())
     local hits, built, trees = {}, {}, {}
 
     local function record(name, key, builder)
@@ -359,7 +450,7 @@ function M.build(repos, work, grow_dir, explicit, ref, selected, opts)
     local payload = manifest.payload_current
     local prefix = "PREFIX=/" .. payload
 
-    local function run_make(src, build_root, library, ...)
+    local function make_command(src, build_root, library, ...)
         local env = {}
         for key, value in pairs(M.environment) do env[key] = value end
         env.HOME = fs.join(build_root, "home")
@@ -374,7 +465,7 @@ function M.build(repos, work, grow_dir, explicit, ref, selected, opts)
             env.LUA_CPATH_5_5 = fs.join(moon_tree, "usr/lib/lua/5.5/?.so") .. ";;"
             env.PATH = fs.join(moon_tree, payload, "bin") .. ":" .. env.PATH
         end
-        local argv = { "/usr/bin/make", "-C", src, jobs }
+        local argv = { "/usr/bin/make", "-C", src }
         if stock == "alpine-openrc" or stock == "void-runit" or stock == "gentoo-openrc" then argv[#argv + 1] = "LUA=lua5.5" end
         if not moon_tree then
             -- The Make timer needs tam-moon's ffi and bit modules. Components
@@ -383,8 +474,15 @@ function M.build(repos, work, grow_dir, explicit, ref, selected, opts)
             argv[#argv + 1] = "MAKE_TIMER="
         end
         for _, item in ipairs({ ... }) do argv[#argv + 1] = item end
-        proc.run(argv, { env = env, check = true })
+        return { argv = argv, env = env }
     end
+
+    local function run_alone(command)
+        table.insert(command.argv, 2, "-j" .. job_limit)
+        proc.run(command.argv, { env = command.env, check = true })
+    end
+
+    local function run_make(...) run_alone(make_command(...)) end
 
     local function from_source(name, temporary)
         local src = fs.join(temporary, "src")
@@ -433,15 +531,22 @@ function M.build(repos, work, grow_dir, explicit, ref, selected, opts)
     local settings_hash = "lua-session"
     local stem_key = M.cache_key(cache_schema, "tam-stem", pins["tam-stem"], pins.tamlinux,
         libtam_key, atom_key, arch, payload, layout_hash, settings_hash)
-    trees[#trees + 1] = record("tam-stem", stem_key, function(temporary)
-        local src, dest = from_source("tam-stem", temporary), fs.join(temporary, "dest")
-        run_make(src, temporary, library, "install", prefix, "DESTDIR=" .. dest, link,
-            "CULTIVAR_VERSION=" .. version, "CULTIVAR_NAME=" .. cultivar, "TAM_SOURCE_INSTALL=1", atom_prefix)
-        layout.install(dest)
-        write(fs.join(dest, payload, "VERSION"), version .. "\n")
-        write(fs.join(dest, payload, "share/tamlinux/version-notes.txt"), notes)
-        return dest
-    end)
+    -- Everything from here on needs only tam-moon, libtam and tam-atom.
+    local items = { {
+        name = "tam-stem", key = stem_key,
+        prepare = function(temporary)
+            return make_command(from_source("tam-stem", temporary), temporary, library, "install", prefix,
+                "DESTDIR=" .. fs.join(temporary, "dest"), link,
+                "CULTIVAR_VERSION=" .. version, "CULTIVAR_NAME=" .. cultivar, "TAM_SOURCE_INSTALL=1", atom_prefix)
+        end,
+        finish = function(temporary)
+            local dest = fs.join(temporary, "dest")
+            layout.install(dest)
+            write(fs.join(dest, payload, "VERSION"), version .. "\n")
+            write(fs.join(dest, payload, "share/tamlinux/version-notes.txt"), notes)
+            return dest
+        end,
+    } }
 
     local twig = "tam-twig"
     local specs = {
@@ -478,17 +583,17 @@ function M.build(repos, work, grow_dir, explicit, ref, selected, opts)
         dependencies[#dependencies + 1] = arch
         dependencies[#dependencies + 1] = payload
         local key = M.cache_key(table.unpack(dependencies))
-        trees[#trees + 1] = record(name, key, function(temporary)
+        local function prepare(temporary)
             local src, dest = from_source(name, temporary), fs.join(temporary, "dest")
             if spec.guide then
                 if pins["tam-alot"] then
                     local guide = fs.join(temporary, "tam-alot")
                     source.snapshot(fs.join(repos, "tam-alot"), pins["tam-alot"], guide, M.environment)
-                    run_make(src, temporary, library, "install-full", prefix, "DESTDIR=" .. dest, link,
+                    return make_command(src, temporary, library, "install-full", prefix, "DESTDIR=" .. dest, link,
                         "TAM_ALOT_SRC=" .. guide, "CULTIVAR_ROOT=/" .. payload,
                         "DATADIR=/" .. payload .. "/share/doc/knowledge", "DOCDIR=/" .. payload .. "/share/doc")
                 else
-                    run_make(src, temporary, library, "install", prefix, "DESTDIR=" .. dest, link,
+                    return make_command(src, temporary, library, "install", prefix, "DESTDIR=" .. dest, link,
                         "AUTO_ALOT_SRC=", "CULTIVAR_ROOT=/" .. payload,
                         "DATADIR=/" .. payload .. "/share/doc/knowledge", "DOCDIR=/" .. payload .. "/share/doc")
                 end
@@ -498,8 +603,12 @@ function M.build(repos, work, grow_dir, explicit, ref, selected, opts)
                     opts[#opts + 1] = link
                     opts[#opts + 1] = atom_prefix
                 end
-                run_make(src, temporary, library, "install", prefix, "DESTDIR=" .. dest, table.unpack(opts))
+                return make_command(src, temporary, library, "install", prefix, "DESTDIR=" .. dest,
+                    table.unpack(opts))
             end
+        end
+        local function finish(temporary)
+            local dest = fs.join(temporary, "dest")
             if spec.session then
                 -- D303: tam-twig installs the graphical session and its commands.
                 layout.render_commands(fs.join(dest, payload, "bin"))
@@ -512,11 +621,30 @@ function M.build(repos, work, grow_dir, explicit, ref, selected, opts)
                 write(client, '#!/bin/sh\nexec "$(dirname "$0")/tam-last" --client "$@"\n', directory_mode)
             end
             return dest
-        end)
+        end
+        items[#items + 1] = { name = name, key = key, prepare = prepare, finish = finish }
+    end
+    -- With one or two jobs there is nothing to share, and one source tree at
+    -- a time keeps disk and memory use down.
+    if job_limit <= 2 then
+        for _, item in ipairs(items) do
+            trees[#trees + 1] = record(item.name, item.key, function(temporary)
+                run_alone(item.prepare(temporary))
+                return item.finish(temporary)
+            end)
+        end
+    else
+        for _, result in ipairs(M.ensure_batch(cache, items, function(batch, directory)
+            M.run_together(batch, directory, job_limit)
+        end)) do
+            trees[#trees + 1] = result.path
+            local list = result.hit and hits or built
+            list[#list + 1] = result.name
+        end
     end
 
-    local function list(items)
-        return #items == 0 and "none" or table.concat(items, ", ")
+    local function list(names)
+        return #names == 0 and "none" or table.concat(names, ", ")
     end
     print(("Build cache: hit [%s]; built [%s]"):format(list(hits), list(built)))
     return with_tempdir(work, "build-", function(temporary)

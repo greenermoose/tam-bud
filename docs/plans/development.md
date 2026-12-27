@@ -2256,3 +2256,4 @@ version, stage promotion and installation remain developer-directed.
 - **2026-12-27** — Command 0.115.2 (patch): source-build.json names the tam-alot revision of Guide 0.190.0, so Grow accepts it.
 - **2026-12-27** — Command 0.116.0 (minor): `tam-image-update` works on a drive that holds one system, and `--undo NAME --drive /dev/NAME --size BYTES --serial TEXT` puts the saved system back from a system started on USB, asking for the passphrase of an encrypted drive.
 - **2026-12-27** — Command 0.117.0 (minor): Grow builds and installs `tam-lets`, the dock's applets, when `components.lock` pins it. The pin is optional, so older versions still grow.
+- **2026-12-27** — Command 0.118.0 (minor): Grow builds the components that need only tam-moon, libtam and tam-atom together under one job limit, and hashes staged files with `sha256sum` in batches. A fresh build takes about 39 s instead of 61 s on a 16-CPU host, and a cached one 2 s instead of 9 s.
