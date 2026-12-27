@@ -58,6 +58,33 @@ S.test("reject missing, duplicated, crossed and misdirected entries", function()
     bad(plain, "cryptdevice")
 end)
 
+S.test("a drive with one system needs that part of the menu and no other", function()
+    local one = pack.menu_config({ systems[2] }, "abc", nil, "def")
+    T.eq(systems[2].rootstock, "alpine")
+    one = one:gsub("/([^\n]+)\n    cmdline: ([^\n]+)\n", function(title, args)
+        local files = "    protocol: linux\n    path: boot():/alpine/vmlinuz-1\n"
+            .. "    module_path: boot():/alpine/initramfs-1.img\n    cmdline: " .. args
+        return "/" .. title .. "\n" .. files .. "\n/" .. title .. " (basic graphics)\n" .. files .. " nomodeset\n"
+    end)
+    local args = one:match("cmdline: ([^\n]+)")
+    local paths = {}
+    local function look(path) paths[#paths + 1] = path; return 100 end
+    T.contains(check.menu(one, args, room, look, { "alpine" }, "/mnt/other"), "2 Limine entries")
+    T.eq(paths[1], "/mnt/other/alpine/vmlinuz-1")
+    -- A system that is on the drive may not be lost from the menu.
+    fails("missing menu section void", check.menu, one, args, room, probe, { "alpine", "void" })
+    fails("missing menu section arch", check.menu, one, args, room, probe)
+
+    local function has(...)
+        local set = {}
+        for _, name in ipairs({ ... }) do set["/efi/" .. name] = true end
+        return function(path) return set[path] == true end
+    end
+    T.eq(table.concat(check.installed("/efi", has("alpine")), " "), "alpine")
+    T.eq(table.concat(check.installed("/efi", has("gentoo", "arch", "other")), " "), "arch gentoo")
+    fails("no system", check.installed, "/efi", has())
+end)
+
 S.test("reject incomplete files, including a cut after intact early microcode", function()
     T.with_tempdir(function(dir)
         local path = dir .. "/file"

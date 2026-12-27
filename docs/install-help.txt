@@ -998,6 +998,17 @@ run tam-image-update --undo NAME --apply, where NAME is the rootstock
 (arch, alpine, void or gentoo). This restores the saved system and its
 Limine files and carries over the current home folders and /srv.
 
+If that is the only system on the drive, start the computer from a USB drive
+that holds one of these systems. As root, find the drive to repair and copy
+its --drive, --size and --serial line. Then put the saved system back:
+
+  sh /opt/tam-bud/grow/start.sh drives
+  tam-image-update --undo NAME --drive /dev/NAME --size BYTES \
+      --serial TEXT --apply
+
+It asks for the passphrase if the drive is encrypted. This needs tam-bud
+0.116.0 or later on the USB drive.
+
 To update from your own mirrors, write /etc/tamlinux/mirrors with two lines:
   files=http://ADDRESS    a server holding distro/NAME folders
   git=git://ADDRESS       a Git server holding NAME.git repositories

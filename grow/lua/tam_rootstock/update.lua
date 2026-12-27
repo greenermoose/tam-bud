@@ -1,8 +1,10 @@
--- Update one system on a shared Limine drive, with a copy to start from again.
+-- Update one system on a Limine drive made by image restore, with a copy to
+-- go back to from another system: one on the same drive, or one on USB.
 local boot = require("tam_rootstock.boot_check")
 local drive = require("tam_rootstock.drive")
 local grow = require("tam_rootstock.grow")
 local image = require("tam_rootstock.image")
+local luks = require("tam_rootstock.luks")
 local prepare = require("tam_rootstock.prepare")
 local replace = require("tam_rootstock.replace")
 local source = require("tam_rootstock.source")
@@ -10,7 +12,8 @@ local quote = drive.quote
 local M = {}
 
 local switches = { apply = true, rootstock = true, accept = true, help = true }
-local values = { scion = true, user = true, jobs = true, ["git-base"] = true, undo = true }
+local values = { scion = true, user = true, jobs = true, ["git-base"] = true, undo = true,
+    drive = true, size = true, serial = true, ["passphrase-file"] = true }
 
 function M.parse(argv)
     local options, index = {}, 2
@@ -29,6 +32,12 @@ function M.parse(argv)
         index = index + 1
     end
     if options.help then return options end
+    if options.drive or options.size or options.serial or options.passphrase_file then
+        assert(options.undo, "--drive, --size, --serial and --passphrase-file are for --undo")
+        for _, field in ipairs({ "drive", "size", "serial" }) do
+            assert(options[field], "name the drive exactly: --" .. field .. " is missing")
+        end
+    end
     if options.undo or options.accept then
         assert(not (options.undo and options.accept) and not options.rootstock and not options.scion
             and not options.user and not options.git_base and not options.jobs,
@@ -171,7 +180,8 @@ local function discard(copy, run)
     clear(retired, run)
 end
 
-local function restore(name, root, copy, log, run)
+local function restore(name, root, copy, log, run, other)
+    local efi = other and other.efi or "/efi"
     local failed, next_root = copy .. "/failed", copy .. "/restoring"
     if not exists(failed) then
         check_subvolumes(root)
@@ -193,12 +203,12 @@ local function restore(name, root, copy, log, run)
         end
         run("mv " .. next_root .. " " .. root .. " && sync")
     end
-    local conf = "/efi/limine.conf"
+    local conf = efi .. "/limine.conf"
     local menu = replace.put_section(source.read(conf), name, source.read(copy .. "/menu"))
-    run("rm -rf /efi/" .. name .. " && cp -R " .. copy .. "/boot /efi/" .. name)
+    run(("rm -rf %s/%s && cp -R %s/boot %s/%s"):format(efi, name, copy, efi, name))
     prepare.save(conf .. ".tam-update", menu)
     run("sync && mv " .. conf .. ".tam-update " .. conf .. " && sync")
-    log(boot.run())
+    log(boot.run(other))
     discard(copy, run)
 end
 
@@ -236,15 +246,72 @@ local function update_options(options, name)
     if options.rootstock then options.packages = M.package_command(options) end
 end
 
+-- The kernel settings that open the drive, as its own menu must have them.
+function M.settings(stock, root, locked)
+    return "root=UUID=" .. root .. (locked and " " .. stock.unlock:format(locked) or "")
+end
+
+M.other_efi = "/mnt/tamlinux.efi"
+
+-- Undo on a drive this computer was not started from, such as the internal
+-- one after starting from USB. work(device, other) runs with it open.
+local function on_other(options, stock, log, run, work)
+    -- Look again: the drives may have changed since the plan was shown.
+    local chosen = drive.select(drive.list(), options)
+    local boot_part, roots = drive.partition(chosen.path, 1), drive.partition(chosen.path, 2)
+    local efi = M.other_efi
+    assert(not os.execute("mountpoint -q " .. efi), efi .. " is in use; is another undo running?")
+    assert(os.execute("command -v cryptsetup >/dev/null") and os.execute("command -v btrfs >/dev/null"),
+        "this system needs cryptsetup and btrfs for that")
+    local locked, opened
+    local ok, reason = pcall(function()
+        if os.execute("cryptsetup isLuks " .. roots .. " 2>/dev/null") then
+            luks.ready(run)
+            locked = drive.uuid(roots)
+            local path = options.passphrase_file
+            if path then
+                luks.open(roots, luks.read(path), run)
+            else
+                luks.unlock(function(passphrase) return (pcall(luks.open, roots, passphrase, run)) end, log)
+            end
+            roots, opened = luks.device, true
+        end
+        prepare.mount(efi, "noatime", boot_part, run)
+        work(roots, { efi = efi, running = M.settings(stock, drive.uuid(roots), locked) })
+    end)
+    os.execute("sync; ! mountpoint -q " .. efi .. " || umount " .. efi .. "; test ! -d " .. efi .. " || rmdir " .. efi)
+    if opened then luks.abandon() end
+    if not ok then error((tostring(reason):gsub("^[^\n]-%.lua:%d+: ", "")), 0) end
+end
+
+local function undo_other(options, name, log, run)
+    local chosen = drive.select(drive.list(), options)
+    log(("Put the saved %s system back on %s: %s, %.1f GB, serial %s."):format(name, chosen.path, chosen.model,
+        chosen.size / 1e9, chosen.serial))
+    log("Its current home folders and /srv stay as they are now.")
+    if not options.apply then log("Nothing was changed. Add --apply to do it."); return end
+    assert(os.execute("test \"$(id -u)\" = 0"), "run this command as root")
+    on_other(options, require("tam_rootstock." .. name), log, run, function(device, other)
+        replace.with_top(device, run, function(top)
+            local root = top .. "/@" .. name
+            local copy = root .. "-update"
+            assert(exists(copy .. "/root"), "no saved update for " .. name)
+            restore(name, root, copy, log, run, other)
+        end)
+    end)
+    log("Take out the USB drive and start " .. name .. ".")
+end
+
 function M.run(options, log)
-    local here = boot.mounts()
+    local here = not options.drive and boot.mounts() or nil
     local name = options.undo or here.name
     local known = false
     for _, stock in ipairs(image.rootstocks) do known = known or stock == name end
     assert(known, "no such system: " .. name)
     local run = prepare.runner(log)
+    if options.drive then return undo_other(options, name, log, run) end
     if options.undo then
-        assert(name ~= here.name, "start another system of this drive to put the old one back")
+        assert(name ~= here.name, "start another system of this drive, or one on USB, to put the old one back")
         log("Put the saved " .. name .. " system back, keeping its current home folders and /srv.")
     elseif options.accept then
         log("Discard the saved " .. name .. " system after a successful restart.")
@@ -274,11 +341,11 @@ function M.run(options, log)
         if options.undo or options.accept then
             assert(exists(copy .. "/root"), "no saved update for " .. name)
             if options.undo then return restore(name, root, copy, log, run) end
-            assert(exists(copy .. "/complete"), "the update did not finish; undo it from another system")
+            assert(exists(copy .. "/complete"), "the update did not finish; undo it from another system or from USB")
             assert(source.read(copy .. "/boot-id") ~= source.read(boot_id), "restart into " .. name .. " before accepting")
             return discard(copy, run)
         end
-        assert(not exists(copy), "a saved update is already here; accept it after restarting or undo it from another system")
+        assert(not exists(copy), "a saved update is already here; accept it after restarting, or undo it from another system or from USB")
         clear(copy .. ".discard", run)
         log("== Save " .. name .. " and its boot files")
         save(name, root, copy, run)
@@ -295,7 +362,8 @@ function M.run(options, log)
         end)
         if not ok then
             error(tostring(reason) .. "\nThe saved system is still on the drive. From another system run:"
-                .. "\n  tam-image-update --undo " .. name .. " --apply", 0)
+                .. "\n  tam-image-update --undo " .. name .. " --apply"
+                .. "\nFrom a system on USB, also name this drive: --drive, --size and --serial.", 0)
         end
         log("Restart into " .. name .. " and check it. Then run tam-image-update --accept --apply to remove the saved copy.")
     end)

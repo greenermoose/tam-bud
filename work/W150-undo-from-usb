@@ -1,0 +1,44 @@
+W150 UNDO AN UPDATE FROM USB, AND DRIVES WITH ONE SYSTEM
+
+Date: 2026-12-27
+AI harness: Claude Code 2.1.358
+AI model: claude-opus-5-6
+Continues: W139
+
+GUIDANCE
+
+  Fred: "I want to remove all the Arch Linux files and just have what
+  Alpine Linux provides for the rootstock"
+  Fred: "You may change tam-bud so the USB stick an undo a failed update."
+
+DONE, command 0.116.0
+
+  - tam-image-update and image check-boot stopped with "missing menu
+    section" on a drive that does not hold all four systems. They now
+    expect the systems that have a kernel folder on the boot partition.
+  - tam-image-update --undo NAME takes --drive, --size and --serial. A
+    system started from USB can then put the saved system of another drive
+    back. It asks for the passphrase of an encrypted drive, or reads it
+    with --passphrase-file, and closes the drive afterwards.
+  - The messages of a failed update name this way too.
+
+VERIFIED
+
+  - All 26 Grow suites, make test-command and make check-repo pass. New
+    tests cover a drive with one system, a system lost from the menu, the
+    options, the unlock settings and a wrong passphrase.
+  - In an offline VM with an encrypted 128 GB disk holding Alpine alone:
+    an update that failed left a saved copy and blocked the next try. The
+    system was then damaged so that it could not start. From an Arch
+    system on USB, a wrong passphrase was asked again, and the undo put
+    Alpine back. It started, kept a file written after the update and
+    passed tam grow verify.
+  - Undo with no saved copy stops, changes nothing and closes the drive.
+  - A package update then worked, was refused by --accept before a
+    restart, and accepted after it.
+  - No passphrase was in the output.
+
+NOT PROVED
+
+  No real hardware. No Tamlinux update on a drive with one system: only
+  packages were updated. Undo from USB was tried from Arch to Alpine.

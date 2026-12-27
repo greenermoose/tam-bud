@@ -1,8 +1,11 @@
 WHATNOW
 
-Updated: 2026-12-27, with command 0.115.2, Guide 0.190.0
+Updated: 2026-12-27, with command 0.116.0, Guide 0.190.0
 
 STATE
+  W150 on dev. Command 0.116.0: tam-image-update works on a drive with one
+  system, and a system on USB can undo an update of another drive.
+
   W149 on dev. Command 0.115.2: Grow names the Newport Beauty cultivar and
   accepts the Guide 0.190.0 revision of tam-alot.
 

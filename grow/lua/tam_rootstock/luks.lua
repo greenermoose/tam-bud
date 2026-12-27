@@ -65,6 +65,16 @@ function M.ask(log, ask)
     error("no passphrase was set. Nothing was changed.", 0)
 end
 
+-- Open a drive that is encrypted already. try(passphrase) says if it opened.
+function M.unlock(try, log, ask)
+    ask = ask or hidden
+    for _ = 1, 5 do
+        if try(ask("Passphrase of the encrypted drive: ")) then return end
+        log("That did not open the drive.")
+    end
+    error("the drive was not opened. Nothing was changed.", 0)
+end
+
 -- Before the drive is erased: can this computer open an encrypted one?
 function M.ready(run)
     run("modprobe -a dm_mod dm_crypt && test -e /dev/mapper/control")

@@ -34,6 +34,8 @@ sh grow/start.sh image check-boot
 tam-image-update [--rootstock] [--scion REVISION --user NAME]
     [--git-base URL] [--jobs N] [--apply]
 tam-image-update --undo NAME [--apply]
+tam-image-update --undo NAME --drive /dev/NAME --size BYTES --serial TEXT
+    [--passphrase-file FILE] [--apply]
 tam-image-update --accept [--apply]
 
 Without --apply they check everything and show the plan. With --apply,
@@ -53,13 +55,15 @@ a new image, and leaves the drive's other systems alone. Run it from one of
 those. It keeps the people, passwords, SSH host keys and home folders, and the
 old system. Then start the new one: image drop-old there removes the old one.
 If it does not work, image undo puts the old one back, from another system.
-image check-boot checks the four systems’ Limine entries and free space on
-/efi without changing anything. It cannot guarantee a successful restart.
+image check-boot checks the Limine entries of the systems on the drive and
+free space on /efi without changing anything. It cannot guarantee a successful restart.
 tam-image-update updates one running system from a shared Limine drive.
 Choose --rootstock for distribution packages, --scion for Tamlinux, or both.
 It saves the system and checks the whole menu before and after the update.
 Restart into the updated system before using --accept. If it cannot start,
 boot another system on the drive and run tam-image-update --undo NAME --apply.
+Or start a system on a USB drive, and name the drive to repair as in the
+drives list. It asks for the passphrase of an encrypted drive.
 To update from your own mirrors, write /etc/tamlinux/mirrors with two lines:
   files=http://ADDRESS    a server holding distro/NAME folders
   git=git://ADDRESS       a Git server holding NAME.git repositories

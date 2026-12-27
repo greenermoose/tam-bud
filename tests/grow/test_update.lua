@@ -30,6 +30,41 @@ S.test("all three update modes and the recovery commands have separate options",
     fails("repeated option", "--scion", "abc", "--scion", "def")
 end)
 
+S.test("undo from USB names the drive exactly, and only undo takes a drive", function()
+    local drive = { "--drive", "/dev/sda", "--size", "100", "--serial", "S1" }
+    T.eq(parse("--undo", "alpine", table.unpack(drive)).drive, "/dev/sda")
+    fails("--serial is missing", "--undo", "alpine", "--drive", "/dev/sda", "--size", "100")
+    fails("--drive is missing", "--undo", "alpine", "--serial", "S1")
+    fails("are for --undo", "--accept", table.unpack(drive))
+    fails("are for --undo", "--rootstock", "--drive", "/dev/sda")
+    fails("are for --undo", "--rootstock", "--passphrase-file", "/x")
+end)
+
+S.test("the settings that open another drive pass that drive's own menu", function()
+    for _, name in ipairs({ "arch", "alpine", "void", "gentoo" }) do
+        local stock = require("tam_rootstock." .. name)
+        T.eq(update.settings(stock, "abc"), "root=UUID=abc")
+        T.eq(update.settings(stock, "abc", "def"), "root=UUID=abc " .. stock.unlock:format("def"))
+    end
+end)
+
+S.test("a wrong passphrase is asked again, and five are enough", function()
+    local luks = require("tam_rootstock.luks")
+    local said = {}
+    local function log(text) said[#said + 1] = text end
+    local typed, tries = { "wrong", "right" }, 0
+    luks.unlock(function(text) return text == "right" end, log, function()
+        tries = tries + 1
+        return typed[tries]
+    end)
+    T.eq(tries, 2)
+    T.eq(#said, 1)
+    T.ok(not said[1]:find("wrong", 1, true))
+    local ok, reason = pcall(luks.unlock, function() return false end, log, function() return "wrong" end)
+    T.ok(not ok)
+    T.contains(tostring(reason), "Nothing was changed")
+end)
+
 S.test("each rootstock runs its native package update", function()
     local function command(name)
         return update.package_command({ name = name, source = { official = true } })

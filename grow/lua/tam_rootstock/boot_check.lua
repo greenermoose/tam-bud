@@ -1,4 +1,4 @@
--- Read-only checks for a four-system drive made by image restore.
+-- Read-only checks for a drive made by image restore, with one to four systems.
 local image = require("tam_rootstock.image")
 local replace = require("tam_rootstock.replace")
 local source = require("tam_rootstock.source")
@@ -75,7 +75,9 @@ local function settings(line)
     return result
 end
 
-function M.menu(text, running, free, probe)
+-- installed names the systems on the drive; each needs its part of the menu.
+function M.menu(text, running, free, probe, installed, efi)
+    efi = efi or "/efi"
     local boot = settings(running)
     local root = assert(boot.root and boot.root:match("^root=UUID=([%x%-]+)$"), "missing root UUID")
     local lock = (boot.cryptdevice or boot.cryptroot or boot["rd.luks.uuid"] or "")
@@ -107,7 +109,7 @@ function M.menu(text, running, free, probe)
             end
         end
         local function size(value, kind)
-            local path = "/efi" .. value:sub(8)
+            local path = efi .. value:sub(8)
             if not sizes[path] then sizes[path] = probe(path, kind) end
             return sizes[path]
         end
@@ -126,7 +128,7 @@ function M.menu(text, running, free, probe)
             name = nil
         elseif line:sub(1, 1) == "/" then
             finish()
-            assert(name, "entry outside the four menu sections")
+            assert(name, "entry outside the menu sections")
             entry = { title = line:sub(2) }
         elseif not line:match("^#") and not line:match("^timeout: %d+$") then
             local key, value = line:match("^%s*([%w_]+):%s*(.+)$")
@@ -135,7 +137,7 @@ function M.menu(text, running, free, probe)
         end
     end
     assert(not name, "unclosed menu section")
-    for _, id in ipairs(image.rootstocks) do assert(seen[id], "missing menu section " .. id) end
+    for _, id in ipairs(installed or image.rootstocks) do assert(seen[id], "missing menu section " .. id) end
     -- Keep room for another pair as large as the biggest installed one,
     -- plus a MiB for FAT rounding and a new menu.
     local need = largest + 1048576
@@ -156,13 +158,29 @@ function M.mounts()
     return here
 end
 
-function M.run()
-    M.mounts()
-    local pipe = assert(io.popen("df -Pk /efi"))
-    local free = pipe:read("a"):match("%s(%d+)%s+%d+%%%s+/efi%s*$")
-    assert(pipe:close() and free, "cannot measure /efi")
-    M.inspect("/efi/EFI/BOOT/BOOTX64.EFI", "EFI")
-    return M.menu(source.read("/efi/limine.conf"), source.read("/proc/cmdline"), tonumber(free) * 1024, M.inspect)
+-- The systems on the drive: those with a kernel folder on the boot partition.
+function M.installed(efi, exists)
+    exists = exists or function(path) return os.execute("test -d " .. drive.quote(path)) == true end
+    local found = {}
+    for _, name in ipairs(image.rootstocks) do
+        if exists(efi .. "/" .. name) then found[#found + 1] = name end
+    end
+    assert(#found > 0, "no system has a kernel folder in " .. efi)
+    return found
+end
+
+-- Without other, check the drive this system started from. For another drive,
+-- other holds where its boot partition is mounted (efi) and the kernel
+-- settings that open its file system (running).
+function M.run(other)
+    if not other then M.mounts() end
+    local efi = other and other.efi or "/efi"
+    local pipe = assert(io.popen("df -Pk " .. efi))
+    local free, point = pipe:read("a"):match("%s(%d+)%s+%d+%%%s+(%S+)%s*$")
+    assert(pipe:close() and free and point == efi, "cannot measure " .. efi)
+    M.inspect(efi .. "/EFI/BOOT/BOOTX64.EFI", "EFI")
+    return M.menu(source.read(efi .. "/limine.conf"), other and other.running or source.read("/proc/cmdline"),
+        tonumber(free) * 1024, M.inspect, M.installed(efi), efi)
 end
 
 return M
