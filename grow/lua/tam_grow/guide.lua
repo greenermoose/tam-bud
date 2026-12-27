@@ -538,7 +538,7 @@ function M.build_plan(report, source_choice, opts)
         repos = opts.repos or "..",
         work = opts.work or "/tmp/tam-bud-grow",
         root = report.root or opts.root or "/",
-        cultivar = opts.cultivar or "Bear Swamp",
+        cultivar = opts.cultivar or "Newport Beauty",
         cultivar_repo = opts.cultivar_repo,
         cultivar_ref = opts.cultivar_ref or "HEAD",
         base_url = opts.base_url,

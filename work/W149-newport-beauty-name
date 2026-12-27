@@ -1,0 +1,24 @@
+W149 NEWPORT BEAUTY CULTIVAR NAME
+
+Date: 2026-12-27
+AI harness: Claude Code 2.1.358
+AI model: claude-sonnet-5-6
+
+GUIDANCE
+
+  Fred: "Yes, include everything on dev in Tamlinux 0.9.0"
+
+DONE
+
+  - Command 0.115.1. A new install and the guided Grow name the cultivar
+    Newport Beauty, matching the CULTIVAR file for 0.9.
+  - make test, make test-grow and make check-repo pass. No install was
+    run.
+
+FAILED
+
+  Nothing.
+
+HANDOFF
+
+  Pin with a tamlinux revision whose CULTIVAR is Newport Beauty.

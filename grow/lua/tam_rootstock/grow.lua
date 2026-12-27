@@ -178,7 +178,7 @@ function M.run(options, log)
     step("Install packages, build Tamlinux and place it")
     local command = { "cd " .. quote(home) .. " && " .. (stock.environment or "") .. "lua5.5 -E",
         quote(options.main), "guide --yes --source internet",
-        "--repos", repos, "--work", work .. "/work", "--cultivar 'Bear Swamp' --cultivar-ref", ref,
+        "--repos", repos, "--work", work .. "/work", "--cultivar 'Newport Beauty' --cultivar-ref", ref,
         "--build-user", options.user, "--root /", "--base-url", quote(options.repositories) }
     if options.jobs then command[#command + 1] = "--jobs " .. options.jobs end
     if not options.source.official then
