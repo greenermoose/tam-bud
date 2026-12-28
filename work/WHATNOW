@@ -1,8 +1,12 @@
 WHATNOW
 
-Updated: 2026-12-28, with command 0.121.1, Guide 0.190.0
+Updated: 2026-12-28, with command 0.121.2, Guide 0.190.0
 
 STATE
+  Command 0.121.2: Grow accepts the tam-alot revision c003a47 of Guide
+  0.191.2, for 0.9.3. The first 0.9.3 delivery missed this and failed on
+  slowhp before changing the system.
+
   W157 on dev. Command 0.121.1 no longer asks for grim or slurp. Pin it
   with tam-twig 0.4.80 or later.
 

@@ -9,12 +9,12 @@ rootstock.
 - **Versioning:** `VERSION` tracks the program, not repository layout or
   documentation changes. `test` and `main` move only on Fred's word.
 
-**Current Command Version:** `0.121.1`.
+**Current Command Version:** `0.121.2`.
 **Current Corpus Version:** `0.190.0`.
 
 | Branch | Command / corpus |
 | --- | --- |
-| `dev` | 0.121.1 / 0.190.0 |
+| `dev` | 0.121.2 / 0.190.0 |
 
 ## Bear Swamp installation
 
@@ -73,6 +73,7 @@ closed the M1 trial for 0.8.7 with carries to 0.8.9.
 | **0.117.0 command** | Grow builds tam-lets, the dock's applets, when a version pins it | Develop |
 | **0.120.0 command** | Grow measures staged code and payloads and trims Arch builds | Develop |
 | **0.121.0 command** | Grow wires default `tam-balm` console login into `/etc/profile.d/tamlinux.sh` | Develop |
+| **0.121.2 command** | Grow accepts the `tam-alot` revision that Tamlinux 0.9.3 pins | Develop |
 | **0.121.1 command** | Grow no longer asks for `grim` or `slurp`; `tam-twig` 0.4.80 builds its own tools | Develop |
 | **0.119.1 command** | Grow accepts the 0.191.1 Guide revision | Develop |
 | **0.119.0 command** | Grow builds tam-glot and tam-taos when a version pins them | Develop |
