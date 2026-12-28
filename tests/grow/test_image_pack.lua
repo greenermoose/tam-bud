@@ -161,7 +161,8 @@ end)
 
 S.test("Gentoo leaves out the parts that would bring GTK or Qt", function()
     local use = require("tam_rootstock.gentoo").package_use
-    for _, flag in ipairs({ "sys-auth/polkit -gtk", "media-libs/libpulse -gtk", "net-wireless/wpa_supplicant -gui" }) do
+    for _, flag in ipairs({ "sys-auth/polkit -gtk", "media-libs/libpulse -gtk", "net-wireless/wpa_supplicant -gui",
+        "app-text/poppler cairo -qt5 -qt6" }) do
         T.contains(use, flag)
     end
 end)

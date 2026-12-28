@@ -1,8 +1,12 @@
 WHATNOW
 
-Updated: 2026-12-27, with command 0.118.0, Guide 0.190.0
+Updated: 2026-12-28, with command 0.119.0, Guide 0.190.0
 
 STATE
+  W153 on dev. Command 0.119.0: Grow builds tam-glot and tam-taos when a
+  version pins them. Whoever packages 0.9.2 adds their lines to
+  components.lock.
+
   W152 on dev. Command 0.118.0: Grow builds independent components together
   under one job limit and hashes files in batches. Not installed.
 

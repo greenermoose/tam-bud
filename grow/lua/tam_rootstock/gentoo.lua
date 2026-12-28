@@ -227,6 +227,8 @@ end
 -- browser runs without either toolkit.
 M.package_use = "media-video/pipewire sound-server pipewire-alsa\n"
     .. "sys-auth/polkit -gtk\nmedia-libs/libpulse -gtk\nnet-wireless/wpa_supplicant -gui\n"
+    -- tam-taos reads PDFs through poppler-glib, which needs the cairo flag.
+    .. "app-text/poppler cairo -qt5 -qt6\n"
 
 -- Gentoo's Noto holds every weight and width, 445 MiB. Keep regular, bold and
 -- italic of every script, as Void does: 55 MiB. Portage applies this to its

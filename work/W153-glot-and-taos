@@ -1,0 +1,33 @@
+W153 GROW BUILDS TAM-GLOT AND TAM-TAOS
+
+Date: 2026-12-28
+AI harness: Claude Code 2.1.358
+AI model: claude-sonnet-5-6
+Continues: W151
+
+GUIDANCE
+
+  Fred: "yes, add tam-glot and tam-taos added to Tamlinux 0.9.2 as new
+  programs."
+  Fred, asked whether to add their packaging support: "yes, add now"
+
+DONE
+
+  Grow builds and installs both when components.lock pins them. The pins
+  are optional. A Grow older than 0.119.0 refuses them. Gentoo builds
+  app-text/poppler with its cairo flag. The product's dependencies.json
+  names Poppler for tam-taos.
+
+VERIFIED
+
+  make test-grow, test-command and check-repo passed.
+
+NOT PROVED
+
+  Neither program was built on Alpine, Void or Gentoo, and the package
+  names there were not checked against those distributions.
+
+HANDOFF
+
+  Whoever packages 0.9.2 adds the tam-glot and tam-taos lines to
+  components.lock and pins tam-bud 0.119.0 or later.

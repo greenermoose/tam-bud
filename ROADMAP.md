@@ -4,17 +4,17 @@
 standalone `/usr/bin/tam` and `/usr/share/doc/tamlinux/` on a bare
 rootstock.
 
-- **Current version:** `0.118.0` (branch `dev`)
+- **Current version:** `0.119.0` (branch `dev`)
 - **Progress:** 1 phase in progress (PH01: bootstrap and Guide split)
 - **Versioning:** `VERSION` tracks the program, not repository layout or
   documentation changes. `test` and `main` move only on Fred's word.
 
-**Current Command Version:** `0.118.0`.
+**Current Command Version:** `0.119.0`.
 **Current Corpus Version:** `0.190.0`.
 
 | Branch | Command / corpus |
 | --- | --- |
-| `dev` | 0.118.0 / 0.190.0 |
+| `dev` | 0.119.0 / 0.190.0 |
 
 ## Bear Swamp installation
 
@@ -71,6 +71,7 @@ closed the M1 trial for 0.8.7 with carries to 0.8.9.
 | **0.115.2 command** | Grow accepts the 0.190.0 Guide revision | Develop |
 | **0.116.0 command** | Update a drive with one system, and undo an update from USB | Develop |
 | **0.117.0 command** | Grow builds tam-lets, the dock's applets, when a version pins it | Develop |
+| **0.119.0 command** | Grow builds tam-glot and tam-taos when a version pins them | Develop |
 | **0.118.0 command** | Grow builds independent components together and hashes files in batches | Develop |
 | **0.114.3 command** | A new Arch image enables `systemd-resolved`, so names resolve | Develop |
 | **0.114.2 command** | On Void and Gentoo the welcome prints once before login | Develop |
