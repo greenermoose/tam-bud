@@ -340,4 +340,56 @@ S.test("the tam-bt-agent session drop-in follows the merged session target", fun
     end)
 end)
 
+S.test("the login profile starts tam-balm on a local console login when installed", function()
+    T.with_tempdir(function(root)
+        local share, bin = root .. "/share/tam-balm", root .. "/bin"
+        local hook = share .. "/at-login.sh"
+        local balm = bin .. "/tam-balm"
+        file(hook, P.read("../tam-balm/config/at-login.sh"))
+        file(balm, "#!/bin/sh\n[ \"$1\" = --login ] || exit 2\necho balm-started\n", "755")
+        file(bin .. "/tam-clam", "#!/bin/sh\nexit 0\n", "755")
+        file(bin .. "/tty", "#!/bin/sh\necho \"${FAKE_TTY:-/dev/tty1}\"\n", "755")
+        file(bin .. "/id", "#!/bin/sh\necho \"${FAKE_UID:-1000}\"\n", "755")
+        for _, cmd in ipairs({ "rm", "grep" }) do
+            run({ "ln", "-s", run({ "which", cmd }):match("%S+"), bin .. "/" .. cmd })
+        end
+        local profile = root .. "/tamlinux.sh"
+        local script = layout.profile_script
+            :gsub("/usr/lib/tamlinux/current/share/tam%-balm", share)
+            :gsub("/usr/lib/tamlinux/current/bin/tam%-balm", balm)
+            :gsub("/usr/lib/tamlinux/current/bin", root .. "/none")
+            :gsub("/usr/bin/tamlinux", root .. "/none")
+        file(profile, script)
+        local run_dir = root .. "/run"
+        run({ "mkdir", "-p", run_dir })
+        local function login_out(extra_env, argv0)
+            local env = {
+                PATH = bin,
+                HOME = root,
+                TERM = "dumb",
+                XDG_RUNTIME_DIR = run_dir,
+            }
+            for k, v in pairs(extra_env or {}) do env[k] = v end
+            local body = (argv0 and ("BASH_ARGV0=" .. argv0 .. "; ") or "") ..
+                ". '" .. profile .. "'"
+            return run({ "/usr/bin/bash", "--norc", "--noprofile", "--posix", "-i", "-c", body },
+                { env = env, clear_env = true })
+        end
+        -- Ordinary local console login starts tam-balm --login.
+        T.contains(login_out({}, "-sh"), "balm-started")
+        -- Non-login interactive shell does not start tam-balm.
+        T.eq(login_out({}, "sh"):find("balm-started", 1, true), nil)
+        -- SSH and root logins stay in the login shell.
+        T.eq(login_out({ SSH_CONNECTION = "1 2 3 4" }, "-sh"):find("balm-started", 1, true), nil)
+        T.eq(login_out({ FAKE_UID = "0" }, "-sh"):find("balm-started", 1, true), nil)
+        -- Opt-out stays in the login shell.
+        file(root .. "/.config/tam-balm/no-autostart", "")
+        T.eq(login_out({}, "-sh"):find("balm-started", 1, true), nil)
+        run({ "rm", root .. "/.config/tam-balm/no-autostart" })
+        -- Missing tam-clam reports and stays in the login shell.
+        run({ "rm", bin .. "/tam-clam" })
+        T.contains(login_out({}, "-sh"), "tam-clam is unavailable")
+    end)
+end)
+
 return S

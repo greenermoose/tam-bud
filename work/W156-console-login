@@ -1,0 +1,45 @@
+W156 DEFAULT CONSOLE LOGIN IN GROW (0.121.0)
+
+Date: 2026-12-28
+AI harness: Antigravity (agy) 1.6.4
+AI model: gemini-neon-medium
+Commits: the one that adds this record
+
+GUIDANCE
+
+  Fred: "For Tamlinux 0.9.3, when you login from a console you should get
+  tam-balm running tam-clam, not bash or whatever other shell the rootstock
+  provides. I want users to go straight into a productive TUI environment
+  without having to type tam-balm."
+  Fred approved the plan: "Plan accepted. Proceed."
+  Fred: "Yes, take over that tam-bud claim and finish the wiring and
+  running the NB32 checks."
+
+DONE
+
+  - Wired Grow's shared /etc/profile.d/tamlinux.sh in
+    grow/lua/tam_grow/layout.lua to source
+    /usr/lib/tamlinux/current/share/tam-balm/at-login.sh with
+    TAM_BALM_DEFAULT_LOGIN=/usr/lib/tamlinux/current/bin/tam-balm when
+    installed, so rolling back a Grow delivery restores prior behavior.
+  - Added layout tests in tests/grow/test_layout.lua covering local login
+    launch, non-login interactive shell, SSH, root, no-autostart opt-out,
+    and missing tam-clam.
+  - Bumped command version to 0.121.0 across VERSION, src/version.h,
+    tests/run.lua, docs/plans/development.md, and ROADMAP.md.
+  - Verified setsid -w make test-grow, make test-command, and
+    make check-repo.
+  - Verified console login end-to-end in QEMU VMs across Alpine (ash),
+    Arch (bash), Gentoo (bash), and Void (bash): default tam-clam launch
+    inside tam-balm, clean return to the login shell, missing tam-clam,
+    SIGSTOP hang recovery without SysRq/SSH, second-VT login with failure
+    marker, no-autostart opt-out, and Grow profile rollback.
+
+FAILED
+
+  - Nothing in Grow.
+
+HANDOFF
+
+  - Ready for Fred's physical laptop trials (slowhp and toughbook) before
+    pinning tam-balm 0.5.0 and tam-bud 0.121.0 in Tamlinux 0.9.3.

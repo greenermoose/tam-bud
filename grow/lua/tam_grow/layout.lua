@@ -103,6 +103,11 @@ case $- in
       fi
       echo
     )
+    if [ -r /usr/lib/tamlinux/current/share/tam-balm/at-login.sh ]; then
+      TAM_BALM_DEFAULT_LOGIN=/usr/lib/tamlinux/current/bin/tam-balm
+      . /usr/lib/tamlinux/current/share/tam-balm/at-login.sh
+      unset TAM_BALM_DEFAULT_LOGIN
+    fi
     ;;
 esac
 ]=]
