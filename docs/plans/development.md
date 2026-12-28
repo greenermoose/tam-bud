@@ -2258,3 +2258,4 @@ version, stage promotion and installation remain developer-directed.
 - **2026-12-27** — Command 0.117.0 (minor): Grow builds and installs `tam-lets`, the dock's applets, when `components.lock` pins it. The pin is optional, so older versions still grow.
 - **2026-12-27** — Command 0.118.0 (minor): Grow builds the components that need only tam-moon, libtam and tam-atom together under one job limit, and hashes staged files with `sha256sum` in batches. A fresh build takes about 39 s instead of 61 s on a 16-CPU host, and a cached one 2 s instead of 9 s.
 - **2026-12-28** — Command 0.119.0 (minor): Grow builds and installs `tam-glot` and `tam-taos` when `components.lock` pins them, and Gentoo builds Poppler with its cairo flag. Both pins are optional, so older versions still grow.
+- **2026-12-28** — Command 0.119.1 (patch): source-build.json names the tam-alot revision of Guide 0.191.1, so Grow accepts it.

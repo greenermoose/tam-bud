@@ -1,8 +1,11 @@
 WHATNOW
 
-Updated: 2026-12-28, with command 0.119.0, Guide 0.190.0
+Updated: 2026-12-28, with command 0.119.1, Guide 0.190.0
 
 STATE
+  W154 on dev. Command 0.119.1: Grow accepts the tam-alot revision of
+  Guide 0.191.1, for 0.9.2.
+
   W153 on dev. Command 0.119.0: Grow builds tam-glot and tam-taos when a
   version pins them. Whoever packages 0.9.2 adds their lines to
   components.lock.
