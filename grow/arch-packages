@@ -47,8 +47,6 @@ xdg-desktop-portal
 xdg-desktop-portal-gtk
 libpipewire
 libpng
-grim
-slurp
 
 # Desktop defaults (pointer, fonts, browser)
 adwaita-cursors

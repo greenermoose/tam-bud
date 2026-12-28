@@ -1,0 +1,28 @@
+W157 DROP GRIM AND SLURP (0.121.1)
+
+Date: 2026-12-28
+AI harness: Claude Code
+AI model: claude-sonnet-5-6
+Commits: the one that adds this record
+
+GUIDANCE
+
+  Fred: "Codex is out of tokens. Take over any work it was in the middle
+  of doing, and complete it."
+
+DONE
+
+  - Removed grim and slurp from grow/arch-packages and the preflight tool
+    list, now that tam-twig 0.4.80 builds tam-shot and tam-pick.
+  - Verified make test-grow, make test-command and make check-repo.
+
+FAILED
+
+  - Nothing.
+
+HANDOFF
+
+  - Pin tam-bud 0.121.1 together with tam-twig 0.4.80 or later. With an
+    older tam-twig the screenshot commands lose their tools.
+  - tam grow verify does not require tam-shot or tam-pick, so that it
+    still passes on an installed 0.9.2.

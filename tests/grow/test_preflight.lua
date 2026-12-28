@@ -112,7 +112,7 @@ S.test("Alpine accepts the Chromium repack in place of the stock package", funct
         file(root .. "/lib/apk/db/installed", "P:chromium-common\n\n")
         T.eq(preflight.missing_apk_packages(root, { "chromium" }), { "chromium" })
         file(root .. "/lib/apk/db/installed", "P:chromium-tamlinux\n\n")
-        T.eq(preflight.missing_apk_packages(root, { "chromium", "grim" }), { "grim" })
+        T.eq(preflight.missing_apk_packages(root, { "chromium", "jq" }), { "jq" })
     end)
 end)
 
@@ -992,7 +992,7 @@ S.test("runtime tools require a native executable and its package", function()
     fixture(function(f)
         local declared = preflight.declared_packages("grow/arch-packages")
         local localbin = f.root .. "/home/user/.local/bin"
-        for _, tool in ipairs({ "jq", "grim" }) do
+        for _, tool in ipairs({ "jq", "chromium" }) do
             T.contains(declared, tool)
             file(localbin .. "/" .. tool, "", "755")
             local path = "usr/bin/" .. tool

@@ -2262,3 +2262,4 @@ version, stage promotion and installation remain developer-directed.
 
 - **2026-12-28** — Command 0.120.0 (minor) adds staged size comparisons, smaller Arch builds and prerequisite checks.
 - **2026-12-28** — Command 0.121.0 (minor) wires the `tam-balm` default console login hook into Grow's shared `/etc/profile.d/tamlinux.sh` across all four rootstocks.
+- **2026-12-28** — Command 0.121.1 (patch) drops `grim` and `slurp` from Grow's Arch packages and preflight; `tam-twig` 0.4.80 replaces them.

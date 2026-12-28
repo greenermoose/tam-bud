@@ -1,8 +1,11 @@
 WHATNOW
 
-Updated: 2026-12-28, with command 0.121.0, Guide 0.190.0
+Updated: 2026-12-28, with command 0.121.1, Guide 0.190.0
 
 STATE
+  W157 on dev. Command 0.121.1 no longer asks for grim or slurp. Pin it
+  with tam-twig 0.4.80 or later.
+
   W156 on dev. Command 0.121.0 wires the tam-balm default console login
   hook into Grow's shared /etc/profile.d/tamlinux.sh across Alpine, Arch,
   Gentoo and Void. Verified with Grow/command tests and four-rootstock VMs.

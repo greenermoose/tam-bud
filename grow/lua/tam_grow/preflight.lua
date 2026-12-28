@@ -45,8 +45,6 @@ local runtime_commands = {
     { "systemctl", "systemd" },
     { "systemd-run", "systemd" },
     { "busctl", "systemd" },
-    { "grim", "grim" },
-    { "slurp", "slurp" },
     { "chromium", "chromium" },
 }
 
