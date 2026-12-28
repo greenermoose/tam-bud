@@ -160,7 +160,7 @@ local function do_preflight(settings)
     local required, packages = package_requirements(settings)
     for _, reason in ipairs(required) do problems[#problems + 1] = reason end
     local built = stage_ownership(settings, problems)
-    for _, reason in ipairs(preflight.runtime_problems(settings.root)) do problems[#problems + 1] = reason end
+    for _, reason in ipairs(preflight.runtime_problems(settings.root, packages)) do problems[#problems + 1] = reason end
     if #problems ~= 0 then
         local ok, missing = pcall(preflight.missing_pacman_packages, settings.root, settings.arch_packages, packages)
         local message = "preflight found problems:\n  " .. table.concat(problems, "\n  ")
@@ -467,7 +467,7 @@ local function help(transaction_mode)
         print("usage: transaction {install,preview,status,resume,rollback,uninstall} --root DIR [--stage DIR --digest HASH]")
         print("       transaction install --plan FILE [--quiet | --verbose | -vv | --verbosity 0..3]")
     else
-        print("usage: tam grow [grow|guide|check|deps|build|delivery|apply|resume|rollback|uninstall|verify|status|fetch|check-sources|pack-media|serve|help] [OPTIONS]")
+        print("usage: tam grow [grow|guide|check|deps|build|size|delivery|apply|resume|rollback|uninstall|verify|status|fetch|check-sources|pack-media|serve|help] [OPTIONS]")
         print("  --cultivar NAME|VERSION   --repos DIR   --work DIR   --root DIR")
         print("  --source internet|local|media   --media DIR   --git-url URL   --pkg-url URL")
         print("  --yes   --dry-run   --essential-only   --skip-fetch   --build-user NAME   --jobs N")
@@ -581,7 +581,13 @@ function M.run(argv, grow_dir, script)
         local unsupported = { chop = true, ["pack-media"] = true }
         assert(not unsupported[action], preflight.gentoo_pending)
     end
-    if action == "grow" or action == "build" then
+    if action == "size" then
+        local size = require("tam_grow.footprint")
+        local current = size.stage(parsed.stage or fs.join(settings.work, "build"))
+        local before = parsed.baseline and size.stage(parsed.baseline) or size.baseline
+        size.compare(current, before)
+        if parsed.json then io.write(manifest.encode(current)) else size.print(current) end
+    elseif action == "grow" or action == "build" then
         if action == "grow" then do_preflight(settings) end
         build.build(settings.repos, settings.work, grow_dir, settings.cultivar_repo, settings.cultivar_ref, settings.cultivar,
             { essential_only = parsed["essential-only"] == true, jobs = parsed.jobs })

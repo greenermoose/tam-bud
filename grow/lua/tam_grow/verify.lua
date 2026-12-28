@@ -258,7 +258,7 @@ function M.verify_root(root, check_runtime)
     extends(problems, manifest.clipboard_problems(receipt))
     extends(problems, M.unit_problems(root, receipt, check_runtime))
     if check_runtime ~= false then
-        extends(problems, preflight.runtime_problems(root))
+        extends(problems, preflight.runtime_problems(root, preflight.feature_packages(receipt)))
     end
     extends(problems, M.session_problems(system))
     return problems

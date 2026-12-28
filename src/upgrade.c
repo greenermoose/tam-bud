@@ -153,6 +153,7 @@ int tam_cmd_grow(int argc, char **argv)
              "  tam grow check [--cultivar C] [--repos DIR] [--root DIR]\n"
              "  tam grow deps [--apply] [--root DIR]\n"
              "  tam grow build [--cultivar C] [--repos DIR] [--work DIR]\n"
+             "  tam grow size [--stage DIR | --work DIR] [--baseline STAGE] [--json]\n"
              "  tam grow delivery [--cultivar C] [--repos DIR] [--work DIR]\n"
              "  tam grow apply [--cultivar C] [--repos DIR] [--root DIR]\n"
              "  tam grow verify [--root DIR]\n"

@@ -335,7 +335,7 @@ function M.run_together(jobs, directory, limit)
         { env = M.environment })
 end
 
-function M.clone_tree(source_dir, destination)
+function M.clone_tree(source_dir, destination, owners, component, prefix)
     assert(fs.makedirs(destination))
     for _, name in ipairs(assert(fs.listdir(source_dir))) do
         local origin, target = fs.join(source_dir, name), fs.join(destination, name)
@@ -343,12 +343,13 @@ function M.clone_tree(source_dir, destination)
         local old = fs.lstat(target)
         if info.is_dir then
             assert(not old or old.is_dir, "component staging collision at " .. target)
-            M.clone_tree(origin, target)
+            M.clone_tree(origin, target, owners, component, owners and fs.join(prefix, name))
             assert(fs.chmod(target, directory_mode))
         else
             assert(not old, "component staging collision at " .. target)
             assert(info.is_file, "unexpected non-regular file in cache: " .. origin)
             files.copy(origin, target, info.perm, { sync = false, direct = true })
+            if owners then owners[fs.join(prefix, name)] = component end
         end
     end
 end
@@ -433,6 +434,10 @@ function M.build(repos, work, grow_dir, explicit, ref, selected, opts)
     local changelog = git(repo, "show", pins.tamlinux .. ":CHANGELOG.md")
     local notes = M.render_version_notes(changelog, version)
     local arch = trim(proc.run({ "/bin/uname", "-m" }, { capture = true, check = true }).stdout)
+    -- Rebuilding a historical delivery must still use its original recipe.
+    local compact = stock == "arch-systemd" and invoke_git(fs.join(repos, "tam-bud"),
+        "cat-file", "-e", pins["tam-bud"] .. ":grow/lua/tam_grow/footprint.lua").code == 0
+    if compact then arch = arch .. "-gc-zstd-v1" end
     if stock == "alpine-openrc" or stock == "void-runit" or stock == "gentoo-openrc" then arch = arch .. "-" .. stock end
     assert(fs.makedirs(work))
     work = assert(fs.realpath(work))
@@ -467,6 +472,9 @@ function M.build(repos, work, grow_dir, explicit, ref, selected, opts)
             env.PATH = fs.join(moon_tree, payload, "bin") .. ":" .. env.PATH
         end
         local argv = { "/usr/bin/make", "-C", src }
+        if compact then
+            argv[#argv + 1] = "CC=cc -ffunction-sections -fdata-sections -Wl,--gc-sections,--compress-debug-sections=zstd"
+        end
         if stock == "alpine-openrc" or stock == "void-runit" or stock == "gentoo-openrc" then argv[#argv + 1] = "LUA=lua5.5" end
         if not moon_tree then
             -- The Make timer needs tam-moon's ffi and bit modules. Components
@@ -522,7 +530,8 @@ function M.build(repos, work, grow_dir, explicit, ref, selected, opts)
         run_make(src, temporary, library, "install", prefix, "DESTDIR=" .. dest, link)
         return dest
     end)
-    trees[#trees + 1] = atom
+    -- The archive, development headers and pkg-config file are build inputs.
+    if not compact then trees[#trees + 1] = atom end
     local atom_prefix = "ATOM_PREFIX=" .. fs.join(atom, payload)
 
     local layout_hash = assert(sha256.file(fs.join(grow_dir, "lua/tam_grow/layout.lua")))
@@ -653,7 +662,10 @@ function M.build(repos, work, grow_dir, explicit, ref, selected, opts)
     return with_tempdir(work, "build-", function(temporary)
         local stage = fs.join(temporary, "payload")
         assert(fs.mkdir(stage))
-        for _, tree in ipairs(trees) do M.clone_tree(tree, stage) end
+        local owners = {}
+        for _, tree in ipairs(trees) do
+            M.clone_tree(tree, stage, owners, fs.basename(fs.dirname(tree)), "")
+        end
         if stock == "alpine-openrc" or stock == "void-runit" or stock == "gentoo-openrc" then
             layout.alpine_interpreters(stage)
             layout.drop_systemd(stage)
@@ -673,6 +685,13 @@ function M.build(repos, work, grow_dir, explicit, ref, selected, opts)
         end
         if keyboard then M.check_keyboard_programs(fs.join(stage, payload, "bin")) end
         local receipt = { version = version, components = pins, files = manifest.inventory(stage) }
+        if compact and version == "0.9.3" then
+            local size = require("tam_grow.footprint")
+            local report = size.measure(stage, receipt, owners)
+            local smaller = size.compare(report, size.baseline)
+            size.print(report)
+            assert(smaller, "0.9.3 must shrink both payload and executable code relative to 0.9.2")
+        end
         -- Keep older stage digests stable. Their receipts predate this flag.
         receipt.native_pane = true
         if stock == "alpine-openrc" or stock == "void-runit" or stock == "gentoo-openrc" then receipt.rootstock = stock end
@@ -682,6 +701,7 @@ function M.build(repos, work, grow_dir, explicit, ref, selected, opts)
         assert(fs.mkdir(ready))
         assert(fs.makedirs(stages))
         write(fs.join(ready, "manifest.json"), bytes)
+        write(fs.join(ready, "owners.json"), manifest.encode(owners))
         assert(fs.rename(stage, fs.join(ready, "payload")))
         files.sync_filesystem(ready)
         local destination = fs.join(stages, digest)

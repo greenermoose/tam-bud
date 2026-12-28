@@ -1348,7 +1348,19 @@ function M.require_rootstock(root, receipt)
     assert(built == target, ("this cultivar was built for %s, but the target is %s"):format(built, target))
 end
 
-function M.runtime_problems(root)
+-- Old receipts have no package list. Use the actual staged commands to
+-- avoid adding requirements to a rollback that predates these features.
+function M.feature_packages(receipt)
+    local bin = "usr/lib/tamlinux/current/bin/"
+    local packages = {}
+    for command, package in pairs({ ["tam-clif-fetch"] = "isync", ["tam-taos"] = "poppler-glib",
+        ["tam-pkg-install"] = "fzf" }) do
+        if receipt.files[bin .. command] then packages[#packages + 1] = package end
+    end
+    return packages
+end
+
+function M.runtime_problems(root, packages)
     local rootstock = M.detect_rootstock(root)
     if rootstock == "alpine-openrc" then return M.openrc_problems(root) end
     if rootstock == "void-runit" then return M.runit_problems(root) end
@@ -1356,7 +1368,8 @@ function M.runtime_problems(root)
     if rootstock ~= "arch-systemd" then return { "runtime preflight requires x86_64 Arch Linux with systemd" } end
 
     local requirements, seen, problems = {}, {}, {}
-    local required_files = runtime_files
+    local commands = { table.unpack(runtime_commands) }
+    local required_files = { table.unpack(runtime_files) }
     if M.native_browser(root) then
         required_files = {}
         for _, entry in ipairs(runtime_files) do
@@ -1364,7 +1377,14 @@ function M.runtime_problems(root)
         end
         required_files[#required_files + 1] = { "etc/xdg/xdg-desktop-portal/tam-pane-portals.conf", "chromium-tamlinux" }
     end
-    for _, group in ipairs({ runtime_commands, required_files }) do
+    for _, spec in ipairs(packages or {}) do
+        if spec == "isync" then commands[#commands + 1] = { "mbsync", spec }
+        elseif spec == "fzf" then commands[#commands + 1] = { "fzf", spec }
+        elseif spec == "poppler-glib" then
+            required_files[#required_files + 1] = { "usr/lib/libpoppler-glib.so", spec }
+        end
+    end
+    for _, group in ipairs({ commands, required_files }) do
         for _, entry in ipairs(group) do
             local package = entry[2]
             if not seen[package] then
@@ -1379,7 +1399,7 @@ function M.runtime_problems(root)
     for _, package in ipairs(pacman_query(root, arguments, requirements)) do
         problems[#problems + 1] = "missing Arch package dependency: " .. package
     end
-    for _, entry in ipairs(runtime_commands) do
+    for _, entry in ipairs(commands) do
         local name, package = table.unpack(entry)
         if not M.native_file(root, "usr/bin/" .. name, exec_ok) then
             problems[#problems + 1] = ("missing native executable /usr/bin/%s (Arch package: %s)"):format(name, package)

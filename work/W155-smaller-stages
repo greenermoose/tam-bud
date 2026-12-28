@@ -1,0 +1,29 @@
+W155 MEASURE THE STAGED PAYLOAD
+
+Date: 2026-12-28
+AI harness: Codex 0.180.0
+AI model: gpt-6.3-astra
+
+GUIDANCE
+
+  Fred (excerpt): "Consider how to prune unnecessary files from Tamlinux
+  0.9.3. My goal is for Tamlinux 0.9.3 to be smaller in terms of total GB
+  of code than Tamliux 0.9.2, but be more reliable and more functional."
+  Fred: "Implement the plan."
+
+DONE
+
+  Grow measures executable sections apart from debug data, counts
+  scripts and compares verified stages. A clean 0.9.2 rebuild had
+  12,865,902 code bytes, matching the installed measurement. The
+  command and Grow suites and check-repo passed.
+
+FAILED
+
+  An early ELF reader used the wrong header offset. Fixed it and
+  compared the result with readelf.
+
+HANDOFF
+
+  Rehearse the new build against the complete component set. Keep
+  0.9.2 builds on their original compiler and staging options.

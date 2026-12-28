@@ -25,6 +25,8 @@ argon2
 pam
 # tam-dock (native dock): weather data and application launch
 glib2
+gdk-pixbuf2
+poppler-glib
 
 # Core runtime and desktop session
 bash
@@ -33,6 +35,8 @@ glibc
 systemd
 nftables
 jq
+isync
+fzf
 man-db
 brightnessctl
 pipewire

@@ -1,8 +1,11 @@
 WHATNOW
 
-Updated: 2026-12-28, with command 0.119.1, Guide 0.190.0
+Updated: 2026-12-28, with command 0.120.0, Guide 0.190.0
 
 STATE
+  W155 on dev. Command 0.120.0 adds tam grow size. Compare two staged
+  directories with --stage and --baseline, or use the 0.9.2 default.
+
   W154 on dev. Command 0.119.1: Grow accepts the tam-alot revision of
   Guide 0.191.1, for 0.9.2.
 
