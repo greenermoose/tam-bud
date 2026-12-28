@@ -37,7 +37,6 @@ tam-launch-or-focus-tui	command	launcher focus helper under launch family (ballo
 tam-launch-or-focus-webapp	command	launcher focus helper under launch family (ballot 2A/4A)	2026-11-04
 tam-menu-file	command	sibling under tam-menu-*; family already mentioned in corpus (ballot 4A hub)	2026-11-04
 tam-menu-herdr-keybindings	command	sibling under tam-menu-*; family already mentioned in corpus (ballot 4A hub)	2026-11-04
-tam-menu-images	command	sibling under tam-menu-*; family already mentioned in corpus (ballot 4A hub)	2026-11-04
 tam-menu-select	command	sibling under tam-menu-*; family already mentioned in corpus (ballot 4A hub)	2026-11-04
 tam-menu-share	command	sibling under tam-menu-*; family already mentioned in corpus (ballot 4A hub)	2026-11-04
 tam-menu-timezone	command	sibling under tam-menu-*; family already mentioned in corpus (ballot 4A hub)	2026-11-04
@@ -66,10 +65,6 @@ tam-system-sleep-lock	command	sibling under tam-system-*; family already mention
 tam-system-stats	command	sibling under tam-system-*; family already mentioned in corpus (ballot 4A hub)	2026-11-04
 tam-system-suspend	command	sibling under tam-system-*; family already mentioned in corpus (ballot 4A hub)	2026-12-19
 tam-system-wake	command	sibling under tam-system-*; family already mentioned in corpus (ballot 4A hub)	2026-11-04
-tam-theme-bg-install	command	sibling under tam-theme-*; family already mentioned in corpus (ballot 4A hub)	2026-11-04
-tam-theme-bg-next	command	sibling under tam-theme-*; family already mentioned in corpus (ballot 4A hub)	2026-11-04
-tam-theme-bg-set	command	sibling under tam-theme-*; family already mentioned in corpus (ballot 4A hub)	2026-11-04
-tam-theme-bg-switcher	command	sibling under tam-theme-*; family already mentioned in corpus (ballot 4A hub)	2026-11-04
 tam-theme-colors-from-alacritty	command	sibling under tam-theme-*; family already mentioned in corpus (ballot 4A hub)	2026-11-04
 tam-theme-init	command	sibling under tam-theme-*; family already mentioned in corpus (ballot 4A hub)	2026-11-04
 tam-theme-install	command	sibling under tam-theme-*; family already mentioned in corpus (ballot 4A hub)	2026-11-04
