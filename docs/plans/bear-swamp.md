@@ -2,8 +2,8 @@
 
 **Plan status:** In progress
 **Reviewed:** 2026-12-16
-**Scope:** Tamlinux 0.8.x on Arch, with Alpine with OpenRC at 0.8.8 and Void
-with runit at 0.8.9. Tamlinux 0.8.4 carries command 0.85.0 and Guide 0.163.1.
+**Scope:** Tamlinux 0.8.x on Arch, with Alpine with OpenRC at 0.8.8, Void
+with runit at 0.8.9 and Gentoo with OpenRC at 0.8.10. Tamlinux 0.8.4 carries command 0.85.0 and Guide 0.163.1.
 **Authority:** Fred approved this direction on 2026-12-14. See
 [product milestones](https://github.com/greenermoose/tamlinux/blob/dev/plans/P34-bear-swamp.md).
 **Next action:** [tam-zest slice 1](https://github.com/greenermoose/tam-zest/blob/dev/plans/P01-guest-image.md)
@@ -25,7 +25,8 @@ and initial Linux setup belong to the distribution. Help must still cover
 problems that prevent the bud from starting.
 
 Bear Swamp starts on Arch Linux on x86_64, then proves Alpine with OpenRC at
-0.8.8 and Void with runit at 0.8.9. Keep package installation and service
+0.8.8, Void with runit at 0.8.9 and Gentoo with OpenRC at 0.8.10. Alpine is
+the preferred rootstock (D350). Keep package installation and service
 management specific to the rootstock.
 
 ## TCK39.1 — Getting started (Tamlinux 0.8.1)

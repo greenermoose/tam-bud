@@ -1,0 +1,19 @@
+W162 GUIDE VOLUME 0 NAMES ALL FOUR ROOTSTOCKS (0.124.2, Guide 0.190.1)
+
+Date: 2026-12-29
+AI harness: Claude Code 2.1.358
+AI model: claude-opus-5-6
+
+Prompt:
+  "Do a sweep through all repos to check that we're correctly listing all
+  four rootstocks in our docs: Alpine Linux (our preferred rootstock),
+  Arch, Gentoo, and Void."
+
+Changes:
+  - Guide 0.190.1: the rootstock entry said Arch today and Void later. It
+    now names Alpine (preferred), Arch, Gentoo and Void.
+  - Command 0.124.2: source-build.json accepts the tam-alot revision of
+    Guide 0.191.3, which has the same correction in Volume 1.
+  - README says what start.sh can place: prepare is for Gentoo, and an
+    image can hold any of the four.
+  - Plans: bear-swamp.md and user-guide-and-man-page.md name all four.

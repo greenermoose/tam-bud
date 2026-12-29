@@ -115,7 +115,7 @@ However, key discoverability and documentation gaps exist:
   - Ecosystem overview and design choices (`ecosystem/index.html`)
   - Conceptual framework: the botanical analogy (`ecosystem/terminology.html`)
   - Philosophy: free software and resource efficiency (`ecosystem/philosophy.html`)
-  - Base distributions: Arch, Void, and antiX (`ecosystem/distros.html`)
+  - Base distributions: Alpine, Arch, Gentoo and Void (`tamlinux/design/distros.html`)
   - Compositors and windowing: Sway, Hyprland, wlroots (`ecosystem/compositors.html`)
   - Package management: Nix, Home Manager, and native (`ecosystem/packaging.html`)
   - Init and supervision: runit and systemd (`ecosystem/init.html`)

@@ -1,8 +1,12 @@
 WHATNOW
 
-Updated: 2026-12-29, with command 0.124.1, Guide 0.190.0
+Updated: 2026-12-29, with command 0.124.2, Guide 0.190.1
 
 STATE
+  W162 on dev. Command 0.124.2: Grow accepts the tam-alot revision of
+  Guide 0.191.3, whose pages name all four rootstocks with Alpine
+  preferred. Pin that tam-alot with it.
+
   W161 on dev. Command 0.124.1: a program in ~/.local/bin comes before the
   packaged one in logins, services and tam run. Pin it with tam-twig 0.4.96
   and libtam 0.56.1. No full installation has used it yet.
