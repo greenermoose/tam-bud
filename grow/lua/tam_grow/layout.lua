@@ -449,9 +449,14 @@ function M.install_session(stage, current)
     end
     local config = private .. "/defaults/home/.config"
     put(config .. "/tamlinux/session/tam-pane.lua",
-        ('local code, err = tp.read_file("%s/session/tam-pane.lua")\n'
-        .. 'assert(code, err)\n'
-        .. 'assert(load(code, "@%s/session/tam-pane.lua", "t"))()\n'):format(share, share))
+        -- A copy in ~/.local comes first, as programs in ~/.local/bin do.
+        ('local path = tp.home .. "/.local/share/tamlinux/session/tam-pane.lua"\n'
+        .. 'local code = tp.read_file(path)\n'
+        .. 'if not code then\n'
+        .. '  path = "%s/session/tam-pane.lua"\n'
+        .. '  code = assert(tp.read_file(path))\n'
+        .. 'end\n'
+        .. 'assert(load(code, "@" .. path, "t"))()\n'):format(share))
     move_tree(private .. "/share/xdg-desktop-portal", usr .. "/share/xdg-desktop-portal")
     put(config .. "/tamlinux/menu/default.jsonc", read(staged_share .. "/menu/default.jsonc"))
 end

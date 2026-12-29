@@ -1,4 +1,4 @@
-W161 COMMANDS IN ~/.local/bin COME FIRST (0.124.0)
+W161 COMMANDS IN ~/.local/bin COME FIRST (0.124.1)
 
 Date: 2026-12-29
 AI harness: Claude Code 2.1.358
@@ -24,9 +24,13 @@ DONE
   - grow verify finds a program that a unit names without a folder. The
     packaged program must exist; a copy in ~/.local/bin does not count.
   - Grow no longer sets TAMLINUX_BIN in the session launcher.
+  - 0.124.1: the session file in ~/.config loads the settings from ~/.local
+    when they are there. It always loaded the packaged ones, so a local
+    trial kept the packaged key bindings and lock screen.
 
 LIMITS
 
+  - An existing ~/.config session file is not rewritten.
   - Pin it with tam-twig 0.4.96, whose launcher and units it expects.
   - Root's own commands and the login shell keep the packaged programs, so
     a file in a home folder never runs as root.
