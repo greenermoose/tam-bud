@@ -392,4 +392,23 @@ S.test("the login profile starts tam-balm on a local console login when installe
     end)
 end)
 
+S.test("the fonts tam-stem supplies move to the system font folder", function()
+    T.with_tempdir(function(stage)
+        local private = stage .. layout.current
+        local names = { "TamlinuxIcons.ttf", "NotoEmoji-Regular.ttf" }
+        for _, name in ipairs(names) do
+            file(private .. "/share/fonts/truetype/" .. name, name .. "\0bytes")
+        end
+        layout.install_fonts(stage, private)
+        for _, name in ipairs(names) do
+            local installed = stage .. "/usr/share/fonts/tamlinux/" .. name
+            T.eq(P.read(installed), name .. "\0bytes")
+            T.eq(run({ "stat", "-c", "%a", installed }), "644\n")
+        end
+        T.eq(P.run({ "test", "-e", private .. "/share/fonts" }).code, 1)
+        -- A tam-stem without fonts is not an error.
+        layout.install_fonts(stage, private)
+    end)
+end)
+
 return S

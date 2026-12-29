@@ -515,6 +515,20 @@ local function install_native(stage, current, private, native, commands)
     assert(fs.rmtree(native))
 end
 
+-- The fonts that tam-stem supplies. libtam and tam-atom look for them in
+-- /usr/share/fonts/tamlinux on every rootstock.
+function M.install_fonts(stage, private)
+    local font_dir = private .. "/share/fonts/truetype"
+    for _, name in ipairs({ "TamlinuxIcons.ttf", "NotoEmoji-Regular.ttf" }) do
+        local font = font_dir .. "/" .. name
+        if fs.is_file(font) then
+            put(stage .. "/usr/share/fonts/tamlinux/" .. name, read(font))
+            assert(fs.unlink(font))
+        end
+    end
+    if fs.is_dir(font_dir) and ffi.C.rmdir(font_dir) == 0 then ffi.C.rmdir(fs.dirname(font_dir)) end
+end
+
 function M.install(stage, current)
     current = current or M.current
     local share = current .. "/share/tamlinux"
@@ -540,13 +554,7 @@ function M.install(stage, current)
         collect_wants(wants_by_target, units .. "/" .. name)
     end
 
-    local font_dir = private .. "/share/fonts/truetype"
-    local font = font_dir .. "/TamlinuxIcons.ttf"
-    if fs.is_file(font) then
-        put(usr .. "/share/fonts/tamlinux/TamlinuxIcons.ttf", read(font))
-        assert(fs.unlink(font))
-        if ffi.C.rmdir(font_dir) == 0 then ffi.C.rmdir(fs.dirname(font_dir)) end
-    end
+    M.install_fonts(stage, private)
 
     local commands = private .. "/bin"
     for _, name in ipairs({ "tam-nut", "hi", "start", "tam-start", "tam-hardware", "tam-wipe", "tam-grow" }) do

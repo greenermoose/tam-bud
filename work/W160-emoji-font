@@ -1,0 +1,26 @@
+W160 EMOJI FONT (0.123.0)
+
+Date: 2026-12-29
+AI harness: Claude Code 2.1.358
+AI model: claude-opus-5-6
+Commits: the one that adds this record
+
+GUIDANCE
+
+  Fred: "Have Tamlinux supply the font file itself"
+
+DONE
+
+  - Grow installs NotoEmoji-Regular.ttf, which tam-stem 0.3.36 supplies,
+    in /usr/share/fonts/tamlinux beside the icon font. libtam 0.55.2
+    looks for it there on every rootstock.
+
+CHECKED
+
+  - A new test in tests/grow/test_layout.lua, make test-grow,
+    make test-command and make check-repo.
+  - The whole layout step on a staged tam-stem 0.3.36.
+
+NOT CHECKED
+
+  - A full build and installation with this Grow.

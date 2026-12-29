@@ -1,8 +1,12 @@
 WHATNOW
 
-Updated: 2026-12-28, with command 0.122.0, Guide 0.190.0
+Updated: 2026-12-29, with command 0.123.0, Guide 0.190.0
 
 STATE
+  W160 on dev. Command 0.123.0: Grow installs the Noto Emoji font that
+  tam-stem 0.3.36 supplies. Pin both with libtam 0.55.2. No full
+  installation has used it yet.
+
   W159 on dev. Command 0.122.0: Grow writes components.json, the component
   versions and release notes that the dock shows. Pin it with tam-twig
   0.4.92 or later. No full installation has used it yet.

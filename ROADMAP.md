@@ -4,17 +4,17 @@
 standalone `/usr/bin/tam` and `/usr/share/doc/tamlinux/` on a bare
 rootstock.
 
-- **Current version:** `0.122.0` (branch `dev`)
+- **Current version:** `0.123.0` (branch `dev`)
 - **Progress:** 1 phase in progress (PH01: bootstrap and Guide split)
 - **Versioning:** `VERSION` tracks the program, not repository layout or
   documentation changes. `test` and `main` move only on Fred's word.
 
-**Current Command Version:** `0.122.0`.
+**Current Command Version:** `0.123.0`.
 **Current Corpus Version:** `0.190.0`.
 
 | Branch | Command / corpus |
 | --- | --- |
-| `dev` | 0.122.0 / 0.190.0 |
+| `dev` | 0.123.0 / 0.190.0 |
 
 ## Bear Swamp installation
 
@@ -73,6 +73,7 @@ closed the M1 trial for 0.8.7 with carries to 0.8.9.
 | **0.117.0 command** | Grow builds tam-lets, the dock's applets, when a version pins it | Develop |
 | **0.120.0 command** | Grow measures staged code and payloads and trims Arch builds | Develop |
 | **0.121.0 command** | Grow wires default `tam-balm` console login into `/etc/profile.d/tamlinux.sh` | Develop |
+| **0.123.0 command** | Grow installs the Noto Emoji font that `tam-stem` 0.3.36 supplies | Develop |
 | **0.122.0 command** | Grow writes `components.json`, each component's version and release notes, for the dock | Develop |
 | **0.121.3 command** | Grow builds Gentoo's `isync` with SASL, so mail can sign in with a token | Develop |
 | **0.121.2 command** | Grow accepts the `tam-alot` revision that Tamlinux 0.9.3 pins | Develop |
