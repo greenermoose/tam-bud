@@ -302,6 +302,12 @@ int tam_cmd_run(int argc, char **argv)
     const char *dirs[4];
     int ndirs = 0;
     if (env_bin && env_bin[0]) dirs[ndirs++] = env_bin;
+    /* A copy in ~/.local/bin comes before the packaged one, except for root. */
+    const char *home = getenv("HOME");
+    char personal[PATH_MAX];
+    int len = home && home[0] == '/' && geteuid() != 0
+        ? snprintf(personal, sizeof(personal), "%s/.local/bin", home) : -1;
+    if (len > 0 && (size_t)len < sizeof(personal)) dirs[ndirs++] = personal;
     dirs[ndirs++] = "/usr/bin/tamlinux";
     dirs[ndirs++] = "/usr/lib/tamlinux/current/bin";
 

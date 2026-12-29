@@ -1,0 +1,38 @@
+W161 COMMANDS IN ~/.local/bin COME FIRST (0.124.0)
+
+Date: 2026-12-29
+AI harness: Claude Code 2.1.358
+AI model: claude-opus-5-6
+Commits: This record accompanies the change.
+
+GUIDANCE
+
+  Fred: "Make it so programs in ~/.local/bin/ get picked up and have
+  priority. I don't want this to be so difficult. It should be super easy
+  to try things and remove trials just by putting binaries in ~/.local/bin/
+  or removing them. This should work across all Tamlinux programs at all
+  levels."
+
+DONE
+
+  - The login profile puts ~/.local/bin first on PATH, also before the
+    folder exists, and moves it there when it was further back.
+  - The user manager's PATH starts with ~/.local/bin. Before, only the
+    packaged folders were added to it.
+  - Desktop files keep the plain name of their program.
+  - tam run uses a copy in ~/.local/bin, except for root.
+  - grow verify finds a program that a unit names without a folder. The
+    packaged program must exist; a copy in ~/.local/bin does not count.
+  - Grow no longer sets TAMLINUX_BIN in the session launcher.
+
+LIMITS
+
+  - Pin it with tam-twig 0.4.96, whose launcher and units it expects.
+  - Root's own commands and the login shell keep the packaged programs, so
+    a file in a home folder never runs as root.
+
+CHECKED
+
+  - make test-grow and the lifecycle test pass. The systemd generator puts
+    ~/.local/bin first with the new file.
+  - No full installation has used it yet.

@@ -214,6 +214,19 @@ local exec_keys = {
     ExecReload = true, ExecStop = true, ExecStopPost = true,
 }
 
+-- Where systemd finds a program given by name. A personal folder ("%h/...") may
+-- be empty, so the packaged command must be there too.
+local function find_program(root, name, search)
+    for dir in (search or "/usr/local/bin:/usr/bin"):gmatch("[^:]+") do
+        -- /usr/bin/tamlinux links to the commands of the running system.
+        if dir:sub(1, 1) == "/" and dir ~= "/usr/bin/tamlinux" then
+            local path = fs.join(root, dir:sub(2), name)
+            if accessible(path, execute_ok) then return path end
+        end
+    end
+    return nil
+end
+
 function M.unit_problems(root, receipt, check_foreign)
     local problems = {}
     local stranded = manifest.payload_current .. "/share/systemd/"
@@ -223,22 +236,29 @@ function M.unit_problems(root, receipt, check_foreign)
         elseif name:match("^usr/lib/systemd/user/[^/]+%.service$") then
             local path = fs.join(root, name)
             if fs.is_file(path) then
-                local guarded, programs = {}, {}
+                local guarded, programs, search = {}, {}, nil
                 for line in read(path):gmatch("[^\n]+") do
                     local key, value = trim(line):match("^([^=]+)=(.*)$")
                     if key then
                         key, value = trim(key), trim(value)
                         if key == "ConditionPathExists" and value:sub(1, 1) == "/" then
                             guarded[value] = true
+                        elseif key == "ExecSearchPath" then
+                            search = value
                         elseif exec_keys[key] then
-                            local program = value:match("^[-@:+!|]*(/%S*)")
+                            local program = value:match("^[-@:+!|]*(%S+)")
                             if program then programs[#programs + 1] = program end
                         end
                     end
                 end
                 for _, program in ipairs(programs) do
                     local cultivar = program:sub(1, 18) == "/usr/lib/tamlinux/"
-                    if cultivar or check_foreign ~= false then
+                    if program:sub(1, 1) ~= "/" then
+                        if not find_program(root, program, search) then
+                            problems[#problems + 1] = ("user unit %s runs a missing program: %s")
+                                :format(fs.basename(name), program)
+                        end
+                    elseif cultivar or check_foreign ~= false then
                         local installed = fs.join(root, program:sub(2))
                         local optional_absent = not cultivar and guarded[program] and not fs.exists(installed)
                         if not optional_absent and not accessible(installed, execute_ok) then

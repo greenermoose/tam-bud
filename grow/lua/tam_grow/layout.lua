@@ -17,12 +17,20 @@ local executable_mode = tonumber("755", 8)
 local execute_bits = tonumber("111", 8)
 
 local profile_script = [=[
-# Tamlinux cultivar commands and shared data (preserves ~/.local/bin precedence).
+# Tamlinux cultivar commands and shared data.
 # Including /usr/lib/tamlinux/current/bin in PATH lets man-db discover
 # /usr/lib/tamlinux/current/share/man automatically after /etc/profile unsets MANPATH.
-if [ -n "${HOME:-}" ] && [ -d "$HOME/.local/bin" ]; then
+# ~/.local/bin comes first, also when it does not exist yet, so a program put
+# there is used until it is removed. An entry further back is moved.
+if [ -n "${HOME:-}" ]; then
   case ":${PATH:-}:" in
-    *":$HOME/.local/bin:"*) ;;
+    ":$HOME/.local/bin:"*) ;;
+    *":$HOME/.local/bin:"*)
+      PATH=":$PATH:"
+      PATH="${PATH%%":$HOME/.local/bin:"*}:${PATH#*":$HOME/.local/bin:"}"
+      PATH="${PATH#:}"
+      PATH="$HOME/.local/bin:${PATH%:}"
+      ;;
     *) PATH="$HOME/.local/bin${PATH:+:$PATH}" ;;
   esac
   export PATH
@@ -104,7 +112,7 @@ case $- in
       echo
     )
     if [ -r /usr/lib/tamlinux/current/share/tam-balm/at-login.sh ]; then
-      TAM_BALM_DEFAULT_LOGIN=/usr/lib/tamlinux/current/bin/tam-balm
+      TAM_BALM_DEFAULT_LOGIN=$(command -v tam-balm || echo /usr/lib/tamlinux/current/bin/tam-balm)
       . /usr/lib/tamlinux/current/share/tam-balm/at-login.sh
       unset TAM_BALM_DEFAULT_LOGIN
     fi
@@ -115,9 +123,11 @@ M.profile_script = profile_script
 
 local environment_d_conf = [=[
 # Expose Tamlinux cultivar commands and shared data to systemd user sessions.
-PATH=${PATH}:/usr/bin/tamlinux:/usr/lib/tamlinux/current/bin
+# A program in ~/.local/bin comes first, until it is removed.
+PATH=${HOME}/.local/bin:${PATH}:/usr/bin/tamlinux:/usr/lib/tamlinux/current/bin
 XDG_DATA_DIRS=${XDG_DATA_DIRS:-/usr/local/share:/usr/share}:/usr/lib/tamlinux/current/share
 ]=]
+M.environment_d_conf = environment_d_conf
 
 local data_paths = {
     [=[$(dirname "$(readlink -f "$0")")/../share/tamlinux]=],
@@ -217,18 +227,13 @@ local function render_session(content, current)
     local config = [=[config="${XDG_CONFIG_HOME:-$HOME/.config}/tamlinux/session/tam-pane.lua"]=]
     assert(content:find(config, 1, true), "Expected the installed session launch sequence")
     local initialize = ('/usr/bin/lua -E "%s/lib/tamlinux/grow/main.lua" session-ready --session pane || exit $?'):format(current)
-    local helper = 'export TAMLINUX_BIN="${TAMLINUX_BIN:-$commands}"'
     local _, config_count = content:gsub(config:gsub("(%W)", "%%%1"), "")
     assert(config_count == 1, "Expected the installed session launch sequence")
-    local _, helper_count = content:gsub(helper:gsub("(%W)", "%%%1"), "")
     -- tam-twig 0.4.16 ported the owner to LuaJIT; older pins still name the Python one.
     local owner = content:find('session-owner.lua" run ', 1, true)
         or content:find('session-owner.py" run ', 1, true)
-    assert(owner and helper_count == 1, "Expected a known session owner")
-    content = replace(content, config, initialize .. "\n" .. config)
-    content = replace(content, helper, 'export TAMLINUX_BIN="' .. bin_link .. '"')
-    return replace(content, 'commands="$bin_dir"\n'
-        .. '[ -x "$commands/tam-theme-init" ] || commands="$HOME/.local/bin"\n', "")
+    assert(owner, "Expected a known session owner")
+    return replace(content, config, initialize .. "\n" .. config)
 end
 
 function M.render_commands(directory, current)

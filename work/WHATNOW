@@ -1,8 +1,12 @@
 WHATNOW
 
-Updated: 2026-12-29, with command 0.123.0, Guide 0.190.0
+Updated: 2026-12-29, with command 0.124.0, Guide 0.190.0
 
 STATE
+  W161 on dev. Command 0.124.0: a program in ~/.local/bin comes before the
+  packaged one in logins, services and tam run. Pin it with tam-twig 0.4.96
+  and libtam 0.56.1. No full installation has used it yet.
+
   W160 on dev. Command 0.123.0: Grow installs the Noto Emoji font that
   tam-stem 0.3.36 supplies. Pin both with libtam 0.55.2. No full
   installation has used it yet.

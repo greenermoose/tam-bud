@@ -111,6 +111,18 @@ S.test("verify reports a unit starting a missing cultivar program", function()
     end)
 end)
 
+S.test("verify finds a program given by name in the unit's search path", function()
+    T.with_tempdir(function(root)
+        file(root .. "/" .. UNITS .. "tam-ring-polkit.service", "[Service]\nExecSearchPath=%h/.local/bin:/"
+            .. PAYLOAD .. "/bin:/usr/bin\nExecStart=tam-ring-polkit\n")
+        -- A copy in ~/.local/bin is no replacement for the packaged one.
+        T.contains(verify_units(root, "local").problems[1],
+            "tam-ring-polkit.service runs a missing program: tam-ring-polkit")
+        file(root .. "/" .. PAYLOAD .. "/bin/tam-ring-polkit", "#!/bin/sh\n", "755")
+        T.eq(#verify_units(root, "local").problems, 0)
+    end)
+end)
+
 S.test("verify checks rootstock programs only on a live check", function()
     T.with_tempdir(function(root)
         file(root .. "/" .. UNITS .. "tam-ring-polkit.service",

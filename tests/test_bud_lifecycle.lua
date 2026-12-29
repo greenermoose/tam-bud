@@ -139,6 +139,18 @@ S.test("test_bare_rootstock_bud_grow_upgrade_rollback_uninstall", function()
             }, { env = run_env, capture = true, check = true }).stdout
             T.eq(trim(run_out), "from-0.8.0")
 
+            -- Without that setting a copy in ~/.local/bin runs.
+            if posix.geteuid() ~= 0 then
+                local home = root .. "/run-home"
+                proc.run({ "mkdir", "-p", home .. "/.local/bin" }, { check = true })
+                posix.write_file(home .. "/.local/bin/tam-hello", "#!/bin/sh\necho mine\n")
+                proc.run({ "chmod", "755", home .. "/.local/bin/tam-hello" }, { check = true })
+                run_out = proc.run({ root .. "/" .. PAYLOAD_CURRENT .. "/bin/tam", "run", "tam-hello" }, {
+                    env = { PATH = env.PATH, HOME = home, TAM_KNOWLEDGE_DIR = env.TAM_KNOWLEDGE_DIR },
+                    capture = true, check = true }).stdout
+                T.eq(trim(run_out), "mine")
+            end
+
             -- 4. Upgrade to v2, then time rollback to v1 (must be fast symlink swap).
             local stage2, d2 = make_stage("0.8.2", "from-0.8.2")
             proc.run({

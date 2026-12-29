@@ -37,7 +37,7 @@ S.test("the login profile offers hi at an interactive prompt when the name is fr
     end)
 end)
 
-S.test("the login profile prepends ~/.local/bin when present without duplicating it", function()
+S.test("the login profile puts ~/.local/bin first, once, wherever it was", function()
     T.with_tempdir(function(root)
         local profile = root .. "/tamlinux.sh"
         file(profile, layout.profile_script)
@@ -48,9 +48,9 @@ S.test("the login profile prepends ~/.local/bin when present without duplicating
             return run({ "/usr/bin/bash", "--norc", "--noprofile", "--posix", "-c", cmd },
                 { env = { PATH = start_path, HOME = home, TERM = "dumb" }, clear_env = true })
         end
+        -- Before the folder exists, so the first program put there is found.
         local without = root .. "/no-local"
-        run({ "mkdir", "-p", without })
-        T.eq(path_after(without, "/usr/bin:/bin"):find(without .. "/.local/bin", 1, true), nil)
+        T.eq(path_after(without, "/usr/bin:/bin"):find(without .. "/.local/bin:/usr/bin:/bin", 1, true), 1)
 
         local with_local = root .. "/with-local"
         local local_bin = with_local .. "/.local/bin"
@@ -58,9 +58,22 @@ S.test("the login profile prepends ~/.local/bin when present without duplicating
         local got = path_after(with_local, "/usr/bin:/bin")
         T.eq(got:sub(1, #local_bin + 1), local_bin .. ":")
         T.eq(path_after(with_local, "/usr/bin:/bin", true), got)
-        local already = path_after(with_local, "/usr/bin:" .. local_bin .. ":/bin")
-        local _, count = already:gsub(local_bin:gsub("(%W)", "%%%1"), "")
-        T.eq(count, 1)
+        for _, start in ipairs({ "/usr/bin:" .. local_bin .. ":/bin", "/usr/bin:/bin:" .. local_bin,
+            local_bin .. ":/usr/bin:/bin" }) do
+            T.eq(path_after(with_local, start), got, start)
+        end
+    end)
+end)
+
+S.test("the user manager finds a program in ~/.local/bin before the packaged one", function()
+    local generator = "/usr/lib/systemd/user-environment-generators/30-systemd-environment-d-generator"
+    if P.run({ "test", "-x", generator }).code ~= 0 then T.skip("needs systemd") end
+    T.with_tempdir(function(root)
+        file(root .. "/environment.d/10-tamlinux-path.conf", layout.environment_d_conf)
+        local out = run({ generator }, { env = { HOME = root, XDG_CONFIG_HOME = root, PATH = "/usr/bin" }, clear_env = true })
+        local path = out:match("\nPATH=([^\n]*)") or out:match("^PATH=([^\n]*)")
+        T.eq(path:sub(1, #root + 21), root .. "/.local/bin:/usr/bin:")
+        T.contains(path, "/usr/lib/tamlinux/current/bin")
     end)
 end)
 
@@ -147,9 +160,6 @@ S.test("Void runit tam-pane-session selects lua5.5 for session-ready and launche
     T.with_tempdir(function(root)
         local bin = root .. layout.current .. "/bin"
         local launcher = [=[#!/bin/sh
-commands="$bin_dir"
-[ -x "$commands/tam-theme-init" ] || commands="$HOME/.local/bin"
-export TAMLINUX_BIN="${TAMLINUX_BIN:-$commands}"
 config="${XDG_CONFIG_HOME:-$HOME/.config}/tamlinux/session/tam-pane.lua"
 init=
 if [ ! -d /run/systemd/system ]; then
@@ -170,7 +180,6 @@ exec /usr/bin/lua "$session_dir/session-owner.lua" run "$compositor" -c "$config
         layout.alpine_interpreters(root)
         local rendered = P.read(bin .. "/tam-pane-session")
         T.contains(rendered, '/usr/bin/lua5.5 -E "' .. layout.current .. '/lib/tamlinux/grow/main.lua" session-ready --session pane || exit $?')
-        T.contains(rendered, 'export TAMLINUX_BIN="/usr/bin/tamlinux"')
         T.contains(rendered, 'elif [ -x /usr/bin/runit ] || [ -d /etc/runit ]; then')
         T.eq(rendered:find("/usr/bin/lua ", 1, true), nil)
     end)
@@ -222,9 +231,6 @@ S.test("tam-pane-session renders with Lua session-ready and rejects wait-stopped
     T.with_tempdir(function(root)
         local bin = root .. "/bin"
         local launcher = [=[#!/bin/sh
-commands="$bin_dir"
-[ -x "$commands/tam-theme-init" ] || commands="$HOME/.local/bin"
-export TAMLINUX_BIN="${TAMLINUX_BIN:-$commands}"
 config="${XDG_CONFIG_HOME:-$HOME/.config}/tamlinux/session/tam-pane.lua"
 exec /usr/bin/python3 -I "$session_dir/session-owner.py" run "$compositor" -c "$config"
 ]=]
@@ -232,7 +238,6 @@ exec /usr/bin/python3 -I "$session_dir/session-owner.py" run "$compositor" -c "$
         layout.render_commands(bin, layout.current)
         local rendered = P.read(bin .. "/tam-pane-session")
         T.contains(rendered, '/usr/bin/lua -E "' .. layout.current .. '/lib/tamlinux/grow/main.lua" session-ready --session pane || exit $?')
-        T.contains(rendered, 'export TAMLINUX_BIN="/usr/bin/tamlinux"')
         T.eq(rendered:find("session_settings.py", 1, true), nil)
 
         local lua_bin = root .. "/lua-bin"
@@ -241,7 +246,7 @@ exec /usr/bin/python3 -I "$session_dir/session-owner.py" run "$compositor" -c "$
         T.contains(ported, 'session-owner.lua" run ')
         file(lua_bin .. "/tam-pane-session", ported, "755")
         layout.render_commands(lua_bin, layout.current)
-        T.contains(P.read(lua_bin .. "/tam-pane-session"), 'export TAMLINUX_BIN="/usr/bin/tamlinux"')
+        T.contains(P.read(lua_bin .. "/tam-pane-session"), "session-ready --session pane || exit $?")
 
         local legacy_bin = root .. "/legacy-bin"
         local legacy = [=[#!/bin/sh

@@ -375,9 +375,8 @@ local function move_desktop(destination, name)
     local entry = fs.join(destination, manifest.payload_current, "share/applications", filename)
     if fs.is_file(entry) then
         local installed = fs.join(destination, "usr/share/applications/tamlinux", filename)
-        local raw = assert(fs.read_file(entry))
-        local content = raw:gsub("Exec=" .. name:gsub("%-", "%%-"), "Exec=/usr/bin/tamlinux/" .. name)
-        write(installed, content)
+        -- Exec keeps the plain name, so a copy in ~/.local/bin comes first.
+        write(installed, assert(fs.read_file(entry)))
         assert(fs.unlink(entry))
     end
 end

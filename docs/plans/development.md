@@ -2266,4 +2266,5 @@ version, stage promotion and installation remain developer-directed.
 - **2026-12-28:** Command 0.121.2 (patch): Grow accepts the `tam-alot` revision `c003a47` that Tamlinux 0.9.3 pins.
 - **2026-12-28:** Command 0.121.3 (patch): on Gentoo, Grow sets `net-mail/isync sasl` and compiles `isync` once, also where an earlier Tamlinux installed Gentoo's own build without it.
 - **2026-12-28:** Command 0.122.0 (minor): Grow writes `share/tamlinux/components.json` beside `version-notes.txt`, from the locked components and the notes since 0.8.10, and `tam grow verify` checks it. The dock shows it.
+- **2026-12-29:** Command 0.124.0 (minor): a program in `~/.local/bin` comes before the packaged one in logins, services and `tam run` (W161).
 - **2026-12-29:** Command 0.123.0 (minor): Grow installs `NotoEmoji-Regular.ttf` from `tam-stem` 0.3.36 in `/usr/share/fonts/tamlinux` beside the icon font, so terminals draw emoji on every rootstock.
