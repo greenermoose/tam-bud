@@ -1,0 +1,39 @@
+W158 GENTOO ISYNC WITH SASL (0.121.3)
+
+Date: 2026-12-28
+AI harness: Claude Code
+AI model: claude-opus-5-6
+Commits: the one that adds this record
+
+GUIDANCE
+
+  Fred: "I don't want to have to create an separate app password for
+  Google."
+
+DONE
+
+  - tam-clif 0.6.5 signs in to Gmail with a token through Cyrus SASL.
+    Alpine, Arch and Void build isync with it. Gentoo's signed package does
+    not, so package.use now asks for it.
+  - Grow installs packages with --noreplace, which would keep an isync that
+    is already there. isync therefore joins the four packages that Grow
+    installs with --newuse.
+
+CHECKED
+
+  - make test-grow, make test-command and make check-repo.
+  - In a container made from the openrc stage3 of 2026-12-20, offline, with
+    signatures on: --noreplace alone kept isync without sasl; --newuse
+    compiled it with sasl and took cyrus-sasl from the signed package; a
+    second run did nothing. The tam-clif tests then passed there.
+
+NOT CHECKED
+
+  - A full guided install or update of Gentoo.
+
+HANDOFF
+
+  - isync is now compiled, so an install needs distfiles/ed/
+    isync-1.5.1.tar.gz, and the signed packages cyrus-sasl-2.1.28-r7,
+    mailbase-1.8.1 and acct-group/mail-0-r3. Add them to a local mirror
+    before the next Gentoo trial, or it goes to Gentoo's own site.

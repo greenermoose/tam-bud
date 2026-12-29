@@ -229,6 +229,8 @@ M.package_use = "media-video/pipewire sound-server pipewire-alsa\n"
     .. "sys-auth/polkit -gtk\nmedia-libs/libpulse -gtk\nnet-wireless/wpa_supplicant -gui\n"
     -- tam-taos reads PDFs through poppler-glib, which needs the cairo flag.
     .. "app-text/poppler cairo -qt5 -qt6\n"
+    -- mbsync signs in to Gmail with a token through Cyrus SASL.
+    .. "net-mail/isync sasl\n"
 
 -- Gentoo's Noto holds every weight and width, 445 MiB. Keep regular, bold and
 -- italic of every script, as Void does: 55 MiB. Portage applies this to its
@@ -259,9 +261,11 @@ function M.grow_packages(ctx)
     -- Portage does not choose GTK.
     ctx.run(emerge .. "--noreplace dev-lang/tamlinux-lua dev-util/glib-utils gnome-base/librsvg")
     -- The plain stage3 builds these without elogind, so a console login would
-    -- not count as a session and tam-desktop could not start.
+    -- not count as a session and tam-desktop could not start. Gentoo's own
+    -- isync lacks sasl, and an earlier Tamlinux may have installed that one:
+    -- this compiles it once, and Cyrus SASL comes as a signed package.
     ctx.run(emerge .. "--oneshot --newuse --binpkg-respect-use=y"
-        .. " sys-auth/pambase sys-libs/pam sys-apps/util-linux sys-process/procps")
+        .. " sys-auth/pambase sys-libs/pam sys-apps/util-linux sys-process/procps net-mail/isync")
 end
 
 -- Read at each login, so a USB drive draws at full speed on other computers.

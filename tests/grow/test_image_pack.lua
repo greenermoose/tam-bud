@@ -167,6 +167,21 @@ S.test("Gentoo leaves out the parts that would bring GTK or Qt", function()
     end
 end)
 
+S.test("Gentoo's isync can sign in with a token, also where it is installed", function()
+    local gentoo = require("tam_rootstock.gentoo")
+    local written, ran = {}, {}
+    T.with_tempdir(function(root)
+        file(root .. "/packaging/gentoo/profiles/repo_name", "tamlinux\n")
+        gentoo.grow_packages({
+            cultivar = root, source = { official = true }, run = function(command) ran[#ran + 1] = command end,
+            write = function(path, content) written[path] = content end,
+        })
+    end)
+    T.contains(written["/etc/portage/package.use/tamlinux"], "net-mail/isync sasl\n")
+    -- --noreplace, which installs the other packages, would keep the old one.
+    T.ok(ran[#ran]:match("%-%-oneshot %-%-newuse .*net%-mail/isync"), ran[#ran])
+end)
+
 S.test("a Gentoo image skips firmware Arch leaves out, and keeps AMD microcode", function()
     local gentoo = require("tam_rootstock.gentoo")
     local written = {}

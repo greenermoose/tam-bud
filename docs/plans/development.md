@@ -2264,3 +2264,4 @@ version, stage promotion and installation remain developer-directed.
 - **2026-12-28** — Command 0.121.0 (minor) wires the `tam-balm` default console login hook into Grow's shared `/etc/profile.d/tamlinux.sh` across all four rootstocks.
 - **2026-12-28** — Command 0.121.1 (patch) drops `grim` and `slurp` from Grow's Arch packages and preflight; `tam-twig` 0.4.80 replaces them.
 - **2026-12-28:** Command 0.121.2 (patch): Grow accepts the `tam-alot` revision `c003a47` that Tamlinux 0.9.3 pins.
+- **2026-12-28:** Command 0.121.3 (patch): on Gentoo, Grow sets `net-mail/isync sasl` and compiles `isync` once, also where an earlier Tamlinux installed Gentoo's own build without it.
