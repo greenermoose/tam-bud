@@ -1,5 +1,6 @@
 -- Verify an installed source cultivar as the regular user.
 local bit = require("bit")
+local components = require("tam_grow.components")
 local fs = require("tam.posix")
 local files = require("tam_grow.files")
 local manifest = require("tam_grow.manifest")
@@ -86,7 +87,11 @@ function M.notes_problems(root)
             :format(diagnostic_string(bytes == "" and "<empty>" or header), diagnostic_string(expected)) }
     end
     if trim(body) == "" then return { "version notes body is empty in " .. notes } end
-    return {}
+    -- Versions built before 0.122.0 have no list.
+    local list = fs.join(runtime, "share/tamlinux/components.json")
+    if not fs.exists(list) then return {} end
+    if not accessible(list, read_ok) then return { "unreadable component list: " .. list } end
+    return components.problems(read(list), version)
 end
 
 function M.terminal_problems(root)

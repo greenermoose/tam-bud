@@ -4,6 +4,7 @@ local fs = require("tam.posix")
 local json = require("tam.json")
 local proc = require("tam.proc")
 local sha256 = require("tam.sha256")
+local components_file = require("tam_grow.components")
 local files = require("tam_grow.files")
 local layout = require("tam_grow.layout")
 local manifest = require("tam_grow.manifest")
@@ -194,6 +195,17 @@ function M.render_version_notes(changelog, version)
         start = following
     end
     error(("CHANGELOG.md has no '## [%s]' section"):format(version), 0)
+end
+
+-- The notes of every version, by version. text stands in for this version's
+-- own file when the commit does not have it yet.
+function M.release_notes(repo, product, version, text)
+    local out = { [version] = text }
+    for path in git(repo, "ls-tree", "--name-only", product, "notes/"):gmatch("[^\n]+") do
+        local release = path:match("^notes/tamlinux%-(%d+%.%d+%.%d+)%.txt$")
+        if release then out[release] = git(repo, "show", product .. ":" .. path) end
+    end
+    return out
 end
 
 function M.cache_key(...)
@@ -433,6 +445,14 @@ function M.build(repos, work, grow_dir, explicit, ref, selected, opts)
     local cultivar = assert(git_text(repo, pins.tamlinux, "CULTIVAR"))
     local changelog = git(repo, "show", pins.tamlinux .. ":CHANGELOG.md")
     local notes = M.render_version_notes(changelog, version)
+    local versions = {}
+    for name, revision in pairs(pins) do
+        if name ~= "tamlinux" then
+            versions[name] = git_text(component_checkout(repos, name), revision, "VERSION")
+        end
+    end
+    local component_list = components_file.encode(components_file.document(version, versions,
+        M.release_notes(repo, pins.tamlinux, version, notes)))
     local arch = trim(proc.run({ "/bin/uname", "-m" }, { capture = true, check = true }).stdout)
     -- Rebuilding a historical delivery must still use its original recipe.
     local compact = stock == "arch-systemd" and invoke_git(fs.join(repos, "tam-bud"),
@@ -540,7 +560,7 @@ function M.build(repos, work, grow_dir, explicit, ref, selected, opts)
         "cultivar pins a tam-bud without the Lua Grow; rebuild is unsupported, roll back from a retained stage")
     local settings_hash = "lua-session"
     local stem_key = M.cache_key(cache_schema, "tam-stem", pins["tam-stem"], pins.tamlinux,
-        libtam_key, atom_key, arch, payload, layout_hash, settings_hash)
+        libtam_key, atom_key, arch, payload, layout_hash, settings_hash, component_list)
     -- Everything from here on needs only tam-moon, libtam and tam-atom.
     local items = { {
         name = "tam-stem", key = stem_key,
@@ -554,6 +574,7 @@ function M.build(repos, work, grow_dir, explicit, ref, selected, opts)
             layout.install(dest)
             write(fs.join(dest, payload, "VERSION"), version .. "\n")
             write(fs.join(dest, payload, "share/tamlinux/version-notes.txt"), notes)
+            write(fs.join(dest, payload, "share/tamlinux/components.json"), component_list)
             return dest
         end,
     } }

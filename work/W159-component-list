@@ -1,0 +1,34 @@
+W159 COMPONENT LIST (0.122.0)
+
+Date: 2026-12-28
+AI harness: Claude Code 2.1.358
+AI model: claude-opus-5-6
+Commits: the one that adds this record
+
+GUIDANCE
+
+  Fred: "Plan building Glance into the real dock", then "Start the plan".
+
+DONE
+
+  - Grow writes share/tamlinux/components.json beside version-notes.txt:
+    each locked component's VERSION, and what the version notes since
+    0.8.10 said about it. The dock of tam-twig 0.4.92 opens it from the
+    Tamlinux version.
+  - The notes come from notes/tamlinux-X.txt in the locked Tamlinux commit.
+    CHANGELOG.md reads as a record of the work in older versions.
+  - Verify checks that the list can be read, is for the installed version
+    and has a version for every component. A version built before this has
+    no list, and that is not a problem.
+
+CHECKED
+
+  - tests/grow/test_components.lua, also against the pins of the Tamlinux
+    clone beside this one.
+  - For 0.9.3 the result has the same entries as the workshop's file, which
+    a script in tam-twig wrote.
+  - make test-command, the Grow tests and make check-repo.
+
+NOT CHECKED
+
+  - A full build and installation with this Grow.
