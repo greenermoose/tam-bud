@@ -127,18 +127,24 @@ end)
 S.test("Alpine staging selects Lua 5.5 without rewriting versioned interpreters", function()
     T.with_tempdir(function(root)
         local bin = root .. layout.current .. "/bin/launch"
+        local bin55 = root .. layout.current .. "/bin/launch55"
+        local bin54 = root .. layout.current .. "/bin/launch54"
         local config = root .. layout.current .. "/share/tamlinux/session/tam-pane.lua"
         file(bin, "#!/usr/bin/env lua\n", "755")
+        file(bin55, "#!/usr/bin/env lua5.5\n", "755")
+        file(bin54, "#!/usr/bin/env lua5.4\n", "755")
         file(config, 'tp.spawn("/usr/bin/lua owner.lua ready")\n')
         local plugin = root .. layout.current .. "/share/tamlinux/plugins/fred.clock/fetch.lua"
         file(plugin, "#!/usr/bin/lua\n", "755")
         local shell = root .. layout.current .. "/bin/theme"
-        file(shell, '#!/bin/bash\nx=$(lua -E - "$y")\nexec lua "$d/engine.lua" set "$@"\n', "755")
+        file(shell, '#!/bin/bash\nx=$(lua -E - "$y")\ny=$(lua5.5 -E - "$z")\nexec lua "$d/engine.lua" set "$@"\n', "755")
         layout.alpine_interpreters(root)
         layout.alpine_interpreters(root)
-        T.eq(P.read(shell), '#!/bin/bash\nx=$(/usr/bin/lua5.5 -E - "$y")\nexec /usr/bin/lua5.5 "$d/engine.lua" set "$@"\n')
+        T.eq(P.read(shell), '#!/bin/bash\nx=$(/usr/bin/lua5.5 -E - "$y")\ny=$(/usr/bin/lua5.5 -E - "$z")\nexec /usr/bin/lua5.5 "$d/engine.lua" set "$@"\n')
         T.eq(P.read(plugin), "#!/usr/bin/lua5.5\n")
         T.eq(P.read(bin), "#!/usr/bin/lua5.5\n")
+        T.eq(P.read(bin55), "#!/usr/bin/lua5.5\n")
+        T.eq(P.read(bin54), "#!/usr/bin/env lua5.4\n")
         T.eq(P.read(config), 'tp.spawn("/usr/bin/lua5.5 owner.lua ready")\n')
     end)
 end)

@@ -121,7 +121,8 @@ local function default_dependencies(root)
             local handle = assert(io.open(path, "r"))
             local shebang = handle:read("*l")
             handle:close()
-            if shebang == "#!/usr/bin/env lua" or shebang == "#!/usr/bin/lua" or shebang == "#!/usr/bin/lua5.5" then
+            if shebang == "#!/usr/bin/env lua" or shebang == "#!/usr/bin/env lua5.5"
+                or shebang == "#!/usr/bin/lua" or shebang == "#!/usr/bin/lua5.5" then
                 local lua = non_systemd_init(root) and "/usr/bin/lua5.5" or "/usr/bin/lua"
                 run_checked({ lua, "-E", path })
             elseif shebang == "#!/usr/bin/env luajit" or shebang == "#!/usr/bin/luajit" then

@@ -233,6 +233,11 @@ S.test("apply_defaults dispatches lua and executable scripts by shebang", functi
         settings.dependencies.apply_defaults(lua_helper)
         T.eq(P.read(marker), "lua")
 
+        local lua55_helper = base .. "/apply55.lua"
+        file(lua55_helper, ('#!/usr/bin/env lua5.5\nlocal f = assert(io.open(%q, "w"))\nf:write("lua55")\nf:close()\n'):format(marker), "644")
+        settings.dependencies.apply_defaults(lua55_helper)
+        T.eq(P.read(marker), "lua55")
+
         local sh_helper = base .. "/apply.sh"
         file(sh_helper, ('#!/bin/sh\nprintf sh > %q\n'):format(marker), "755")
         settings.dependencies.apply_defaults(sh_helper)
