@@ -581,19 +581,19 @@ function M.build(repos, work, grow_dir, explicit, ref, selected, opts)
     local twig = "tam-twig"
     local specs = {
         { name = "tam-bud", guide = true },
-        { name = "tam-edit", opts = { "PKG_CONFIG_PATH=" .. fs.join(library, "lib/pkgconfig") }, desktop = true },
+        { name = "tam-edit", atom = true, opts = { "PKG_CONFIG_PATH=" .. fs.join(library, "lib/pkgconfig") }, desktop = true },
         { name = "tam-last", atom = true, opts = { "TERMINFODIR=/usr/share/terminfo" }, terminal = true },
         { name = "tam-clam", opts = { link } },
         { name = "tam-pane", opts = { link, "XWAYLAND=0" } },
         { name = "tam-grid", opts = { link, "TD_BUILD_ID=" .. pins["tam-grid"]:sub(1, 12) } },
-        { name = "tam-view", opts = { link } },
+        { name = "tam-view", atom = true, desktop = true },
         { name = "tam-knox", opts = { link } },
         { name = "tam-hide" },
         { name = "tam-keys", atom = true },
         { name = "tam-clif" },
         { name = twig, atom = true, session = true },
         { name = "tam-dump" },
-        { name = "tam-file" },
+        { name = "tam-file", atom = true, desktop = true },
         { name = "tam-ring", atom = true },
         { name = "tam-math", atom = true, desktop = true },
     }
