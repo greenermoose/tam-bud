@@ -1,8 +1,14 @@
 WHATNOW
 
-Updated: 2026-12-29, with command 0.124.2, Guide 0.190.1
+Updated: 2026-12-29, with command 0.124.3, Guide 0.190.1
 
 STATE
+  W163 on dev. Command 0.124.3: fixes B8 so Grow checks /proc/<pid>/exe
+  for running desktop processes and versions, preserves any running
+  version during prune, allows install and rollback while the desktop
+  runs with a restart reminder, and blocks uninstall/chop even when the
+  desktop was started from a text console.
+
   W162 on dev. Command 0.124.2: Grow accepts the tam-alot revision of
   Guide 0.191.3, whose pages name all four rootstocks with Alpine
   preferred. Pin that tam-alot with it.

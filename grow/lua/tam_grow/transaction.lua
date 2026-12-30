@@ -255,6 +255,7 @@ function M.new(root, opts)
         manifests = fs.join(state, "manifests"), integration = fs.join(state, "integration"),
         runtime = fs.join(root, payload), versions = fs.join(root, "usr/lib/tamlinux/versions"),
         verbosity = verbosity, write = write,
+        proc_dir = (opts and opts.proc_dir) or (root == "/" and "/proc" or nil),
     }, Installation)
 end
 
@@ -576,8 +577,12 @@ function Installation:switch_files(old, new)
     self:log(2, ("Switch complete (%.2fs)."):format(fs.monotonic() - t0))
 end
 
-function Installation:prune(current)
-    local function retained(name) return name == current.current or name == current.previous or name == current.anchor end
+function Installation:prune(current, opts)
+    local running = (not (opts and opts.ignore_running) and self.proc_dir)
+        and M.running_versions({ proc_dir = self.proc_dir }) or {}
+    local function retained(name)
+        return name == current.current or name == current.previous or name == current.anchor or running[name] == true
+    end
     local pruned = {}
     for _, directory in ipairs({ self.versions, self.integration }) do
         if fs.is_dir(directory) then
@@ -644,7 +649,7 @@ end
 function Installation:uninstall()
     local current = self:current()
     if current.current then self:start(current.current) end
-    self:prune({})
+    self:prune({}, { ignore_running = true })
     if fs.lexists(self.active) then assert(fs.unlink(self.active)) end
     files.sync_dir(self.state)
 end
@@ -665,19 +670,61 @@ local function login_sessions_possible(run_dir)
     return not entries or #entries > 0
 end
 
-function M.check_console(opts)
-    opts = opts or {}
-    local command = opts.command or command
-    if not login_sessions_possible(opts.run_dir or "/run") then return end
-    for entry in command({ "/usr/bin/loginctl", "--no-pager", "list-sessions", "--no-legend" }):gmatch("[^\n]+") do
-        local session = entry:match("^%s*(%S+)")
-        if session then
-            local kind = command({ "/usr/bin/loginctl", "--no-pager", "show-session", "-p", "Type", "--value",
-                "--", session }):match("^%s*(.-)%s*$")
-            assert(kind == "tty" or kind == "unspecified" or kind == "",
-                "end the graphical session before installing")
+local desktop_exes = { ["tam-pane"] = true, ["tam-dock"] = true }
+local versions_prefix = "/usr/lib/tamlinux/versions/"
+
+local function scan_proc(proc_dir)
+    local versions, desktop = {}, false
+    if not proc_dir or not fs.is_dir(proc_dir) then return versions, desktop end
+    local entries = fs.listdir(proc_dir)
+    if not entries then return versions, desktop end
+    for _, entry in ipairs(entries) do
+        if entry:match("^%d+$") then
+            local target = fs.readlink(fs.join(proc_dir, entry, "exe"))
+            if target then
+                target = target:gsub(" %(deleted%)$", "")
+                if starts_with(target, versions_prefix) then
+                    local digest = target:sub(#versions_prefix + 1):match("^([^/]+)")
+                    if digest then versions[digest] = true end
+                end
+                if desktop_exes[fs.basename(target)] then
+                    desktop = true
+                end
+            end
         end
     end
+    return versions, desktop
+end
+
+function M.running_versions(opts)
+    local proc_dir = (opts and opts.proc_dir) or "/proc"
+    local versions = scan_proc(proc_dir)
+    return versions
+end
+
+function M.desktop_running(opts)
+    opts = opts or {}
+    local proc_dir = opts.proc_dir
+    if proc_dir == nil and opts.run_dir == nil then proc_dir = "/proc" end
+    local _, desktop = scan_proc(proc_dir)
+    if desktop then return true end
+    local cmd = opts.command or command
+    if not login_sessions_possible(opts.run_dir or "/run") then return false end
+    for entry in cmd({ "/usr/bin/loginctl", "--no-pager", "list-sessions", "--no-legend" }):gmatch("[^\n]+") do
+        local session = entry:match("^%s*(%S+)")
+        if session then
+            local kind = cmd({ "/usr/bin/loginctl", "--no-pager", "show-session", "-p", "Type", "--value",
+                "--", session }):match("^%s*(.-)%s*$")
+            if kind ~= "tty" and kind ~= "unspecified" and kind ~= "" then
+                return true
+            end
+        end
+    end
+    return false
+end
+
+function M.check_console(opts)
+    assert(not M.desktop_running(opts), "end the graphical session before continuing")
 end
 
 function M.host()
@@ -738,7 +785,6 @@ function M.install_plan(path, opts)
         "the staged version or Git revisions differ from approval")
     local problems = preflight.runtime_problems(root, preflight.feature_packages(receipt))
     assert(#problems == 0, "runtime preflight found problems:\n  " .. table.concat(problems, "\n  "))
-    if root == "/" then M.check_console() end
     local system = M.new(root, opts)
     system:locked(function()
         local current = system:current()
@@ -756,6 +802,9 @@ function M.install_plan(path, opts)
             assert(optional_id(pending.from) == old and optional_id(pending.to) == digest,
                 "a different source transaction is pending")
             system:complete()
+            if (root == "/" or (opts and opts.proc_dir)) and M.desktop_running(opts) then
+                system:log(1, "Restart the desktop to start the new version.")
+            end
             system:log(2, ("Apply complete in %.2fs."):format(fs.monotonic() - t0))
             return
         end
@@ -766,6 +815,9 @@ function M.install_plan(path, opts)
         system:check_switch(current.current, receipt.files)
         system:retain(stage, digest)
         system:start(current.current, digest)
+        if (root == "/" or (opts and opts.proc_dir)) and M.desktop_running(opts) then
+            system:log(1, "Restart the desktop to start the new version.")
+        end
         system:log(2, ("Apply complete in %.2fs."):format(fs.monotonic() - t0))
     end)
 end
@@ -790,7 +842,7 @@ function M.run(action, options)
     local uid = tonumber(C.geteuid())
     if recovery then
         assert(uid == 0, "live recovery requires root approval")
-        M.check_console()
+        if action == "uninstall" then M.check_console() end
     end
     local info = root_info(root, root == "/" and action == "preview" and 0 or uid)
     local system = M.new(root, tx_opts)
@@ -812,6 +864,9 @@ function M.run(action, options)
             system:log(2, ("Apply complete in %.2fs."):format(fs.monotonic() - t0))
         elseif action == "resume" then
             system:complete()
+            if recovery and M.desktop_running() then
+                system:log(1, "Restart the desktop to use the active version.")
+            end
         elseif action == "uninstall" then
             assert(not pending, "resume or roll back the pending installation before uninstalling")
             system:uninstall()
@@ -826,6 +881,9 @@ function M.run(action, options)
                 local target = options.digest and identity(options.digest) or current.previous
                 if target and target ~= active then system:verify_retained(target) end
                 system:start(active, target)
+            end
+            if recovery and M.desktop_running() then
+                system:log(1, "Restart the desktop to use the active version.")
             end
         else
             error("unknown source transaction action: " .. action, 0)

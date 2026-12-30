@@ -1,0 +1,23 @@
+W163 FIX B8 GROW DESKTOP CHECK AND RUNNING-VERSION PRUNING (0.124.3)
+
+Date: 2026-12-29
+AI harness: Antigravity CLI 1.6.5
+AI model: Gemini Neon (Medium)
+
+Prompt:
+  "Do all three now."
+
+Changes:
+  - grow/lua/tam_grow/transaction.lua: added /proc/<pid>/exe scanning for
+    running versions under /usr/lib/tamlinux/versions/ and for running
+    tam-pane/tam-dock processes. Installation:prune now retains any
+    version with a running process (except during uninstall). Live
+    install_plan and rollback/resume are allowed while a desktop runs and
+    print a reminder to restart the desktop; uninstall and tam chop
+    --apply still call check_console, which now catches desktops started
+    from a text console.
+  - tests/grow/test_transaction.lua: added B8 regression tests for
+    console-started desktop detection via /proc and retaining a running
+    version that is not current, previous, or anchor.
+  - bugs/B8-grow-and-the-running-desktop.md: updated to Fix available in
+    command 0.124.3.

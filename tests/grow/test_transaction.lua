@@ -1132,7 +1132,7 @@ S.test("check_console skips only when no login session is possible", function()
 
         ok, err = check(marker, { list = "2 1000 fred seat0\n", kind = "wayland" })
         T.eq(ok, false)
-        T.contains(err, "end the graphical session before installing")
+        T.contains(err, "end the graphical session before continuing")
 
         ok, err, calls = check(marker, { list = "1 1000 fred seat0\n", kind = "tty" })
         T.eq(ok, true, err)
@@ -1141,6 +1141,53 @@ S.test("check_console skips only when no login session is possible", function()
         ok, err = check(marker, { list = "" })
         T.eq(ok, true, err)
     end
+end)
+
+S.test("B8: check_console detects a desktop started from a text console via /proc", function()
+    T.with_tempdir(function(tmp)
+        local proc_dir = tmp .. "/proc"
+        local run_dir = tmp .. "/run"
+        run({ "mkdir", "-p", proc_dir .. "/101", proc_dir .. "/102", run_dir .. "/systemd/sessions" })
+        -- A console shell (tam-clam) inside versions/ is not a graphical desktop.
+        assert(fs.symlink("/usr/lib/tamlinux/versions/" .. string.rep("a", 64) .. "/bin/tam-clam", proc_dir .. "/101/exe"))
+        local ok, err = pcall(transaction.check_console, { proc_dir = proc_dir, run_dir = run_dir })
+        T.eq(ok, true, tostring(err))
+
+        -- A compositor (tam-pane) started from a tty session must be caught even with no graphical loginctl session.
+        assert(fs.symlink("/usr/lib/tamlinux/versions/" .. string.rep("a", 64) .. "/bin/tam-pane", proc_dir .. "/102/exe"))
+        ok, err = pcall(transaction.check_console, { proc_dir = proc_dir, run_dir = run_dir })
+        T.eq(ok, false)
+        T.contains(tostring(err), "end the graphical session before continuing")
+    end)
+end)
+
+S.test("B8: prune keeps any version with a running process even when not current, previous, or anchor", function()
+    fixture(function(f)
+        T.with_tempdir(function(proc_dir)
+            local system = transaction.new(f.root, { proc_dir = proc_dir, verbosity = 0 })
+            local digests = {}
+            digests[1] = f.retain("0.8.1", { [f.payload .. "/bin/tam-pane"] = "pane-1" })
+            system:start(nil, digests[1])
+
+            -- Pretend a desktop is still running from digests[1].
+            run({ "mkdir", "-p", proc_dir .. "/4242" })
+            assert(fs.symlink("/usr/lib/tamlinux/versions/" .. digests[1] .. "/bin/tam-pane", proc_dir .. "/4242/exe"))
+
+            digests[2] = f.retain("0.8.2", { [f.payload .. "/bin/tam-pane"] = "pane-2" })
+            system:start(digests[1], digests[2])
+            digests[3] = f.retain("0.8.3", { [f.payload .. "/bin/tam-pane"] = "pane-3" })
+            system:start(digests[2], digests[3])
+
+            -- digests[1] is neither current (digests[3]), previous (digests[2]), nor anchor,
+            -- yet must be retained while /proc/4242/exe points into it.
+            T.eq(exists(f.paths.versions .. "/" .. digests[1]), true)
+
+            -- Once the process exits, a subsequent prune removes digests[1].
+            assert(fs.unlink(proc_dir .. "/4242/exe"))
+            system:prune(system:current())
+            T.eq(exists(f.paths.versions .. "/" .. digests[1]), false)
+        end)
+    end)
 end)
 
 S.test("manifest allows only ffi.so and bit.so in usr/lib/lua/5.5", function()

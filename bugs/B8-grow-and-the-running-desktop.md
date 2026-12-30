@@ -1,9 +1,9 @@
 # B8 — Grow's desktop check stops the wrong things
 
-- **Status:** Reported
+- **Status:** Fix available
 - **Severity:** medium
-- **Affected versions:** command 0.88.2 and earlier
-- **Fixed in:** Open
+- **Affected versions:** command 0.124.2 and earlier
+- **Fixed in:** command 0.124.3
 - **Reported:** 2026-12-16, Claude, from a question Fred asked
 - **Found by:** Reading the code and one check on a live desktop. The
   deletion cases have not been reproduced.
@@ -52,5 +52,8 @@ answer both questions: whether a desktop runs, and from which version.
 
 ## Fix and verification
 
-Open. Needs tests for a running version that is not current, previous or
-anchor, and for uninstall and chop with a desktop started from a console.
+Fixed in command 0.124.3 (`grow/lua/tam_grow/transaction.lua`):
+- Scans `/proc/<pid>/exe` for processes under `/usr/lib/tamlinux/versions/<digest>/` and for running `tam-pane`/`tam-dock` binaries alongside the existing `loginctl` check.
+- `Installation:prune` retains any version digest with a running process (except during `uninstall`, which already refuses while the desktop runs).
+- `install_plan` and live `rollback`/`resume` are allowed while the desktop runs and print a note to restart the desktop; `uninstall` and `tam chop --apply` refuse while a desktop is running, including one started from a text console.
+- Regression tests in `tests/grow/test_transaction.lua` cover console-started desktop detection via `/proc` and retaining a running generation that is neither current, previous, nor anchor. Not yet checked in a build Fred runs.
