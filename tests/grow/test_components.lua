@@ -49,6 +49,7 @@ S.test("versions and notes, newest first", function()
     T.eq(items.tam.changed, true)
     T.eq(items["tam-clam"].changed, false)
     T.eq(items["tam-clam"].more, true)
+    T.eq(items["tam-clam"].about, "The Tamlinux command shell.")
     T.eq(#items.Tamlinux.notes, 2)
     T.eq(items.Tamlinux.notes[2].text, "tam-nothing 1.0: is not a component.")
 end)
@@ -82,8 +83,10 @@ S.test("the list matches the pins of the Tamlinux clone", function()
     T.eq(components.problems(text, release), {})
     local items, repos = by_name(json.decode(text)), { ["tam-bud"] = "tam", ["tam-alot"] = "tam knowledge" }
     for name, version in pairs(versions) do
-        T.ok(items[repos[name] or name], "not in the list: " .. name)
-        T.eq(items[repos[name] or name].version, version, name)
+        local key = repos[name] or name
+        T.ok(items[key], "not in the list: " .. name)
+        T.eq(items[key].version, version, name)
+        T.ok(items[key].about and items[key].about ~= "", "missing about: " .. name)
     end
     T.ok(items["tam-pane"].notes and #items["tam-pane"].notes > 0)
 end)

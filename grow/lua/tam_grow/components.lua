@@ -13,7 +13,7 @@ local LISTED = {
     { name = "tam-pane", about = "The desktop: windows, workspaces, displays and keys." },
     { name = "tam-twig", about = "The dock, its panels and menus, and the session." },
     { name = "tam-lets", about = "The dock's applets, such as weather, tides and agents." },
-    { name = "tam-atom", about = "The toolkit that draws the dock and its panels." },
+    { name = "tam-atom", about = "The graphical widget toolkit that Tamlinux apps and the dock are built with." },
     { name = "tam-stem", about = "Settings, themes and the commands beneath the desktop." },
     { name = "tam", repo = "tam-bud", about = "The tam command: help, and Grow, which installs Tamlinux." },
     { name = "tam knowledge", repo = "tam-alot", about = "The Guide and the reference pages that tam shows." },
@@ -21,8 +21,23 @@ local LISTED = {
     { name = "tam-balm", about = "The desktop for a text console." },
     { name = "tam-last", about = "The terminal." },
 }
-local MORE = { "tam-clam", "tam-clif", "tam-dump", "tam-edit", "tam-file", "tam-glot", "tam-grid", "tam-hide",
-    "tam-keys", "tam-knox", "tam-math", "tam-moon", "tam-ring", "tam-taos", "tam-view" }
+local MORE = {
+    { name = "tam-clam", about = "The Tamlinux command shell." },
+    { name = "tam-clif", about = "Terminal e-mail client." },
+    { name = "tam-dump", about = "Binary, ELF, and core dump inspector." },
+    { name = "tam-edit", about = "Terminal text editor." },
+    { name = "tam-file", about = "Terminal file manager." },
+    { name = "tam-glot", about = "Converts DOCX, PDF, PPT, and PPTX documents." },
+    { name = "tam-grid", about = "Terminal spreadsheet and tabular data tool." },
+    { name = "tam-hide", about = "Screen locker and workstation privacy." },
+    { name = "tam-keys", about = "Graphical keybinding explorer and macro manager." },
+    { name = "tam-knox", about = "Terminal multi-repository Git workbench and file viewer." },
+    { name = "tam-math", about = "Calculator with simple, scientific, and programmer modes." },
+    { name = "tam-moon", about = "JIT compiler and runtime for Lua 5.5." },
+    { name = "tam-ring", about = "Authorization and credential hub." },
+    { name = "tam-taos", about = "Graphical PDF viewer and editor." },
+    { name = "tam-view", about = "Terminal text and document viewer." },
+}
 
 local function parts(version)
     local a, b, c = version:match("^(%d+)%.(%d+)%.(%d+)$")
@@ -90,7 +105,7 @@ function M.document(version, versions, notes)
         list[#list + 1] = known[name]
     end
     for _, item in ipairs(LISTED) do add(item.name, item.repo or item.name, item.about, false) end
-    for _, name in ipairs(MORE) do add(name, name, "", true) end
+    for _, item in ipairs(MORE) do add(item.name, item.repo or item.name, item.about, true) end
     for _, release in ipairs(releases(notes, version)) do
         for _, text in ipairs(items_of(release.text)) do
             local head, rest = text:match("^([^:]+): (.+)$")
