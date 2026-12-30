@@ -4,17 +4,17 @@
 standalone `/usr/bin/tam` and `/usr/share/doc/tamlinux/` on a bare
 rootstock.
 
-- **Current version:** `0.124.6` (branch `dev`)
+- **Current version:** `0.124.7` (branch `dev`)
 - **Progress:** 1 phase in progress (PH01: bootstrap and Guide split)
 - **Versioning:** `VERSION` tracks the program, not repository layout or
   documentation changes. `test` and `main` move only on Fred's word.
 
-**Current Command Version:** `0.124.6`.
+**Current Command Version:** `0.124.7`.
 **Current Corpus Version:** `0.190.1`.
 
 | Branch | Command / corpus |
 | --- | --- |
-| `dev` | 0.124.6 / 0.190.1 |
+| `dev` | 0.124.7 / 0.190.1 |
 
 ## Bear Swamp installation
 
@@ -73,6 +73,7 @@ closed the M1 trial for 0.8.7 with carries to 0.8.9.
 | **0.117.0 command** | Grow builds tam-lets, the dock's applets, when a version pins it | Develop |
 | **0.120.0 command** | Grow measures staged code and payloads and trims Arch builds | Develop |
 | **0.121.0 command** | Grow wires default `tam-balm` console login into `/etc/profile.d/tamlinux.sh` | Develop |
+| **0.124.7 command** | Grow describes tam-pane as a tiling Wayland compositor in the component list. | Develop |
 | **0.124.6 command** | Grow builds `tam-edit`, `tam-view` and `tam-file` with `tam-atom` and installs their desktop entries | Develop |
 | **0.124.5 command** | Use `lua5.5` across `tam-bud` Makefile, Grow, scripts, and tests; `grow/start.sh` tries `lua5.5`/`lua55` first with `5.4` fallback | Develop |
 | **0.124.4 command** | Grow `layout.lua` rewrites `#!/usr/bin/env lua5.5` and bare `lua5.5` to `/usr/bin/lua5.5`, and `session.lua` dispatches `#!/usr/bin/env lua5.5` | Develop |

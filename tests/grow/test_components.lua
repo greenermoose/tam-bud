@@ -39,6 +39,7 @@ S.test("versions and notes, newest first", function()
     for i, item in ipairs(document.components) do names[i] = item.name end
     T.eq(names, { "Tamlinux", "tam-pane", "tam", "tam-balm", "tam-clam" })
     local items = by_name(document)
+    T.ok(items["tam-pane"].about:find("Wayland compositor", 1, true))
     T.eq(#items["tam-pane"].notes, 2)
     T.eq(items["tam-pane"].notes[1],
         { release = "0.9.3", version = "0.9.24", text = "The tree wallpaper, and an easy way out." })

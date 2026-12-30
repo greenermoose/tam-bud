@@ -10,7 +10,7 @@ local OLDEST = { 0, 8, 10 }
 -- The panel lists the first ones in this order. The rest are under More
 -- programs. repo is the pinned clone, where its name is not the component's.
 local LISTED = {
-    { name = "tam-pane", about = "The desktop: windows, workspaces, displays and keys." },
+    { name = "tam-pane", about = "A tiling Wayland compositor that manages windows, workspaces, displays and keyboard shortcuts." },
     { name = "tam-twig", about = "The dock, its panels and menus, and the session." },
     { name = "tam-lets", about = "The dock's applets, such as weather, tides and agents." },
     { name = "tam-atom", about = "The graphical widget toolkit that Tamlinux apps and the dock are built with." },

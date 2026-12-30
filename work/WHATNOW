@@ -1,8 +1,11 @@
 WHATNOW
 
-Updated: 2026-12-30, with command 0.124.6, Guide 0.190.1
+Updated: 2026-12-30, with command 0.124.7, Guide 0.190.1
 
 STATE
+  W165 on dev. Command 0.124.7 identifies tam-pane as a tiling Wayland
+  compositor in the version panel.
+
   W164 on dev. Command 0.124.6: Grow builds tam-edit, tam-view and tam-file
   with tam-atom, for their windows. Pin it with tam-atom 0.6.36, tam-edit
   1.7.1, tam-view 0.5.2 and tam-file 0.3.20.

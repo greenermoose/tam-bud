@@ -1,0 +1,29 @@
+W165 DESCRIBE THE COMPOSITOR
+
+Date: 2026-12-30
+AI harness: Codex 0.180.0
+AI model: gpt-6.3-astra
+Commits: this one
+
+GUIDANCE
+
+  Fred: "This is good. Implement it. One minor note: change the
+  description of tam-pane to be a Wayland compositor. You can embellish
+  (e.g., a fast tiling windows Wayland compositor), but for sure
+  tam-pane needs to be described as a Wayland compositor. You can
+  decide exactly how to describe it. Ask if you have any questions."
+
+DONE
+
+  Grow names tam-pane as a tiling Wayland compositor in components.json.
+  The Grow component list suite, make check-repo and make test-command
+  passed.
+
+FAILED
+
+  Nothing.
+
+HANDOFF
+
+  A future delivery will include the new description. The version panel
+  in tam-twig 0.4.111 also handles the previous text.
