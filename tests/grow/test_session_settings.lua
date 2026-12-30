@@ -30,7 +30,7 @@ local REQUIRED = session.required
 local PORTALS = session.portal
 local STOCK = session.stock_portals
 
-local APPLY_LUA = [[#!/usr/bin/env lua
+local APPLY_LUA = [[#!/usr/bin/env lua5.5
 local home = assert(os.getenv("HOME"))
 local path = home .. "/.bashrc"
 local f = io.open(path, "r")
@@ -141,7 +141,7 @@ local function lua_ready(defaults, active, pending, env, opts)
             if opts.interrupt then error("reload interrupted", 0) end
         end,
         apply_defaults = function(path)
-            run({ "/usr/bin/lua", "-E", path }, { env = env, clear_env = true })
+            run({ "/usr/bin/lua5.5", "-E", path }, { env = env, clear_env = true })
         end,
     }
     local ok, reason = pcall(function()

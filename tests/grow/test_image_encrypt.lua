@@ -174,12 +174,13 @@ S.test("over the network the passphrase goes through SSH, not onto a drive", fun
 end)
 
 S.test("a command that cannot encrypt refuses --encrypt", function()
+    local lua = (arg and arg[-1]) or "lua5.5"
     for _, command in ipairs({ "prepare", "grow", "image build" }) do
-        local said, ok = output("TAM_STOCK=gentoo lua grow/drive.lua " .. command .. " --encrypt")
+        local said, ok = output("TAM_STOCK=gentoo " .. lua .. " grow/drive.lua " .. command .. " --encrypt")
         T.ok(not ok, said)
         T.contains(said, "image restore and image send only")
     end
-    local said, ok = output("TAM_STOCK=arch lua grow/drive.lua image restore --passphrase-file /p --image /none")
+    local said, ok = output("TAM_STOCK=arch " .. lua .. " grow/drive.lua image restore --passphrase-file /p --image /none")
     T.ok(not ok, said)
     T.contains(said, "only for --encrypt")
 end)
@@ -198,9 +199,10 @@ wait_for Passphrase; echo '%s' >&3
 wait_for again; echo '%s' >&3
 wait_for 'Script done'
 ]]):format(folder, secret, secret))
+        local lua = (arg and arg[-1]) or "lua5.5"
         local said = output(("mkfifo '%s/in' && { sh '%s/answer' >/dev/null 2>&1 & };"
-            .. " timeout 12 script -q -f -c 'lua %s/ask.lua' '%s/log' <'%s/in'; wait")
-            :format(folder, folder, folder, folder, folder))
+            .. " timeout 12 script -q -f -c '%s %s/ask.lua' '%s/log' <'%s/in'; wait")
+            :format(folder, folder, lua, folder, folder, folder))
         local handle = assert(io.open(folder .. "/got", "rb"), said)
         T.eq(handle:read("a"), secret)
         handle:close()

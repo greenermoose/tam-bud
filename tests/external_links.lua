@@ -1,4 +1,4 @@
-#!/usr/bin/env lua
+#!/usr/bin/env lua5.5
 -- external_links.lua: External links: confirm, then hand off to a browser; OSC 8 hyperlinks.
 
 local here = (debug.getinfo(1, "S").source:match("^@?(.*)/[^/]+$") or ".")

@@ -226,7 +226,7 @@ local session_commands = {
 local function render_session(content, current)
     local config = [=[config="${XDG_CONFIG_HOME:-$HOME/.config}/tamlinux/session/tam-pane.lua"]=]
     assert(content:find(config, 1, true), "Expected the installed session launch sequence")
-    local initialize = ('/usr/bin/lua -E "%s/lib/tamlinux/grow/main.lua" session-ready --session pane || exit $?'):format(current)
+    local initialize = ('/usr/bin/lua5.5 -E "%s/lib/tamlinux/grow/main.lua" session-ready --session pane || exit $?'):format(current)
     local _, config_count = content:gsub(config:gsub("(%W)", "%%%1"), "")
     assert(config_count == 1, "Expected the installed session launch sequence")
     -- tam-twig 0.4.16 ported the owner to LuaJIT; older pins still name the Python one.

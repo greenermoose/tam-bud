@@ -1,4 +1,4 @@
-#!/usr/bin/env lua
+#!/usr/bin/env lua5.5
 -- Print the corpus metrics table from a build's metrics.json (P08).
 --
 -- metrics.json is written by build-index (tools/build-index.lua,

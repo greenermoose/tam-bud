@@ -1,4 +1,4 @@
-#!/usr/bin/env lua
+#!/usr/bin/env lua5.5
 -- pager_screen.lua: Small PTY screen model for the pager's emitted terminal subset.
 
 local here = (debug.getinfo(1, "S").source:match("^@?(.*)/[^/]+$") or ".")

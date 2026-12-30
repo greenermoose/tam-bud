@@ -1334,10 +1334,8 @@ function M.openrc_network_commands(root)
     return commands
 end
 
-function M.lua_command(root)
-    local stock = M.detect_rootstock(root)
-    return (stock == "alpine-openrc" or stock == "void-runit" or stock == "gentoo-openrc")
-        and "/usr/bin/lua5.5" or "/usr/bin/lua"
+function M.lua_command()
+    return "/usr/bin/lua5.5"
 end
 
 -- Receipts without a rootstock are Arch builds. They predate the field.

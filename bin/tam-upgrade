@@ -1,4 +1,4 @@
-#!/usr/bin/env lua
+#!/usr/bin/env lua5.5
 -- TAM_UPGRADE_RECOVERY_HELPER
 -- Bounded source-stage discovery and activation helper for tam.
 -- Self-contained pure Lua 5.5 (no external tools/lib dependencies).

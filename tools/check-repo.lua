@@ -1,4 +1,4 @@
-#!/usr/bin/env lua
+#!/usr/bin/env lua5.5
 -- check-repo.lua: Deterministic drift checks across copied repository facts.
 --
 -- Usage: check-repo.lua [--root DIR]
@@ -1154,7 +1154,7 @@ function M.check_no_python(root)
                                 findings[#findings + 1] = M.format_finding(
                                     rel, 1, "No Python",
                                     "Python shebang found: " .. first,
-                                    "Lua 5.5 (#!/usr/bin/env lua) or POSIX sh shebang",
+                                    "Lua 5.5 (#!/usr/bin/env lua5.5) or POSIX sh shebang",
                                     "rewrite " .. rel .. " in Lua 5.5"
                                 )
                             end

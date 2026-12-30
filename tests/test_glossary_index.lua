@@ -1,4 +1,4 @@
-#!/usr/bin/env lua
+#!/usr/bin/env lua5.5
 -- Tests for glossary index generation and misplaced-page detection.
 
 local src = debug.getinfo(1, "S").source:match("^@(.*)$") or arg[0]

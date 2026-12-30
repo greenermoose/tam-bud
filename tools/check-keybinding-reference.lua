@@ -1,4 +1,4 @@
-#!/usr/bin/env lua
+#!/usr/bin/env lua5.5
 -- Check the Guide's keybinding reference against the shipped defaults (W75).
 --
 -- The shipped session defaults (tam-twig's

@@ -95,9 +95,10 @@ esac
     for _, part in ipairs({ "root.tar.zst", "boot.tar", "BOOTX64.EFI" }) do file(image .. "/" .. part, part) end
     assert(os.execute("cd '" .. image .. "' && sha256sum " .. table.concat(pack.files, " ") .. " >SHA256SUMS"))
     file(folder .. "/bud/grow/start.sh", "true\n")
-    return ("TAM_SSH='%s/ssh' lua \"$PWD/grow/drive.lua\" image send --target root@target --staging '%s/staging'"
+    local lua = (arg and arg[-1]) or "lua5.5"
+    return ("TAM_SSH='%s/ssh' '%s' \"$PWD/grow/drive.lua\" image send --target root@target --staging '%s/staging'"
         .. " --drive /dev/sdz --size 1000 --serial AB --hostname host --user tester --image '%s'")
-        :format(folder, folder, image)
+        :format(folder, lua, folder, image)
 end
 
 local function output(command)

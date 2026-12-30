@@ -1,4 +1,4 @@
-#!/usr/bin/env lua
+#!/usr/bin/env lua5.5
 -- Check the cross-volume link manifests against the actual pages (P08).
 --
 -- The Guide is assembled from two volumes: Volume 0 here (essential

@@ -1,4 +1,4 @@
-#!/usr/bin/env lua
+#!/usr/bin/env lua5.5
 -- Measure actual corpus commands in disposable fixtures; never edit authored pages.
 
 local function script_dir()

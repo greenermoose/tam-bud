@@ -219,7 +219,7 @@ end)
 S.test("the rollback command undoes an interrupted installation", function()
     fixture(function(f)
         local function rollback()
-            local r = P.run({ (arg and arg[-1]) or "lua", "-E", "grow/main.lua", "rollback", "--root", f.root })
+            local r = P.run({ (arg and arg[-1]) or "lua5.5", "-E", "grow/main.lua", "rollback", "--root", f.root })
             T.eq(r.code, 0, r.stdout .. r.stderr)
             T.ok(not exists(f.paths.pending))
         end
@@ -235,7 +235,7 @@ S.test("the rollback command undoes an interrupted installation", function()
     fixture(function(f)
         local first = f.retain("first", { [f.payload .. "/bin/tam"] = "first", ["etc/profile.d/tamlinux.sh"] = "profile-1" })
         T.contains(f.probe("start", { new = first, copy_failure = "interrupted" }).error, "interrupted")
-        local r = P.run({ (arg and arg[-1]) or "lua", "-E", "grow/main.lua", "rollback", "--root", f.root })
+        local r = P.run({ (arg and arg[-1]) or "lua5.5", "-E", "grow/main.lua", "rollback", "--root", f.root })
         T.eq(r.code, 0, r.stdout .. r.stderr)
         T.eq(f.probe("current").current, nil)
         T.ok(not exists(f.paths.pending))
@@ -255,7 +255,7 @@ S.test("live recovery without --apply only says what it would do", function()
     end
     -- pkexec cannot give root here, so a regression cannot remove anything.
     for _, action in ipairs({ "resume", "uninstall" }) do
-        local r = P.run({ "setpriv", "--no-new-privs", (arg and arg[-1]) or "lua", "-E", "grow/main.lua", action })
+        local r = P.run({ "setpriv", "--no-new-privs", (arg and arg[-1]) or "lua5.5", "-E", "grow/main.lua", action })
         T.eq(r.code, 1, action)
         T.contains(r.stderr, "Nothing was changed.", action)
     end
@@ -320,7 +320,7 @@ S.test("Lua Grow binds live activation and recovers through the isolated loader"
         local main = require("tam_grow.main")
         local script = dir .. "/grow/main.lua"
         T.eq(main.privileged_command(script, { "transaction", "rollback", "--root", "/", "--live-recovery" }),
-            { "/usr/bin/pkexec", "/usr/bin/lua", "-E", script, "transaction", "rollback", "--root", "/", "--live-recovery" })
+            { "/usr/bin/pkexec", "/usr/bin/lua5.5", "-E", script, "transaction", "rollback", "--root", "/", "--live-recovery" })
 
         local stage = dir .. "/stage"
         run({ "mkdir", "-p", stage .. "/payload/usr/bin" })
@@ -858,7 +858,7 @@ S.test("Gentoo replaces only stock /etc/issue, drops missing BUILD_ID, and resto
 end)
 
 S.test("Gentoo handles interrupted updates, resume, rollback, and direct Portage changes", function()
-    local lua_bin = (arg and arg[-1]) or "lua"
+    local lua_bin = (arg and arg[-1]) or "lua5.5"
     local function cli(args)
         local argv = { lua_bin, "-E", "grow/main.lua" }
         for _, a in ipairs(args) do argv[#argv + 1] = a end

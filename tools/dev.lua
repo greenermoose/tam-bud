@@ -1,4 +1,4 @@
-#!/usr/bin/env lua
+#!/usr/bin/env lua5.5
 -- dev.lua: Interactive developer loop facade (TCK11, docs/plans/dev-loop.md).
 -- Modules under tools/dev/:
 --   util.lua          text, path, and list helpers

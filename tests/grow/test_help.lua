@@ -89,7 +89,7 @@ S.test("test_arch_encryption_steps_are_complete", function()
 end)
 
 S.test("test_command_prints_help_and_reports_unknown_topics", function()
-    local lua = arg[-1] or "lua"
+    local lua = arg[-1] or "lua5.5"
     local r = P.run({ lua, "-E", "grow/main.lua", "help" })
     T.eq(r.code, 0, r.stderr)
     T.contains(r.stdout, "6. ALPINE LINUX WITH OPENRC")

@@ -123,8 +123,7 @@ local function default_dependencies(root)
             handle:close()
             if shebang == "#!/usr/bin/env lua" or shebang == "#!/usr/bin/env lua5.5"
                 or shebang == "#!/usr/bin/lua" or shebang == "#!/usr/bin/lua5.5" then
-                local lua = non_systemd_init(root) and "/usr/bin/lua5.5" or "/usr/bin/lua"
-                run_checked({ lua, "-E", path })
+                run_checked({ "/usr/bin/lua5.5", "-E", path })
             elseif shebang == "#!/usr/bin/env luajit" or shebang == "#!/usr/bin/luajit" then
                 run_checked({ "/usr/bin/luajit", "-E", path })
             else

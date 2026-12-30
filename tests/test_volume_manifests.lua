@@ -1,4 +1,4 @@
-#!/usr/bin/env lua
+#!/usr/bin/env lua5.5
 -- Unit tests for tools/check-volume-manifests.lua (P08 item 2).
 
 local src = debug.getinfo(1, "S").source:match("^@(.*)$") or arg[0]

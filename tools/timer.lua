@@ -1,4 +1,4 @@
-#!/usr/bin/env lua
+#!/usr/bin/env lua5.5
 -- timer.lua: Measure and display execution time for build chain commands.
 local dir = arg[0]:match("^(.*)/[^/]+$") or "."
 package.path = dir .. "/lib/?.lua;" .. dir .. "/../../libtam/lua/?.lua;" .. (os.getenv("HOME") and (os.getenv("HOME") .. "/.local/share/tamlinux/lua/?.lua;") or "") .. "/usr/share/tamlinux/lua/?.lua;" .. package.path

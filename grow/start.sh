@@ -121,8 +121,8 @@ get_lua() {
                 GENTOO_MIRRORS="$2 https://distfiles.gentoo.org" unshare -m /bin/sh -c 'mkdir -p /etc/portage/binrepos.conf && mount -t tmpfs none /etc/portage/binrepos.conf && printf "[chosen]\nsync-uri = %s\nverify-signature = true\n" "$0" >/etc/portage/binrepos.conf/chosen.conf && exec "$@"' "$1/releases/amd64/binpackages/23.0/x86-64" $lua
             else $lua; fi ;;
         *:usb) stop "Getting Lua from a USB drive works only on Arch so far. Connect a network." ;;
-        alpine:*) apk add lua5.4 ;;
-        void:*) xbps-install -Sy lua54 ;;
+        alpine:*) apk add lua5.5 || apk add lua5.4 ;;
+        void:*) xbps-install -Sy lua55 || xbps-install -Sy lua54 ;;
         *) stop "No known way to get Lua on this system." ;;
     esac
 }

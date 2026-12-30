@@ -1,4 +1,4 @@
-#!/usr/bin/env lua
+#!/usr/bin/env lua5.5
 -- Focused compatibility and hierarchy checks for tools/build-index.lua.
 
 local src = debug.getinfo(1, "S").source:match("^@(.*)$") or arg[0]

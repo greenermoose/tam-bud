@@ -52,7 +52,7 @@ local function fixture(fn)
             return { error = tostring(result) }
         end
         function f.install(action, ...)
-            return P.run({ (arg and arg[-1]) or "lua", "-E", "grow/main.lua", "transaction", action, "--root", root, ... })
+            return P.run({ (arg and arg[-1]) or "lua5.5", "-E", "grow/main.lua", "transaction", action, "--root", root, ... })
         end
         fn(f)
     end)
@@ -129,7 +129,7 @@ S.test("Void keeps unsupported actions blocked and never suggests pacman", funct
         T.contains(problems, "missing Void file /usr/share/fonts/NerdFonts/ttf/symbols/SymbolsNerdFontMono-Regular.ttf")
         T.contains(problems, "cannot read the local XBPS database")
         for _, action in ipairs({ "chop", "pack-media", "serve" }) do
-            local result = P.run({ (arg and arg[-1]) or "lua", "-E", "grow/main.lua", action, "--root", root })
+            local result = P.run({ (arg and arg[-1]) or "lua5.5", "-E", "grow/main.lua", action, "--root", root })
             T.eq(result.code, 1, action .. ": " .. result.stdout .. result.stderr)
             T.contains(result.stderr, preflight.void_pending)
             T.not_contains(result.stdout .. result.stderr, "pacman -S")
@@ -459,7 +459,7 @@ S.test("Void preflight exercises staged roots, collisions, wrong rootstock, and 
   <key>runit-void</key><dict><key>state</key><string>installed</string><key>installed_size</key><integer>0</integer></dict>
 </dict>
 ]])
-        local r_miss = P.run({ (arg and arg[-1]) or "lua", "-E", "grow/main.lua", "preflight",
+        local r_miss = P.run({ (arg and arg[-1]) or "lua5.5", "-E", "grow/main.lua", "preflight",
             "--root", root, "--cultivar-repo", repo, "--work", work })
         T.eq(r_miss.code, 1)
         T.contains(r_miss.stderr, "Missing xbps packages: diffutils lua55 xdg-desktop-portal")
@@ -766,7 +766,7 @@ S.test("Void transaction install enforces rootstock, runtime, and W48 ownership 
             return digest, plan_stage, plan_file
         end
 
-        local lua_bin = (arg and arg[-1]) or "lua"
+        local lua_bin = (arg and arg[-1]) or "lua5.5"
 
         -- 1. Wrong rootstock refused via both --plan and --root without modifying target.
         local arch_digest, arch_stage, arch_plan = make_plan("0.8.9", "arch-systemd", "etc/profile.d/tamlinux.sh", "# arch\n")
@@ -887,7 +887,7 @@ S.test("Alpine uses the target apk records and checks OpenRC before installation
         file(root .. "/etc/runlevels/default/networkmanager", "")
         T.eq(preflight.openrc_network_commands(root), {})
         for _, action in ipairs({ "chop", "pack-media" }) do
-            local r = P.run({ arg[-1] or "lua", "-E", "grow/main.lua", action, "--root", root })
+            local r = P.run({ arg[-1] or "lua5.5", "-E", "grow/main.lua", action, "--root", root })
             T.eq(r.code, 1, r.stdout .. r.stderr)
             T.contains(r.stderr, preflight.alpine_pending)
             T.not_contains(r.stdout, "Arch packages:")
@@ -1447,7 +1447,7 @@ S.test("Gentoo detects single/double/unquoted os-release and keeps unsupported a
             ["sys-apps/openrc-0.64.4"] = "obj /usr/bin/openrc " .. ("a"):rep(32) .. " 1700000000\n",
         })
         for _, action in ipairs({ "chop", "pack-media", "serve" }) do
-            local r = P.run({ (arg and arg[-1]) or "lua", "-E", "grow/main.lua", action, "--root", root })
+            local r = P.run({ (arg and arg[-1]) or "lua5.5", "-E", "grow/main.lua", action, "--root", root })
             T.eq(r.code, 1, action .. ": " .. r.stdout .. r.stderr)
             T.contains(r.stderr, preflight.gentoo_pending)
             T.not_contains(r.stdout .. r.stderr, "pacman")
@@ -1460,7 +1460,7 @@ S.test("Gentoo detects single/double/unquoted os-release and keeps unsupported a
         }) do
             -- An empty medium keeps the source actions off the network.
             local r = P.run({
-                (arg and arg[-1]) or "lua", "-E", "grow/main.lua", action,
+                (arg and arg[-1]) or "lua5.5", "-E", "grow/main.lua", action,
                 "--root", root, "--repos", empty_repos, "--work", empty_work,
                 "--source", "media", "--media", empty_repos, action == "guide" and "--dry-run" or nil,
             })
@@ -1481,7 +1481,7 @@ S.test("--dry-run stops every action but guide before it does anything", functio
             "resume", "uninstall", "chop", "fetch", "check-sources", "delivery", "pack-media",
         }) do
             local r = P.run({
-                (arg and arg[-1]) or "lua", "-E", "grow/main.lua", action, "--root", root,
+                (arg and arg[-1]) or "lua5.5", "-E", "grow/main.lua", action, "--root", root,
                 "--repos", root .. "/repos", "--work", root .. "/work", "--dry-run",
             })
             T.eq(r.code, 1, action)
@@ -1827,7 +1827,7 @@ S.test("Gentoo transaction install enforces rootstock, runtime, and Portage owne
             return digest, plan_stage, plan_file
         end
 
-        local lua_bin = (arg and arg[-1]) or "lua"
+        local lua_bin = (arg and arg[-1]) or "lua5.5"
 
         -- 1. Foreign rootstocks refused via both --plan and --root without modifying target.
         for _, foreign in ipairs({ "arch-systemd", "alpine-openrc", "void-runit" }) do

@@ -1,4 +1,4 @@
-#!/usr/bin/env lua
+#!/usr/bin/env lua5.5
 -- build_bud.lua: Build the rootstock-agnostic tam-bud payload: /usr/bin/tam + /usr/share/doc/tamlinux/.
 local src_dir = arg[0]:match("^(.*)/[^/]+$") or "."
 local root_guess = src_dir .. "/.."

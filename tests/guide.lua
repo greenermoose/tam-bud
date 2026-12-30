@@ -1,4 +1,4 @@
-#!/usr/bin/env lua
+#!/usr/bin/env lua5.5
 -- guide.lua: Behavior checks for the offline guide: rendering to text,
 -- link graph, pipe safety, corpus resolution, and error handling.
 

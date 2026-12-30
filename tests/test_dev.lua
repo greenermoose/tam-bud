@@ -190,7 +190,7 @@ local function with_fixture(fn)
         run_git(root, "remote", "add", "origin", origin)
         run_git(root, "add", ".")
         run_git(root, "commit", "-qm", "Initial commit")
-        proc.run({ (arg and arg[-1]) or "lua", BUILDER, "--root", root }, { capture = true, check = true })
+        proc.run({ (arg and arg[-1]) or "lua5.5", BUILDER, "--root", root }, { capture = true, check = true })
         run_git(root, "add", "knowledge")
         run_git(root, "commit", "-qm", "Initial indexes")
         run_git(root, "push", "-q", "-u", "origin", "dev")
@@ -225,7 +225,7 @@ local PTY_PROMPTS = {
 }
 
 local function run_dev_pty(root, env, inputs, extra_args)
-    local argv = { (arg and arg[-1]) or "lua", DEV_SCRIPT, "--root", root }
+    local argv = { (arg and arg[-1]) or "lua5.5", DEV_SCRIPT, "--root", root }
     if extra_args then
         for i = 1, #extra_args do argv[#argv + 1] = extra_args[i] end
     end
@@ -329,7 +329,7 @@ local S = T.suite("test_dev")
 
 S.test("test_refuses_without_terminal_off_dev_or_during_rebase", function()
     with_fixture(function(root, env)
-        local res = proc.run({ (arg and arg[-1]) or "lua", DEV_SCRIPT, "--root", root }, {
+        local res = proc.run({ (arg and arg[-1]) or "lua5.5", DEV_SCRIPT, "--root", root }, {
             cwd = root,
             env = env,
             capture = true,
@@ -380,7 +380,7 @@ S.test("test_collect_groups_lanes_filters_generated_and_excludes_claimed_paths",
         assert(posix.write_file(root .. "/tools/__pycache__/x.pyc", "123"))
 
         local res = proc.run(
-            { (arg and arg[-1]) or "lua", DEV_SCRIPT, "--root", root, "--dry-run" },
+            { (arg and arg[-1]) or "lua5.5", DEV_SCRIPT, "--root", root, "--dry-run" },
             { cwd = root, env = env, capture = true }
         )
         T.eq(res.code, 0, res.stdout .. res.stderr)

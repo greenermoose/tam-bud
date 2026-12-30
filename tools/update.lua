@@ -1,4 +1,4 @@
-#!/usr/bin/env lua
+#!/usr/bin/env lua5.5
 -- update.lua: Non-interactive single-command corpus update.
 --
 -- Edit any file under knowledge/ in tam-bud and/or the sibling tam-alot,

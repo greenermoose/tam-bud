@@ -1,4 +1,4 @@
-#!/usr/bin/env lua
+#!/usr/bin/env lua5.5
 -- Unit tests for tools/report-corpus-metrics.lua and the build-index
 -- metrics computation behind metrics.json (P08).
 

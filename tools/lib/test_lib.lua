@@ -1,4 +1,4 @@
-#!/usr/bin/env lua
+#!/usr/bin/env lua5.5
 -- Self-test suite for tam-bud/tools/lib/
 local dir = arg[0]:match("^(.*)/[^/]+$") or "."
 package.path = dir .. "/?.lua;" .. dir .. "/../../../libtam/lua/?.lua;" .. (os.getenv("HOME") and (os.getenv("HOME") .. "/.local/share/tamlinux/lua/?.lua;") or "") .. "/usr/share/tamlinux/lua/?.lua;" .. package.path

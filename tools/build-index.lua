@@ -1,4 +1,4 @@
-#!/usr/bin/env lua
+#!/usr/bin/env lua5.5
 -- build-index.lua: Extract metadata from knowledge HTML files and generate
 -- knowledge/index.tsv, its companion projections, and knowledge/index.json.
 

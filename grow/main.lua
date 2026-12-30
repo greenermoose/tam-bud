@@ -1,4 +1,4 @@
-#!/usr/bin/lua -E
+#!/usr/bin/lua5.5 -E
 local home = os.getenv("HOME") or ""
 package.cpath = (home ~= "" and (home .. "/.local/lib/lua/5.5/?.so;") or "")
     .. "/usr/lib/lua/5.5/?.so;/usr/lib/tamlinux/grow/lua/?.so"

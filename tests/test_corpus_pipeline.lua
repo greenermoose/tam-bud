@@ -1,4 +1,4 @@
-#!/usr/bin/env lua
+#!/usr/bin/env lua5.5
 -- Incremental results must agree with a fresh build, including failures.
 
 local src = debug.getinfo(1, "S").source:match("^@(.*)$") or arg[0]
@@ -377,7 +377,7 @@ S.test("corrupt cache and concurrent processes recover", function()
         local specs = {}
         for i = 1, 3 do
             specs[i] = {
-                argv = { (arg and arg[-1]) or "lua", posix.join(ctx.root, "tools/corpus_pipeline.lua"), "build", "--root", ctx.root },
+                argv = { (arg and arg[-1]) or "lua5.5", posix.join(ctx.root, "tools/corpus_pipeline.lua"), "build", "--root", ctx.root },
                 tag = i,
             }
         end
@@ -593,7 +593,7 @@ S.test("missing alot directory fails plainly", function()
     with_fixture(function(ctx)
         local missing = posix.join(ctx.root, "no-such-alot")
         local res = proc.run(
-            { (arg and arg[-1]) or "lua", posix.join(ctx.root, "tools/assemble-corpus.lua"),
+            { (arg and arg[-1]) or "lua5.5", posix.join(ctx.root, "tools/assemble-corpus.lua"),
               "--alot", missing, "--output", posix.join(ctx.root, "build/out") },
             { cwd = ctx.root, capture = true, timeout = 60, env = { MAKEFLAGS = "", MFLAGS = "" }, inherit_env = true }
         )
@@ -660,7 +660,7 @@ S.test("assemble-corpus reuses persistent cache across runs", function()
         local cache_dir = posix.join(ctx.root, "build/custom-cache")
         local out_dir = posix.join(ctx.root, "build/out")
         local argv = {
-            (arg and arg[-1]) or "lua", posix.join(ctx.root, "tools/assemble-corpus.lua"),
+            (arg and arg[-1]) or "lua5.5", posix.join(ctx.root, "tools/assemble-corpus.lua"),
             "--cache-dir", cache_dir,
             "--output", out_dir,
         }

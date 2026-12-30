@@ -1,4 +1,4 @@
-#!/usr/bin/env lua
+#!/usr/bin/env lua5.5
 local here = debug.getinfo(1, "S").source:match("^@(.*)/[^/]+$") or "."
 package.path = here .. "/vendor/?/init.lua;" .. here .. "/vendor/?.lua;" .. package.path
 local T = require("tam_test")

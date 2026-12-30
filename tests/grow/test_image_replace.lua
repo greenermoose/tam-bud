@@ -157,7 +157,8 @@ end
 
 local function drive_run(root, done, limit)
     -- with_top removes the mount point; here it holds the subvolumes, so rmdir fails and that is fine.
-    local pipe = assert(io.popen(("PATH='%s/bin':$PATH lua '%s/driver.lua' '%s' %d %d 2>&1"):format(root, root, root, done, limit)))
+    local lua = (arg and arg[-1]) or "lua5.5"
+    local pipe = assert(io.popen(("PATH='%s/bin':$PATH '%s' '%s/driver.lua' '%s' %d %d 2>&1"):format(root, lua, root, root, done, limit)))
     local said = pipe:read("a")
     T.ok(pipe:close(), said)
     return said
@@ -239,7 +240,8 @@ end)
 
 S.test("the commands say what is missing", function()
     local function said(words)
-        local pipe = assert(io.popen("TAM_STOCK=arch lua grow/drive.lua image " .. words .. " 2>&1"))
+        local lua = (arg and arg[-1]) or "lua5.5"
+        local pipe = assert(io.popen("TAM_STOCK=arch " .. lua .. " grow/drive.lua image " .. words .. " 2>&1"))
         local found = pipe:read("a")
         T.ok(not pipe:close(), found)
         return found

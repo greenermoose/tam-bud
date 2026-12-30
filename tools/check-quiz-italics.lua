@@ -1,4 +1,4 @@
-#!/usr/bin/env lua
+#!/usr/bin/env lua5.5
 -- Check that every expandable quiz answer shows an italicized question.
 --
 -- Usage: check-quiz-italics.lua [--root DIR] [PAGE ...]
