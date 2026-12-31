@@ -1,10 +1,10 @@
 # Splitting `tam` into separate programs by job
 
-**Plan status:** Proposed
+**Plan status:** Ready
 **Reviewed:** 2026-12-31
 **Scope:** Design for splitting `tam-bud`'s single `tam` binary into four binaries (`tam`, `tam-go`, `tam-grow`, `tam-wipe`) inside `tam-bud` with no new repository (Tamlinux 0.9 M18 / K106, NB34–NB39).
-**Authority:** Design-only slice NB34; three design decisions (Q1–Q3) settled by the developer on 2026-12-31. Implementation waits for explicit approval of this plan (NB35).
-**Next action:** Developer reviews and approves this plan (NB35), then NB36 (`tam-grow` and `tam-wipe`), NB37 (`tam-go`), NB38 (`tam`), and NB39 (0.8.12 parity verification) execute in order.
+**Authority:** Design-only slice NB34; three design decisions (Q1–Q3) settled by the developer on 2026-12-31. Approved for implementation by the developer on 2026-12-31 (NB35; [W167](../../work/W167-approve-tam-split)).
+**Next action:** Execute NB36 (`tam-grow` and `tam-wipe`), NB37 (`tam-go`), NB38 (`tam`), and NB39 (0.8.12 parity verification) in order.
 
 ## Goal
 

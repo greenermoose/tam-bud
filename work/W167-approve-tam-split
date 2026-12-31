@@ -1,0 +1,26 @@
+W167 APPROVE TAM SPLIT PLAN
+
+Date: 2026-12-31
+AI harness: agy 1.6.7
+AI model: gemini-helium-high
+Continues: W166
+
+GUIDANCE
+
+  Fred: "I approve tam-bud/docs/plans/tam-split.md. Note that decision."
+
+DONE
+
+  - Marked docs/plans/tam-split.md Ready (approved 2026-12-31, NB35).
+  - Updated docs/plans/README to Ready with approval disposition.
+  - Revised work/WHATNOW to record NB35 approval and point to NB36 next.
+  - No src/ files or VERSION changed (stays at 0.124.8).
+
+FAILED
+
+  - Nothing.
+
+HANDOFF
+
+  - NB36 (tam-grow and tam-wipe) is ready to start, followed by NB37
+    (tam-go), NB38 (tam), and NB39 (0.8.12 parity verification).
