@@ -1,0 +1,8 @@
+tam check - run progression and health checks
+
+Usage:
+  tam check                         list all available checks
+  tam check <task_id>               run specific check and emit Check Contract JSON
+  tam check --json                  emit all checks in Check Contract format as JSON
+  tam check --terse                 emit compact check status lines
+  tam check --help                  show this help and exit

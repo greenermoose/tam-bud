@@ -1,0 +1,15 @@
+tam explain (or tam whatis) - display a topic guide to concepts in the Tamlinux guide
+
+Usage:
+  tam explain                 search or browse the reference in the pager
+  tam whatis TOPIC            look up or display a topic guide for TOPIC
+  tam explain TOPIC           display a topic guide for TOPIC in the pager
+  tam explain TOPIC --pipe    print topic guide as plain text
+  tam explain --level LEVEL [TOPIC]  filter by level (0|all, 1|novice, 2|learner, 3|expert)
+  tam explain topics          interactive list of topics with live hyperlinks
+  tam explain topics --pipe   print available topics as plain text
+  tam explain -               read topic keyword from standard input
+
+Run 'tam explain' to open the search entrance.
+Run 'tam explain <topic>' to view a specific topic guide.
+Run 'tam show' to open the offline guide.

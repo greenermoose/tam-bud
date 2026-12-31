@@ -1,0 +1,5 @@
+Usage: tam upgrade [--check|--apply] [--channel STAGE] [--json]
+Checks Development, Test, Run and Release source metadata. Checks use bounded HTTPS.
+--apply builds and switches the tracked stage after an interactive confirmation.
+Source builds require Git, curl, a C toolchain, make, pkg-config, Lua 5.5 and headers.
+The development override is under ~/.local; rollback is offline with tam switch --rollback.

@@ -1,0 +1,76 @@
+tam - the Tamlinux command
+
+Understand, use, maintain, and improve your Tamlinux system.
+
+This is tam version <VER> showing corpus version <CORPUS>
+
+Usage:
+  tam <subcommand> [arguments] [--options]
+
+Guide and knowledge:
+  tam hi [--pipe]
+      first-run orientation and welcome guide (aliases: hello, hi)
+  tam go | start [--list|--check]
+      search activities by task or program and press Enter to open
+  tam help [TOPIC]
+      show examples, open a topic or search the Guide
+  tam show [PAGE|-] [--pipe]
+      open the offline guide, a page or stable topic ID, or render HTML from stdin
+      a stable ID miss exits 3; use tam search to find related pages
+  tam search [--json|--pipe] TERM...
+      search guide topics and keywords; results open in the pager
+  tam explain [TOPIC] [--level LEVEL] [--pipe]
+  tam whatis [TOPIC] [--level LEVEL] [--pipe]
+      explain a concept or browse the catalog at novice, learner, or expert level
+  tam explain topics [--pipe] [--terse|--verbose] [--level LEVEL]
+      interactive or plain-text catalog of all available topics
+  tam man [SECTION] PAGE [--pipe]
+      hyperlinked manual page viewer with interactive cross-reference navigation
+  tam info [MANUAL [NODE]] [--pipe]
+      browse GNU Info manuals with hyperlinked menus and cross-references
+  tam tldr [COMMAND...] [--platform OS] [--pipe]
+      browse or view concise tldr command-example pages with hyperlinked references
+  tam archwiki [PAGE...] [--list] [--search KEYWORD] [--pipe]
+      browse or view offline Arch Wiki documentation with hyperlinked references
+  tam ask [--json] [--model MODEL] [--server URL] QUESTION
+      query a local AI model for answers from the guide to any question
+
+  tam wipe [--list | --review RUN_DIR]
+      purge approved internal drives from the live USB
+  tam grow [--cultivar NAME|VER] [SUBCOMMAND]
+      install a Tamlinux scion (current or specified cultivar)
+  tam chop [--baseline FILE | --snapshot-db DIR] [--apply]
+      stump-cut a host back to a bare rootstock (dry run by default)
+  tam upgrade [--check|--apply] [--channel STAGE] [--json]
+  tam switch STAGE [--version X.Y.Z --corpus-version A.B.C]
+      discover, build and switch pinned tam source generations
+
+System subcommands:
+  tam look [--json|--check [ID]] [--terse]
+      display host, CPU/ISA/DMI hardware, kernel, storage, and health info
+  tam check [ID] [--json|--terse]
+      evaluate workstation health findings against the offline Check Contract
+
+  tam where PATH
+      show the bundle or native package that owns a file
+
+Options:
+  --help, -h
+      display help overview (combine with --verbose for this exhaustive view)
+  --pipe
+      emit clean plain text without ANSI escape sequences or interactive pager
+  --terse
+      emit compact single-line or summary output
+  --verbose
+      show all subcommands, arguments, secondary verbs, and options
+  --version, -v, -V
+      display command, libtam, and Tamlinux cultivar <CULTIVAR>
+
+Environment:
+  TAM_KNOWLEDGE_DIR         override path to offline HTML guide corpus
+  TAM_TLDR_DIR              override path to offline curated tldr directory
+  TAM_ARCHWIKI_DIR          override path to offline Arch Wiki HTML directory
+  TAM_ASK_MODEL             default local LLM name (default: qwen2.5-coder:1.5b)
+  TAM_ASK_SERVER            default local inference URL (default: http://127.0.0.1:11434)
+
+Run 'tam <subcommand> --help' for options specific to any subcommand.

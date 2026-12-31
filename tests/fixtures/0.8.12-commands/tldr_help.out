@@ -1,0 +1,17 @@
+tam tldr - view concise command-example pages with hyperlinked references
+
+Usage:
+  tam tldr                       open the tldr discovery and index page
+  tam tldr COMMAND [SUBCOMMAND]  open a tldr page in the terminal pager
+  tam tldr --list                browse the full index of curated tldr pages
+  tam tldr --search KEYWORD      find tldr pages matching KEYWORD
+  tam tldr --platform OS CMD     open CMD from a specific section (linux, common)
+  tam tldr [ARGS] --pipe         print formatted plain text without pager
+  tam tldr --help                show this help and exit
+
+Examples:
+  tam tldr                       browse and search curated tldr pages
+  tam tldr tar                   view tar examples
+  tam tldr git commit            view git-commit examples
+  tam tldr --platform common cat view the POSIX/common cat page
+  tam tldr tar --pipe            output tar examples as plain text

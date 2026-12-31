@@ -1,0 +1,3 @@
+Usage: tam rollback [--apply] [--digest HASH] [--root DIR]
+Roll back the active Tamlinux cultivar <CULTIVAR>
+On this computer, nothing changes without --apply.

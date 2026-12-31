@@ -1,0 +1,5 @@
+Usage: tam go [--list|--check]
+Usage: tam start [--list] [--check] [--version|-V] [--help|-h]
+tam go opens the same searchable menu.
+Type to find a task. Enter opens it. Esc goes back or quits.
+Opening the menu never starts graphics.

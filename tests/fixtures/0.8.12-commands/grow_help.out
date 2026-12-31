@@ -1,0 +1,24 @@
+Usage: tam grow [--cultivar NAME|VERSION] [OPTIONS]
+       tam grow <subcommand> [OPTIONS]
+
+Install a Tamlinux scion on this host (current cultivar by default,
+or a specific cultivar with --cultivar <name> or --cultivar <version>):
+  tam grow [--cultivar NAME|VER] [--repos DIR] [--root DIR]
+
+Granular subcommands:
+  tam grow check [--cultivar C] [--repos DIR] [--root DIR]
+  tam grow deps [--apply] [--root DIR]
+  tam grow build [--cultivar C] [--repos DIR] [--work DIR]
+  tam grow delivery [--cultivar C] [--repos DIR] [--work DIR]
+  tam grow apply [--cultivar C] [--repos DIR] [--root DIR]
+  tam grow verify [--root DIR]
+  tam grow rollback [--apply] [--digest HASH] [--root DIR]
+  tam grow resume [--apply] [--root DIR]
+  tam grow uninstall [--apply] [--root DIR]
+  tam grow status [--root DIR]
+
+On this computer, rollback, resume and uninstall change nothing
+without --apply.
+
+Installation help, readable without a network:
+  tam grow help [TOPIC]

@@ -1,0 +1,5 @@
+Usage: tam switch STAGE [--version X.Y.Z --corpus-version A.B.C]
+       tam switch --rollback
+Selects Development, Test, Run or Release source. Downgrades require confirmation.
+Source builds require Git, curl, a C toolchain, make, pkg-config, Lua 5.5 and headers.
+The development override is under ~/.local; rollback is offline.

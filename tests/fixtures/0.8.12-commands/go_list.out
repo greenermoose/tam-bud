@@ -1,0 +1,22 @@
+Letter   ID               Command                   Installed  Description
+──────────────────────────────────────────────────────────────────────────────────────────
+a        files            tam-file | <I> | Browse files and folders
+b        editor           tam-edit | <I> | Write or edit text
+c        grid             tam-grid | <I> | Explore a sample spreadsheet
+d        tam-guide        tam show | <I> | Find answers and learn offline
+e        desktop          tam-desktop | <I> | Start the graphical desktop
+f        tour             tam show tam-learning | <I> | Practice using the Guide
+g        tam-explain      tam explain | <I> | Look up guide topics by keyword (tam explain / whatis)
+h        tam-glossary     tam show glossary | <I> | Open the Tamlinux glossary of terms used across the guide
+i        tam-man          tam man | <I> | Hyperlinked system man pages for installed commands and APIs
+j        tam-info         tam info | <I> | Browse GNU Info manuals with hyperlinked cross-references
+k        tam-tldr         tam tldr | <I> | Short command examples from the curated tldr collection
+l        look             tam look | <I> | Learn about this computer
+m        health           tam check | <I> | List system health checks
+n        tam-meter-top    tam-meter top | <I> | Live APU power, temperature, wakeups and busiest programs. q quits.
+o        tam-boot         tam-boot | <I> | Where startup time went: machine work versus waiting for you.
+p        claude           claude | <I> | Work with Claude Code in this terminal
+q        codex            codex | <I> | Work with Codex in this terminal
+r        agy              agy | <I> | Work with Antigravity in this terminal
+s        opencode         opencode | <I> | Work with OpenCode in this terminal
+t        grok             grok | <I> | Work with Grok in this terminal

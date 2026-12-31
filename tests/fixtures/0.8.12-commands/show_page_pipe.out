@@ -1,0 +1,29 @@
+Guide > Fixture pipelines
+
+                                                                Showing all text
+Fixture pipelines
+
+A pipeline connects programs; redirection connects a program to a file.
+
+New to pipes? Start at Novice.
+
+                                                             Showing novice text
+Novice
+
+Use a pipe to count lines, and redirection to save them.
+
+                                                            Showing learner text
+Learner
+
+Redirection of standard error uses 2>&1.
+
+                                                             Showing expert text
+Expert
+
+Every redirection is applied before the command runs.
+
+Rev 1 Last updated 2026-10-20 12:00
+
+Links:
+  [1] index.html
+  [2] shell/pipelines.html?level=novice

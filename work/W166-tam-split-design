@@ -1,0 +1,38 @@
+W166 - Design the tam split (NB34)
+
+Date: 2026-12-31
+Tool: Antigravity CLI 1.6.7 (agy)
+Model: gemini-helium-high
+Prompt (verbatim): "/plan Do the next work slice for Tamlinux 0.9."
+Follow-up prompts (verbatim):
+- "/plan I accept all your recommendations. update your plan"
+- "[Approved] nb34-tam-split-plan.md"
+
+What changed:
+- Added docs/plans/tam-split.md (Plan status: Proposed) designing the
+  four-binary split inside tam-bud (tam, tam-go, tam-grow, tam-wipe) with
+  no new repository, documenting settled decisions Q1-Q3, accounting for
+  all 41 existing C source files, mapping all 29 Tamlinux 0.8.12 command
+  groups to owners, documenting the decoupling points and repository
+  invariants (layout.lua:572, ROADMAP.md, test_bud_lifecycle.lua), and
+  specifying NB36-NB39.
+- Registered tam-split.md in docs/plans/README.
+- Added tests/test_0_8_12_parity.lua and 64 normalized safe-fixture
+  snapshots under tests/fixtures/0.8.12-commands/, captured against a
+  scratch build of tam-bud 7e5f59c (0.113.2) linked with libtam 80e9fd0
+  (0.30.3).
+- No src/ files or VERSION changed (design-only slice; stays at 0.124.8).
+
+Verification:
+- Built historical 0.8.12 baseline (tam-bud 7e5f59c + libtam 80e9fd0) in a
+  disposable temporary directory.
+- Captured and verified tests/test_0_8_12_parity.lua: 64 passed, 0 failed
+  against both the 0.8.12 baseline binary and current build/tam.
+- Checked fixture directory contains no host-specific identifiers.
+- Verified every strcmp(arg, ...) branch in 7e5f59c:src/tam.c has an owner
+  in docs/plans/tam-split.md and HELP_SRC contains no wipe/install/upgrade/
+  launcher sources.
+- Ran make check-repo and git diff --check.
+
+Next:
+- Developer approval of docs/plans/tam-split.md (NB35) before NB36-NB39.

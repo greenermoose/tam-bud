@@ -1,0 +1,30 @@
+tam info - browse GNU Info manuals with hyperlinked cross-references
+
+Usage:
+  tam info                  open top-level Info directory catalog
+  tam info MANUAL           open the Top node of a specific manual
+  tam info MANUAL NODE      open a specific node within a manual
+  tam info [ARGS] --pipe    output formatted plain text
+  tam info --help           show this help and exit
+
+Examples:
+  tam info                  browse the system Info directory
+  tam info coreutils        open the GNU Coreutils manual
+  tam info coreutils "head invocation"
+                            jump to head invocation documentation
+  tam info bash "Shell Syntax"
+                            jump to Bash shell syntax node
+  tam info libc             open the GNU C Library Reference Manual
+  tam info coreutils --pipe pipe manual text without pager
+
+Navigation keys in pager:
+  d/k, s/l                  move the attention line down / up
+  a/j f/;, ] / [ (or Tab / Shift-Tab)  select hyperlinks on the line / anywhere
+  g, Enter / Right Arrow    follow selected link
+  n / p                     navigate to next / previous node
+  u                         navigate to parent node (or back in history)
+  t                         jump to Top node of current manual
+  i                         jump to root Info directory catalog
+  `                         return to Tamlinux Guide index
+  /                         search text within the current page
+  q / Esc                   quit the pager

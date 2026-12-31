@@ -1,0 +1,15 @@
+tam ask - opt-in grounded question answering over the Tamlinux guide
+
+Usage:
+  tam ask [OPTIONS] <question>
+  tam ask [OPTIONS] -
+
+Options:
+  --model <name>     local model name (default: $TAM_ASK_MODEL or 'qwen2.5-coder:1.5b')
+  --server <url>     local inference server (default: $TAM_ASK_SERVER or 'http://127.0.0.1:11434')
+  --json             emit structured machine-readable JSON output
+  --pipe             plain text output without terminal controls
+  -h, --help         show this help and exit
+
+The ask command connects only to an already-running local inference server
+and grounds its answers in the offline Tamlinux guide with mandatory citations.

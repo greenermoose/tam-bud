@@ -1,0 +1,9 @@
+tam look - display information about the host machine
+
+Usage:
+  tam look                       show host, hardware (CPU/ISA/DMI), capabilities, and findings
+  tam look --pipe                print host report as plain text
+  tam look --json                emit full host and hardware report as JSON
+  tam look --check [ID]          run progression check and emit Check Contract JSON
+  tam look --terse               emit compact check status lines (with --check)
+  tam look --help                show this help and exit

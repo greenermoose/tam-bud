@@ -1,0 +1,3 @@
+Usage: tam uninstall [--self] [--root DIR]
+Remove the installed Tamlinux scion, and with --self also remove
+the tam-bud binary (/usr/bin/tam) and bud docs (/usr/share/doc/tamlinux).

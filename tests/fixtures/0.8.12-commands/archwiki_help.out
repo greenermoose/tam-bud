@@ -1,0 +1,15 @@
+tam archwiki - browse offline Arch Wiki documentation with hyperlinked references
+
+Usage:
+  tam archwiki                   open the Arch Wiki discovery and index page
+  tam archwiki PAGE...           open an Arch Wiki page in the terminal pager
+  tam archwiki --list            browse the full A-Z index of Arch Wiki pages
+  tam archwiki --search KEYWORD  find Arch Wiki pages matching KEYWORD
+  tam archwiki [ARGS] --pipe     print formatted plain text without pager
+  tam archwiki --help            show this help and exit
+
+Examples:
+  tam archwiki                   browse and search offline Arch Wiki pages
+  tam archwiki Pacman            view the pacman Arch Wiki page
+  tam archwiki Arch Linux        view the Arch Linux page
+  tam archwiki Pacman --pipe     output the pacman page as plain text

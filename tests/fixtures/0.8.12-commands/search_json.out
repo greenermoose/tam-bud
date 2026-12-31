@@ -1,0 +1,22 @@
+[
+  {
+    "topic": "pipelines",
+    "page": "shell/pipelines.html",
+    "title": "Fixture pipelines",
+    "summary": "Fixture pipelines and redirection",
+    "levels": ["novice", "learner", "expert"],
+    "track": "use",
+    "prereqs": [],
+    "score": 4000
+  },
+  {
+    "topic": "glossary-argument",
+    "page": "learn/glossary/argument.html",
+    "title": "Fixture Argument",
+    "summary": "Fixture argument definition",
+    "levels": ["novice", "learner", "expert"],
+    "track": "learn",
+    "prereqs": [],
+    "score": 1000
+  }
+]

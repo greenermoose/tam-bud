@@ -1,0 +1,19 @@
+Tamlinux help     tam <VER>
+ showing corpus version <CORPUS>
+
+  hi or hello        Welcome and a quick tour (tam hi)
+  go or start        Open the Go menu (tam go)
+  command help       Read your shell's own help
+  tam show           Browse the offline Guide
+  tam help shell     Learn what a shell does
+  tam search files   Find pages about files
+  tam explain shell  Look up a word
+  tam tldr ls        See examples if tldr pages are installed
+  tam ask QUESTION   Ask a local model if available
+  tam man ls         Read a manual, if installed
+
+Without shell shortcuts, use tam hi, tam go and tam help.
+In the Guide, press g for guidance or q to quit.
+
+Usage: tam <command> [arguments] [options]
+Type tam --verbose for all commands and options.

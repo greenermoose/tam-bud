@@ -1,0 +1,10 @@
+tam install - Tamlinux scion installation framework (alias for tam grow)
+
+Usage:
+  tam install check [--repos DIR] [--root DIR]   run preflight checks
+  tam install deps [--apply] [--root DIR]        list or install missing rootstock packages
+  tam install build [--repos DIR] [--work DIR]   build and stage cultivar from tamlinux pins
+  tam install apply [--repos DIR] [--root DIR]   apply verified scion stage
+  tam install verify [--root DIR]                verify installed scion
+  tam install status [--root DIR]                show active scion status
+  tam install --help                             show this help and exit

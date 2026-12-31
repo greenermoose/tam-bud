@@ -1,0 +1,9 @@
+tam inspect - display information about the host machine
+
+Usage:
+  tam inspect                       show host, hardware (CPU/ISA/DMI), capabilities, and findings
+  tam inspect --pipe                print host report as plain text
+  tam inspect --json                emit full host and hardware report as JSON
+  tam inspect --check [ID]          run progression check and emit Check Contract JSON
+  tam inspect --terse               emit compact check status lines (with --check)
+  tam inspect --help                show this help and exit

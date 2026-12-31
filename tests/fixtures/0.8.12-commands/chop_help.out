@@ -1,0 +1,9 @@
+Usage: tam chop [OPTIONS]
+
+Stump-cut a host back to a bare Arch rootstock (dry run by default):
+  tam chop [--baseline FILE | --snapshot-db DIR] [--keep PKG] [--root DIR]
+           [--self] [--archive-user-config] [--no-snapshot] [--json] [--apply]
+
+Without --baseline or --snapshot-db, keeps installed packages in
+grow/arch-rootstock and their transitive dependencies. Pass --apply
+from a text console to execute the stump cut.

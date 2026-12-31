@@ -1,0 +1,7 @@
+tam search - search the Tamlinux offline guide
+
+Usage:
+  tam search TERM...         open matching guide pages in the pager
+  tam search --json TERM...  output search results as JSON
+  tam search --pipe TERM...  print search results as plain text
+  tam search -- --pipe       search for a flag-like term

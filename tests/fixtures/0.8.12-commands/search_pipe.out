@@ -1,0 +1,11 @@
+tam search - search the Tamlinux guide
+
+Matches for 'pipelines':
+  pipelines    Fixture pipelines (shell/pipelines.html)
+               Fixture pipelines and redirection
+               Levels: novice, learner, expert; track: use
+  glossary-argument Fixture Argument (learn/glossary/argument.html)
+               Fixture argument definition
+               Levels: novice, learner, expert; track: learn
+
+Run 'tam explain [--level LEVEL] <topic>' or 'tam show <page>' to view.

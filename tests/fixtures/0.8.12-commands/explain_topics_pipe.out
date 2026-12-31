@@ -1,0 +1,16 @@
+Topics A to Z:
+  guide        Fixture guide root
+  learning     Fixture learning section
+  pipelines    Fixture pipelines and redirection
+  glossary-argument Fixture argument definition
+  glossary-volt A fixture for the "volt" lookup.
+  welcome      Fixture welcome page
+  b4-same-href Fixture for B4 resize same-href link selection
+  shadow-path  Stable ID wins over a same-named path
+  shadow-path-file Path shadowed by a stable ID
+  keyword-shadow-topic Keyword does not act as a stable ID
+  ambiguous-id First page for an ambiguous ID
+  ambiguous-id Second page for an ambiguous ID
+
+Run 'tam explain <topic>' to view an explanation.
+Run 'tam show' to open the offline guide.

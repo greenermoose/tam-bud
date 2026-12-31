@@ -1,8 +1,15 @@
 WHATNOW
 
-Updated: 2026-12-30, with command 0.124.7, Guide 0.190.1
+Updated: 2026-12-31, with command 0.124.8, Guide 0.190.1
 
 STATE
+  W166 on dev (docs/tests only; command stays 0.124.8). Designed the
+  four-binary tam split (tam, tam-go, tam-grow, tam-wipe) in
+  docs/plans/tam-split.md (Proposed, awaiting NB35 approval) with Q1-Q3
+  settled, full 0.8.12 command ownership table, and 64 safe parity
+  fixtures in tests/fixtures/0.8.12-commands/ verified by
+  tests/test_0_8_12_parity.lua (64/64 against 0.8.12 and current build/tam).
+
   W165 on dev. Command 0.124.7 identifies tam-pane as a tiling Wayland
   compositor in the version panel.
 

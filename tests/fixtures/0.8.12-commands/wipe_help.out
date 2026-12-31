@@ -1,0 +1,9 @@
+usage: tam wipe [--list | --review RUN_DIR | --help]
+
+Purge approved internal drives from the live USB so they can be partitioned
+and a new rootstock can be installed.
+
+Options:
+  --list            show detected storage without modifying it
+  --review RUN_DIR  review an existing attempt on the report USB
+  --help, -h        show this help and exit

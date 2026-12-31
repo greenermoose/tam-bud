@@ -1,0 +1,23 @@
+ ✗ [a] Files (tam-file)
+ ✗ [b] Editor (tam-edit)
+ ✗ [c] Spreadsheet (tam-grid)
+ ✓ [d] Guide (tam)
+ ✗ [e] Desktop (tam-desktop)
+ ✓ [f] Quick tour (tam)
+ ✓ [g] Keyword Index (tam)
+ ✓ [h] Glossary (tam)
+ ✓ [i] Manual Pages (tam)
+ ✓ [j] Info Manuals (tam)
+ ✓ [k] TLDR Pages (tam)
+ ✓ [l] Hardware (tam)
+ ✓ [m] System health (tam)
+ ✗ [n] See what's using power (tam-meter)
+ ✗ [o] Explain this boot (tam-boot)
+ ✗ [p] Claude Code (claude)
+ ✗ [q] Codex (codex)
+ ✗ [r] Antigravity CLI (agy)
+ ✗ [s] OpenCode (opencode)
+ ✗ [t] Grok CLI (grok)
+
+<COUNT> activities installed on this system.
+v<VER>

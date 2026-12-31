@@ -1,0 +1,17 @@
+tam man - view manual pages with hyperlinked cross-references
+
+Usage:
+  tam man                    open the manual discovery landing page
+  tam man PAGE              open manual page in the terminal
+  tam man SECTION PAGE      open manual page from a specific section
+  tam man PAGE --pipe       print manual page as plain text
+  tam man --help            show this help and exit
+
+Examples:
+  tam man grep              view grep(1) manual page
+  tam man 2 read            view read(2) system call
+  tam man systemd.unit      view systemd.unit(5) configuration
+  tam man grep --pipe       pipe manual page text
+
+Cross-references (such as in SEE ALSO) are rendered as live links.
+Press ] / [ (or Tab / Shift-Tab) to select links and Enter to follow them.

@@ -1,0 +1,14 @@
+tam - the Tamlinux command
+
+Usage: tam <subcommand> [arguments] [--options]
+
+Essential Subcommands:
+  tam hi | go                   orientation or workstation start menu
+  tam show [PAGE]               open guide or specific page
+  tam look                      display host and hardware information
+  tam grow [--cultivar C]       install a Tamlinux scion
+  tam chop [--apply]            stump-cut back to a bare rootstock
+  tam wipe                      purge approved drives from live USB
+  tam upgrade | switch STAGE    check, install, or switch source stages
+
+Options: --help (-h) | --pipe | --terse | --verbose | --version (-v, -V)
