@@ -104,6 +104,7 @@ local function fixture_root(dir)
     add_pkg(db, "tmux", "3.5-1", { "glibc" })
     -- tam-bud binaries and docs
     file(root .. "/usr/bin/tam", "#!/bin/sh\n", "755")
+    file(root .. "/usr/bin/tam-go", "#!/bin/sh\n", "755")
     file(root .. "/usr/bin/tam-grow", "#!/bin/sh\n", "755")
     file(root .. "/usr/bin/tam-wipe", "#!/bin/sh\n", "755")
     file(root .. "/usr/share/doc/tamlinux/README", "docs\n")
@@ -176,6 +177,7 @@ S.test("apply removes scion and extra packages while keeping tam and user config
         local home = dir .. "/home"
         file(stage .. "/payload/usr/lib/tamlinux/current/VERSION", "0.7.27\n")
         file(stage .. "/payload/usr/lib/tamlinux/current/bin/tam", "#!/bin/sh\n", "755")
+        file(stage .. "/payload/usr/lib/tamlinux/current/bin/tam-go", "#!/bin/sh\n", "755")
         file(stage .. "/payload/usr/lib/tamlinux/current/bin/tam-grow", "#!/bin/sh\n", "755")
         file(stage .. "/payload/usr/lib/tamlinux/current/bin/tam-wipe", "#!/bin/sh\n", "755")
         file(stage .. "/payload/usr/lib/tamlinux/current/bin/tam-dock", "#!/bin/sh\n", "755")
@@ -194,8 +196,9 @@ S.test("apply removes scion and extra packages while keeping tam and user config
         T.ok(not exists(root .. "/usr/lib/tamlinux/current/bin/tam-dock"))
         T.ok(not exists(root .. "/var/lib/pacman/local/chromium-157.0-1"))
         T.ok(exists(root .. "/var/lib/pacman/local/openssh-9.9-1/desc"))
-        -- /usr/bin/{tam,tam-grow,tam-wipe} and user config preserved by default
+        -- /usr/bin/{tam,tam-go,tam-grow,tam-wipe} and user config preserved by default
         T.ok(exists(root .. "/usr/bin/tam"))
+        T.ok(exists(root .. "/usr/bin/tam-go"))
         T.ok(exists(root .. "/usr/bin/tam-grow"))
         T.ok(exists(root .. "/usr/bin/tam-wipe"))
         T.ok(exists(home .. "/.config/tamlinux/theme"))
@@ -220,6 +223,7 @@ S.test("apply with --self and --archive-user-config removes tam and archives con
         })
         T.eq(result.error, nil)
         T.ok(not exists(root .. "/usr/bin/tam"))
+        T.ok(not exists(root .. "/usr/bin/tam-go"))
         T.ok(not exists(root .. "/usr/bin/tam-grow"))
         T.ok(not exists(root .. "/usr/bin/tam-wipe"))
         T.ok(not exists(root .. "/usr/share/doc/tamlinux"))

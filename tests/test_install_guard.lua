@@ -206,7 +206,7 @@ S.test("test_install_honors_prefix_and_uninstalls_cleanly", function()
     T.with_tempdir(function(tmp)
         local build_dir = tmp .. "/build"
         assert(posix.makedirs(build_dir))
-        for _, bin in ipairs({ "tam", "tam-grow", "tam-wipe" }) do
+        for _, bin in ipairs({ "tam", "tam-go", "tam-grow", "tam-wipe" }) do
             local fake = build_dir .. "/" .. bin
             assert(posix.write_file(fake, "#!/bin/sh\necho fake-" .. bin .. "\n"))
             assert(posix.chmod(fake, tonumber("755", 8)))
@@ -220,6 +220,7 @@ S.test("test_install_honors_prefix_and_uninstalls_cleanly", function()
             { capture = true, check = true }
         )
         T.ok(posix.is_file(user_prefix .. "/bin/tam"))
+        T.ok(posix.is_file(user_prefix .. "/bin/tam-go"))
         T.ok(posix.is_file(user_prefix .. "/bin/tam-grow"))
         T.ok(posix.is_file(user_prefix .. "/bin/tam-wipe"))
         T.ok(posix.is_file(user_prefix .. "/bin/tam-man"))
@@ -234,6 +235,7 @@ S.test("test_install_honors_prefix_and_uninstalls_cleanly", function()
             { capture = true, check = true }
         )
         T.is_false(posix.exists(user_prefix .. "/bin/tam"))
+        T.is_false(posix.exists(user_prefix .. "/bin/tam-go"))
         T.is_false(posix.exists(user_prefix .. "/bin/tam-grow"))
         T.is_false(posix.exists(user_prefix .. "/bin/tam-wipe"))
         T.is_false(posix.exists(user_prefix .. "/share/doc/tamlinux/knowledge"))
@@ -247,6 +249,7 @@ S.test("test_install_honors_prefix_and_uninstalls_cleanly", function()
             { capture = true, check = true }
         )
         T.ok(posix.is_file(stage .. "/usr/bin/tam"))
+        T.ok(posix.is_file(stage .. "/usr/bin/tam-go"))
         T.ok(posix.is_file(stage .. "/usr/bin/tam-grow"))
         T.ok(posix.is_file(stage .. "/usr/bin/tam-wipe"))
         T.ok(posix.is_file(stage .. "/usr/share/doc/tamlinux/knowledge/index.tsv"))

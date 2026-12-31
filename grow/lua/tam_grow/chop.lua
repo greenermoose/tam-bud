@@ -227,7 +227,7 @@ function M.plan(root, options)
     local version = digest and (system:manifest(digest).version or "unknown")
     local self_targets = json.array()
     if options.remove_self then
-        for _, relative in ipairs({ "usr/bin/tam", "usr/bin/tam-grow", "usr/bin/tam-wipe", "usr/share/doc/tamlinux", "usr/share/tamlinux/lua" }) do
+        for _, relative in ipairs({ "usr/bin/tam", "usr/bin/tam-go", "usr/bin/tam-grow", "usr/bin/tam-wipe", "usr/share/doc/tamlinux", "usr/share/tamlinux/lua" }) do
             if fs.lexists(fs.join(root, relative)) then self_targets[#self_targets + 1] = relative end
         end
     end
@@ -304,7 +304,7 @@ end
 
 local function preserve_bud(system)
     local root = system.root
-    local bud_bins = { "tam", "tam-grow", "tam-wipe" }
+    local bud_bins = { "tam", "tam-go", "tam-grow", "tam-wipe" }
     local sources = {}
     local has_bin = false
     for _, name in ipairs(bud_bins) do
@@ -409,7 +409,7 @@ function M.apply(root, options)
     end
 
     if options.remove_self then
-        for _, name in ipairs({ "tam", "tam-grow", "tam-wipe" }) do
+        for _, name in ipairs({ "tam", "tam-go", "tam-grow", "tam-wipe" }) do
             local binary = fs.join(root, "usr/bin", name)
             if fs.is_file(binary) or fs.is_link(binary) then assert(fs.unlink(binary)) end
         end

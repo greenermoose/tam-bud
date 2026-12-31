@@ -36,77 +36,8 @@ extern char *tam_find_knowledge_root(void);
 /* ------------------------------------------------------------------------- */
 
 /* ------------------------------------------------------------------------- */
-/* Directory Resolution and Command Name Normalization                        */
+/* Command Name Normalization                                                 */
 /* ------------------------------------------------------------------------- */
-
-static int tldr_dir_ok(const char *dir)
-{
-    if (dir == NULL || dir[0] == '\0') return 0;
-    char path[1024];
-    snprintf(path, sizeof(path), "%s/index.tsv", dir);
-    if (tam_fs_file_exists(path)) return 1;
-    snprintf(path, sizeof(path), "%s/pages/common/tar.md", dir);
-    if (tam_fs_file_exists(path)) return 1;
-    return 0;
-}
-
-#ifndef TAM_DATADIR
-#define TAM_DATADIR "/usr/share/doc/tamlinux/knowledge"
-#endif
-
-char *tam_find_tldr_root(const char *knowledge_root)
-{
-    const char *env = getenv("TAM_TLDR_DIR");
-    if (env != NULL && env[0] != '\0') {
-        return tldr_dir_ok(env) ? strdup(env) : NULL;
-    }
-
-    char *host = tam_documentation_root("tldr");
-    if (tldr_dir_ok(host)) return host;
-    free(host);
-
-    if (knowledge_root != NULL && knowledge_root[0] != '\0') {
-        char cand[1024];
-        snprintf(cand, sizeof(cand), "%s/tldr", knowledge_root);
-        if (tldr_dir_ok(cand)) return strdup(cand);
-    }
-
-    const char *kenv = getenv("TAM_KNOWLEDGE_DIR");
-    if (kenv != NULL && kenv[0] != '\0') {
-        char cand[1024];
-        snprintf(cand, sizeof(cand), "%s/tldr", kenv);
-        if (tldr_dir_ok(cand)) return strdup(cand);
-    }
-
-    const char *compiled = getenv("TAM_DATADIR");
-    if (compiled == NULL || compiled[0] == '\0') {
-        compiled = TAM_DATADIR;
-    }
-    if (compiled != NULL && compiled[0] != '\0') {
-        char cand[1024];
-        snprintf(cand, sizeof(cand), "%s/tldr", compiled);
-        if (tldr_dir_ok(cand)) return strdup(cand);
-    }
-
-    char *owned_kroot = tam_find_knowledge_root();
-    if (owned_kroot != NULL) {
-        char cand[1024];
-        snprintf(cand, sizeof(cand), "%s/tldr", owned_kroot);
-        free(owned_kroot);
-        if (tldr_dir_ok(cand)) return strdup(cand);
-    }
-
-    const char *doc_env = getenv("TAM_DOC_DIR");
-    if ((doc_env == NULL || doc_env[0] == '\0') &&
-        tldr_dir_ok("/usr/share/doc/tamlinux/tldr")) {
-        return strdup("/usr/share/doc/tamlinux/tldr");
-    }
-
-    if (tldr_dir_ok("knowledge/tldr")) {
-        return strdup("knowledge/tldr");
-    }
-    return NULL;
-}
 
 static int is_valid_cmd_char(char c)
 {

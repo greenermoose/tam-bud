@@ -105,6 +105,7 @@ local function main()
         local command = posix.join(out, "usr/bin/tam")
         assert(posix.makedirs(posix.dirname(command)))
         assert(posix.copy_file(posix.join(tam_build, "tam"), command, true))
+        assert(posix.copy_file(posix.join(tam_build, "tam-go"), posix.join(out, "usr/bin/tam-go"), true))
         assert(posix.copy_file(posix.join(tam_build, "tam-grow"), posix.join(out, "usr/bin/tam-grow"), true))
         assert(posix.copy_file(posix.join(tam_build, "tam-wipe"), posix.join(out, "usr/bin/tam-wipe"), true))
 
@@ -131,7 +132,7 @@ local function main()
         io.stderr:write("build_bud: " .. tostring(err) .. "\n")
         os.exit(1)
     end
-    io.stdout:write(string.format("Built tam-bud in %s (/usr/bin/{tam,tam-grow,tam-wipe} + /usr/share/doc/tamlinux/)\n", out))
+    io.stdout:write(string.format("Built tam-bud in %s (/usr/bin/{tam,tam-go,tam-grow,tam-wipe} + /usr/share/doc/tamlinux/)\n", out))
 end
 
 main()

@@ -1,0 +1,73 @@
+W169-tam-go
+
+Date: 2026-12-31
+Version: command 0.126.0 (corpus stays 0.190.1)
+Plan: docs/plans/tam-split.md (NB37)
+
+Developer prompts:
+  "/plan Do the next work slice of Tamlinux 0.9."
+  "[Approved] nb37-tam-go-plan.md"
+
+Changes:
+- Moved tam_cmd_run() out of src/upgrade.c into src/run_cmd.h and
+  src/run_cmd.c (preserving the 0.124.0 TAM_CULTIVAR_BIN -> ~/.local/bin
+  for non-root -> /usr/bin/tamlinux -> /usr/lib/tamlinux/current/bin order).
+- Extracted lightweight info/tldr root and availability helpers into
+  src/doc_avail.h and src/doc_avail.c (tam_documentation_root(),
+  tam_doc_readable_entry(), tam_find_tldr_root(), and tam_doc_avail()) with
+  no render.h, tldr.h, archwiki.h, or html_scan.h dependency.
+- Updated src/documentation.h (includes doc_avail.h), src/documentation.c
+  (delegates info/tldr to tam_doc_avail()), src/tldr.h, src/tldr.c (dropped
+  moved tldr_dir_ok/tam_find_tldr_root), and src/start_cmd.c (includes
+  doc_avail.h and calls tam_doc_avail()).
+- Added standalone entry point src/go_main.c (tam-go: go, start, run,
+  --list, --check, --help, --version; no-arg runs tam_cmd_start(0, NULL);
+  keeps tam_install_guard("tam-go") active per Q3), linking static libtam
+  and zlib only.
+- Switched src/tam.c to forward go, start, and run to sibling tam-go beside
+  /proc/self/exe via execv() and removed unused start.h and upgrade.h
+  includes.
+- Updated Makefile (GO_SRC, GO_OBJS, TAM_GO, filtered go/start/run objects
+  out of TAM_OBJS, added tam-go to COMMAND_BINS, check-deps, install-bud,
+  uninstall-bud, INSTALL_FULL_LAYOUT, and _uninstall), src/build_bud.lua,
+  tam_cmd_uninstall() (--help and --self unlink),
+  grow/lua/tam_grow/transaction.lua (unconditional usr/bin/tam-go link), and
+  grow/lua/tam_grow/chop.lua (self_targets, preserve_bud, --self unlink) to
+  complete the four-binary Q1 layout.
+- Updated tests/test_documentation.lua (compile with doc_avail.c and
+  identity.c), tests/test_bud_lifecycle.lua, tests/test_install_guard.lua,
+  tests/grow/test_chop.lua, and tests/grow/test_transaction.lua.
+- Bumped command version 0.125.0 -> 0.126.0 across VERSION, src/version.h,
+  tests/run.lua, ROADMAP.md (including Decided bullets), and
+  docs/plans/development.md.
+
+Verification:
+- make command: tam, tam-go, tam-grow, tam-wipe built cleanly (2.36s).
+- ldd build/tam-go: only libz.so.1 and libc.so.6 (no libtam-render,
+  libncurses, or libtinfo).
+- nm build/tam-go isolation check: zero wipe/grow/upgrade/switch/chop/
+  rollback/uninstall/install/look/inspect/check/where/pager_/archwiki_
+  symbols (only tam_find_tldr_root/tldr_dir_ok from doc_avail.c).
+- build/tam-go --help, --version (0.126.0), --list, --check (20/20): ok.
+- Stub TAM_CULTIVAR_BIN test: both `tam-go run` and `tam run` executed the
+  stub with full arguments.
+- make test-command: all suites passed (cli, docs including tam:start PTY,
+  search, pty, views, test_start, test_template, test_wipe, test_look,
+  test_upgrade, render.lua, check-repo.lua).
+- tests/test_documentation.lua: 5/5 passed.
+- make check-deps: static build/bootstrap/usr/bin/{tam,tam-go,tam-grow,
+  tam-wipe} (tam 1.2M, tam-go 248K, tam-grow 338K, tam-wipe 294K), zero
+  dynamic libtam.
+- tests/test_bud_lifecycle.lua, tests/test_install_guard.lua (16/16),
+  tests/test_command_build.lua (4/4), tests/grow/test_chop.lua (9/9),
+  tests/grow/test_transaction.lua: all passed.
+- tests/test_0_8_12_parity.lua build/tam: 63/64 passed; sole difference is
+  the intentional Q1 help text in `tam uninstall --help` naming tam-go,
+  tam-grow, and tam-wipe alongside tam (baseline kept untouched for NB39).
+- make check-repo and git diff --check: passed.
+
+Next:
+- NB38: partition Makefile SRC into HELP_SRC/GO_SRC/GROW_SRC/WIPE_SRC,
+  remove unused upgrade.h/install.h includes in corpus.c and views.c, and
+  verify zero wipe/install/upgrade/launcher symbols in build/tam.
+- NB39: finalize 0.8.12 parity review (including uninstall_help Q1 wording).

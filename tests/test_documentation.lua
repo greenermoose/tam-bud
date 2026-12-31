@@ -123,11 +123,10 @@ end
 
 S.test("test_all_eight_documentation_combinations_and_no_dead_links", function()
     with_doc_env(function(root, env, compile)
-        local binary = compile("markup", { "src/documentation.c", "src/html_scan.c" }, [[
+        local binary = compile("markup", { "src/documentation.c", "src/doc_avail.c", "src/identity.c", "src/html_scan.c" }, [[
 #include "documentation.h"
 #include <stdio.h>
 #include <stdlib.h>
-char *tam_find_tldr_root(const char *unused) {(void)unused; return tam_documentation_root("tldr");}
 char *tam_find_archwiki_root(void) {return tam_documentation_root("archwiki");}
 int main(void) {
  const char *html="<table><tr><td><a href='info:dir' data-doc-source='info'>Info</a></td><td>Description<span data-doc-missing='info'> MISSING-info</span></td></tr>"
@@ -178,11 +177,10 @@ end)
 S.test("test_default_info_directory_and_isolated_override", function()
     with_doc_env(function(root, env, compile)
         local default = root .. "/share/info"
-        local binary = compile("info-root", { "src/documentation.c", "src/html_scan.c" }, [[
+        local binary = compile("info-root", { "src/documentation.c", "src/doc_avail.c", "src/identity.c", "src/html_scan.c" }, [[
 #include "documentation.h"
 #include <stdio.h>
 #include <stdlib.h>
-char *tam_find_tldr_root(const char *unused) {(void)unused; return NULL;}
 char *tam_find_archwiki_root(void) {return NULL;}
 int main(void) {
     char *root = tam_documentation_root("info");
@@ -205,11 +203,10 @@ end)
 
 S.test("test_archwiki_prefers_tam_and_falls_back_to_html_en", function()
     with_doc_env(function(root, env, compile)
-        local binary = compile("awroot", { "src/documentation.c", "src/html_scan.c" }, [[
+        local binary = compile("awroot", { "src/documentation.c", "src/doc_avail.c", "src/identity.c", "src/html_scan.c" }, [[
 #include "documentation.h"
 #include <stdio.h>
 #include <stdlib.h>
-char *tam_find_tldr_root(const char *unused) {(void)unused; return tam_documentation_root("tldr");}
 char *tam_find_archwiki_root(void) {return tam_documentation_root("archwiki");}
 int main(void) {
     char *p = tam_documentation_root("archwiki");

@@ -4,10 +4,6 @@
 #include <tam.h>
 #include "render.h"
 
-/* Locate the installed or checkout tldr directory (containing pages/ and index.tsv).
- * Honors $TAM_TLDR_DIR first, then <knowledge_root>/tldr. Caller must free. */
-char *tam_find_tldr_root(const char *knowledge_root);
-
 /* Locate and render a tldr page to a tam_document_t.
  * spec can be "tar", "git commit", "git-commit", "linux/cat", "common/cat",
  * or prefixed with "tldr:". Returns NULL if the page is not found. */

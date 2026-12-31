@@ -16,6 +16,7 @@ local state_path = "var/lib/tamlinux"
 local public_write = tonumber("022", 8)
 local links = {
     { "usr/bin/tam", "/" .. payload .. "/bin/tam" },
+    { "usr/bin/tam-go", "/" .. payload .. "/bin/tam-go" },
     { "usr/bin/tam-grow", "/" .. payload .. "/bin/tam-grow" },
     { "usr/bin/tam-wipe", "/" .. payload .. "/bin/tam-wipe" },
     { "usr/bin/tamlinux", "/" .. payload .. "/bin" },

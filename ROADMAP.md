@@ -4,17 +4,17 @@
 standalone `/usr/bin/tam` and `/usr/share/doc/tamlinux/` on a bare
 rootstock.
 
-- **Current version:** `0.125.0` (branch `dev`)
+- **Current version:** `0.126.0` (branch `dev`)
 - **Progress:** 1 phase in progress (PH01: bootstrap and Guide split)
 - **Versioning:** `VERSION` tracks the program, not repository layout or
   documentation changes. `test` and `main` move only on Fred's word.
 
-**Current Command Version:** `0.125.0`.
+**Current Command Version:** `0.126.0`.
 **Current Corpus Version:** `0.190.1`.
 
 | Branch | Command / corpus |
 | --- | --- |
-| `dev` | 0.125.0 / 0.190.1 |
+| `dev` | 0.126.0 / 0.190.1 |
 
 ## Bear Swamp installation
 
@@ -34,13 +34,13 @@ closed the M1 trial for 0.8.7 with carries to 0.8.9.
 
 ## Decided
 
-- The bud installs `/usr/bin/tam`, `/usr/bin/tam-grow`, `/usr/bin/tam-wipe`
-  (with `/usr/bin/tam-go` joining in NB37) and `/usr/share/doc/tamlinux/` on
-  a bare rootstock (no package manager, no `/usr/lib/libtam*`).
+- The bud installs `/usr/bin/tam`, `/usr/bin/tam-go`, `/usr/bin/tam-grow`,
+  `/usr/bin/tam-wipe` and `/usr/share/doc/tamlinux/` on a bare rootstock (no
+  package manager, no `/usr/lib/libtam*`).
 - The grown scion lives in one immutable tree under `/usr/lib/tamlinux/`,
-  exposed through atomic symlinks (`usr/bin/tam`, `usr/bin/tam-grow`,
-  `usr/bin/tam-wipe`, `usr/bin/tamlinux`, `usr/share/doc/tamlinux`) for fast
-  rollbacks.
+  exposed through atomic symlinks (`usr/bin/tam`, `usr/bin/tam-go`,
+  `usr/bin/tam-grow`, `usr/bin/tam-wipe`, `usr/bin/tamlinux`,
+  `usr/share/doc/tamlinux`) for fast rollbacks.
 - Bootstrap builds pin libtam in `source-build.json`.
   Volume 0 lives in knowledge/.
 
@@ -76,6 +76,7 @@ closed the M1 trial for 0.8.7 with carries to 0.8.9.
 | **0.117.0 command** | Grow builds tam-lets, the dock's applets, when a version pins it | Develop |
 | **0.120.0 command** | Grow measures staged code and payloads and trims Arch builds | Develop |
 | **0.121.0 command** | Grow wires default `tam-balm` console login into `/etc/profile.d/tamlinux.sh` | Develop |
+| **0.126.0 command** | Split `tam-go` (`go`, `start`, `run`) into a standalone binary linking `libtam` only via `src/run_cmd.c` and `src/doc_avail.c`, forward `go`/`start`/`run` from `tam` via `execv`, and complete the four-binary `install-bud` and Grow symlink layout (NB37, Q1) | Develop |
 | **0.125.0 command** | Split `tam-grow` and `tam-wipe` into standalone binaries linking `libtam` only, forward matching `tam` subcommands via `execv`, install all three in `install-bud` (Q1), and symlink them unconditionally in Grow (NB36) | Develop |
 | **0.124.8 command** | Accept `tam-alot` `f95a1347aaf7` in `source-build.json` for Tamlinux 0.9.5 | Develop |
 | **0.124.7 command** | Grow describes tam-pane as a tiling Wayland compositor in the component list. | Develop |

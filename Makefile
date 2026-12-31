@@ -88,20 +88,23 @@ ASSEMBLE = $(CORPUS_LUA) tools/assemble-corpus.lua $(if $(TAM_ALOT_SRC),--alot "
 ASSEMBLE_DEV = $(CORPUS_LUA) tools/assemble-corpus.lua $(if $(AUTO_ALOT_SRC),--alot "$(AUTO_ALOT_SRC)")
 PREVIEW_READER = $(or $(TAM_READER),$(wildcard $(TAM)),$(shell command -v tam 2>/dev/null))
 TAM      := $(BUILD)/tam
+TAM_GO   := $(BUILD)/tam-go
 TAM_GROW := $(BUILD)/tam-grow
 TAM_WIPE := $(BUILD)/tam-wipe
-SRC   := src/tam.c src/identity.c src/documentation.c src/corpus.c src/views.c src/template.c src/address.c src/html.c src/html_scan.c src/render.c src/sandbox.c src/display.c src/pager.c src/pager_draw.c src/pager_input.c src/pager_links.c src/pager_nav.c src/pager_search.c src/pager_screen.c src/external.c src/terminal.c src/install.c src/look_hw.c src/where.c src/start_cmd.c src/start/frame.c src/start/input.c src/start/menu.c src/start/run.c src/start/screen.c src/start/util.c src/wipe.c src/man.c src/index.c src/depth.c src/fold.c src/ask.c src/info.c src/discovery.c src/tldr.c src/archwiki.c src/upgrade.c src/grow_main.c src/wipe_main.c
+SRC   := src/tam.c src/identity.c src/documentation.c src/doc_avail.c src/corpus.c src/views.c src/template.c src/address.c src/html.c src/html_scan.c src/render.c src/sandbox.c src/display.c src/pager.c src/pager_draw.c src/pager_input.c src/pager_links.c src/pager_nav.c src/pager_search.c src/pager_screen.c src/external.c src/terminal.c src/install.c src/look_hw.c src/where.c src/start_cmd.c src/start/frame.c src/start/input.c src/start/menu.c src/start/run.c src/start/screen.c src/start/util.c src/run_cmd.c src/wipe.c src/man.c src/index.c src/depth.c src/fold.c src/ask.c src/info.c src/discovery.c src/tldr.c src/archwiki.c src/upgrade.c src/go_main.c src/grow_main.c src/wipe_main.c
+GO_SRC   := src/go_main.c src/start_cmd.c src/start/frame.c src/start/input.c src/start/menu.c src/start/run.c src/start/screen.c src/start/util.c src/run_cmd.c src/doc_avail.c src/identity.c
 GROW_SRC := src/grow_main.c src/upgrade.c src/install.c src/look_hw.c src/where.c src/identity.c
 WIPE_SRC := src/wipe_main.c src/wipe.c
 INDEX := knowledge/index.tsv knowledge/index.json knowledge/index.parents.tsv knowledge/index.kinds.tsv knowledge/index.skills.tsv knowledge/index.paths.tsv knowledge/index.search.tsv knowledge/index.anchors.tsv knowledge/coverage.json knowledge/metrics.json knowledge/component-coverage.json
 
 OBJS      := $(SRC:src/%.c=$(BUILD)/%.o)
-TAM_OBJS  := $(filter-out $(BUILD)/grow_main.o $(BUILD)/wipe_main.o $(BUILD)/install.o $(BUILD)/look_hw.o $(BUILD)/where.o $(BUILD)/wipe.o,$(OBJS))
+TAM_OBJS  := $(filter-out $(BUILD)/go_main.o $(BUILD)/grow_main.o $(BUILD)/wipe_main.o $(BUILD)/start_cmd.o $(BUILD)/start/frame.o $(BUILD)/start/input.o $(BUILD)/start/menu.o $(BUILD)/start/run.o $(BUILD)/start/screen.o $(BUILD)/start/util.o $(BUILD)/run_cmd.o $(BUILD)/install.o $(BUILD)/look_hw.o $(BUILD)/where.o $(BUILD)/wipe.o,$(OBJS))
+GO_OBJS   := $(GO_SRC:src/%.c=$(BUILD)/%.o)
 GROW_OBJS := $(GROW_SRC:src/%.c=$(BUILD)/%.o)
 WIPE_OBJS := $(WIPE_SRC:src/%.c=$(BUILD)/%.o)
 TEST_OBJS := $(filter-out $(BUILD)/tam.o $(BUILD)/identity.o,$(TAM_OBJS)) $(BUILD)/tam-test.o $(BUILD)/identity-test.o
 GROW_TEST_OBJS := $(filter-out $(BUILD)/identity.o,$(GROW_OBJS)) $(BUILD)/identity-test.o
-COMMAND_BINS := $(TAM) $(if $(filter-out command line,$(origin SRC)),$(TAM_GROW) $(TAM_WIPE))
+COMMAND_BINS := $(TAM) $(if $(filter-out command line,$(origin SRC)),$(TAM_GO) $(TAM_GROW) $(TAM_WIPE))
 
 # The timer needs Lua 5.5 with the bit and ffi modules that tam-moon installs.
 # Without them, or with "make MAKE_TIMER=", the same stages run without
@@ -261,6 +264,9 @@ $(BUILD)/tam.o $(BUILD)/upgrade.o: $(BUILD)/identity-config
 
 $(TAM): $(TAM_OBJS) $(LIBTAM_ARCHIVE) $(LIBTAM_RENDER_ARCHIVE) $(BUILD)/link-config | $(BUILD)/.directory
 	$(CC) $(TAM_OBJS) $(LDFLAGS) $(COMMAND_LIBTAM_LIBS) $(LDLIBS) $(TERMINFO_LIBS) -o $@
+
+$(TAM_GO): $(GO_OBJS) $(LIBTAM_ARCHIVE) $(BUILD)/link-config | $(BUILD)/.directory
+	$(CC) $(GO_OBJS) $(LDFLAGS) $(LIBTAM_LIBS) $(LDLIBS) -o $@
 
 $(TAM_GROW): $(GROW_OBJS) $(LIBTAM_ARCHIVE) $(BUILD)/link-config | $(BUILD)/.directory
 	$(CC) $(GROW_OBJS) $(LDFLAGS) $(LIBTAM_LIBS) $(LDLIBS) -o $@
@@ -520,26 +526,30 @@ build:
 
 check-deps: build
 	@! ldd "$(BUILD)/bootstrap/usr/bin/tam" | grep -q libtam
+	@! ldd "$(BUILD)/bootstrap/usr/bin/tam-go" | grep -q libtam
 	@! ldd "$(BUILD)/bootstrap/usr/bin/tam-grow" | grep -q libtam
 	@! ldd "$(BUILD)/bootstrap/usr/bin/tam-wipe" | grep -q libtam
+	@! ldd "$(BUILD)/bootstrap/usr/bin/tam-go" | grep -qE 'libtam-render|libncurses|libtinfo'
 	@! ldd "$(BUILD)/bootstrap/usr/bin/tam-grow" | grep -qE 'libtam-render|libncurses|libtinfo'
 	@! ldd "$(BUILD)/bootstrap/usr/bin/tam-wipe" | grep -qE 'libtam-render|libncurses|libtinfo'
 
 install-bud: check-deps
 	rm -rf "$(DESTDIR)/usr/share/doc/tamlinux"
 	install -Dm755 "$(BUILD)/bootstrap/usr/bin/tam" "$(DESTDIR)/usr/bin/tam"
+	install -Dm755 "$(BUILD)/bootstrap/usr/bin/tam-go" "$(DESTDIR)/usr/bin/tam-go"
 	install -Dm755 "$(BUILD)/bootstrap/usr/bin/tam-grow" "$(DESTDIR)/usr/bin/tam-grow"
 	install -Dm755 "$(BUILD)/bootstrap/usr/bin/tam-wipe" "$(DESTDIR)/usr/bin/tam-wipe"
 	install -d "$(DESTDIR)/usr/share/doc/tamlinux"
 	cp -R "$(BUILD)/bootstrap/usr/share/doc/tamlinux/." "$(DESTDIR)/usr/share/doc/tamlinux/"
 
 uninstall-bud:
-	rm -f "$(DESTDIR)/usr/bin/tam" "$(DESTDIR)/usr/bin/tam-grow" "$(DESTDIR)/usr/bin/tam-wipe"
+	rm -f "$(DESTDIR)/usr/bin/tam" "$(DESTDIR)/usr/bin/tam-go" "$(DESTDIR)/usr/bin/tam-grow" "$(DESTDIR)/usr/bin/tam-wipe"
 	rm -rf "$(DESTDIR)/usr/share/doc/tamlinux"
 
 define INSTALL_FULL_LAYOUT
 	install -d "$(DESTDIR)$(BINDIR)"
 	install -m 755 "$(TAM)" "$(DESTDIR)$(BINDIR)/tam"
+	install -m 755 "$(TAM_GO)" "$(DESTDIR)$(BINDIR)/tam-go"
 	install -m 755 "$(TAM_GROW)" "$(DESTDIR)$(BINDIR)/tam-grow"
 	install -m 755 "$(TAM_WIPE)" "$(DESTDIR)$(BINDIR)/tam-wipe"
 	install -m 755 bin/tam-man "$(DESTDIR)$(BINDIR)/tam-man"
@@ -600,7 +610,7 @@ _uninstall:
 			exit 1; \
 		fi; \
 	fi
-	@$(RUN_STAGE) "Uninstall tam-bud" sh -c 'rm -f "$$1/tam" "$$1/tam-grow" "$$1/tam-wipe" "$$1/tam-man" "$$1/tam-info" "$$1/tam-tldr" "$$1/tam-archwiki" "$$2/profiles.json" "$$3/share/tamlinux/start/menu.json" "$$1/tam-upgrade" "$$5/man1/tam.1" "$$6/tam" && rm -rf "$$3/lib/tamlinux/grow" "$$4" "$$7/tldr"' _ \
+	@$(RUN_STAGE) "Uninstall tam-bud" sh -c 'rm -f "$$1/tam" "$$1/tam-go" "$$1/tam-grow" "$$1/tam-wipe" "$$1/tam-man" "$$1/tam-info" "$$1/tam-tldr" "$$1/tam-archwiki" "$$2/profiles.json" "$$3/share/tamlinux/start/menu.json" "$$1/tam-upgrade" "$$5/man1/tam.1" "$$6/tam" && rm -rf "$$3/lib/tamlinux/grow" "$$4" "$$7/tldr"' _ \
 		"$(DESTDIR)$(BINDIR)" "$(DESTDIR)$(WIPEDIR)" "$(DESTDIR)$(PREFIX)" "$(DESTDIR)$(DATADIR)" "$(DESTDIR)$(MANDIR)" "$(DESTDIR)$(BASHCOMPDIR)" "$(DESTDIR)$(DOCDIR)"
 
 install-full: command

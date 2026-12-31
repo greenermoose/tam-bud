@@ -12,8 +12,6 @@
 #include "discovery.h"
 #include "index.h"
 #include "info.h"
-#include "upgrade.h"
-#include "start.h"
 #include "man.h"
 #include "pager.h"
 #include "render.h"
@@ -1168,7 +1166,7 @@ int main(int argc, char **argv)
         return exec_sibling(TAM_GROW_BIN, arg, argc - 2, argv + 2);
     }
     if (strcmp(arg, "start") == 0 || strcmp(arg, "go") == 0) {
-        return tam_cmd_start(argc - 2, argv + 2);
+        return exec_sibling("tam-go", arg, argc - 2, argv + 2);
     }
     if (strcmp(arg, "man") == 0) {
         return tam_cmd_man(argc - 2, argv + 2);
@@ -1189,7 +1187,7 @@ int main(int argc, char **argv)
         return exec_sibling("tam-wipe", "wipe", argc - 2, argv + 2);
     }
     if (strcmp(arg, "run") == 0) {
-        return tam_cmd_run(argc - 2, argv + 2);
+        return exec_sibling("tam-go", "run", argc - 2, argv + 2);
     }
     return usage_error(arg);
 }

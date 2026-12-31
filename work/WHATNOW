@@ -1,8 +1,19 @@
 WHATNOW
 
-Updated: 2026-12-31, with command 0.125.0, Guide 0.190.1
+Updated: 2026-12-31, with command 0.126.0, Guide 0.190.1
 
 STATE
+  W169 on dev (command 0.126.0). Split tam-go (go, start, run) into a
+  standalone binary linking static libtam and zlib only (NB37). Moved
+  tam_cmd_run() to src/run_cmd.c and extracted lightweight info/tldr root
+  and availability helpers into src/doc_avail.c, switched tam to forward
+  go/start/run via sibling execv(), and completed the four-binary Q1 layout
+  (/usr/bin/{tam,tam-go,tam-grow,tam-wipe}) in Makefile, build_bud.lua,
+  tam_cmd_uninstall --self, transaction.lua, and chop.lua. Command, docs,
+  Grow, lifecycle, guard, check-deps, and check-repo suites pass; 0.8.12
+  parity is 63/64 with only the intentional uninstall_help Q1 wording
+  differing. Next: NB38 (tam HELP_SRC partition and symbol audit).
+
   W168 on dev (command 0.125.0). Split tam-grow and tam-wipe into standalone
   binaries linking static libtam and zlib only (NB36). Moved
   tam_find_knowledge_root() to src/identity.c and cmd_where() to src/where.c,

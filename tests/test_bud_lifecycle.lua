@@ -43,7 +43,7 @@ S.test("test_bare_rootstock_bud_grow_upgrade_rollback_uninstall", function()
                 "REPOS=" .. REPOS, "DESTDIR=" .. root,
             }, { capture = true, check = true })
 
-            -- Verify ONLY /usr/bin/{tam,tam-grow,tam-wipe} + /usr/share/doc/tamlinux/ exist, and zero /usr/lib/libtam*.
+            -- Verify ONLY /usr/bin/{tam,tam-go,tam-grow,tam-wipe} + /usr/share/doc/tamlinux/ exist, and zero /usr/lib/libtam*.
             local walked = posix.walk_files(root)
             local installed_top = {}
             for i = 1, #walked do
@@ -51,6 +51,7 @@ S.test("test_bare_rootstock_bud_grow_upgrade_rollback_uninstall", function()
             end
             table.sort(installed_top)
             T.contains(installed_top, "usr/bin/tam")
+            T.contains(installed_top, "usr/bin/tam-go")
             T.contains(installed_top, "usr/bin/tam-grow")
             T.contains(installed_top, "usr/bin/tam-wipe")
             local has_doc = false
@@ -64,7 +65,8 @@ S.test("test_bare_rootstock_bud_grow_upgrade_rollback_uninstall", function()
                     has_libtam = true
                 end
                 T.ok(
-                    p == "usr/bin/tam" or p == "usr/bin/tam-grow" or p == "usr/bin/tam-wipe"
+                    p == "usr/bin/tam" or p == "usr/bin/tam-go" or p == "usr/bin/tam-grow"
+                        or p == "usr/bin/tam-wipe"
                         or p:sub(1, #"usr/share/doc/tamlinux/") == "usr/share/doc/tamlinux/",
                     "unexpected bud file: " .. p
                 )
@@ -73,8 +75,9 @@ S.test("test_bare_rootstock_bud_grow_upgrade_rollback_uninstall", function()
             T.is_false(has_libtam, "unexpected libtam file in bud install")
 
             -- 2. Read bud docs immediately from /usr/share/doc/tamlinux/ using the bud binary,
-            -- and check standalone tam-grow / tam-wipe entry points.
+            -- and check standalone tam-go / tam-grow / tam-wipe entry points.
             local tam_bin = root .. "/usr/bin/tam"
+            local go_bin = root .. "/usr/bin/tam-go"
             local grow_bin = root .. "/usr/bin/tam-grow"
             local wipe_bin = root .. "/usr/bin/tam-wipe"
             local bud_docs = root .. "/usr/share/doc/tamlinux"
@@ -93,6 +96,18 @@ S.test("test_bare_rootstock_bud_grow_upgrade_rollback_uninstall", function()
                 env = env, capture = true, check = true,
             }).stdout
             T.ok(#trim(show_out) > 20, show_out)
+            local go_help = proc.run({ go_bin, "--help" }, {
+                env = env, capture = true, check = true,
+            }).stdout
+            T.contains(go_help, "tam-go")
+            local go_list = proc.run({ go_bin, "--list" }, {
+                env = env, capture = true, check = true,
+            }).stdout
+            T.contains(go_list, "tam-guide")
+            local go_check = proc.run({ go_bin, "--check" }, {
+                env = env, capture = true, check = true,
+            }).stdout
+            T.contains(go_check, "activities installed")
             local grow_help = proc.run({ grow_bin, "--help" }, {
                 env = env, capture = true, check = true,
             }).stdout
@@ -104,6 +119,7 @@ S.test("test_bare_rootstock_bud_grow_upgrade_rollback_uninstall", function()
 
             -- 3. Grow a Tamlinux scion (v1) over tam-bud into /usr/lib/tamlinux/.
             local tam_bytes = assert(posix.read_file(tam_bin))
+            local go_bytes = assert(posix.read_file(go_bin))
             local grow_bytes = assert(posix.read_file(grow_bin))
             local wipe_bytes = assert(posix.read_file(wipe_bin))
 
@@ -114,6 +130,8 @@ S.test("test_bare_rootstock_bud_grow_upgrade_rollback_uninstall", function()
                 assert(posix.makedirs(cdir .. "/bin"))
                 assert(posix.write_file(cdir .. "/bin/tam", tam_bytes))
                 assert(posix.chmod(cdir .. "/bin/tam", tonumber("755", 8)))
+                assert(posix.write_file(cdir .. "/bin/tam-go", go_bytes))
+                assert(posix.chmod(cdir .. "/bin/tam-go", tonumber("755", 8)))
                 assert(posix.write_file(cdir .. "/bin/tam-grow", grow_bytes))
                 assert(posix.chmod(cdir .. "/bin/tam-grow", tonumber("755", 8)))
                 assert(posix.write_file(cdir .. "/bin/tam-wipe", wipe_bytes))
@@ -142,14 +160,15 @@ S.test("test_bare_rootstock_bud_grow_upgrade_rollback_uninstall", function()
                 "transaction", "install", "--stage", stage1, "--digest", d1, "--root", root,
             }, { capture = true, check = true })
 
-            -- Verify /usr/bin/{tam,tam-grow,tam-wipe}, /usr/bin/tamlinux, /usr/share/doc/tamlinux became symlinks!
+            -- Verify /usr/bin/{tam,tam-go,tam-grow,tam-wipe}, /usr/bin/tamlinux, /usr/share/doc/tamlinux became symlinks!
             T.ok(posix.is_link(root .. "/usr/bin/tam"))
+            T.ok(posix.is_link(root .. "/usr/bin/tam-go"))
             T.ok(posix.is_link(root .. "/usr/bin/tam-grow"))
             T.ok(posix.is_link(root .. "/usr/bin/tam-wipe"))
             T.ok(posix.is_link(root .. "/usr/bin/tamlinux"))
             T.ok(posix.is_link(root .. "/usr/share/doc/tamlinux"))
 
-            -- Verify tam run works against the grown cultivar bin directory.
+            -- Verify tam run (forwarded) and tam-go run (direct) work against the grown cultivar bin directory.
             local run_env = {
                 PATH = env.PATH,
                 HOME = env.HOME,
@@ -160,6 +179,10 @@ S.test("test_bare_rootstock_bud_grow_upgrade_rollback_uninstall", function()
                 root .. "/" .. PAYLOAD_CURRENT .. "/bin/tam", "run", "tam-hello",
             }, { env = run_env, capture = true, check = true }).stdout
             T.eq(trim(run_out), "from-0.8.0")
+            local go_run_out = proc.run({
+                root .. "/" .. PAYLOAD_CURRENT .. "/bin/tam-go", "run", "tam-hello",
+            }, { env = run_env, capture = true, check = true }).stdout
+            T.eq(trim(go_run_out), "from-0.8.0")
 
             -- Without that setting a copy in ~/.local/bin runs.
             if posix.geteuid() ~= 0 then
@@ -195,6 +218,7 @@ S.test("test_bare_rootstock_bud_grow_upgrade_rollback_uninstall", function()
                 "transaction", "uninstall", "--root", root,
             }, { capture = true, check = true })
             T.is_false(posix.lexists(root .. "/usr/bin/tam"))
+            T.is_false(posix.lexists(root .. "/usr/bin/tam-go"))
             T.is_false(posix.lexists(root .. "/usr/bin/tam-grow"))
             T.is_false(posix.lexists(root .. "/usr/bin/tam-wipe"))
             T.is_false(posix.lexists(root .. "/usr/bin/tamlinux"))
@@ -210,6 +234,7 @@ S.test("test_bare_rootstock_bud_grow_upgrade_rollback_uninstall", function()
                 root .. "/usr/bin/tam", "uninstall", "--self", "--root", root,
             }, { capture = true, check = true })
             T.is_false(posix.lexists(root .. "/usr/bin/tam"))
+            T.is_false(posix.lexists(root .. "/usr/bin/tam-go"))
             T.is_false(posix.lexists(root .. "/usr/bin/tam-grow"))
             T.is_false(posix.lexists(root .. "/usr/bin/tam-wipe"))
             T.is_false(posix.lexists(root .. "/usr/share/doc/tamlinux"))

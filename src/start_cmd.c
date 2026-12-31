@@ -1,4 +1,4 @@
-#include "documentation.h"
+#include "doc_avail.h"
 #include "start.h"
 #include "start/frame.h"
 #include "start/input.h"
@@ -100,9 +100,9 @@ static void go_signal(int sig)
 
 static bool available(const start_activity_t *a)
 {
-    if (!strcmp(a->id, "tam-info") && !tam_documentation_available("info"))
+    if (!strcmp(a->id, "tam-info") && !tam_doc_avail("info"))
         return false;
-    if (!strcmp(a->id, "tam-tldr") && !tam_documentation_available("tldr"))
+    if (!strcmp(a->id, "tam-tldr") && !tam_doc_avail("tldr"))
         return false;
     return !strcmp(a->check, "tam") || start_command_on_path(a->check);
 }
