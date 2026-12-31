@@ -123,7 +123,11 @@ open Go, and help shows examples. Use command help for shell help.
 With arguments go invokes the Go toolchain.
 .TP
 .B tam show \fR[\fIPAGE\fR|\fB\-\fR] [\fB\-\-level\fR \fILEVEL\fR] [\fB\-\-pipe\fR]
-Open the offline user guide in the built-in interactive pager, or stream plain text. Directly view a specific page or index. If
+Open the offline User Guide. In tam-last on the desktop it opens a native
+window by default. In a text console it opens the text pager. Use
+\fB\-\-tui\fR or \fB\-\-gui\fR with \fBtam show\fR or \fBtam hi\fR to select
+the reader explicitly. Set \fBtam = tui\fR in the Tamlinux interface.ini
+file to prefer text. With \fB\-\-pipe\fR, stream plain text. If
 .I PAGE
 is omitted, opens the root User Guide index (
 .I index.html

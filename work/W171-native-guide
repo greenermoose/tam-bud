@@ -1,0 +1,28 @@
+W171 NATIVE USER GUIDE
+
+Date: 2026-12-31
+AI harness: Codex 0.180.0
+AI model: gpt-6.2-sol
+Commits: this one
+
+GUIDANCE
+
+  Fred: "Implement the plan."
+
+DONE
+
+  Open Welcome and Guide pages in a native tam-atom window by default
+  from tam-last. A contents panel, section outline and offline search
+  accompany the article. The pager and the window share the document,
+  corpus, address handling, learning levels, folds and exercise engine.
+  Grow links the window in desktop builds. The bootstrap stays text-only.
+
+  Command tests, text bootstrap dependencies and fallback passed. An
+  offscreen test covers keyboard navigation, search, levels, folds and
+  practice. Headless tam-pane opened Welcome from tam-last, a learning
+  path and search results at 1200 and 690 logical pixels.
+
+HANDOFF
+
+  The 0.128.0 Develop binary is ready for visual review. Pair with
+  tam-dock 0.4.114 to try the desktop launchers.

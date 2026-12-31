@@ -18,6 +18,10 @@
 #include "tldr.h"
 #include "archwiki.h"
 #include "views.h"
+#include "guide_window.h"
+#ifdef TAM_GUIDE_GUI
+#include <tam_ui.h>
+#endif
 
 #include <errno.h>
 #include <fcntl.h>
@@ -168,13 +172,13 @@ static void print_tam_help(int tier)
             "Usage:\n"
             "  tam <subcommand> [arguments] [--options]\n\n"
             "Guide and knowledge:\n"
-            "  tam hi [--pipe]\n"
+            "  tam hi [--tui|--gui|--pipe]\n"
             "      first-run orientation and welcome guide (aliases: hello, hi)\n"
             "  tam go | start [--list|--check]\n"
             "      search activities by task or program and press Enter to open\n"
             "  tam help [TOPIC]\n"
             "      show examples, open a topic or search the Guide\n"
-            "  tam show [PAGE|-] [--pipe]\n"
+            "  tam show [PAGE|-] [--tui|--gui|--pipe]\n"
             "      open the offline guide, a page or stable topic ID, or render HTML from stdin\n"
             "      a stable ID miss exits 3; use tam search to find related pages\n"
             "  tam search [--json|--pipe] TERM...\n"
@@ -328,6 +332,46 @@ static char *read_all_stdin(size_t *out_len)
     return tam_fd_read_all(STDIN_FILENO, 0, out_len);
 }
 
+typedef enum { GUIDE_AUTO, GUIDE_TEXT, GUIDE_WINDOW } guide_mode_t;
+static guide_mode_t guide_mode;
+
+static bool guide_option(const char *arg)
+{
+    if (!strcmp(arg, "--gui")) guide_mode = GUIDE_WINDOW;
+    else if (!strcmp(arg, "--tui")) guide_mode = GUIDE_TEXT;
+    else return false;
+    return true;
+}
+
+static bool guide_wants_window(int pipe)
+{
+    if (pipe || guide_mode == GUIDE_TEXT) return false;
+#ifdef TAM_GUIDE_GUI
+    tam_ui_where_t where = {.program = "tam",
+        .ask = guide_mode == GUIDE_WINDOW ? TAM_UI_GUI : TAM_UI_AUTO,
+        .in_tty = isatty(STDIN_FILENO), .out_tty = isatty(STDOUT_FILENO)};
+    return tam_ui_choose(&where, NULL, NULL, 0) == TAM_UI_GUI;
+#else
+    return guide_mode == GUIDE_WINDOW;
+#endif
+}
+
+/* -1 asks the caller to continue with the console pager. */
+static int guide_try_window(tam_document_t *doc, const char *href, const char *root)
+{
+#ifdef TAM_GUIDE_GUI
+    int result = tam_guide_window(doc, href, root);
+    if (result >= 0) return result;
+#else
+    (void)href;
+    (void)root;
+#endif
+    fputs("tam: could not open the graphical Guide\n", stderr);
+    if (isatty(STDOUT_FILENO)) return -1;
+    tam_document_free(doc);
+    return TAM_EXIT_FAILURE;
+}
+
 static int view_document(const char *root, const char *href, const char *src,
                          size_t len, int pipe, const tam_depth_info_t *info)
 {
@@ -340,12 +384,13 @@ static int view_document(const char *root, const char *href, const char *src,
             close(tty);
         }
     }
-    int width = interactive ? tam_terminal_width() : 80;
+    bool window = info != NULL && guide_wants_window(pipe);
+    int width = window ? 72 : interactive ? tam_terminal_width() : 80;
 
     char *numbered = info == NULL ? tam_fold_number(src, len) : NULL;
     tam_document_t *doc = (info == NULL && numbered == NULL) ? NULL :
         tam_fold_render(numbered ? numbered : src, numbered ? strlen(numbered) : len,
-                        width, NULL, !interactive);
+                        width, NULL, !(interactive || window));
     free(numbered);
     if (doc == NULL) {
         return TAM_EXIT_FAILURE;
@@ -358,6 +403,10 @@ static int view_document(const char *root, const char *href, const char *src,
         }
     }
 
+    if (window) {
+        int result = guide_try_window(doc, href, root);
+        if (result >= 0) return result;
+    }
     int rc = 0;
     if (interactive) {
         tam_loader_ctx_t ctx = { .root = (char *)root,
@@ -427,6 +476,8 @@ static int cmd_show(int n, char **args)
     for (int i = 0; i < n; i++) {
         if (strcmp(args[i], "--pipe") == 0 || strcmp(args[i], "-p") == 0) {
             pipe = 1;
+        } else if (guide_option(args[i])) {
+            continue;
         } else if (strcmp(args[i], "--level") == 0 ||
                    strncmp(args[i], "--level=", 8) == 0) {
             const char *value = NULL;
@@ -526,8 +577,9 @@ static int cmd_show(int n, char **args)
                 snprintf(addr, sizeof(addr), "%s", with_lvl);
         }
         int interactive = !pipe && isatty(STDOUT_FILENO);
-        tam_loader_ctx_t ctx = {.root = root, .plain_output = !interactive};
-        int width = interactive ? tam_terminal_width() : 80;
+        bool window = guide_wants_window(pipe);
+        tam_loader_ctx_t ctx = {.root = root, .plain_output = !(interactive || window)};
+        int width = window ? 72 : interactive ? tam_terminal_width() : 80;
         tam_document_t *doc = tam_address_load(&ctx, addr, width);
         if (doc == NULL) {
             if (kind == TAM_ADDR_MAN)
@@ -542,6 +594,14 @@ static int cmd_show(int n, char **args)
                 fprintf(stderr, TAM_COMMAND_NAME ": could not open discovery page '%s'\n", page);
             free(root);
             return TAM_EXIT_FAILURE;
+        }
+        if (window) {
+            int result = guide_try_window(doc, addr, root);
+            if (result >= 0) {
+                free(root);
+                return result;
+            }
+            ctx.plain_output = !interactive;
         }
         tam_document_ensure_location(doc, addr);
         int rc = 0;
@@ -595,6 +655,8 @@ static int cmd_welcome(int n, char **args)
     for (int i = 0; i < n; i++) {
         if (strcmp(args[i], "--pipe") == 0 || strcmp(args[i], "-p") == 0) {
             pipe = 1;
+        } else if (guide_option(args[i])) {
+            continue;
         } else if (args[i][0] == '-') {
             return usage_error(args[i]);
         } else {

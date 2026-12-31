@@ -580,7 +580,7 @@ function M.build(repos, work, grow_dir, explicit, ref, selected, opts)
 
     local twig = "tam-twig"
     local specs = {
-        { name = "tam-bud", guide = true },
+        { name = "tam-bud", guide = true, atom = true },
         { name = "tam-edit", atom = true, opts = { "PKG_CONFIG_PATH=" .. fs.join(library, "lib/pkgconfig") }, desktop = true },
         { name = "tam-last", atom = true, opts = { "TERMINFODIR=/usr/share/terminfo" }, terminal = true },
         { name = "tam-clam", opts = { link } },
@@ -621,12 +621,12 @@ function M.build(repos, work, grow_dir, explicit, ref, selected, opts)
                 if pins["tam-alot"] then
                     local guide = fs.join(temporary, "tam-alot")
                     source.snapshot(fs.join(repos, "tam-alot"), pins["tam-alot"], guide, M.environment)
-                    return make_command(src, temporary, library, "install-full", prefix, "DESTDIR=" .. dest, link,
+                    return make_command(src, temporary, library, "install-full", prefix, "DESTDIR=" .. dest, link, atom_prefix,
                         "TAM_ALOT_SRC=" .. guide, "CULTIVAR_ROOT=/" .. payload,
                         "DATADIR=/" .. payload .. "/share/doc/knowledge", "DOCDIR=/" .. payload .. "/share/doc")
                 else
                     return make_command(src, temporary, library, "install", prefix, "DESTDIR=" .. dest, link,
-                        "AUTO_ALOT_SRC=", "CULTIVAR_ROOT=/" .. payload,
+                        atom_prefix,                         "AUTO_ALOT_SRC=", "CULTIVAR_ROOT=/" .. payload,
                         "DATADIR=/" .. payload .. "/share/doc/knowledge", "DOCDIR=/" .. payload .. "/share/doc")
                 end
             else

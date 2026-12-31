@@ -2279,3 +2279,7 @@ version, stage promotion and installation remain developer-directed.
 - **2026-12-29:** Command 0.124.1 (patch): the session file of a new install loads the settings from `~/.local` when they are there (W161).
 - **2026-12-29:** Command 0.124.0 (minor): a program in `~/.local/bin` comes before the packaged one in logins, services and `tam run` (W161).
 - **2026-12-29:** Command 0.123.0 (minor): Grow installs `NotoEmoji-Regular.ttf` from `tam-stem` 0.3.36 in `/usr/share/fonts/tamlinux` beside the icon font, so terminals draw emoji on every rootstock.
+- **2026-12-31:** Command 0.128.0 adds the native User Guide to full desktop
+  builds. The graphical reader and text pager load the same pages and use
+  the same Guide search and navigation. Corpus 0.190.2 updates the
+  instructions on the Welcome and index pages for both interfaces.

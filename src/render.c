@@ -8,6 +8,7 @@
 #include "html_scan.h"
 #include "num.h"
 #include "render.h"
+#include "guide_window.h"
 
 #include <ctype.h>
 #include <limits.h>
@@ -76,6 +77,11 @@ typedef struct {
     bool tight;
     bool box_header;
     int sandbox;
+#ifdef TAM_GUIDE_GUI
+    char *text;
+    size_t text_len;
+    struct tam_render_blocks blocks;
+#endif
 } reader_part_t;
 
 typedef struct {
@@ -1842,6 +1848,10 @@ fail:
 static void reader_part_free(reader_part_t *part)
 {
     tam_html_document_free(part->html);
+#ifdef TAM_GUIDE_GUI
+    free(part->text);
+    tam_render_blocks_free(&part->blocks);
+#endif
     table_free(part->table);
     free(part->id);
     char **anchors = part->table_anchors.data;
@@ -1910,6 +1920,13 @@ static int reader_add_html(reader_layout_t *layout, reader_part_t part,
     layout->next_link_id += (int)buf.links.count;
     part.html = tam_html_document_from_text(&buf, width);
     if (!part.html) goto fail;
+#ifdef TAM_GUIDE_GUI
+    part.text = buf.data;
+    part.text_len = buf.len;
+    part.blocks = buf.blocks;
+    buf.data = NULL;
+    buf.blocks = (struct tam_render_blocks){0};
+#endif
     tam_render_buf_free(&buf);
     return reader_part_add(layout, part);
 fail:
@@ -2647,3 +2664,128 @@ char *tam_document_text(const tam_document_t *doc)
     free(links);
     return res;
 }
+
+#ifdef TAM_GUIDE_GUI
+static bool guide_append(struct tam_render_buf *b, const char *s, size_t n)
+{
+    if (n >= SIZE_MAX - b->len) return false;
+    size_t need = b->len + n + 1;
+    if (need > b->cap) {
+        size_t cap = need <= SIZE_MAX / 2 ? need * 2 : need;
+        char *text = realloc(b->data, cap);
+        if (!text) return false;
+        b->data = text;
+        b->cap = cap;
+    }
+    memcpy(b->data + b->len, s, n);
+    b->len += n;
+    b->data[b->len] = '\0';
+    return true;
+}
+
+static bool guide_block(struct tam_render_buf *b, off_t start, int kind, int level)
+{
+    if (b->blocks.count == b->blocks.cap) {
+        size_t cap = b->blocks.cap ? b->blocks.cap * 2 : 32;
+        void *items = tam_reallocarray(b->blocks.items, cap, sizeof(*b->blocks.items));
+        if (!items) return false;
+        b->blocks.items = items;
+        b->blocks.cap = cap;
+    }
+    b->blocks.items[b->blocks.count++] = (struct tam_render_block){
+        .start = start, .end = (off_t)b->len, .kind = kind, .level = level
+    };
+    return true;
+}
+
+static bool guide_link(struct tam_render_buf *b, const char *url, off_t start,
+                       off_t end)
+{
+    ssize_t index = tam_render_links_add_item(&b->links, url, strlen(url), start);
+    return index >= 0 && tam_render_links_push_span(&b->links, start, end, index);
+}
+
+static bool guide_html(struct tam_render_buf *b, const reader_part_t *part)
+{
+    off_t base = (off_t)b->len;
+    if (!guide_append(b, part->text, part->text_len)) return false;
+    for (size_t i = 0; i < part->blocks.count; i++) {
+        struct tam_render_block block = part->blocks.items[i];
+        size_t len = b->len;
+        b->len = (size_t)(base + block.end);
+        bool ok = guide_block(b, base + block.start, block.kind, block.level);
+        b->len = len;
+        if (!ok) return false;
+    }
+    const struct tam_render_styles *styles = tam_html_document_styles(part->html);
+    for (size_t i = 0; i < styles->count; i++) {
+        struct tam_render_span span = styles->spans[i];
+        if (!tam_render_styles_push(&b->styles, base + span.start, base + span.end,
+                                    span.style)) return false;
+    }
+    const struct tam_render_links *links = tam_html_document_links(part->html);
+    size_t first = b->links.count;
+    for (size_t i = 0; i < links->count; i++) {
+        struct tam_render_link link = links->items[i];
+        if (tam_render_links_add_item(&b->links, link.url, strlen(link.url),
+                                      base + link.first_byte) < 0) return false;
+    }
+    for (size_t i = 0; i < links->span_count; i++) {
+        struct tam_render_link_span span = links->spans[i];
+        if (!tam_render_links_push_span(&b->links, base + span.start, base + span.end,
+                                        first + span.link_index)) return false;
+    }
+    return b->len && (b->data[b->len - 1] == '\n' || guide_append(b, "\n", 1));
+}
+
+static bool guide_line(struct tam_render_buf *b, const tam_line_t *line)
+{
+    for (size_t i = 0; i < line->nspans; i++) {
+        const tam_span_t *span = &line->spans[i];
+        off_t start = (off_t)b->len;
+        if (!guide_append(b, span->text, strlen(span->text))) return false;
+        if (span->href && !guide_link(b, span->href, start, (off_t)b->len)) return false;
+    }
+    return guide_append(b, "\n", 1);
+}
+
+int tam_guide_project(const tam_document_t *doc, struct tam_render_buf *out,
+                      off_t *rows)
+{
+    if (!doc->layout) return -1;
+    const reader_layout_t *layout = doc->layout;
+    const reader_part_t *parts = layout->parts.data;
+    size_t row = 0;
+    if (doc->location.nspans && !guide_line(out, &doc->location)) return -1;
+    bool title = false;
+    for (size_t i = 0; i < layout->parts.len && !title; i++)
+        for (size_t j = 0; j < parts[i].blocks.count; j++)
+            if (parts[i].blocks.items[j].kind == TAM_RENDER_BLOCK_HEADING &&
+                parts[i].blocks.items[j].level == 1) title = true;
+    if (!title && doc->title && *doc->title) {
+        off_t start = (off_t)out->len;
+        if (!guide_append(out, doc->title, strlen(doc->title)) ||
+            !guide_append(out, "\n", 1) ||
+            !guide_block(out, start, TAM_RENDER_BLOCK_HEADING, 1)) return -1;
+    }
+    for (size_t i = 0; i < layout->parts.len; i++) {
+        const reader_part_t *part = &parts[i];
+        off_t start = (off_t)out->len;
+        if (part->html && !guide_html(out, part)) return -1;
+        while (row < doc->nlines && doc->lines[row].logical_block <= i) {
+            const tam_line_t *line = &doc->lines[row];
+            if (part->html) {
+                size_t offset = line->logical_offset / 16;
+                rows[row++] = start + (off_t)(offset < part->text_len ? offset : 0);
+            } else {
+                rows[row++] = (off_t)out->len;
+                if (!guide_line(out, line)) return -1;
+            }
+        }
+        if (!part->html && (off_t)out->len > start &&
+            !guide_block(out, start, part->kind == READER_RULE ?
+                         TAM_RENDER_BLOCK_RULE : TAM_RENDER_BLOCK_TABLE, 0)) return -1;
+    }
+    return 0;
+}
+#endif

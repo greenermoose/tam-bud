@@ -91,7 +91,12 @@ TAM      := $(BUILD)/tam
 TAM_GO   := $(BUILD)/tam-go
 TAM_GROW := $(BUILD)/tam-grow
 TAM_WIPE := $(BUILD)/tam-wipe
-HELP_SRC := src/tam.c src/identity.c src/documentation.c src/doc_avail.c src/corpus.c src/views.c src/template.c src/address.c src/html.c src/html_scan.c src/render.c src/sandbox.c src/display.c src/pager.c src/pager_draw.c src/pager_input.c src/pager_links.c src/pager_nav.c src/pager_search.c src/pager_screen.c src/external.c src/terminal.c src/man.c src/index.c src/depth.c src/fold.c src/ask.c src/info.c src/discovery.c src/tldr.c src/archwiki.c
+HELP_SRC := src/tam.c src/identity.c src/documentation.c src/doc_avail.c src/corpus.c src/views.c src/template.c src/address.c src/html.c src/html_scan.c src/render.c src/sandbox.c src/display.c src/pager.c src/pager_draw.c src/pager_input.c src/pager_links.c src/pager_nav.c src/pager_search.c src/pager_screen.c src/external.c src/terminal.c src/man.c src/index.c src/depth.c src/fold.c src/ask.c src/info.c src/discovery.c src/tldr.c src/archwiki.c src/guide_window.c
+ifdef ATOM_PREFIX
+  override CPPFLAGS += -DTAM_GUIDE_GUI -I$(ATOM_PREFIX)/include
+  GUIDE_LIBS = $(ATOM_PREFIX)/lib/libatom.a -ltam-keymap -lm
+  GUIDE_TEST = $(BUILD)/test-guide-window
+endif
 GO_SRC   := src/go_main.c src/start_cmd.c src/start/frame.c src/start/input.c src/start/menu.c src/start/run.c src/start/screen.c src/start/util.c src/run_cmd.c src/doc_avail.c src/identity.c
 GROW_SRC := src/grow_main.c src/upgrade.c src/install.c src/look_hw.c src/where.c src/identity.c
 WIPE_SRC := src/wipe_main.c src/wipe.c
@@ -148,7 +153,7 @@ override CPPFLAGS += -DTAM_CULTIVAR_ROOT=\"$(CULTIVAR_ROOT)\" -DTAM_DOCDIR=\"$(D
 override CPPFLAGS += -DTAM_DATADIR=\"$(DATADIR)\"
 IDENTITY_FLAGS = -DTAM_BUILD=\"$(TAM_BUILD_ID)\" -DTAM_SOURCE_REVISION=\"$(TAM_SOURCE_REVISION)\" -DTAM_SOURCE_DIRTY=$(TAM_SOURCE_DIRTY)
 COMPILE_CONFIG = $(CC) $(CPPFLAGS) $(CFLAGS) $(TERMINFO_CFLAGS) $(LIBTAM_CFLAGS)
-LINK_CONFIG = $(CC) $(LDFLAGS) $(COMMAND_LIBTAM_LIBS) $(LDLIBS) $(TERMINFO_LIBS)
+LINK_CONFIG = $(CC) $(LDFLAGS) $(GUIDE_LIBS) $(COMMAND_LIBTAM_LIBS) $(LDLIBS) $(TERMINFO_LIBS)
 ifeq ($(origin LIBTAM_ARCHIVE),undefined)
   LIBTAM_ARCHIVE := $(or $(filter %.a,$(LIBTAM_LIBS)),$(wildcard $(if $(LIBTAM_PREFIX),$(LIBTAM_PREFIX)/lib,$(shell $(PKG_CONFIG) --variable=libdir libtam 2>/dev/null))/libtam.a))
 endif
@@ -263,8 +268,8 @@ $(BUILD)/%.o: src/%.c $(BUILD)/compile-config | $(BUILD)/.directory libtam-check
 $(BUILD)/tam.o $(BUILD)/upgrade.o: private CPPFLAGS += $(IDENTITY_FLAGS)
 $(BUILD)/tam.o $(BUILD)/upgrade.o: $(BUILD)/identity-config
 
-$(TAM): $(TAM_OBJS) $(LIBTAM_ARCHIVE) $(LIBTAM_RENDER_ARCHIVE) $(BUILD)/link-config | $(BUILD)/.directory
-	$(CC) $(TAM_OBJS) $(LDFLAGS) $(COMMAND_LIBTAM_LIBS) $(LDLIBS) $(TERMINFO_LIBS) -o $@
+$(TAM): $(TAM_OBJS) $(filter %.a,$(GUIDE_LIBS)) $(LIBTAM_ARCHIVE) $(LIBTAM_RENDER_ARCHIVE) $(BUILD)/link-config | $(BUILD)/.directory
+	$(CC) $(TAM_OBJS) $(LDFLAGS) $(GUIDE_LIBS) $(COMMAND_LIBTAM_LIBS) $(LDLIBS) $(TERMINFO_LIBS) -o $@
 
 $(TAM_GO): $(GO_OBJS) $(LIBTAM_ARCHIVE) $(BUILD)/link-config | $(BUILD)/.directory
 	$(CC) $(GO_OBJS) $(LDFLAGS) $(LIBTAM_LIBS) $(LDLIBS) -o $@
@@ -279,14 +284,17 @@ $(TAM_WIPE): $(WIPE_OBJS) $(LIBTAM_ARCHIVE) $(BUILD)/link-config | $(BUILD)/.dir
 $(BUILD)/tam-test.o: src/tam.c $(BUILD)/compile-config $(BUILD)/identity-config | $(BUILD)/.directory libtam-check
 	$(CC) $(CPPFLAGS) $(IDENTITY_FLAGS) $(CFLAGS) $(TERMINFO_CFLAGS) $(LIBTAM_CFLAGS) -DTAM_GROW_BIN=\"tam-grow-test\" -MMD -MP -c $< -o $@
 
+$(BUILD)/test-guide-window: tests/test_guide_window.c src/guide_window.c $(filter-out $(BUILD)/tam.o $(BUILD)/guide_window.o,$(TAM_OBJS)) $(filter %.a,$(GUIDE_LIBS)) $(LIBTAM_ARCHIVE) $(LIBTAM_RENDER_ARCHIVE)
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(LIBTAM_CFLAGS) $< $(filter %.o,$^) $(LDFLAGS) $(GUIDE_LIBS) $(COMMAND_LIBTAM_LIBS) $(LDLIBS) $(TERMINFO_LIBS) -o $@
+
 $(BUILD)/identity-test.o: src/identity.c $(BUILD)/compile-config | $(BUILD)/.directory libtam-check
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(TERMINFO_CFLAGS) $(LIBTAM_CFLAGS) -DTAM_ACTIVE_CULTIVAR_ROOT=\"\" -MMD -MP -c $< -o $@
 
 $(BUILD)/tam-grow-test: $(GROW_TEST_OBJS) $(LIBTAM_ARCHIVE) $(BUILD)/link-config | $(BUILD)/.directory
 	$(CC) $(GROW_TEST_OBJS) $(LDFLAGS) $(LIBTAM_LIBS) $(LDLIBS) -o $@
 
-$(BUILD)/tam-test: $(TEST_OBJS) $(BUILD)/tam-grow-test $(LIBTAM_ARCHIVE) $(LIBTAM_RENDER_ARCHIVE) $(BUILD)/link-config | $(BUILD)/.directory
-	$(CC) $(TEST_OBJS) $(LDFLAGS) $(COMMAND_LIBTAM_LIBS) $(LDLIBS) $(TERMINFO_LIBS) -o $@
+$(BUILD)/tam-test: $(TEST_OBJS) $(filter %.a,$(GUIDE_LIBS)) $(BUILD)/tam-grow-test $(LIBTAM_ARCHIVE) $(LIBTAM_RENDER_ARCHIVE) $(BUILD)/link-config | $(BUILD)/.directory
+	$(CC) $(TEST_OBJS) $(LDFLAGS) $(GUIDE_LIBS) $(COMMAND_LIBTAM_LIBS) $(LDLIBS) $(TERMINFO_LIBS) -o $@
 
 $(BUILD)/test_wipe: tests/test_wipe.c $(BUILD)/wipe.o $(LIBTAM_ARCHIVE) $(BUILD)/compile-config $(BUILD)/link-config | $(BUILD)/.directory libtam-check
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(LIBTAM_CFLAGS) -MMD -MP -MF $(BUILD)/test_wipe.d tests/test_wipe.c $(BUILD)/wipe.o $(LDFLAGS) $(LIBTAM_LIBS) $(LDLIBS) -o $@
@@ -367,17 +375,17 @@ _test: _test-command
 	+@$(MAKE) --no-print-directory corpus-tool-tests
 
 # The same tests as _test and the lifecycle tests, with the long ones together.
-_test-full: _command _corpus $(BUILD)/tam-test $(BUILD)/test_wipe $(BUILD)/test_look $(BUILD)/test_start $(BUILD)/test_template
+_test-full: _command _corpus $(BUILD)/tam-test $(BUILD)/test_wipe $(BUILD)/test_look $(BUILD)/test_start $(BUILD)/test_template $(GUIDE_TEST)
 	@$(RUN_EACH) "Command, tooling and lifecycle tests" $(COMMAND_TESTS) "$(LUA) tests/test_bud_lifecycle.lua" \
 		$(if $(SKIP_UNIT_TESTS),,$(foreach t,$(CORPUS_TOOL_TESTS),"$(CORPUS_LUA) tools/lib/test.lua -q $(t)"))
 	+@$(MAKE) --no-print-directory _corpus-check CORPUS_CACHE=0
 
 # Each of these runs beside the others.
 COMMAND_TESTS = $(foreach p,cli pty search docs views,"env TAM_TEST_KNOWLEDGE_DIR='$(abspath $(BUILD)/guide)' $(LUA) tests/run.lua '$(abspath $(BUILD)/tam-test)' $(p)") \
-	$(BUILD)/test_wipe $(BUILD)/test_look $(BUILD)/test_start $(BUILD)/test_template \
+	$(BUILD)/test_wipe $(BUILD)/test_look $(BUILD)/test_start $(BUILD)/test_template $(GUIDE_TEST) \
 	"$(LUA) tools/lib/test.lua -q tests/test_upgrade.lua" "$(LUA) tests/render.lua $(CURDIR)/$(TAM)"
 
-_test-command: _command _corpus $(BUILD)/tam-test $(BUILD)/test_wipe $(BUILD)/test_look $(BUILD)/test_start $(BUILD)/test_template
+_test-command: _command _corpus $(BUILD)/tam-test $(BUILD)/test_wipe $(BUILD)/test_look $(BUILD)/test_start $(BUILD)/test_template $(GUIDE_TEST)
 	@$(RUN_EACH) "Command tests" $(COMMAND_TESTS)
 
 _command-checks: _test-command

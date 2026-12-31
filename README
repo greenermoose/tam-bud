@@ -29,6 +29,7 @@ for design details and current limits.
   make grow-verify           verify an installed Tamlinux scion
   make test-grow             run scion grow/preflight/transaction/verify tests
   make command             build the command against installed libtam
+                            pass ATOM_PREFIX for the native Guide window
   make corpus              build Volume 0 under build/guide
   make corpus-check REPOS=..
                             check the Guide with the pinned libtam sources
