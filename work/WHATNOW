@@ -1,11 +1,11 @@
 WHATNOW
 
-Updated: 2026-12-31, with command 0.128.0, Guide 0.190.2
+Updated: 2026-12-31, with command 0.129.0, Guide 0.190.2
 
 STATE
-  W171 on dev. The native User Guide opens from tam-last with a contents
-  panel, page outline, search and proportional text. The console and
-  desktop readers use the same Guide. Develop visual review is pending.
+  W172 on dev. The desktop Guide uses wrapping navigation, a reading
+  level chooser, separate search and find, and a page status bar.
+  Build with tam-atom 0.6.39. Develop visual review is pending.
   W170 on dev (command 0.127.0). Partitioned Makefile SRC into HELP_SRC
   (31 files, including doc_avail.c and identity.c), GO_SRC, GROW_SRC,
   and WIPE_SRC so tam and tam-test exclude src/upgrade.c (removing all six

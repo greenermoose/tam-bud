@@ -44,7 +44,15 @@ int main(void)
     forward(NULL, &g);
     assert(!strcmp(g.nav.cur_href, "index.html"));
 
+    find(NULL, &g);
+    assert(atom_find_bar_is_open(g.findbar));
+    match_page(&g, "e", false);
+    off_t first_hit = g.match;
+    assert(first_hit >= 0);
+    match_page(&g, "e", true);
+    assert(g.match > first_hit);
     open_lookup(&g, "tam:search?query=", "Search Guide");
+    assert(!atom_find_bar_is_open(g.findbar));
     atom_entry_text_set(g.entry, "welcome");
     key(&g, ATOM_KEY_ENTER);
     assert(strstr(g.article.data, "Fixture Welcome"));
@@ -57,9 +65,14 @@ int main(void)
     visit(&g, "layered.html?level=novice");
     assert(strstr(g.article.data, "SHARED_CONTENT"));
     assert(!strstr(g.article.data, "EXPERT_PARAGRAPH"));
-    atom_widget *expert = button(g.contents, "Expert", level, &g);
-    atom_data_set(expert, (void *)(intptr_t)'3');
-    level(expert, &g);
+    choose_level(NULL, &g);
+    key(&g, ATOM_KEY_ESC);
+    assert(g.nav.lens == TAM_LEVEL_NOVICE);
+    choose_level(NULL, &g);
+    key(&g, ATOM_KEY_TAB);
+    key(&g, ATOM_KEY_TAB);
+    key(&g, ATOM_KEY_ENTER);
+    assert(g.nav.lens == TAM_LEVEL_EXPERT);
     assert(strstr(g.article.data, "EXPERT_PARAGRAPH"));
 
     guide_close(&g);
@@ -95,6 +108,38 @@ int main(void)
     key(&g, ATOM_KEY_ESC);
     assert(!g.nav.active_sandbox);
     guide_close(&g);
+    tam_lens_override(0);
+    const char article[] = "<h1>Fixture</h1><pre>\n  /\\\n /\\/\\\n  ||</pre>"
+        "<h2>A section heading much longer than twenty five columns with UTF-8 é</h2>"
+        "<h3>Next</h3><p>Example</p>";
+    const int widths[] = {690, 900, 1050, 1280, 1600, 2048};
+    for (size_t i = 0; i < sizeof(widths)/sizeof(widths[0]); i++) {
+        int width = widths[i];
+        g = (struct guide){.win = atom_win_offscreen(width, 760, i%2 ? 150 : 120)};
+        doc = tam_doc_render_html(article, sizeof(article)-1, 72);
+        doc->revision = strdup("Rev 65 Last updated 2026-11-26 06:44");
+        guide_setup(&g, doc, "welcome.html", &ctx);
+        assert(show_page(&g));
+        atom_win_render(g.win);
+        assert(g.count == 2 && g.tree >= 0 && g.trunk > g.tree);
+        atom_color ink;
+        assert(tree(&g, g.tree, &ink) && ink == atom_theme_palette(atom_theme_get(), "primary"));
+        assert(tree(&g, g.trunk, &ink) && ink == atom_theme_palette(atom_theme_get(), "accent"));
+        assert(!tree(&g, g.trunk + 1, &ink));
+        assert(atom_visible_get(g.right) == (width >= 1280));
+        assert(atom_visible_get(g.rail) == (width >= 900));
+        assert(strstr(atom_status_right_get(g.status), "Nov 26, 2026"));
+        if (!g.narrow) {
+            struct atom_rect a = atom_geometry(g.items[0].widget);
+            struct atom_rect b = atom_geometry(g.items[1].widget);
+            assert(a.h > b.h && a.y + a.h <= b.y);
+        }
+        atom_emit(g.items[0].widget, ATOM_CLICKED);
+        assert(g.active == 0 && atom_focused(g.reader));
+        zoom(&g, 50);
+        atom_win_render(g.win);
+        guide_close(&g);
+    }
     atom_shutdown();
     char *state = tam_xdg_path(TAM_XDG_STATE, "tam", "level", false);
     if (state) {

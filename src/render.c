@@ -2771,6 +2771,13 @@ int tam_guide_project(const tam_document_t *doc, struct tam_render_buf *out,
     for (size_t i = 0; i < layout->parts.len; i++) {
         const reader_part_t *part = &parts[i];
         off_t start = (off_t)out->len;
+        /* The toolbar carries the lens. Keep related links. */
+        if (part->kind == READER_LEVEL && part->html &&
+            !tam_html_document_links(part->html)->count && (!i || doc->hidden)) {
+            while (row < doc->nlines && doc->lines[row].logical_block <= i)
+                rows[row++] = start;
+            continue;
+        }
         if (part->html && !guide_html(out, part)) return -1;
         while (row < doc->nlines && doc->lines[row].logical_block <= i) {
             const tam_line_t *line = &doc->lines[row];

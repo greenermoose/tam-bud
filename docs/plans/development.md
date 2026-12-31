@@ -2283,3 +2283,4 @@ version, stage promotion and installation remain developer-directed.
   builds. The graphical reader and text pager load the same pages and use
   the same Guide search and navigation. Corpus 0.190.2 updates the
   instructions on the Welcome and index pages for both interfaces.
+- **2026-12-31:** Command 0.129.0 redesigns the desktop Guide with responsive navigation, separate page find and a reading level selector. Desktop builds require tam-atom 0.6.39.

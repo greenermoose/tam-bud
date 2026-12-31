@@ -26,6 +26,15 @@ struct guide {
     char *pending_url;
     atom_widget *win, *header, *reader, *rail, *outline, *contents;
     atom_widget *back, *forward, *entry, *exercise, *input, *status, *first_section;
+    atom_widget *edges[4], *gaps[2], *fields[2], *bars[2], *sections[4];
+    atom_widget *right, *toggle, *home, *level_label, *lens, *dialog, *findbar;
+    atom_widget *notice, *banner, *all;
+    struct { off_t offset; atom_widget *widget; } *items;
+    size_t count, active;
+    int margin, gap;
+    off_t tree, trunk;
+    bool resizing;
+    bool wide, small, stacked;
     bool narrow, rail_open, wide_hidden;
 };
 
@@ -44,6 +53,50 @@ static off_t article_size(void *data)
     return (off_t)((struct guide *)data)->article.len;
 }
 
+static void highlight(struct guide *g, size_t active)
+{
+    if (g->active == active) return;
+    if (g->active < g->count) atom_style(g->items[g->active].widget, "nav");
+    if (active < g->count) atom_style(g->items[active].widget, "current");
+    g->active = active;
+}
+
+static void track_section(struct guide *g)
+{
+    bool end = false;
+    atom_reader_rows(g->reader, NULL, 0, &end);
+    off_t top = atom_reader_top_get(g->reader);
+    size_t active = SIZE_MAX;
+    for (size_t i = 0; i < g->count; i++)
+        if (g->items[i].offset <= top || (top && end)) active = i;
+    highlight(g, active);
+}
+
+static void status(struct guide *g, const char *message)
+{
+    const char *rev = g->nav.doc->revision;
+    char date[128] = "";
+    int n, y, m, d;
+    static const char *months[] = {"Jan","Feb","Mar","Apr","May","Jun",
+                                   "Jul","Aug","Sep","Oct","Nov","Dec"};
+    if (rev && sscanf(rev, "Rev %d Last updated %d-%d-%d", &n, &y, &m, &d) == 4 &&
+        m >= 1 && m <= 12)
+        snprintf(date, sizeof(date), "Rev %d     Updated %s %d, %d", n, months[m-1], d, y);
+    else if (rev) snprintf(date, sizeof(date), "%s", rev);
+    atom_status_set(g->status, message, date);
+    atom_tooltip_set(g->status, rev);
+}
+
+static bool tree(void *data, off_t line, atom_color *color)
+{
+    struct guide *g = data;
+    if (g->tree < 0 || line < g->tree || line > g->trunk) return false;
+    *color = atom_theme_palette(atom_theme_get(), line == g->trunk ? "accent" : "primary");
+    return true;
+}
+
+static void outline(struct guide *g);
+
 static void moved(atom_widget *widget, void *data)
 {
     struct guide *g = data;
@@ -52,24 +105,58 @@ static void moved(atom_widget *widget, void *data)
     for (size_t i = 0; i < g->nav.doc->nlines; i++)
         if (g->rows[i] <= top && g->rows[i] >= g->rows[row]) row = (int)i;
     g->nav.top = g->nav.cursor_line = row;
+    track_section(g);
 }
 
 static void sidebar(struct guide *g)
 {
+    bool open = g->narrow ? g->rail_open : !g->wide_hidden;
     atom_expand(g->rail, g->narrow, 1);
-    atom_visible_set(g->rail, g->narrow ? g->rail_open : !g->wide_hidden);
-    atom_visible_set(g->reader, !g->narrow || !g->rail_open);
+    atom_visible_set(g->rail, open);
+    atom_visible_set(g->right, open && g->wide && g->count);
+    atom_visible_set(g->reader, !g->narrow || !open);
+    atom_style(g->toggle, open ? "accent" : "tool");
 }
 
 static void layout(atom_widget *widget, int width, void *data)
 {
-    (void)widget;
     struct guide *g = data;
-    bool narrow = width < 900;
-    if (g->narrow != narrow) {
+    int logical = (int)((double)width * 120 / atom_widget_px(widget, 120));
+    int margin = logical > 1360 ? (logical - 1360) / 2 : 0;
+    if (margin != g->margin) {
+        g->margin = margin;
+        for (int i = 0; i < 4; i++) atom_min_size(g->edges[i], margin, 0);
+    }
+    bool narrow = logical < 900, wide = logical >= 1280;
+    if (narrow != g->narrow || wide != g->wide) {
         g->narrow = narrow;
+        g->wide = wide;
         g->rail_open = false;
+        outline(g);
         sidebar(g);
+    }
+    bool stacked = logical < 960;
+    if (g->stacked != stacked) {
+        bool focus = atom_focused(g->entry);
+        atom_widget *next = g->fields[stacked];
+        atom_entry_text_set(next, atom_entry_text_get(g->entry));
+        g->entry = next;
+        g->stacked = stacked;
+        atom_visible_set(g->bars[0], !stacked);
+        atom_visible_set(g->bars[1], stacked);
+        if (focus) atom_focus(next);
+    }
+    int gap = !stacked && logical > 1080 ? ((logical > 1360 ? 1360 : logical) - 1080)/2 : 0;
+    if (gap != g->gap) {
+        g->gap = gap;
+        for (int i = 0; i < 2; i++) atom_min_size(g->gaps[i], gap, 0);
+    }
+    bool small = logical < 560;
+    if (small != g->small) {
+        g->small = small;
+        atom_button_text_set(g->home, small ? "⌂" : "⌂  Home");
+        atom_button_text_set(g->toggle, small ? "☰" : "☰  Contents");
+        atom_visible_set(g->level_label, !small);
     }
 }
 
@@ -95,7 +182,85 @@ static void jump_heading(atom_widget *widget, void *data)
     g->rail_open = false;
     sidebar(g);
     atom_reader_top_set(g->reader, offset);
+    for (size_t i = 0; i < g->count; i++)
+        if (g->items[i].offset == offset) highlight(g, i);
     atom_focus(g->reader);
+}
+
+static void outline(struct guide *g)
+{
+    atom_del(g->outline);
+    g->outline = atom_box_add(g->wide ? g->right : g->contents, ATOM_VERTICAL);
+    atom_box_padding_set(g->outline, g->wide ? 16 : 0);
+    atom_box_spacing_set(g->outline, 4);
+    free(g->items);
+    g->items = calloc(g->article.blocks.count, sizeof(*g->items));
+    g->count = 0;
+    g->active = SIZE_MAX;
+    if (!g->items) return;
+    for (size_t i = 0; i < g->article.blocks.count; i++) {
+        struct tam_render_block b = g->article.blocks.items[i];
+        if (b.kind != TAM_RENDER_BLOCK_HEADING || b.level < 2) continue;
+        if (!g->count) {
+            if (!g->wide) atom_separator_add(g->outline);
+            atom_style(atom_label_add(g->outline, "On this page"), "title");
+        }
+        char *label = strndup(g->article.data + b.start, b.end - b.start);
+        if (!label) continue;
+        label[strcspn(label, "\n")] = 0;
+        char *indented = NULL;
+        if (b.level > 2 && asprintf(&indented, "%*s%s", (b.level-2)*4, "", label) < 0)
+            indented = NULL;
+        atom_widget *item = atom_button_add(g->outline, indented ? indented : label);
+        free(indented);
+        free(label);
+        atom_align(item, ATOM_FILL, ATOM_START);
+        atom_style(item, "nav");
+        atom_data_set(item, (void *)(intptr_t)b.start);
+        atom_on(item, ATOM_CLICKED, jump_heading, g);
+        g->items[g->count].offset = b.start;
+        g->items[g->count++].widget = item;
+    }
+}
+
+static void page_controls(struct guide *g)
+{
+    outline(g);
+    sidebar(g);
+    for (size_t i = 0; i < 4; i++)
+        atom_style(g->sections[i], !strcmp(g->nav.cur_href, atom_data_get(g->sections[i]))
+                   ? "current" : "nav");
+    char text[128];
+    snprintf(text, sizeof(text), "%s  ▾", tam_level_label(g->nav.lens));
+    atom_button_text_set(g->lens, text);
+    bool missing = g->nav.lens && g->nav.doc->levels &&
+                   !(g->nav.doc->levels & g->nav.lens);
+    if (missing)
+        snprintf(text, sizeof(text), "No %s version. Showing the full page.",
+                 tam_level_label(g->nav.lens));
+    else
+        snprintf(text, sizeof(text), "%d section%s hidden at this reading level",
+                 g->nav.doc->hidden, g->nav.doc->hidden == 1 ? "" : "s");
+    atom_label_text_set(g->notice, text);
+    atom_visible_set(g->banner, missing || g->nav.doc->hidden);
+    atom_visible_set(g->all, !missing);
+    g->tree = -1;
+    if (strcmp(g->nav.cur_href, "welcome.html")) return;
+    /* Only the Welcome illustration. Ignore indentation supplied by the
+     * HTML renderer and leave every other example alone. */
+    for (size_t i = 0; i < g->article.blocks.count; i++) {
+        struct tam_render_block b = g->article.blocks.items[i];
+        if (b.kind != TAM_RENDER_BLOCK_CODE) continue;
+        const char *p = g->article.data + b.start;
+        int trunk = 0, end = 0;
+        if (sscanf(p, " /\\ /\\/\\ %n||%n", &trunk, &end) == 0 && end &&
+            b.start + end <= b.end) {
+            while (trunk && p[trunk-1] != '\n') trunk--;
+            g->tree = b.start;
+            g->trunk = b.start + trunk;
+            break;
+        }
+    }
 }
 
 static bool show_page(struct guide *g)
@@ -115,8 +280,11 @@ static bool show_page(struct guide *g)
                            &g->article.blocks);
     tam_render_buf_free(&old);
     g->link = g->match = -1;
-    g->rail_open = false;
-    sidebar(g);
+    if (!g->resizing) {
+        g->rail_open = false;
+        atom_find_bar_close(g->findbar);
+    }
+    page_controls(g);
     atom_reader_current_set(g->reader, -1, -1);
     atom_reader_selection_set(g->reader, 0, 0);
     size_t top = (size_t)g->nav.top;
@@ -126,29 +294,11 @@ static bool show_page(struct guide *g)
                                 g->nav.doc->title : "User Guide");
     atom_disabled_set(g->back, !g->nav.nhistory);
     atom_disabled_set(g->forward, !g->nav.nforward);
-    atom_label_text_set(g->status, g->nav.msg[0] ? g->nav.msg :
-                        g->nav.doc->revision ? g->nav.doc->revision : "");
+    status(g, g->nav.msg);
     atom_visible_set(g->exercise, g->nav.active_sandbox != 0);
-    atom_del(g->outline);
-    g->outline = atom_box_add(g->contents, ATOM_VERTICAL);
-    bool heading = false;
-    for (size_t i = 0; i < article.blocks.count; i++) {
-        struct tam_render_block b = article.blocks.items[i];
-        if (b.kind != TAM_RENDER_BLOCK_HEADING || b.level < 2) continue;
-        if (!heading) atom_label_add(g->outline, "On this page");
-        heading = true;
-        char *label = strndup(article.data + b.start,
-                              strcspn(article.data + b.start, "\n"));
-        if (!label) continue;
-        char short_label[120];
-        tam_render_label(short_label, sizeof(short_label), 25, label);
-        atom_widget *button = atom_button_add(g->outline, short_label);
-        atom_data_set(button, (void *)(intptr_t)b.start);
-        atom_align(button, ATOM_FILL, ATOM_START);
-        atom_on(button, ATOM_CLICKED, jump_heading, g);
-        free(label);
-    }
-    atom_focus(g->nav.active_sandbox ? g->input : g->reader);
+    track_section(g);
+    if (!g->resizing)
+        atom_focus(g->nav.active_sandbox ? g->input : g->reader);
     return true;
 }
 
@@ -165,7 +315,9 @@ static void resize_article(void *data)
     moved(g->reader, g);
     g->nav.width = g->columns + 1;
     pager_reflow(&g->nav, g->columns);
+    g->resizing = true;
     refresh(g);
+    g->resizing = false;
 }
 
 static void columns_changed(void *data, int columns)
@@ -178,10 +330,15 @@ static void columns_changed(void *data, int columns)
 
 static void open_lookup(struct guide *g, const char *route, const char *hint)
 {
+    if (route && !strcmp(route, "tam:search?query=") && !strcmp(hint, "Search Guide")) {
+        atom_find_bar_close(g->findbar);
+        atom_focus(g->entry);
+        return;
+    }
+    if (g->rail_open) toggle_contents(NULL, g);
+    g->match = -1;
     g->lookup = route;
-    atom_entry_text_set(g->entry, "");
-    atom_entry_placeholder_set(g->entry, hint);
-    atom_focus(g->entry);
+    atom_find_bar_open(g->findbar, hint, "", !route);
 }
 
 static void visit(struct guide *g, const char *url)
@@ -208,10 +365,10 @@ static void visit(struct guide *g, const char *url)
             g->pending_url = strdup(target);
             snprintf(g->nav.msg, sizeof(g->nav.msg), "Activate again to open %.110s", target);
         }
-        atom_label_text_set(g->status, g->nav.msg);
+        status(g, g->nav.msg);
     } else if (!strcmp(target, "tam:go") || !strcmp(target, "tam:start")) {
         const char *argv[] = {"tam-menu", "summon", "start", NULL};
-        if (tam_spawn_detached(argv) != 0) atom_label_text_set(g->status, "Could not open Go");
+        if (tam_spawn_detached(argv) != 0) status(g, "Could not open Go");
     } else if (tam_addr_is_prompt(target)) {
         static const struct { const char *action, *route, *hint; } prompts[] = {
             {"page-search", NULL, "Find on this page"},
@@ -265,35 +422,78 @@ static bool select_link(struct guide *g, bool reverse)
     if (!n || row < visible[0] || row > visible[(n < 256 ? n : 256) - 1])
         atom_reader_top_set(g->reader, row);
     atom_reader_current_set(g->reader, row, next);
+    track_section(g);
     return true;
+}
+
+static void submit(struct guide *g, const char *route, const char *query)
+{
+    if (!query || !*query) return;
+    char *encoded = tam_query_encode(query), *target = NULL;
+    if (encoded && asprintf(&target, "%s%s", route, encoded) >= 0) {
+        visit(g, target);
+        free(target);
+    }
+    free(encoded);
 }
 
 static void lookup(atom_widget *widget, void *data)
 {
     struct guide *g = data;
-    const char *query = atom_entry_text_get(widget);
-    if (!query || !*query) return;
-    if (g->lookup) {
-        char *encoded = tam_query_encode(query);
-        char *target = NULL;
-        if (encoded && asprintf(&target, "%s%s", g->lookup, encoded) >= 0) {
-            visit(g, target);
-            free(target);
+    atom_find_bar_close(g->findbar);
+    submit(g, "tam:search?query=", atom_entry_text_get(widget));
+}
+
+static void match_page(struct guide *g, const char *query, bool reverse)
+{
+    if (!query || !*query || !g->article.len) return;
+    const char *text = g->article.data, *hit = NULL;
+    if (reverse) {
+        const char *last = NULL;
+        for (const char *p = text; (p = strcasestr(p, query)); p++) {
+            last = p;
+            if (p - text < g->match) hit = p;
         }
-        free(encoded);
-    } else if (g->article.len) {
-        const char *text = g->article.data;
-        const char *hit = strcasestr(text + (g->match + 1), query);
+        if (!hit) hit = last;
+    } else {
+        hit = strcasestr(text + g->match + 1, query);
         if (!hit) hit = strcasestr(text, query);
-        if (!hit) {
-            atom_label_text_set(g->status, "No match on this page");
-            return;
-        }
-        g->match = hit - text;
-        atom_reader_selection_set(g->reader, g->match, g->match + (off_t)strlen(query));
-        atom_reader_top_set(g->reader, atom_reader_align(g->reader, g->match));
-        atom_label_text_set(g->status, "");
     }
+    atom_find_bar_note_set(g->findbar, hit ? "" : "No match");
+    if (!hit) {
+        atom_reader_selection_set(g->reader, 0, 0);
+        return;
+    }
+    g->match = hit - text;
+    atom_reader_selection_set(g->reader, g->match, g->match + (off_t)strlen(query));
+    atom_reader_top_set(g->reader, atom_reader_align(g->reader, g->match));
+    track_section(g);
+}
+
+static void find_step(atom_widget *bar, bool reverse, void *data)
+{
+    match_page(data, atom_find_bar_text_get(bar), reverse);
+}
+
+static void find_changed(atom_widget *bar, const char *text, void *data)
+{
+    (void)text;
+    struct guide *g = data;
+    g->match = -1;
+    atom_find_bar_note_set(bar, "");
+    atom_reader_selection_set(g->reader, 0, 0);
+}
+
+static void find_done(atom_widget *bar, const char *text, void *data)
+{
+    struct guide *g = data;
+    if (!text) {
+        find_changed(bar, "", data);
+        atom_focus(g->reader);
+    } else if (g->lookup) {
+        atom_find_bar_close(bar);
+        submit(g, g->lookup, text);
+    } else match_page(g, text, false);
 }
 
 static void exercise_input(atom_widget *widget, void *data)
@@ -324,6 +524,8 @@ static void history(struct guide *g, bool forward)
     refresh(g);
 }
 
+static void apply_level(struct guide *, unsigned char);
+
 static bool guide_key(atom_widget *win, uint32_t code, unsigned mods,
                       const char *keysym, bool pressed, void *data)
 {
@@ -333,6 +535,11 @@ static bool guide_key(atom_widget *win, uint32_t code, unsigned mods,
     if (code == ATOM_KEY_TAB && !(mods & ~ATOM_MOD_SHIFT) && atom_focused(g->reader))
         return select_link(g, (mods & ATOM_MOD_SHIFT) != 0);
     if (mods) return false;
+    if (code == ATOM_KEY_ESC && atom_find_bar_is_open(g->findbar)) return false;
+    if (atom_focused(g->reader) && keysym && keysym[0] >= '0' && keysym[0] <= '3' && !keysym[1]) {
+        apply_level(g, (unsigned char)keysym[0]);
+        return true;
+    }
     if (atom_focused(g->reader) && keysym) {
         bool in_guide = !strcmp(keysym, "backslash");
         if (in_guide || !strcmp(keysym, "slash")) {
@@ -388,21 +595,23 @@ static void search(atom_widget *w, void *data)
 {
     (void)w;
     struct guide *g = data;
-    if (g->lookup && !strcmp(g->lookup, "tam:search?query=") &&
-        *atom_entry_text_get(g->entry))
-        lookup(g->entry, g);
-    else
-        open_lookup(g, "tam:search?query=", "Search Guide");
+    if (*atom_entry_text_get(g->entry)) lookup(g->entry, g);
+    else atom_focus(g->entry);
+}
+
+static void apply_level(struct guide *g, unsigned char key)
+{
+    if (key == '0' + tam_level_number(g->nav.lens)) return;
+    moved(g->reader, g);
+    if (g->nav.active_sandbox) pager_exit_sandbox(&g->nav);
+    set_lens(&g->nav, key);
+    if (!strncmp(g->nav.msg, "Level ", 6)) g->nav.msg[0] = 0;
+    refresh(g);
 }
 
 static void level(atom_widget *w, void *data)
 {
-    struct guide *g = data;
-    unsigned char key = (unsigned char)(intptr_t)atom_data_get(w);
-    moved(g->reader, g);
-    if (g->nav.active_sandbox) pager_exit_sandbox(&g->nav);
-    set_lens(&g->nav, key);
-    refresh(g);
+    apply_level(data, (unsigned char)(intptr_t)atom_data_get(w));
 }
 
 static void zoom(struct guide *g, int delta)
@@ -424,6 +633,59 @@ static atom_widget *button(atom_widget *p, const char *label, atom_cb fn, void *
     atom_widget *b = atom_button_add(p, label);
     atom_on(b, ATOM_CLICKED, fn, data);
     return b;
+}
+
+static void select_level(atom_widget *w, void *data)
+{
+    struct guide *g = data;
+    unsigned char key = (unsigned char)(intptr_t)atom_data_get(w);
+    atom_dialog_close(g->dialog, true);
+    apply_level(g, key);
+}
+
+static void choose_level(atom_widget *w, void *data)
+{
+    (void)w;
+    struct guide *g = data;
+    g->dialog = atom_dialog_add(g->win, 400, NULL, NULL);
+    if (!g->dialog) return;
+    atom_style(atom_label_add(g->dialog, "Reading level"), "title");
+    atom_label_wrap_set(atom_label_add(g->dialog,
+        "Your choice applies across the Guide. Shared text always stays visible."), true);
+    const char *choices[] = {
+        "All   ·   Show everything on the page",
+        "Novice   ·   Walk me through the basics",
+        "Learner   ·   Help me practice and apply what I know",
+        "Expert   ·   Give me precise details and reference material"
+    };
+    atom_widget *focus = NULL;
+    for (int i = 0; i < 4; i++) {
+        bool selected = i == tam_level_number(g->nav.lens);
+        char label[128];
+        snprintf(label, sizeof(label), "%s%s", selected ? "✓  " : "", choices[i]);
+        atom_widget *item = button(g->dialog, label, select_level, g);
+        atom_style(item, selected ? "current" : "nav");
+        atom_data_set(item, (void *)(intptr_t)('0'+i));
+        if (selected) focus = item;
+    }
+    atom_dialog_open(g->dialog, focus);
+}
+
+static atom_widget *flat(atom_widget *bar, const char *label, const char *hint,
+                         atom_cb cb, struct guide *g)
+{
+    atom_widget *b = button(bar, label, cb, g);
+    atom_style(b, "tool");
+    atom_tooltip_set(b, hint);
+    return b;
+}
+
+static atom_widget *row(atom_widget *parent, int padding)
+{
+    atom_widget *box = atom_box_add(parent, ATOM_HORIZONTAL);
+    atom_box_padding_set(box, padding);
+    atom_box_spacing_set(box, 4);
+    return box;
 }
 
 static void guide_setup(struct guide *g, tam_document_t *doc, const char *href,
@@ -464,54 +726,79 @@ static void guide_setup(struct guide *g, tam_document_t *doc, const char *href,
     atom_box_padding_set(box, 0);
     atom_box_spacing_set(box, 0);
     g->header = atom_win_header_add(box, "tam", TAM_COMMAND_VERSION);
-    atom_widget *bar = atom_box_add(box, ATOM_HORIZONTAL);
-    atom_box_padding_set(bar, 8);
-    g->back = button(bar, "Back", back, g);
-    g->forward = button(bar, "Forward", forward, g);
-    button(bar, "Home", home, g);
-    button(bar, "Contents", toggle_contents, g);
-    atom_widget *searchbar = atom_box_add(box, ATOM_HORIZONTAL);
-    atom_box_padding_set(searchbar, 8);
-    g->entry = atom_entry_add(searchbar);
-    atom_expand(g->entry, 1, 0);
-    atom_on(g->entry, ATOM_ACTIVATED, lookup, g);
-    button(searchbar, "Search Guide", search, g);
-    g->lookup = "tam:search?query=";
-    atom_entry_placeholder_set(g->entry, "Search Guide");
-
-    atom_widget *body = atom_box_add(box, ATOM_HORIZONTAL);
+    atom_widget *bar = row(box, 8);
+    g->edges[0] = atom_label_add(bar, "");
+    g->back = flat(bar, "←", "Back", back, g);
+    g->forward = flat(bar, "→", "Forward", forward, g);
+    atom_style(g->back, "arrow");
+    atom_style(g->forward, "arrow");
+    g->home = flat(bar, "⌂  Home", "Guide home", home, g);
+    atom_separator_add(bar);
+    g->toggle = flat(bar, "☰  Contents", "Toggle contents", toggle_contents, g);
+    g->gaps[0] = atom_label_add(bar, "");
+    atom_expand(g->gaps[0], 1, 0);
+    g->bars[0] = row(bar, 0);
+    atom_expand(g->bars[0], 16, 0);
+    g->bars[1] = row(box, 8);
+    atom_visible_set(g->bars[1], false);
+    for (int i = 0; i < 2; i++) {
+        g->fields[i] = atom_entry_add(g->bars[i]);
+        atom_expand(g->fields[i], 1, 0);
+        atom_style(g->fields[i], "search");
+        atom_entry_placeholder_set(g->fields[i], "Search by topic, command, or keyword");
+        atom_on(g->fields[i], ATOM_ACTIVATED, lookup, g);
+        atom_style(button(g->bars[i], "Search", search, g), "accent");
+    }
+    g->entry = g->fields[0];
+    g->gaps[1] = atom_label_add(bar, "");
+    atom_expand(g->gaps[1], 1, 0);
+    g->level_label = atom_label_add(bar, "Reading level");
+    atom_style(g->level_label, "muted");
+    g->lens = button(bar, "All  ▾", choose_level, g);
+    atom_min_size(g->lens, 100, 0);
+    atom_tooltip_set(g->lens, "Reading level (0–3)");
+    g->edges[1] = atom_label_add(bar, "");
+    atom_separator_add(box);
+    g->banner = row(box, 4);
+    atom_expand(atom_label_add(g->banner, ""), 1, 0);
+    g->notice = atom_label_add(g->banner, "");
+    atom_style(g->notice, "muted");
+    g->all = button(g->banner, "Show all", level, g);
+    atom_data_set(g->all, (void *)(intptr_t)'0');
+    atom_expand(atom_label_add(g->banner, ""), 1, 0);
+    struct atom_find_bar_model prompt = {.done = find_done, .step = find_step,
+        .changed = find_changed, .data = g};
+    g->findbar = atom_find_bar_add(box, &prompt);
+    atom_widget *body = row(box, 0);
     atom_expand(body, 1, 1);
-    atom_box_padding_set(body, 0);
-    atom_box_spacing_set(body, 0);
+    g->edges[2] = atom_label_add(body, "");
     g->rail = atom_scroller_add(body);
-    atom_min_size(g->rail, 215, 0);
+    atom_min_size(g->rail, 220, 0);
     atom_scroller_keyboard_set(g->rail, true);
     g->contents = atom_box_add(g->rail, ATOM_VERTICAL);
-    atom_box_padding_set(g->contents, 12);
-    atom_label_add(g->contents, "Guide contents");
+    atom_box_padding_set(g->contents, 16);
+    atom_box_spacing_set(g->contents, 4);
+    atom_style(atom_label_add(g->contents, "Guide contents"), "title");
     const char *sections[] = {"Welcome", "Browse subjects", "Learning paths", "Glossary"};
     const char *routes[] = {"welcome.html", "tam:hubs", "tam:paths", "glossary/index.html"};
     for (size_t i = 0; i < sizeof(sections) / sizeof(*sections); i++) {
         atom_widget *item = button(g->contents, sections[i], section, g);
+        g->sections[i] = item;
         if (!i) g->first_section = item;
         atom_align(item, ATOM_FILL, ATOM_START);
         atom_data_set(item, (void *)routes[i]);
     }
-    atom_separator_add(g->contents);
-    atom_label_add(g->contents, "Reading level");
-    const char *levels[] = {"0 All", "1 Novice", "2 Learner", "3 Expert"};
-    for (size_t i = 0; i < sizeof(levels) / sizeof(*levels); i++) {
-        atom_widget *item = button(g->contents, levels[i], level, g);
-        atom_align(item, ATOM_FILL, ATOM_START);
-        atom_data_set(item, (void *)(intptr_t)levels[i][0]);
-    }
-    atom_separator_add(g->contents);
     const struct atom_reader_model model = {
         .read = read_article, .size = article_size, .click = clicked,
-        .columns = columns_changed, .data = g
+        .columns = columns_changed, .illustration = tree, .data = g
     };
     g->reader = atom_reader_add(body, &model);
+    atom_style(g->reader, "guide");
     atom_expand(g->reader, 1, 1);
+    g->right = atom_scroller_add(body);
+    atom_min_size(g->right, 248, 0);
+    atom_scroller_keyboard_set(g->right, true);
+    g->edges[3] = atom_label_add(body, "");
     atom_on(g->reader, ATOM_CHANGED, moved, g);
     g->exercise = atom_box_add(box, ATOM_HORIZONTAL);
     g->input = atom_entry_add(g->exercise);
@@ -519,7 +806,8 @@ static void guide_setup(struct guide *g, tam_document_t *doc, const char *href,
     atom_entry_placeholder_set(g->input, "Practice command");
     atom_on(g->input, ATOM_ACTIVATED, exercise_input, g);
     button(g->exercise, "Close exercise", end_exercise, g);
-    g->status = atom_label_add(box, "");
+    atom_separator_add(box);
+    g->status = atom_status_add(box);
     atom_win_prepare_layout_set(g->win, layout, g);
     atom_win_key_filter_set(g->win, guide_key, g);
     atom_win_key(g->win, ATOM_MOD_CTRL, ATOM_KEY_F, find, g);
@@ -536,6 +824,7 @@ static void guide_close(struct guide *g)
 {
     tam_loop_defer_cancel(atom_main_loop(), resize_article, g);
     atom_del(g->win);
+    free(g->items);
     tam_render_buf_free(&g->article);
     free(g->rows);
     free(g->pending_url);

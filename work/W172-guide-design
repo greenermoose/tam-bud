@@ -1,0 +1,41 @@
+DESKTOP USER GUIDE
+
+Date: 2026-12-31
+AI harness: Codex 0.180.0
+AI model: gpt-6.3-astra
+Transcript: Retained privately by the author.
+
+GUIDANCE
+
+Fred:
+[Image #1] Improve the UI/UX design of the desktop version of the User Guide. Here are the issues I see:
+
+1) The Tamlinux tree is monochrome. Make it have green leaves and a tan or brown or gold trunk.
+2) The reading lens UI is confusing. Think carefully about the controls for that and where and how they should be displayed in the window.
+3) The Back Forward Home Contents buttons are too plain and not done well. Far from best practice. Use your front end design skill to improve how those are done.
+4) The page info line at the bottom (Rev 65 Last updated) needs to be distinguished better from the actual content of the page.
+5) The Search Guide input surface and button label need to be different. It's weird to see Search Guide Search Guide. Perhaps the text in the input surface could better explain how our search works.
+6) Guide Contents and On this page in the left rail should be done better, especially the One this page section. It clips labels in buttons.
+
+In general, we just need to revamp the whole presentation, layout, and visual design to make it more delightful and professional. It looks like an amateur put it together as it is now. Just needs more thought put into how the interface should work, and then more attention to detail so things like buttons clipping text in the middle of a word don't happen.
+
+Ask if you have questions.
+
+Fred chose:
+Guide contents on the left, article in the center, “On this page” on the right. Combine the lists in smaller windows.
+A compact “Reading level” selector showing the current choice in the toolbar. Explain each option when opened.
+Keep the three-line ASCII tree in the article and color the leaves and trunk.
+
+Fred: "Implement the plan."
+
+DONE
+
+  Command 0.129.0 with tam-atom 0.6.39. Responsive contents and outline,
+  toolbar and reading level picker, colored ASCII tree, page metadata
+  and separate page find. Console rendering and corpus unchanged.
+
+  make test with desktop support and check-repo passed. Offscreen widths
+  690 through 2048 include fractional scaling and zoom. Reviewed Welcome,
+  search, shell and pipeline pages on headless tam-pane. Corrected row
+  height for wrapped headings after the first visual check.
+  No live installation. Fred's visual review remains.
