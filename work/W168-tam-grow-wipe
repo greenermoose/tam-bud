@@ -1,0 +1,72 @@
+W168-tam-grow-wipe
+
+Date: 2026-12-31
+Version: command 0.125.0 (corpus stays 0.190.1)
+Plan: docs/plans/tam-split.md (NB36)
+
+Developer prompts:
+  "/plan Do the next work slice for Tamlinux 0.9."
+  "/plan Explain the pros and cons of conditional symlinking."
+  "/plan If we never rollback to a pre-split scion, which approach would be better?"
+  "/plan yes"
+  "[Approved] nb36-tam-grow-wipe-plan.md"
+
+Changes:
+- Moved knowledge_ok() and tam_find_knowledge_root() from src/corpus.c into
+  src/identity.c (declared in src/version.h), and removed unused pager/render
+  includes from src/identity.c and src/upgrade.c.
+- Extracted manifest_has_path(), extract_json_current(),
+  path_owned_by_cultivar(), and cmd_where() from src/tam.c into src/where.h
+  and src/where.c.
+- Added standalone entry points src/grow_main.c (tam-grow: grow, install,
+  chop, rollback, uninstall, upgrade, switch, look, inspect, check, where)
+  and src/wipe_main.c (tam-wipe: wipe), linking static libtam and zlib only
+  (no libtam-render, ncursesw, tinfo, or pager code).
+- Switched src/tam.c to forward those subcommands to sibling tam-grow /
+  tam-wipe beside /proc/self/exe via execv(), keeping tam_install_guard("tam")
+  on non-recovery commands (Q3). Kept tam_cmd_run() and start/go for NB37.
+- Added Makefile targets for tam-grow, tam-wipe, and tam-grow-test (linking
+  identity-test.o so test suites isolate active cultivar identity; tam-test
+  points at tam-grow-test via -DTAM_GROW_BIN). Preserved literal SRC listing
+  for check-repo and SRC override handling for test_command_build.lua.
+- Updated src/build_bud.lua, install-bud, uninstall-bud, INSTALL_FULL_LAYOUT,
+  _uninstall, check-deps, and tam_cmd_uninstall("--self") for the three-binary
+  layout (Q1).
+- Removed "tam-wipe" and "tam-grow" from grow/lua/tam_grow/layout.lua unlink
+  list.
+- Added usr/bin/tam-grow and usr/bin/tam-wipe unconditionally to
+  grow/lua/tam_grow/transaction.lua cultivar_links (per developer approval;
+  pre-split scion rollbacks are no longer supported by this Grow engine).
+- Updated grow/lua/tam_grow/chop.lua self_targets, preserve_bud(), and --self
+  unlink loop to handle tam, tam-grow, and tam-wipe together.
+- Bumped command version 0.124.8 -> 0.125.0 across VERSION, src/version.h,
+  tests/run.lua, ROADMAP.md (including Decided Q1/symlink bullets), and
+  docs/plans/development.md.
+- Updated tests/test_bud_lifecycle.lua, tests/test_install_guard.lua,
+  tests/grow/test_transaction.lua, and tests/grow/test_chop.lua.
+
+Verification:
+- make command: tam, tam-grow, tam-wipe built cleanly (existing look_hw.c
+  snprintf truncation warnings unchanged).
+- ldd build/tam-grow and build/tam-wipe: only libc.so.6 and libz.so.1.
+- nm isolation checks: no pager/render or cross-binary symbols.
+- build/tam-grow --help, build/tam-wipe --help, build/tam-wipe --list: ok.
+- make test-command (including cli, docs, search, pty, views, test_start,
+  test_template, test_wipe, test_look, test_upgrade, render.lua, check-repo):
+  all passed.
+- Grow suite: all passed (test_chop 9/9, test_transaction ok, test_layout
+  17/17 under setsid).
+- tests/test_bud_lifecycle.lua, tests/test_install_guard.lua,
+  tests/test_command_build.lua, tests/test_check_repo.lua, make check-repo:
+  all passed.
+- make check-deps: built static build/bootstrap/usr/bin/{tam,tam-grow,tam-wipe}
+  (tam 1.2 MB, tam-grow 346 KB, tam-wipe 300 KB) with zero dynamic libtam.
+- tests/test_0_8_12_parity.lua build/tam: 63/64 passed; sole difference is the
+  intentional Q1 help line in `tam uninstall --help` naming tam-grow and
+  tam-wipe alongside tam (baseline fixture kept untouched for NB39 review).
+
+Next:
+- NB37: extract tam-go (src/go_main.c, src/run_cmd.c, src/doc_avail.c).
+- NB38: partition SRC into HELP_SRC/GO_SRC/GROW_SRC/WIPE_SRC and verify
+  zero wipe/install/launcher symbols in build/tam.
+- NB39: finalize 0.8.12 parity review (including uninstall_help Q1 wording).

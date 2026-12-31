@@ -1,8 +1,20 @@
 WHATNOW
 
-Updated: 2026-12-31, with command 0.124.8, Guide 0.190.1
+Updated: 2026-12-31, with command 0.125.0, Guide 0.190.1
 
 STATE
+  W168 on dev (command 0.125.0). Split tam-grow and tam-wipe into standalone
+  binaries linking static libtam and zlib only (NB36). Moved
+  tam_find_knowledge_root() to src/identity.c and cmd_where() to src/where.c,
+  switched tam to forward matching subcommands via sibling execv() (keeping
+  tam_install_guard on non-recovery commands, Q3), updated install-bud and
+  build_bud.lua for tam, tam-grow, and tam-wipe (Q1), symlinked them
+  unconditionally in grow/lua/tam_grow/transaction.lua (pre-split scion
+  rollbacks no longer supported by this Grow engine), and updated chop.lua
+  preserve_bud() and --self. Command, Grow, lifecycle, guard, check-deps,
+  and check-repo suites pass; 0.8.12 parity is 63/64 with only the
+  intentional uninstall_help Q1 text update differing. Next: NB37 (tam-go).
+
   W167 on dev (docs only; command stays 0.124.8). Developer approved
   docs/plans/tam-split.md on 2026-12-31 (NB35); plan status is now Ready
   for NB36-NB39 implementation.

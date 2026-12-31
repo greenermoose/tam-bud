@@ -49,7 +49,6 @@
 
 #include "corpus.h"
 
-static int knowledge_ok(const char *dir);
 static int knowledge_file_exists(const char *root, const char *rel);
 static bool resolve_page_path(const char *root, const char *page, char *out,
                               size_t cap, bool *exact_hit);
@@ -67,127 +66,6 @@ char *corpus_join(const char *root, const char *href)
         return NULL;
     }
     return tam_path_join_under(root, href);
-}
-
-static int knowledge_ok(const char *dir)
-{
-    if (dir == NULL || dir[0] == '\0') {
-        return 0;
-    }
-    char *p = tam_path_join(dir, "/index.html");
-    int ok = p != NULL && tam_fs_file_exists(p);
-    free(p);
-    return ok;
-}
-
-char *tam_find_knowledge_root(void)
-{
-    const char *env = getenv("TAM_KNOWLEDGE_DIR");
-    if (env != NULL && knowledge_ok(env)) {
-        return strdup(env);
-    }
-
-    const char *env_datadir = getenv("TAM_DATADIR");
-    if (env_datadir != NULL && env_datadir[0] != '\0') {
-        if (knowledge_ok(env_datadir)) {
-            return strdup(env_datadir);
-        }
-    } else {
-        /* User-local development corpus parallels /usr/share/doc/tamlinux/knowledge
-         * and takes precedence over packaged system corpora when present. */
-        const char *xdg = getenv("XDG_DATA_HOME");
-        if (xdg != NULL && xdg[0] != '\0') {
-            char *p = tam_path_join(xdg, "/doc/tamlinux/knowledge");
-            if (knowledge_ok(p)) {
-                return p;
-            }
-            free(p);
-        }
-
-        const char *home = getenv("HOME");
-        if (home != NULL && home[0] != '\0') {
-            char *p = tam_path_join(home, "/.local/share/doc/tamlinux/knowledge");
-            if (knowledge_ok(p)) {
-                return p;
-            }
-            free(p);
-        }
-
-        if (knowledge_ok(TAM_DATADIR)) {
-            return strdup(TAM_DATADIR);
-        }
-
-        static const char *const bud_dirs[] = {
-            "/usr/share/doc/tamlinux/knowledge",
-            "/usr/share/doc/tamlinux",
-            NULL
-        };
-        for (int i = 0; bud_dirs[i] != NULL; i++) {
-            if (knowledge_ok(bud_dirs[i])) {
-                return strdup(bud_dirs[i]);
-            }
-        }
-    }
-
-    const char *xdg = getenv("XDG_DATA_HOME");
-    if (xdg != NULL && xdg[0] != '\0') {
-        char *p = tam_path_join(xdg, "/doc/tamlinux/knowledge");
-        if (knowledge_ok(p)) {
-            return p;
-        }
-        free(p);
-        p = tam_path_join(xdg, "/tamlinux/knowledge");
-        if (knowledge_ok(p)) {
-            return p;
-        }
-        free(p);
-    }
-
-    const char *home = getenv("HOME");
-    if (home != NULL && home[0] != '\0') {
-        char *p = tam_path_join(home, "/.local/share/doc/tamlinux/knowledge");
-        if (knowledge_ok(p)) {
-            return p;
-        }
-        free(p);
-        p = tam_path_join(home, "/.local/share/tamlinux/knowledge");
-        if (knowledge_ok(p)) {
-            return p;
-        }
-        free(p);
-    }
-
-    const char *dirs = getenv("XDG_DATA_DIRS");
-    if (dirs != NULL && dirs[0] != '\0') {
-        const char *s = dirs;
-        while (*s != '\0') {
-            const char *colon = strchr(s, ':');
-            size_t len = colon ? (size_t)(colon - s) : strlen(s);
-            if (len > 0) {
-                char *base = malloc(len + 1);
-                memcpy(base, s, len);
-                base[len] = '\0';
-                char *p = tam_path_join(base, "/doc/tamlinux/knowledge");
-                if (knowledge_ok(p)) {
-                    free(base);
-                    return p;
-                }
-                free(p);
-                p = tam_path_join(base, "/tamlinux/knowledge");
-                free(base);
-                if (knowledge_ok(p)) {
-                    return p;
-                }
-                free(p);
-            }
-            if (colon == NULL) {
-                break;
-            }
-            s = colon + 1;
-        }
-    }
-
-    return NULL;
 }
 
 char *find_knowledge_root(void)

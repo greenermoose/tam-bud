@@ -2,52 +2,142 @@
 
 #include <tam.h>
 
-#include "ask.h"
-#include "depth.h"
-#include "fold.h"
-#include "address.h"
-#include "html.h"
-#include "discovery.h"
-#include "index.h"
-#include "info.h"
-#include "upgrade.h"
-#include "install.h"
-#include "man.h"
-#include "pager.h"
-#include "render.h"
-#include "tldr.h"
-#include "views.h"
-
 #include <errno.h>
-#include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <strings.h>
-#include <time.h>
-#include <unistd.h>
 #include <ctype.h>
-#include <locale.h>
 #include <pwd.h>
 #include <limits.h>
+#include <unistd.h>
 
+#include "num.h"
 #include "version.h"
 
 #ifndef TAM_DATADIR
 #define TAM_DATADIR "/usr/share/doc/tamlinux/knowledge"
 #endif
 
-/* Set by the Makefile from `git describe` when building from a checkout;
- * empty for packaged builds, which have no Git metadata. */
-#ifndef TAM_BUILD
-#define TAM_BUILD ""
-#endif
+static int knowledge_ok(const char *dir)
+{
+    if (dir == NULL || dir[0] == '\0') {
+        return 0;
+    }
+    char *p = tam_path_join(dir, "/index.html");
+    int ok = p != NULL && tam_fs_file_exists(p);
+    free(p);
+    return ok;
+}
 
-#define TAM_EXIT_USAGE 2
-#define TAM_EXIT_FAILURE 1
+char *tam_find_knowledge_root(void)
+{
+    const char *env = getenv("TAM_KNOWLEDGE_DIR");
+    if (env != NULL && knowledge_ok(env)) {
+        return strdup(env);
+    }
 
-#include "corpus.h"
-#include "num.h"
+    const char *env_datadir = getenv("TAM_DATADIR");
+    if (env_datadir != NULL && env_datadir[0] != '\0') {
+        if (knowledge_ok(env_datadir)) {
+            return strdup(env_datadir);
+        }
+    } else {
+        /* User-local development corpus parallels /usr/share/doc/tamlinux/knowledge
+         * and takes precedence over packaged system corpora when present. */
+        const char *xdg = getenv("XDG_DATA_HOME");
+        if (xdg != NULL && xdg[0] != '\0') {
+            char *p = tam_path_join(xdg, "/doc/tamlinux/knowledge");
+            if (knowledge_ok(p)) {
+                return p;
+            }
+            free(p);
+        }
+
+        const char *home = getenv("HOME");
+        if (home != NULL && home[0] != '\0') {
+            char *p = tam_path_join(home, "/.local/share/doc/tamlinux/knowledge");
+            if (knowledge_ok(p)) {
+                return p;
+            }
+            free(p);
+        }
+
+        if (knowledge_ok(TAM_DATADIR)) {
+            return strdup(TAM_DATADIR);
+        }
+
+        static const char *const bud_dirs[] = {
+            "/usr/share/doc/tamlinux/knowledge",
+            "/usr/share/doc/tamlinux",
+            NULL
+        };
+        for (int i = 0; bud_dirs[i] != NULL; i++) {
+            if (knowledge_ok(bud_dirs[i])) {
+                return strdup(bud_dirs[i]);
+            }
+        }
+    }
+
+    const char *xdg = getenv("XDG_DATA_HOME");
+    if (xdg != NULL && xdg[0] != '\0') {
+        char *p = tam_path_join(xdg, "/doc/tamlinux/knowledge");
+        if (knowledge_ok(p)) {
+            return p;
+        }
+        free(p);
+        p = tam_path_join(xdg, "/tamlinux/knowledge");
+        if (knowledge_ok(p)) {
+            return p;
+        }
+        free(p);
+    }
+
+    const char *home = getenv("HOME");
+    if (home != NULL && home[0] != '\0') {
+        char *p = tam_path_join(home, "/.local/share/doc/tamlinux/knowledge");
+        if (knowledge_ok(p)) {
+            return p;
+        }
+        free(p);
+        p = tam_path_join(home, "/.local/share/tamlinux/knowledge");
+        if (knowledge_ok(p)) {
+            return p;
+        }
+        free(p);
+    }
+
+    const char *dirs = getenv("XDG_DATA_DIRS");
+    if (dirs != NULL && dirs[0] != '\0') {
+        const char *s = dirs;
+        while (*s != '\0') {
+            const char *colon = strchr(s, ':');
+            size_t len = colon ? (size_t)(colon - s) : strlen(s);
+            if (len > 0) {
+                char *base = malloc(len + 1);
+                memcpy(base, s, len);
+                base[len] = '\0';
+                char *p = tam_path_join(base, "/doc/tamlinux/knowledge");
+                if (knowledge_ok(p)) {
+                    free(base);
+                    return p;
+                }
+                free(p);
+                p = tam_path_join(base, "/tamlinux/knowledge");
+                free(base);
+                if (knowledge_ok(p)) {
+                    return p;
+                }
+                free(p);
+            }
+            if (colon == NULL) {
+                break;
+            }
+            s = colon + 1;
+        }
+    }
+
+    return NULL;
+}
 
 static char *trim_in_place(char *s);
 static const struct passwd *cultivar_passwd(void);

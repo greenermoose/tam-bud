@@ -227,7 +227,7 @@ function M.plan(root, options)
     local version = digest and (system:manifest(digest).version or "unknown")
     local self_targets = json.array()
     if options.remove_self then
-        for _, relative in ipairs({ "usr/bin/tam", "usr/share/doc/tamlinux", "usr/share/tamlinux/lua" }) do
+        for _, relative in ipairs({ "usr/bin/tam", "usr/bin/tam-grow", "usr/bin/tam-wipe", "usr/share/doc/tamlinux", "usr/share/tamlinux/lua" }) do
             if fs.lexists(fs.join(root, relative)) then self_targets[#self_targets + 1] = relative end
         end
     end
@@ -304,8 +304,17 @@ end
 
 local function preserve_bud(system)
     local root = system.root
-    local binary = fs.join(system.runtime, "bin/tam")
-    if not fs.is_file(binary) then binary = fs.join(root, "usr/bin/tam") end
+    local bud_bins = { "tam", "tam-grow", "tam-wipe" }
+    local sources = {}
+    local has_bin = false
+    for _, name in ipairs(bud_bins) do
+        local path = fs.join(system.runtime, "bin", name)
+        if not fs.is_file(path) then path = fs.join(root, "usr/bin", name) end
+        if fs.is_file(path) then
+            sources[name] = path
+            has_bin = true
+        end
+    end
     local engine = fs.join(system.runtime, "lib/tamlinux/grow")
     local lua_lib = fs.join(system.runtime, "share/tamlinux/lua")
     if not fs.is_dir(lua_lib) then lua_lib = fs.join(root, "usr/share/tamlinux/lua") end
@@ -314,17 +323,21 @@ local function preserve_bud(system)
     for _, name in ipairs(lua_cmods) do
         if fs.is_file(fs.join(root, "usr/lib/lua/5.5", name)) then has_cmod = true; break end
     end
-    if not fs.is_file(binary) and not fs.is_dir(engine) and not fs.is_dir(lua_lib) and not has_cmod then
+    if not has_bin and not fs.is_dir(engine) and not fs.is_dir(lua_lib) and not has_cmod then
         system:locked(function() system:uninstall() end)
         return
     end
     files.tempdir(system.state, ".bud-", function(backup)
-        local saved_tam = fs.join(backup, "tam")
+        local saved_bins = {}
         local saved_grow = fs.join(backup, "grow")
         local saved_lua = fs.join(backup, "lua")
         local saved_cmod = fs.join(backup, "cmod")
-        if fs.is_file(binary) then
-            files.copy(assert(fs.realpath(binary)), saved_tam, executable)
+        for _, name in ipairs(bud_bins) do
+            if sources[name] then
+                local saved = fs.join(backup, name)
+                files.copy(assert(fs.realpath(sources[name])), saved, executable)
+                saved_bins[name] = saved
+            end
         end
         if fs.is_dir(engine) then
             command({ "/usr/bin/cp", "-a", "--", engine, saved_grow }, true)
@@ -340,10 +353,12 @@ local function preserve_bud(system)
             end
         end
         system:locked(function() system:uninstall() end)
-        if fs.is_file(saved_tam) then
-            local dest = fs.join(root, "usr/bin/tam")
-            assert(fs.makedirs(fs.dirname(dest)))
-            files.copy(saved_tam, dest, executable)
+        for _, name in ipairs(bud_bins) do
+            if saved_bins[name] then
+                local dest = fs.join(root, "usr/bin", name)
+                assert(fs.makedirs(fs.dirname(dest)))
+                files.copy(saved_bins[name], dest, executable)
+            end
         end
         if fs.is_dir(saved_grow) then
             local dest = fs.join(root, "usr/lib/tamlinux/grow")
@@ -394,8 +409,10 @@ function M.apply(root, options)
     end
 
     if options.remove_self then
-        local binary = fs.join(root, "usr/bin/tam")
-        if fs.is_file(binary) or fs.is_link(binary) then assert(fs.unlink(binary)) end
+        for _, name in ipairs({ "tam", "tam-grow", "tam-wipe" }) do
+            local binary = fs.join(root, "usr/bin", name)
+            if fs.is_file(binary) or fs.is_link(binary) then assert(fs.unlink(binary)) end
+        end
         for _, relative in ipairs({ "usr/lib/tamlinux/grow", "usr/share/doc/tamlinux", "usr/share/tamlinux/lua" }) do
             local directory = fs.join(root, relative)
             if fs.is_dir(directory) then assert(fs.rmtree(directory)) end

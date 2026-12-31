@@ -569,7 +569,7 @@ function M.install(stage, current)
     M.install_fonts(stage, private)
 
     local commands = private .. "/bin"
-    for _, name in ipairs({ "tam-nut", "hi", "start", "tam-start", "tam-hardware", "tam-wipe", "tam-grow" }) do
+    for _, name in ipairs({ "tam-nut", "hi", "start", "tam-start", "tam-hardware" }) do
         local path = commands .. "/" .. name
         if fs.exists(path) then assert(fs.unlink(path)) end
     end

@@ -1,6 +1,5 @@
 #define _POSIX_C_SOURCE 200809L
 #include "upgrade.h"
-#include "render.h"
 #include "version.h"
 
 #include <dirent.h>
@@ -238,7 +237,7 @@ int tam_cmd_uninstall(int argc, char **argv)
         if (strcmp(argv[i], "--help") == 0 || strcmp(argv[i], "-h") == 0) {
             puts("Usage: tam uninstall [--self] [--root DIR]\n"
                  "Remove the installed Tamlinux scion, and with --self also remove\n"
-                 "the tam-bud binary (/usr/bin/tam) and bud docs (/usr/share/doc/tamlinux).");
+                 "the tam-bud binaries (/usr/bin/tam, tam-grow, tam-wipe) and bud docs (/usr/share/doc/tamlinux).");
             return 0;
         } else if (strcmp(argv[i], "--self") == 0) {
             remove_self = 1;
@@ -270,8 +269,12 @@ int tam_cmd_uninstall(int argc, char **argv)
     }
 
     char tam_bin[PATH_MAX];
+    char grow_bin[PATH_MAX];
+    char wipe_bin[PATH_MAX];
     char bud_docs[PATH_MAX];
     snprintf(tam_bin, sizeof(tam_bin), "%s/usr/bin/tam", prefix);
+    snprintf(grow_bin, sizeof(grow_bin), "%s/usr/bin/tam-grow", prefix);
+    snprintf(wipe_bin, sizeof(wipe_bin), "%s/usr/bin/tam-wipe", prefix);
     snprintf(bud_docs, sizeof(bud_docs), "%s/usr/share/doc/tamlinux", prefix);
 
     if (remove_tree_recursive(bud_docs) != 0) {
@@ -280,6 +283,14 @@ int tam_cmd_uninstall(int argc, char **argv)
     }
     if (unlink(tam_bin) != 0 && errno != ENOENT) {
         fprintf(stderr, "tam uninstall: failed to remove %s: %s\n", tam_bin, strerror(errno));
+        return 1;
+    }
+    if (unlink(grow_bin) != 0 && errno != ENOENT) {
+        fprintf(stderr, "tam uninstall: failed to remove %s: %s\n", grow_bin, strerror(errno));
+        return 1;
+    }
+    if (unlink(wipe_bin) != 0 && errno != ENOENT) {
+        fprintf(stderr, "tam uninstall: failed to remove %s: %s\n", wipe_bin, strerror(errno));
         return 1;
     }
     return 0;

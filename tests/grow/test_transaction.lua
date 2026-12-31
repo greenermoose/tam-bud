@@ -264,17 +264,24 @@ end)
 S.test("uninstall restores a bare rootstock", function()
     fixture(function(f)
         f.write(f.root .. "/usr/bin/tam", "bud-elf", "644")
+        f.write(f.root .. "/usr/bin/tam-grow", "bud-grow", "644")
+        f.write(f.root .. "/usr/bin/tam-wipe", "bud-wipe", "644")
         f.write(f.root .. "/usr/share/doc/tamlinux/index.html", "bud-doc", "644")
         local first = f.retain("first", {
             [f.payload .. "/bin/tam"] = "scion-tam",
+            [f.payload .. "/bin/tam-grow"] = "scion-grow",
+            [f.payload .. "/bin/tam-wipe"] = "scion-wipe",
             [f.payload .. "/share/doc/index.html"] = "scion-doc",
             ["etc/profile.d/tamlinux.sh"] = "profile",
         })
         f.start(nil, first)
         run({ "test", "-L", f.root .. "/usr/bin/tam" })
+        run({ "test", "-L", f.root .. "/usr/bin/tam-grow" })
+        run({ "test", "-L", f.root .. "/usr/bin/tam-wipe" })
         run({ "test", "-L", f.root .. "/usr/share/doc/tamlinux" })
         T.eq(f.probe("uninstall").error, nil)
-        for _, path in ipairs({ "/usr/bin/tam", "/usr/bin/tamlinux", "/usr/share/doc/tamlinux",
+        for _, path in ipairs({ "/usr/bin/tam", "/usr/bin/tam-grow", "/usr/bin/tam-wipe",
+            "/usr/bin/tamlinux", "/usr/share/doc/tamlinux",
             "/etc/profile.d/tamlinux.sh" }) do T.eq(exists(f.root .. path), false) end
         T.eq(exists(f.paths.active), false)
         T.eq(run({ "find", f.paths.versions, "-mindepth", "1", "-print" }), "")

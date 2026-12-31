@@ -206,9 +206,11 @@ S.test("test_install_honors_prefix_and_uninstalls_cleanly", function()
     T.with_tempdir(function(tmp)
         local build_dir = tmp .. "/build"
         assert(posix.makedirs(build_dir))
-        local fake_tam = build_dir .. "/tam"
-        assert(posix.write_file(fake_tam, "#!/bin/sh\necho fake-tam\n"))
-        assert(posix.chmod(fake_tam, tonumber("755", 8)))
+        for _, bin in ipairs({ "tam", "tam-grow", "tam-wipe" }) do
+            local fake = build_dir .. "/" .. bin
+            assert(posix.write_file(fake, "#!/bin/sh\necho fake-" .. bin .. "\n"))
+            assert(posix.chmod(fake, tonumber("755", 8)))
+        end
 
         -- 1. User dev prefix (~/.local equivalent), standalone (no tam-alot).
         local user_prefix = tmp .. "/local"
@@ -218,6 +220,8 @@ S.test("test_install_honors_prefix_and_uninstalls_cleanly", function()
             { capture = true, check = true }
         )
         T.ok(posix.is_file(user_prefix .. "/bin/tam"))
+        T.ok(posix.is_file(user_prefix .. "/bin/tam-grow"))
+        T.ok(posix.is_file(user_prefix .. "/bin/tam-wipe"))
         T.ok(posix.is_file(user_prefix .. "/bin/tam-man"))
         T.ok(posix.is_file(user_prefix .. "/share/doc/tamlinux/knowledge/index.tsv"))
         T.ok(posix.is_file(user_prefix .. "/share/man/man1/tam.1"))
@@ -230,6 +234,8 @@ S.test("test_install_honors_prefix_and_uninstalls_cleanly", function()
             { capture = true, check = true }
         )
         T.is_false(posix.exists(user_prefix .. "/bin/tam"))
+        T.is_false(posix.exists(user_prefix .. "/bin/tam-grow"))
+        T.is_false(posix.exists(user_prefix .. "/bin/tam-wipe"))
         T.is_false(posix.exists(user_prefix .. "/share/doc/tamlinux/knowledge"))
         T.is_false(posix.exists(user_prefix .. "/share/man/man1/tam.1"))
 
@@ -241,6 +247,8 @@ S.test("test_install_honors_prefix_and_uninstalls_cleanly", function()
             { capture = true, check = true }
         )
         T.ok(posix.is_file(stage .. "/usr/bin/tam"))
+        T.ok(posix.is_file(stage .. "/usr/bin/tam-grow"))
+        T.ok(posix.is_file(stage .. "/usr/bin/tam-wipe"))
         T.ok(posix.is_file(stage .. "/usr/share/doc/tamlinux/knowledge/index.tsv"))
         T.ok(posix.is_file(stage .. "/usr/lib/tamlinux/grow/main.lua"))
         T.ok(posix.is_file(stage .. "/usr/lib/tamlinux/grow/install-help.txt"))

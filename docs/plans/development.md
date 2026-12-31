@@ -2266,6 +2266,7 @@ version, stage promotion and installation remain developer-directed.
 - **2026-12-28:** Command 0.121.2 (patch): Grow accepts the `tam-alot` revision `c003a47` that Tamlinux 0.9.3 pins.
 - **2026-12-28:** Command 0.121.3 (patch): on Gentoo, Grow sets `net-mail/isync sasl` and compiles `isync` once, also where an earlier Tamlinux installed Gentoo's own build without it.
 - **2026-12-28:** Command 0.122.0 (minor): Grow writes `share/tamlinux/components.json` beside `version-notes.txt`, from the locked components and the notes since 0.8.10, and `tam grow verify` checks it. The dock shows it.
+- **2026-12-31:** Command 0.125.0 (minor): split `tam-grow` and `tam-wipe` into standalone binaries linking `libtam` only (NB36), move `tam_find_knowledge_root()` into `src/identity.c` and `cmd_where()` into `src/where.c`, forward matching `tam` subcommands via sibling `execv()`, install `/usr/bin/{tam,tam-grow,tam-wipe}` in `install-bud` (Q1), symlink them unconditionally in `grow/lua/tam_grow/transaction.lua`, and preserve/remove them in `chop.lua`.
 - **2026-12-31:** Command 0.124.8 (patch): accept `tam-alot` `f95a1347aaf7` in `source-build.json` for Tamlinux 0.9.5.
 - **2026-12-30** Command 0.124.7 (patch) identifies tam-pane as a tiling Wayland compositor in the installed component list.
 - **2026-12-30:** Command 0.124.6 (patch): Grow builds `tam-edit`, `tam-view` and `tam-file` with `tam-atom` and installs their desktop entries (W164).
