@@ -128,6 +128,35 @@ S.test("test_static_archive_changes_relink", function()
     end)
 end)
 
+S.test("test_help_src_excludes_non_help_sources", function()
+    local res = proc.run(
+        { "make", "--no-print-directory", "-C", REPO, "-f", "Makefile", "-f", "-", "print-help-src" },
+        {
+            stdin = "print-help-src: ; @echo $(HELP_SRC)\n",
+            capture = true,
+            check = true,
+            timeout = 20,
+        }
+    )
+    local srcs = {}
+    for tok in res.stdout:gmatch("%S+") do
+        srcs[tok] = true
+    end
+    T.ok(srcs["src/tam.c"], "HELP_SRC must include src/tam.c")
+    T.ok(srcs["src/doc_avail.c"], "HELP_SRC must include src/doc_avail.c")
+    local forbidden = {
+        "src/wipe.c", "src/wipe_main.c",
+        "src/install.c", "src/look_hw.c", "src/upgrade.c", "src/grow_main.c", "src/where.c",
+        "src/start_cmd.c", "src/run_cmd.c", "src/go_main.c",
+    }
+    for _, path in ipairs(forbidden) do
+        T.is_false(srcs[path] == true, "HELP_SRC must not contain " .. path)
+    end
+    for tok in pairs(srcs) do
+        T.is_false(tok:match("^src/start/") ~= nil, "HELP_SRC must not contain " .. tok)
+    end
+end)
+
 if arg and arg[0] and arg[0]:match("test_command_build%.lua$") then
     os.exit(S.run() and 0 or 1)
 end

@@ -91,14 +91,15 @@ TAM      := $(BUILD)/tam
 TAM_GO   := $(BUILD)/tam-go
 TAM_GROW := $(BUILD)/tam-grow
 TAM_WIPE := $(BUILD)/tam-wipe
-SRC   := src/tam.c src/identity.c src/documentation.c src/doc_avail.c src/corpus.c src/views.c src/template.c src/address.c src/html.c src/html_scan.c src/render.c src/sandbox.c src/display.c src/pager.c src/pager_draw.c src/pager_input.c src/pager_links.c src/pager_nav.c src/pager_search.c src/pager_screen.c src/external.c src/terminal.c src/install.c src/look_hw.c src/where.c src/start_cmd.c src/start/frame.c src/start/input.c src/start/menu.c src/start/run.c src/start/screen.c src/start/util.c src/run_cmd.c src/wipe.c src/man.c src/index.c src/depth.c src/fold.c src/ask.c src/info.c src/discovery.c src/tldr.c src/archwiki.c src/upgrade.c src/go_main.c src/grow_main.c src/wipe_main.c
+HELP_SRC := src/tam.c src/identity.c src/documentation.c src/doc_avail.c src/corpus.c src/views.c src/template.c src/address.c src/html.c src/html_scan.c src/render.c src/sandbox.c src/display.c src/pager.c src/pager_draw.c src/pager_input.c src/pager_links.c src/pager_nav.c src/pager_search.c src/pager_screen.c src/external.c src/terminal.c src/man.c src/index.c src/depth.c src/fold.c src/ask.c src/info.c src/discovery.c src/tldr.c src/archwiki.c
 GO_SRC   := src/go_main.c src/start_cmd.c src/start/frame.c src/start/input.c src/start/menu.c src/start/run.c src/start/screen.c src/start/util.c src/run_cmd.c src/doc_avail.c src/identity.c
 GROW_SRC := src/grow_main.c src/upgrade.c src/install.c src/look_hw.c src/where.c src/identity.c
 WIPE_SRC := src/wipe_main.c src/wipe.c
+SRC      := $(sort $(HELP_SRC) $(GO_SRC) $(GROW_SRC) $(WIPE_SRC))
 INDEX := knowledge/index.tsv knowledge/index.json knowledge/index.parents.tsv knowledge/index.kinds.tsv knowledge/index.skills.tsv knowledge/index.paths.tsv knowledge/index.search.tsv knowledge/index.anchors.tsv knowledge/coverage.json knowledge/metrics.json knowledge/component-coverage.json
 
 OBJS      := $(SRC:src/%.c=$(BUILD)/%.o)
-TAM_OBJS  := $(filter-out $(BUILD)/go_main.o $(BUILD)/grow_main.o $(BUILD)/wipe_main.o $(BUILD)/start_cmd.o $(BUILD)/start/frame.o $(BUILD)/start/input.o $(BUILD)/start/menu.o $(BUILD)/start/run.o $(BUILD)/start/screen.o $(BUILD)/start/util.o $(BUILD)/run_cmd.o $(BUILD)/install.o $(BUILD)/look_hw.o $(BUILD)/where.o $(BUILD)/wipe.o,$(OBJS))
+TAM_OBJS  := $(if $(filter command line,$(origin SRC)),$(OBJS),$(HELP_SRC:src/%.c=$(BUILD)/%.o))
 GO_OBJS   := $(GO_SRC:src/%.c=$(BUILD)/%.o)
 GROW_OBJS := $(GROW_SRC:src/%.c=$(BUILD)/%.o)
 WIPE_OBJS := $(WIPE_SRC:src/%.c=$(BUILD)/%.o)

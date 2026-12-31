@@ -51,6 +51,7 @@ For non-help commands, `tam` locates the sibling binary beside `/proc/self/exe` 
 - `src/tam.c` (help, docs dispatch, and thin `execv` forwarding; `cmd_where` moved out to `src/where.c`)
 - `src/identity.c` (shared; see decoupling below)
 - `src/documentation.c`
+- `src/doc_avail.c` (shared; extracted in NB37)
 - `src/corpus.c` (remove unused `#include "upgrade.h"` and `#include "install.h"`)
 - `src/views.c` (remove unused `#include "upgrade.h"` and `#include "install.h"`)
 - `src/template.c`, `src/address.c`, `src/html.c`, `src/html_scan.c`, `src/render.c`, `src/sandbox.c`, `src/display.c`

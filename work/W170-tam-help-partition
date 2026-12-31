@@ -1,0 +1,61 @@
+W170-tam-help-partition
+
+Date: 2026-12-31
+Version: command 0.127.0 (corpus stays 0.190.1)
+Plan: docs/plans/tam-split.md (NB38)
+
+Developer prompts:
+  "/plan Do the next work slice of Tamlinux 0.9."
+  "[Approved] nb38-tam-help-partition.md"
+
+Changes:
+- Partitioned Makefile SRC into HELP_SRC (31 files, including shared
+  src/identity.c and src/doc_avail.c), GO_SRC (11 files), GROW_SRC
+  (6 files), and WIPE_SRC (2 files), with
+  `SRC := $(sort $(HELP_SRC) $(GO_SRC) $(GROW_SRC) $(WIPE_SRC))`.
+  TAM_OBJS now builds from HELP_SRC directly (preserving command-line
+  SRC=... overrides used by tests/test_command_build.lua). Previously the
+  filter-out list omitted build/upgrade.o, so build/tam still linked six
+  tam_cmd_* symbols from src/upgrade.c.
+- Removed unused `#include "upgrade.h"` and `#include "install.h"` lines
+  from src/corpus.c and src/views.c.
+- Confirmed src/tam.c keeps `tam_install_guard("tam")` active on read-only
+  help commands and skips it only when forwarding `grow`/`rollback` to
+  tam-grow (Q3); no edit needed in src/tam.c.
+- Updated docs/plans/tam-split.md to list src/doc_avail.c (extracted in
+  NB37) under HELP_SRC so the design doc matches Makefile.
+- Added test_help_src_excludes_non_help_sources in
+  tests/test_command_build.lua verifying HELP_SRC includes src/tam.c and
+  src/doc_avail.c and excludes wipe, install, look_hw, upgrade, grow_main,
+  where, start_cmd, start/*, run_cmd, and go_main.
+- Updated tools/check-repo.lua check_build_inputs() to unwrap balanced
+  `$(sort ...)` and expand `$(VAR)` references recursively (cycle-safe,
+  deduplicated) so check-repo verifies the partitioned Makefile SRC
+  without duplicating source lists.
+- Bumped command version 0.126.0 -> 0.127.0 across VERSION, src/version.h,
+  tests/run.lua, ROADMAP.md, and docs/plans/development.md.
+
+Verification:
+- make command: built tam (1,254,640 B, down from 1,263,272 B), tam-go
+  (271,496 B), tam-grow (394,936 B), and tam-wipe (301,560 B).
+- HELP_SRC covers 31 files; SRC covers all 47 src/*.c files on disk.
+- nm symbol audit on build/tam, build/tam-test, and build/sanitize/tam:
+  zero matches for tam_cmd_wipe, wipe_*, tam_cmd_grow, tam_cmd_upgrade,
+  tam_cmd_switch, tam_cmd_chop, tam_cmd_rollback, tam_cmd_uninstall,
+  tam_cmd_start, tam_cmd_run, cmd_install, cmd_look, cmd_where,
+  tam_cmd_install, tam_cmd_look, tam_cmd_check, and tam_look_.
+- make test: passed (check-deps, command tests, docs, pty, search, views,
+  test_wipe, test_look, test_start, test_template, test_upgrade,
+  render.lua, test_bud_lifecycle.lua, corpus tool unit tests, and
+  _corpus-check).
+- make sanitize: built build/sanitize/tam (6,649,912 B) cleanly.
+- lua5.5 tools/lib/test.lua tests/test_check_repo.lua: 14/14 passed.
+- lua5.5 tools/lib/test.lua tests/test_command_build.lua: 5/5 passed.
+- make check-repo: passed.
+- lua5.5 tests/test_0_8_12_parity.lua build/tam: 63/64 passed (sole
+  difference is the intentional Q1 wording in `tam uninstall --help`,
+  left untouched for NB39).
+
+Next:
+- NB39: finalize 0.8.12 parity review (including uninstall_help Q1 wording)
+  and verify bin/tam-{man,info,tldr,archwiki} through the split binaries.

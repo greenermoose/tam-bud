@@ -12,8 +12,6 @@
 #include "discovery.h"
 #include "index.h"
 #include "info.h"
-#include "upgrade.h"
-#include "install.h"
 #include "man.h"
 #include "pager.h"
 #include "render.h"

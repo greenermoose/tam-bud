@@ -1,8 +1,20 @@
 WHATNOW
 
-Updated: 2026-12-31, with command 0.126.0, Guide 0.190.1
+Updated: 2026-12-31, with command 0.127.0, Guide 0.190.1
 
 STATE
+  W170 on dev (command 0.127.0). Partitioned Makefile SRC into HELP_SRC
+  (31 files, including doc_avail.c and identity.c), GO_SRC, GROW_SRC,
+  and WIPE_SRC so tam and tam-test exclude src/upgrade.c (removing all six
+  leftover tam_cmd_* symbols; build/tam shrank 1,263,272 -> 1,254,640 B).
+  Removed unused upgrade.h/install.h includes from src/corpus.c and
+  src/views.c, added HELP_SRC exclusion test in tests/test_command_build.lua,
+  updated docs/plans/tam-split.md and tools/check-repo.lua for partitioned
+  SRC expansion. make command, make test, make sanitize, test_check_repo
+  (14/14), test_command_build (5/5), nm audits, and check-repo pass;
+  0.8.12 parity is 63/64 (only intentional Q1 uninstall_help wording).
+  Next: NB39 (0.8.12 parity review).
+
   W169 on dev (command 0.126.0). Split tam-go (go, start, run) into a
   standalone binary linking static libtam and zlib only (NB37). Moved
   tam_cmd_run() to src/run_cmd.c and extracted lightweight info/tldr root

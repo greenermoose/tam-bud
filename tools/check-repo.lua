@@ -533,10 +533,51 @@ function M.check_build_inputs(root)
         { "SRC", disk_c, "src/*.c" },
         { "DEPS", disk_h, "src/*.h" },
     }
+local function expand_makefile_var(lines, var_name, seen)
+    local line_no, tokens = M.parse_makefile_var(lines, var_name)
+    if line_no == nil then return nil, {} end
+    seen = seen or {}
+    if seen[var_name] then return line_no, {} end
+    seen[var_name] = true
+    local raw = table.concat(tokens, " ")
+    -- Unwrap $(sort ...) with balanced parentheses before tokenizing.
+    while true do
+        local s, e = raw:find("$(sort ", 1, true)
+        if not s then break end
+        local depth, pos = 1, e + 1
+        while pos <= #raw and depth > 0 do
+            local ch = raw:sub(pos, pos)
+            if ch == "(" then depth = depth + 1
+            elseif ch == ")" then depth = depth - 1 end
+            pos = pos + 1
+        end
+        if depth ~= 0 then break end
+        raw = raw:sub(1, s - 1) .. raw:sub(e + 1, pos - 2) .. raw:sub(pos)
+    end
+    local out, out_set = {}, {}
+    for tok in raw:gmatch("%S+") do
+        local ref = tok:match("^%$%(([A-Za-z0-9_]+)%)$")
+        if ref then
+            local _, sub = expand_makefile_var(lines, ref, seen)
+            for i = 1, #sub do
+                if not out_set[sub[i]] then
+                    out_set[sub[i]] = true
+                    out[#out + 1] = sub[i]
+                end
+            end
+        elseif not out_set[tok] then
+            out_set[tok] = true
+            out[#out + 1] = tok
+        end
+    end
+    seen[var_name] = nil
+    return line_no, out
+end
+
     for ci = 1, #checks do
         local var_name, disk_files, glob_desc = checks[ci][1], checks[ci][2], checks[ci][3]
         if not (var_name == "DEPS" and generated_headers) then
-            local line_no, listed = M.parse_makefile_var(mk_lines, var_name)
+            local line_no, listed = expand_makefile_var(mk_lines, var_name)
             if line_no == nil then
                 findings[#findings + 1] = M.format_finding(
                     "Makefile", 1, "Build inputs",
