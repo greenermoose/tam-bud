@@ -2286,3 +2286,4 @@ version, stage promotion and installation remain developer-directed.
 - **2026-12-31:** Command 0.129.0 redesigns the desktop Guide with responsive navigation, separate page find and a reading level selector. Desktop builds require tam-atom 0.6.39.
 - **2026-12-31:** Command 0.129.1 (patch): the desktop Guide window title and in-window header subject read `Tamlinux User Guide - <page title>` (plain `Tamlinux User Guide` for untitled pages and the guide home page).
 - **2027-01-01:** Command 0.129.2 (patch): handle `Ctrl+G` (`0x07`) alongside `g` in the terminal pager and inside sandbox prompts (NB40). Corpus 0.191.0 (minor): add offline program Guide hub and 20 reference pages under `knowledge/help/programs/` for every Tamlinux 0.9 ship and preview program (NB40).
+- **2027-01-01:** Command 0.129.3 (patch): answer `g` and `Meta+G` in the desktop User Guide window (NB40).
