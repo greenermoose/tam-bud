@@ -70,6 +70,8 @@ int main(void)
     visit(&g, "layered.html?level=novice");
     assert(strstr(g.article.data, "SHARED_CONTENT"));
     assert(!strstr(g.article.data, "EXPERT_PARAGRAPH"));
+    assert(!strstr(g.article.data, "Showing novice text"));
+    assert(atom_visible_get(g.banner) && atom_visible_get(g.all));
     choose_level(NULL, &g);
     key(&g, ATOM_KEY_ESC);
     assert(g.nav.lens == TAM_LEVEL_NOVICE);
@@ -79,6 +81,10 @@ int main(void)
     key(&g, ATOM_KEY_ENTER);
     assert(g.nav.lens == TAM_LEVEL_EXPERT);
     assert(strstr(g.article.data, "EXPERT_PARAGRAPH"));
+    visit(&g, "layered.html?level=all");
+    assert(strstr(g.article.data, "\nExpert\n"));
+    assert(!strstr(g.article.data, "Showing expert text"));
+    assert(!atom_visible_get(g.banner));
 
     guide_close(&g);
     g = (struct guide){.win = atom_win_offscreen(690, 760, 120)};
@@ -90,9 +96,9 @@ int main(void)
     atom_win_render(g.win);
     assert(!atom_visible_get(g.rail));
     toggle_contents(NULL, &g);
-    assert(atom_visible_get(g.rail) && !atom_visible_get(g.reader));
+    assert(atom_visible_get(g.rail) && !atom_visible_get(g.panel));
     key(&g, ATOM_KEY_ESC);
-    assert(!atom_visible_get(g.rail) && atom_visible_get(g.reader));
+    assert(!atom_visible_get(g.rail) && atom_visible_get(g.panel));
 
     guide_close(&g);
     g = (struct guide){.win = atom_win_offscreen(690, 760, 120)};
@@ -131,7 +137,8 @@ int main(void)
         assert(tree(&g, g.tree, &ink) && ink == atom_theme_palette(atom_theme_get(), "primary"));
         assert(tree(&g, g.trunk, &ink) && ink == atom_theme_palette(atom_theme_get(), "accent"));
         assert(!tree(&g, g.trunk + 1, &ink));
-        assert(atom_visible_get(g.right) == (width >= 1280));
+        assert(atom_visible_get(g.flow) == (width >= 1600));
+        assert(atom_parent(g.outline) == g.contents);
         assert(atom_visible_get(g.rail) == (width >= 900));
         assert(strstr(atom_status_right_get(g.status), "Nov 26, 2026"));
         if (!g.narrow) {
@@ -141,7 +148,13 @@ int main(void)
         }
         atom_emit(g.items[0].widget, ATOM_CLICKED);
         assert(g.active == 0 && atom_focused(g.reader));
+        if (width >= 1600) {
+            assert(!g.spread);
+            toggle_flow(NULL, &g);
+            assert(g.spread);
+        }
         zoom(&g, 50);
+        assert(!g.spread);
         atom_win_render(g.win);
         guide_close(&g);
     }

@@ -8,7 +8,7 @@
 
 /* Window projection of the same document used for console navigation. */
 int tam_guide_project(const tam_document_t *doc, struct tam_render_buf *out,
-                      off_t *rows);
+                      off_t *rows, unsigned lens);
 int tam_guide_window(tam_document_t *doc, const char *href, const char *root);
 #endif
 

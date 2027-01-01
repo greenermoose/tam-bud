@@ -1,0 +1,30 @@
+W177 GUIDE READING LAYOUT
+
+Date: 2027-01-01
+AI harness: Codex 0.180.0
+AI model: gpt-6.2-sol
+Continues: W172
+
+GUIDANCE
+
+  Fred: "Above the article, in a dedicated reading row with the current
+  level and a short explanation when opened"
+  Fred: "Offer a two-column toggle when both columns fit comfortably,
+  and default to one column"
+  Fred: "Keep All, Novice, Learner, and Expert, with a short explanation
+  for each choice"
+  Fred: "Implement the plan."
+
+DONE
+
+  - Grouped history, home, and sidebar controls and moved reading level
+    above the article. Guide contents and On this page share a left rail.
+  - Replaced terminal level notices in the article with section labels
+    and a single filter message. The console keeps its existing output.
+  - Wide windows offer two-column spreads. One column is the default.
+  - Checked native Guide behavior, the command suite, and the Unix page
+    in an Arch desktop VM and offscreen at narrow and wide widths.
+
+HANDOFF
+
+  Build the graphical Guide with tam-atom 0.6.42.

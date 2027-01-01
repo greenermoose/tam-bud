@@ -604,6 +604,7 @@ tam_document_t *tam_corpus_page_document(const tam_loader_ctx_t *ctx,
     if (doc != NULL) {
         doc->levels = info.levels;
         doc->hidden = info.hidden;
+        doc->filtered = info.filtered;
         if (info.revision[0] != '\0') {
             doc->revision = strdup(info.revision);
         }

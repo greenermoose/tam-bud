@@ -506,7 +506,7 @@ static void level_lines(buf_t *b, unsigned shown, unsigned level,
     const char *name = n == 0 ? "all" : LEVELS[n - 1].name;
     char line[128];
     snprintf(line, sizeof(line),
-             "<p class=\"level-line\">Showing "
+             "<p class=\"level-line\" data-level-marker=\"page\">Showing "
              "<span class=\"lvl-%u\">%s text</span></p>\n",
              n, name);
     buf_str(b, line);
@@ -542,6 +542,7 @@ char *tam_depth_prepare(const char *src, size_t len, const char *path,
     int line_done = 0;
     int in_breadcrumb = 0;
     int hidden = 0;
+    int filtered = 0;
     buf_t b = {0};
     (void)path;
 
@@ -566,12 +567,13 @@ char *tam_depth_prepare(const char *src, size_t len, const char *path,
                              sizeof(value))) {
                     unsigned bit = tam_level_parse(value);
                     if (filter != 0 && bit != 0 && bit != filter) {
+                        filtered = 1;
                         size_t next = skip_block(src, len, e, block);
                         if (strcmp(block, "section") == 0) {
                             int n = tam_level_number(bit);
                             char mark[128];
                             snprintf(mark, sizeof(mark),
-                                     "\n<p class=\"level-line\">Hiding <span class=\"lvl-%d\">%s text</span></p>\n",
+                                     "\n<p class=\"level-line\" data-level-marker=\"hidden\">Hiding <span class=\"lvl-%d\">%s text</span></p>\n",
                                      n, tam_level_name(bit));
                             buf_str(&b, mark);
                             hidden++;
@@ -583,7 +585,7 @@ char *tam_depth_prepare(const char *src, size_t len, const char *path,
                         int n = tam_level_number(bit);
                         char mark[128];
                         snprintf(mark, sizeof(mark),
-                                 "\n<p class=\"level-line\">Showing <span class=\"lvl-%d\">%s text</span></p>\n",
+                                 "\n<p class=\"level-line\" data-level-marker=\"section\">Showing <span class=\"lvl-%d\">%s text</span></p>\n",
                                  n, tam_level_name(bit));
                         buf_str(&b, mark);
                     }
@@ -630,6 +632,7 @@ char *tam_depth_prepare(const char *src, size_t len, const char *path,
     if (info != NULL) {
         info->levels = levels;
         info->hidden = hidden;
+        info->filtered = filtered;
     }
     if (out_len != NULL) {
         *out_len = b.len;

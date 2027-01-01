@@ -1,8 +1,12 @@
 WHATNOW
 
-Updated: 2027-01-01, with command 0.129.4, Guide 0.191.0
+Updated: 2027-01-01, with command 0.130.0, Guide 0.191.0
 
 STATE
+
+  0.130.0 on dev (W177): the graphical Guide has a dedicated reading
+  row, a combined sidebar, and optional two-column spreads. Build with
+  tam-atom 0.6.42.
 
   0.129.4 on dev (W176, NB89; committed locally, Fred pushes): Grow builds
   tam-dump with atom = true and desktop = true for its window.

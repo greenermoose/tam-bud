@@ -2288,3 +2288,5 @@ version, stage promotion and installation remain developer-directed.
 - **2027-01-01:** Command 0.129.2 (patch): handle `Ctrl+G` (`0x07`) alongside `g` in the terminal pager and inside sandbox prompts (NB40). Corpus 0.191.0 (minor): add offline program Guide hub and 20 reference pages under `knowledge/help/programs/` for every Tamlinux 0.9 ship and preview program (NB40).
 - **2027-01-01:** Command 0.129.3 (patch): answer `g` and `Meta+G` in the desktop User Guide window (NB40).
 - **2027-01-01:** Command 0.129.4 (patch): Grow builds `tam-dump` with `atom = true` and `desktop = true` for its window (NB89).
+
+- **2027-01-01:** Command 0.130.0 gives the graphical Guide a dedicated reading-level row, section labels, a combined sidebar, and an optional two-column reader. Desktop builds require tam-atom 0.6.42.

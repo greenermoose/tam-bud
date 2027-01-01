@@ -102,6 +102,7 @@ char *tam_depth_split_href(const char *href, unsigned *level);
 typedef struct {
     unsigned levels;
     int      hidden;
+    int      filtered; /* Any level-specific content was hidden. */
     char     revision[80];
 } tam_depth_info_t;
 

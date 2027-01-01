@@ -59,6 +59,8 @@ typedef struct {
     bool        failed;
 } linelist_t;
 
+enum level_marker { LEVEL_NOTE, LEVEL_PAGE, LEVEL_SECTION, LEVEL_HIDDEN };
+
 enum reader_part_kind { READER_HTML, READER_LEVEL, READER_RULE,
                         READER_TABLE, READER_SANDBOX };
 
@@ -71,6 +73,7 @@ typedef struct {
     int link_base;
     unsigned style;
     unsigned level_style;
+    enum level_marker level_marker;
     off_t level_start, level_end;
     unsigned box;
     int align;
@@ -2150,8 +2153,14 @@ static int reader_scan(tam_document_t *doc, reader_layout_t *layout,
             part.kind = READER_RULE;
         } else if (paragraph) {
             char attr[40];
-            if (tam_tag_attr(src, &tag, "class", attr, sizeof(attr)) && !strcmp(attr, "level-line"))
+            if (tam_tag_attr(src, &tag, "class", attr, sizeof(attr)) && !strcmp(attr, "level-line")) {
                 part.kind = READER_LEVEL;
+                if (tam_tag_attr(src, &tag, "data-level-marker", attr, sizeof(attr))) {
+                    if (!strcmp(attr, "page")) part.level_marker = LEVEL_PAGE;
+                    if (!strcmp(attr, "section")) part.level_marker = LEVEL_SECTION;
+                    if (!strcmp(attr, "hidden")) part.level_marker = LEVEL_HIDDEN;
+                }
+            }
             if (tam_tag_attr(src, &tag, "align", attr, sizeof(attr)))
                 part.align = !strcasecmp(attr, "right") ? ALIGN_RIGHT :
                              !strcasecmp(attr, "center") ? ALIGN_CENTER : ALIGN_LEFT;
@@ -2750,7 +2759,7 @@ static bool guide_line(struct tam_render_buf *b, const tam_line_t *line)
 }
 
 int tam_guide_project(const tam_document_t *doc, struct tam_render_buf *out,
-                      off_t *rows)
+                      off_t *rows, unsigned lens)
 {
     if (!doc->layout) return -1;
     const reader_layout_t *layout = doc->layout;
@@ -2771,9 +2780,14 @@ int tam_guide_project(const tam_document_t *doc, struct tam_render_buf *out,
     for (size_t i = 0; i < layout->parts.len; i++) {
         const reader_part_t *part = &parts[i];
         off_t start = (off_t)out->len;
-        /* The toolbar carries the lens. Keep related links. */
-        if (part->kind == READER_LEVEL && part->html &&
-            !tam_html_document_links(part->html)->count && (!i || doc->hidden)) {
+        if (part->kind == READER_LEVEL && part->level_marker != LEVEL_NOTE) {
+            bool multiple = !lens || (doc->levels && !(doc->levels & lens));
+            if (multiple && part->level_marker == LEVEL_SECTION) {
+                const char *label = part->level_style == TAM_STYLE_LVL_1 ? "Novice" :
+                    part->level_style == TAM_STYLE_LVL_2 ? "Learner" : "Expert";
+                if (!guide_append(out, label, strlen(label)) || !guide_append(out, "\n", 1) ||
+                    !guide_block(out, start, TAM_RENDER_BLOCK_HEADING, 0)) return -1;
+            }
             while (row < doc->nlines && doc->lines[row].logical_block <= i)
                 rows[row++] = start;
             continue;
