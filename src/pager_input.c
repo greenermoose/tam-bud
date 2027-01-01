@@ -261,6 +261,8 @@ int pager_handle_sandbox_key(pager_t *st, unsigned char c)
         sb->cursor = 0;
     } else if (c == 0x0c) { /* Ctrl-L */
         tam_sandbox_exec(sb, "clear");
+    } else if (c == 0x07) { /* Ctrl+G: let pager open Guide help */
+        return 0;
     } else if (c >= 0x20) {
         char ch = (char)c;
         tam_sandbox_insert_bytes(sb, &ch, 1);
@@ -286,6 +288,7 @@ static void handle_key_inner(pager_t *st, unsigned char c)
         return;
     case '?':
     case 'g':
+    case 0x07: /* Ctrl+G */
         if (is_help_page(st->cur_href)) {
             pager_return_from_help(st);
         } else {
