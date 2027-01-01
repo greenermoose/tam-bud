@@ -8,13 +8,13 @@ Usage:
   tam <subcommand> [arguments] [--options]
 
 Guide and knowledge:
-  tam hi [--pipe]
+  tam hi [--tui|--gui|--pipe]
       first-run orientation and welcome guide (aliases: hello, hi)
   tam go | start [--list|--check]
       search activities by task or program and press Enter to open
   tam help [TOPIC]
       show examples, open a topic or search the Guide
-  tam show [PAGE|-] [--pipe]
+  tam show [PAGE|-] [--tui|--gui|--pipe]
       open the offline guide, a page or stable topic ID, or render HTML from stdin
       a stable ID miss exits 3; use tam search to find related pages
   tam search [--json|--pipe] TERM...

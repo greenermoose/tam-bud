@@ -1,10 +1,10 @@
 # Splitting `tam` into separate programs by job
 
-**Plan status:** Ready
-**Reviewed:** 2026-12-31
+**Plan status:** Completed
+**Reviewed:** 2027-01-01
 **Scope:** Design for splitting `tam-bud`'s single `tam` binary into four binaries (`tam`, `tam-go`, `tam-grow`, `tam-wipe`) inside `tam-bud` with no new repository (Tamlinux 0.9 M18 / K106, NB34–NB39).
 **Authority:** Design-only slice NB34; three design decisions (Q1–Q3) settled by the developer on 2026-12-31. Approved for implementation by the developer on 2026-12-31 (NB35; [W167](../../work/W167-approve-tam-split)).
-**Next action:** Execute NB36 (`tam-grow` and `tam-wipe`), NB37 (`tam-go`), NB38 (`tam`), and NB39 (0.8.12 parity verification) in order.
+**Next action:** Complete on `dev` (NB36 `7e2ebeb`, NB37 `7d44bbf`, NB38 `ee17fc4`, NB39 `W174`). Developer daily-use trial remains in NB41 (after NB40).
 
 ## Goal
 
@@ -168,5 +168,6 @@ Baseline verified from `tamlinux` `v0.8.12:components.lock`: `tam-bud` `7e5f59c0
 
 - Every `strcmp(arg, ...)` dispatch branch in `7e5f59c:src/tam.c` is present with an owner in the table above.
 - `HELP_SRC` contains zero drive-erasing, install/upgrade, or launcher sources.
-- `tests/test_0_8_12_parity.lua` passes 64/64 against both `7e5f59c` (`libtam 0.30.3`) and current `build/tam`.
-- `make check-repo` passes.
+- `tests/test_0_8_12_parity.lua` passes 64/64 against both `7e5f59c` (`libtam 0.30.3`) and the split `build/tam` (`0.129.1`, NB39 / `W174`, with the three intentional post-0.8.12 help updates recorded in `tests/fixtures/0.8.12-commands/manifest.json`).
+- `bin/tam-man`, `bin/tam-info`, `bin/tam-tldr`, and `bin/tam-archwiki` continue to delegate cleanly through `tam`.
+- `make check` and `make check-repo` pass.

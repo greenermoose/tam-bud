@@ -14,12 +14,13 @@ development.md gives the current contract.
 CURRENT WORK
 
 Plan: Splitting tam into separate programs by job <tam-split.md>
-  Status: Ready
-  Disposition: Approved by the developer on 2026-12-31 (NB35;
-    work/W167-approve-tam-split). Four binaries inside tam-bud (tam, tam-go,
-    tam-grow, tam-wipe) with no new repository, settled Q1-Q3 decisions,
-    complete 0.8.12 command ownership table, and 64 safe parity fixtures in
-    tests/fixtures/0.8.12-commands/. Ready for NB36-NB39 implementation.
+  Status: Completed
+  Disposition: Delivered 2026-12-31 through 2027-01-01 (NB36 0.125.0 7e2ebeb,
+    NB37 0.126.0 7d44bbf, NB38 0.127.0 ee17fc4, NB39 W174 at 0.129.1). Four
+    binaries inside tam-bud (tam, tam-go, tam-grow, tam-wipe) with no new
+    repository, settled Q1-Q3 decisions, HELP_SRC partitioned cleanly, and
+    64/64 0.8.12 command parity plus bin/tam-{man,info,tldr,archwiki} wrapper
+    checks passing. Developer trial remains in NB41 (after NB40).
 
 Plan: Tam Guide template list loops and the Learning Paths index <tam-paths-template-loops.md>
   Status: Completed

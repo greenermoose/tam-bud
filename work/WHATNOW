@@ -1,8 +1,17 @@
 WHATNOW
 
-Updated: 2026-12-31, with command 0.129.1, Guide 0.190.2
+Updated: 2027-01-01, with command 0.129.1, Guide 0.190.2
 
 STATE
+  W174 on dev (docs/tests only; command stays 0.129.1). Completed NB39
+  (0.8.12 command parity across the split tam, tam-go, tam-grow, tam-wipe
+  binaries). Updated the three intentional post-0.8.12 help fixtures
+  (verbose, verbose_help for 979feb9 [--tui|--gui|--pipe]; uninstall_help
+  for Q1 four-binary wording) with justifications in
+  tests/fixtures/0.8.12-commands/manifest.json, and marked
+  docs/plans/tam-split.md Completed. tests/test_0_8_12_parity.lua passes
+  64/64, bin/tam-{man,info,tldr,archwiki} delegate cleanly through
+  build/tam, and make check passes.
   W173 on dev (command 0.129.1). The desktop Guide window title and
   header subject both read "Tamlinux User Guide - <page title>"
   (plain "Tamlinux User Guide" for untitled pages and the guide

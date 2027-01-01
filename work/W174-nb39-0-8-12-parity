@@ -1,0 +1,42 @@
+W174-nb39-0-8-12-parity
+
+Date: 2027-01-01
+Version: command 0.129.1 (unchanged; corpus stays 0.190.2)
+Plan: docs/plans/tam-split.md (NB39)
+
+Developer prompts:
+  "/plan Do the next work slice for Tamlinux 0.9."
+  "[Approved] implementation_plan.md"
+
+Changes:
+- Verified 0.8.12 command compatibility across the four split binaries
+  (tam, tam-go, tam-grow, tam-wipe) with no C source changes or version
+  bump required.
+- Reviewed the 3 differences reported against the raw 0.8.12 snapshots
+  (61/64 before review); all 3 were intentional post-0.8.12 updates:
+  - verbose and verbose_help: `tam hi` and `tam show` gained
+    `[--tui|--gui|--pipe]` for the desktop Guide window (0.128.0, 979feb9).
+  - uninstall_help: `tam uninstall --help` names all four tam-bud binaries
+    `(/usr/bin/tam, tam-go, tam-grow, tam-wipe)` per settled decision Q1
+    (NB36 7e2ebeb, NB37 7d44bbf).
+- Updated tests/fixtures/0.8.12-commands/{verbose,verbose_help,uninstall_help}.out
+  and recorded the justifications under `post_0_8_12_updates` in
+  tests/fixtures/0.8.12-commands/manifest.json.
+- Marked docs/plans/tam-split.md Completed in docs/plans/tam-split.md and
+  docs/plans/README.
+
+Verification:
+- lua5.5 tests/test_0_8_12_parity.lua build/tam: 64 passed, 0 failed (of 64).
+- Direct wrapper checks: bin/tam-man, bin/tam-info, bin/tam-tldr, and
+  bin/tam-archwiki all delegate cleanly through build/tam (plus live
+  hyperlinked delegation assertions in tests/run_parts/part3_search_man.lua
+  and part4_docs_sandbox.lua).
+- make check (under setsid -w so bash -i in tests/grow/test_layout.lua has
+  no controlling terminal): passed across command tests, corpus checks,
+  cross-volume manifests, corpus tooling unit tests, developer/build guard
+  unit tests, all Grow tests (including test_layout.lua 17/17), and
+  check-repo.
+
+Next:
+- NB40 (Guide key Ctrl+G / g / Meta+G across programs) and NB41 (developer
+  trial of installing, updating, launching, and reading help).
