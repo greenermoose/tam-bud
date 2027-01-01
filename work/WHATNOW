@@ -1,8 +1,11 @@
 WHATNOW
 
-Updated: 2027-01-01, with command 0.130.0, Guide 0.191.0
+Updated: 2027-01-01, with command 0.130.1, Guide 0.191.0
 
 STATE
+
+  0.130.1 on dev (W178): the breadcrumb and sidebar chevron share a
+  header with reading-level help, a dropdown and column choices.
 
   0.130.0 on dev (W177): the graphical Guide has a dedicated reading
   row, a combined sidebar, and optional two-column spreads. Build with

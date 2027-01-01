@@ -1,0 +1,29 @@
+W178 GUIDE HEADER
+
+Date: 2027-01-01
+AI harness: Codex 0.180.0
+AI model: gpt-6.2-sol
+Continues: W177
+
+GUIDANCE
+
+  Fred (excerpt): "Put Guide > Welcome above the line."
+  Fred (excerpt): "Make Reading level a text label you can click on to
+  get the help modal, and All, Novice, etc. a drop down so you can more
+  easily select a reading level without needing to read the full modal."
+  Fred (excerpt): "Make columns a toggle with a label, e.g. Columns:
+  One <-> Two."
+  Fred (excerpt): "Maybe put a chevron just before Guide > Welcome that
+  can toggle between showing or hiding sidebar."
+
+DONE
+
+  - The page header combines breadcrumb links and the sidebar chevron.
+    Reading-level help and selection use separate controls.
+  - The current column mode is visible beside the Columns label.
+  - Desktop-enabled command tests passed, including breadcrumb navigation,
+    keyboard dropdown selection, sidebar and column changes.
+
+HANDOFF
+
+  Command 0.130.1 uses the installed tam-atom 0.6.42 for a local trial.

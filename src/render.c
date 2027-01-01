@@ -2765,7 +2765,6 @@ int tam_guide_project(const tam_document_t *doc, struct tam_render_buf *out,
     const reader_layout_t *layout = doc->layout;
     const reader_part_t *parts = layout->parts.data;
     size_t row = 0;
-    if (doc->location.nspans && !guide_line(out, &doc->location)) return -1;
     bool title = false;
     for (size_t i = 0; i < layout->parts.len && !title; i++)
         for (size_t j = 0; j < parts[i].blocks.count; j++)

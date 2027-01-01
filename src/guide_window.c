@@ -28,7 +28,9 @@ struct guide {
     atom_widget *win, *header, *reader, *rail, *outline, *contents;
     atom_widget *back, *forward, *entry, *exercise, *input, *status, *first_section;
     atom_widget *fields[2], *bars[2], *sections[4];
-    atom_widget *panel, *toggle, *home, *lens, *dialog, *findbar, *flow, *reading_inset, *banner_inset;
+    atom_widget *panel, *toggle, *home, *dialog, *findbar, *flow, *banner_inset;
+    atom_widget *breadcrumb, *breadcrumb_content;
+    atom_widget *settings[2], *lens[2], *column_choice[2];
     atom_widget *notice, *banner, *all;
     char *heading;
     struct { off_t offset; atom_widget *widget; } *items;
@@ -99,6 +101,7 @@ static bool tree(void *data, off_t line, atom_color *color)
 }
 
 static void outline(struct guide *g);
+static void breadcrumb(struct guide *g);
 
 static void moved(atom_widget *widget, void *data)
 {
@@ -117,7 +120,7 @@ static void sidebar(struct guide *g)
     atom_expand(g->rail, g->narrow, 1);
     atom_visible_set(g->rail, open);
     atom_visible_set(g->panel, !g->narrow || !open);
-    atom_style(g->toggle, open ? "current" : "tool");
+    atom_button_text_set(g->toggle, open ? "‹" : "›");
     atom_tooltip_set(g->toggle, open ? "Hide sidebar" : "Show sidebar");
 }
 
@@ -134,19 +137,18 @@ static void reading_flow(struct guide *g)
     if (spread != g->spread) {
         g->spread = spread;
         atom_reader_flow_set(g->reader, spread ? 2 : 1);
-        atom_button_text_set(g->flow, spread ? "One column" : "Two columns");
     }
+    atom_style(g->column_choice[0], spread ? "" : "accent");
+    atom_style(g->column_choice[1], spread ? "accent" : "");
     int extra = g->width - rail - 54 - 760 * zoom / 100;
     int inset = !spread && extra > 0 ? extra / 2 : 0;
-    atom_min_size(g->reading_inset, inset + 12, 0);
     atom_min_size(g->banner_inset, inset + 12, 0);
 }
 
 static void toggle_flow(atom_widget *widget, void *data)
 {
-    (void)widget;
     struct guide *g = data;
-    g->prefer_spread = !g->prefer_spread;
+    g->prefer_spread = widget == g->column_choice[1];
     reading_flow(g);
 }
 
@@ -154,8 +156,18 @@ static void layout(atom_widget *widget, int width, void *data)
 {
     struct guide *g = data;
     int logical = (int)((double)width * 120 / atom_widget_px(widget, 120));
-    if (g->width != logical) g->blocked_width = 0;
+    int previous = g->width;
+    if (previous != logical) g->blocked_width = 0;
     g->width = logical;
+    bool compact = logical < 740;
+    if (!previous || compact != (previous < 740)) {
+        bool focus = atom_focused(g->lens[!compact]);
+        atom_visible_set(g->settings[0], !compact);
+        atom_visible_set(g->settings[1], compact);
+        if (focus) atom_focus(g->lens[compact]);
+    }
+    if (!previous || (logical < 550) != (previous < 550) ||
+        compact != (previous < 740)) breadcrumb(g);
     bool narrow = logical < 900;
     if (narrow != g->narrow) {
         bool navigation = atom_focused(g->rail);
@@ -169,7 +181,7 @@ static void layout(atom_widget *widget, int width, void *data)
         if (navigation && !atom_visible_get(g->rail)) atom_focus(g->reader);
     }
     reading_flow(g);
-    bool stacked = logical < 740;
+    bool stacked = logical < 550;
     if (g->stacked != stacked) {
         bool focus = atom_focused(g->entry);
         atom_widget *next = g->fields[stacked];
@@ -183,9 +195,7 @@ static void layout(atom_widget *widget, int width, void *data)
     bool small = logical < 420;
     if (small != g->small) {
         g->small = small;
-        atom_min_size(g->toggle, small ? 40 : 102, 0);
         atom_button_text_set(g->home, small ? "⌂" : "⌂  Home");
-        atom_button_text_set(g->toggle, small ? "☰" : "☰  Sidebar");
     }
 }
 
@@ -261,8 +271,8 @@ static void page_controls(struct guide *g)
         atom_style(g->sections[i], !strcmp(g->nav.cur_href, atom_data_get(g->sections[i]))
                    ? "current" : "nav");
     char text[128];
-    snprintf(text, sizeof(text), "Reading level · %s  ▾", tam_level_label(g->nav.lens));
-    atom_button_text_set(g->lens, text);
+    for (size_t i = 0; i < 2; i++)
+        atom_dropdown_selected_set(g->lens[i], (size_t)tam_level_number(g->nav.lens));
     bool missing = g->nav.lens && g->nav.doc->levels &&
                    !(g->nav.doc->levels & g->nav.lens);
     if (missing)
@@ -338,7 +348,10 @@ static bool show_page(struct guide *g)
         g->rail_open = false;
         atom_find_bar_close(g->findbar);
     }
-    if (!g->resizing) g->blocked_width = 0;
+    if (!g->resizing) {
+        g->blocked_width = 0;
+        breadcrumb(g);
+    }
     page_controls(g);
     reading_flow(g);
     atom_reader_current_set(g->reader, -1, -1);
@@ -713,15 +726,57 @@ static atom_widget *button(atom_widget *p, const char *label, atom_cb fn, void *
     return b;
 }
 
-static void select_level(atom_widget *w, void *data)
+static void choose_level(atom_widget *widget, void *data)
 {
-    struct guide *g = data;
-    unsigned char key = (unsigned char)(intptr_t)atom_data_get(w);
-    atom_dialog_close(g->dialog, true);
-    apply_level(g, key);
+    size_t index = atom_dropdown_selected_get(widget);
+    if (index < 4) {
+        struct guide *g = data;
+        apply_level(g, (unsigned char)('0' + index));
+        atom_focus(widget);
+    }
 }
 
-static void choose_level(atom_widget *w, void *data)
+static void close_level_help(atom_widget *widget, void *data)
+{
+    (void)widget;
+    struct guide *g = data;
+    atom_dialog_close(g->dialog, true);
+}
+
+static void breadcrumb(struct guide *g)
+{
+    atom_del(g->breadcrumb_content);
+    g->breadcrumb_content = atom_box_add(g->breadcrumb, ATOM_HORIZONTAL);
+    atom_box_padding_set(g->breadcrumb_content, 0);
+    atom_box_spacing_set(g->breadcrumb_content, 2);
+    atom_expand(g->breadcrumb_content, 1, 0);
+    const tam_line_t *path = &g->nav.doc->location;
+    size_t shown = 0;
+    for (size_t i = 0; i < path->nspans; i++) {
+        const tam_span_t *span = &path->spans[i];
+        if (!strcmp(span->text, " > ")) continue;
+        if (g->width < 740 && i > 0 && i + 1 < path->nspans &&
+            (g->width < 550 || i + 3 < path->nspans)) continue;
+        if (shown++) atom_style(atom_label_add(g->breadcrumb_content, "›"), "muted");
+        if (span->href) {
+            atom_widget *link = button(g->breadcrumb_content, span->text, section, g);
+            atom_style(link, "tool");
+            atom_data_set(link, span->href);
+            atom_tooltip_set(link, span->text);
+        } else {
+            const char *title = span->text + strspn(span->text, " \t");
+            if (i && (*title == '>' || *title == '/')) {
+                title++;
+                title += strspn(title, " \t");
+            }
+            atom_widget *label = atom_label_add(g->breadcrumb_content, title);
+            atom_expand(label, 1, 0);
+            atom_tooltip_set(label, title);
+        }
+    }
+}
+
+static void level_help(atom_widget *w, void *data)
 {
     (void)w;
     struct guide *g = data;
@@ -736,17 +791,10 @@ static void choose_level(atom_widget *w, void *data)
         "Learner · Work through examples and practice",
         "Expert · Read technical details and reference material"
     };
-    atom_widget *focus = NULL;
-    for (int i = 0; i < 4; i++) {
-        bool selected = i == tam_level_number(g->nav.lens);
-        char label[128];
-        snprintf(label, sizeof(label), "%s%s", selected ? "✓  " : "", choices[i]);
-        atom_widget *item = button(g->dialog, label, select_level, g);
-        atom_style(item, selected ? "current" : "nav");
-        atom_data_set(item, (void *)(intptr_t)('0'+i));
-        if (selected) focus = item;
-    }
-    atom_dialog_open(g->dialog, focus);
+    for (size_t i = 0; i < 4; i++)
+        atom_label_wrap_set(atom_label_add(g->dialog, choices[i]), true);
+    atom_widget *done = button(g->dialog, "Done", close_level_help, g);
+    atom_dialog_open(g->dialog, done);
 }
 
 static atom_widget *flat(atom_widget *bar, const char *label, const char *hint,
@@ -816,8 +864,6 @@ static void guide_setup(struct guide *g, tam_document_t *doc, const char *href,
     atom_style(g->back, "arrow");
     atom_style(g->forward, "arrow");
     g->home = flat(bar, "⌂  Home", "Guide home", home, g);
-    g->toggle = flat(bar, "☰  Sidebar", "Hide sidebar", toggle_contents, g);
-    atom_min_size(g->toggle, 102, 0);
     atom_separator_add(bar);
     g->bars[0] = row(bar, 0);
     atom_expand(g->bars[0], 1, 0);
@@ -834,6 +880,26 @@ static void guide_setup(struct guide *g, tam_document_t *doc, const char *href,
         atom_style(button(g->bars[i], "Search Guide", search, g), "accent");
     }
     g->entry = g->fields[0];
+
+    atom_widget *reading = row(box, 8);
+    g->toggle = flat(reading, "‹", "Hide sidebar", toggle_contents, g);
+    atom_style(g->toggle, "arrow");
+    atom_min_size(g->toggle, 38, 0);
+    g->breadcrumb = row(reading, 0);
+    atom_expand(g->breadcrumb, 1, 0);
+    const char *levels[] = {"All", "Novice", "Learner", "Expert"};
+    for (size_t i = 0; i < 2; i++) {
+        g->settings[i] = i ? row(box, 8) : row(reading, 0);
+        if (i) atom_expand(atom_label_add(g->settings[i], ""), 1, 0);
+        flat(g->settings[i], "Reading level", "About reading levels", level_help, g);
+        g->lens[i] = atom_dropdown_add(g->settings[i], levels, 4);
+        atom_on(g->lens[i], ATOM_SELECTED, choose_level, g);
+    }
+    g->flow = row(g->settings[0], 0);
+    atom_separator_add(g->flow);
+    atom_label_add(g->flow, "Columns");
+    g->column_choice[0] = button(g->flow, "One", toggle_flow, g);
+    g->column_choice[1] = button(g->flow, "Two", toggle_flow, g);
     atom_separator_add(box);
     atom_widget *body = row(box, 0);
     atom_expand(body, 1, 1);
@@ -857,12 +923,6 @@ static void guide_setup(struct guide *g, tam_document_t *doc, const char *href,
     atom_expand(g->panel, 1, 1);
     atom_box_padding_set(g->panel, 0);
     atom_box_spacing_set(g->panel, 0);
-    atom_widget *reading = row(g->panel, 8);
-    g->reading_inset = atom_label_add(reading, "");
-    g->lens = button(reading, "Reading level · All  ▾", choose_level, g);
-    atom_tooltip_set(g->lens, "Set reading level across the Guide (0–3)");
-    atom_expand(atom_label_add(reading, ""), 1, 0);
-    g->flow = button(reading, "Two columns", toggle_flow, g);
     g->banner = row(g->panel, 8);
     g->banner_inset = atom_label_add(g->banner, "");
     g->notice = atom_label_add(g->banner, "");

@@ -6,6 +6,10 @@
 
 void atom__test_key(atom_widget *root, uint32_t code, bool pressed);
 
+bool atom__test_dropdown_open(atom_widget *widget);
+void atom__test_pointer(atom_widget *root, double x, double y);
+void atom__test_button(atom_widget *root, bool pressed);
+
 static void key(struct guide *g, uint32_t code)
 {
     atom__test_key(g->win, code, true);
@@ -39,8 +43,14 @@ int main(void)
 
     key(&g, ATOM_KEY_TAB);
     assert(g.link == 0);
-    assert(!strcmp(g.article.links.items[g.link].url, "index.html"));
-    key(&g, ATOM_KEY_ENTER);
+    assert(!strcmp(g.article.links.items[g.link].url, "install/index.html"));
+    struct atom_rect crumb = atom_geometry(g.breadcrumb);
+    assert(crumb.y < atom_geometry(g.reader).y);
+    assert(atom_geometry(g.toggle).x < crumb.x);
+    atom__test_pointer(g.win, crumb.x + 20, crumb.y + crumb.h / 2);
+    atom__test_button(g.win, true);
+    atom__test_button(g.win, false);
+    atom_win_render(g.win);
     assert(!strcmp(g.nav.cur_href, "index.html"));
     assert(!strcmp(atom_win_header_subject_get(g.header),
                    "Tamlinux User Guide - Fixture Guide"));
@@ -72,14 +82,17 @@ int main(void)
     assert(!strstr(g.article.data, "EXPERT_PARAGRAPH"));
     assert(!strstr(g.article.data, "Showing novice text"));
     assert(atom_visible_get(g.banner) && atom_visible_get(g.all));
-    choose_level(NULL, &g);
+    level_help(NULL, &g);
     key(&g, ATOM_KEY_ESC);
     assert(g.nav.lens == TAM_LEVEL_NOVICE);
-    choose_level(NULL, &g);
-    key(&g, ATOM_KEY_TAB);
-    key(&g, ATOM_KEY_TAB);
+    assert(atom_dropdown_selected_get(g.lens[0]) == 1);
+    atom_focus(g.lens[0]);
+    assert(atom__test_dropdown_open(g.lens[0]));
+    key(&g, ATOM_KEY_DOWN);
+    key(&g, ATOM_KEY_DOWN);
     key(&g, ATOM_KEY_ENTER);
     assert(g.nav.lens == TAM_LEVEL_EXPERT);
+    assert(atom_dropdown_selected_get(g.lens[1]) == 3);
     assert(strstr(g.article.data, "EXPERT_PARAGRAPH"));
     visit(&g, "layered.html?level=all");
     assert(strstr(g.article.data, "\nExpert\n"));
@@ -95,9 +108,10 @@ int main(void)
     assert(show_page(&g));
     atom_win_render(g.win);
     assert(!atom_visible_get(g.rail));
-    toggle_contents(NULL, &g);
+    assert(atom_visible_get(g.settings[1]));
+    atom_emit(g.toggle, ATOM_CLICKED);
     assert(atom_visible_get(g.rail) && !atom_visible_get(g.panel));
-    key(&g, ATOM_KEY_ESC);
+    atom_emit(g.toggle, ATOM_CLICKED);
     assert(!atom_visible_get(g.rail) && atom_visible_get(g.panel));
 
     guide_close(&g);
@@ -150,7 +164,11 @@ int main(void)
         assert(g.active == 0 && atom_focused(g.reader));
         if (width >= 1600) {
             assert(!g.spread);
-            toggle_flow(NULL, &g);
+            atom_emit(g.column_choice[1], ATOM_CLICKED);
+            assert(g.spread);
+            atom_emit(g.column_choice[0], ATOM_CLICKED);
+            assert(!g.spread);
+            atom_emit(g.column_choice[1], ATOM_CLICKED);
             assert(g.spread);
         }
         zoom(&g, 50);
