@@ -712,6 +712,12 @@ static atom_widget *row(atom_widget *parent, int padding)
     return box;
 }
 
+/* Meta+G, and g where nothing is being typed, open the Guide's own help. */
+static void show_guide(void *data)
+{
+    help(NULL, data);
+}
+
 static void guide_setup(struct guide *g, tam_document_t *doc, const char *href,
                         tam_loader_ctx_t *ctx)
 {
@@ -834,6 +840,7 @@ static void guide_setup(struct guide *g, tam_document_t *doc, const char *href,
     g->status = atom_status_add(box);
     atom_win_prepare_layout_set(g->win, layout, g);
     atom_win_key_filter_set(g->win, guide_key, g);
+    atom_guide_bind(g->win, show_guide, g);
     atom_win_key(g->win, ATOM_MOD_CTRL, ATOM_KEY_F, find, g);
     atom_win_key(g->win, ATOM_MOD_CTRL, ATOM_KEY_G, help, g);
     atom_win_key(g->win, ATOM_MOD_CTRL, ATOM_KEY_Q, close_window, g);
