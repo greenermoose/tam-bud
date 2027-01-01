@@ -1,9 +1,11 @@
 WHATNOW
 
-Updated: 2027-01-01, with command 0.129.1, Guide 0.190.2
+Updated: 2027-01-01, with command 0.129.4, Guide 0.191.0
 
 STATE
 
+  0.129.4 on dev (W176, NB89; committed locally, Fred pushes): Grow builds
+  tam-dump with atom = true and desktop = true for its window.
   0.129.3 on dev (W175): The User Guide window answers g and Meta+G with its help.
   W174 on dev (docs/tests only; command stays 0.129.1). Completed NB39
   (0.8.12 command parity across the split tam, tam-go, tam-grow, tam-wipe

@@ -592,7 +592,7 @@ function M.build(repos, work, grow_dir, explicit, ref, selected, opts)
         { name = "tam-keys", atom = true },
         { name = "tam-clif" },
         { name = twig, atom = true, session = true },
-        { name = "tam-dump" },
+        { name = "tam-dump", atom = true, desktop = true },
         { name = "tam-file", atom = true, desktop = true },
         { name = "tam-ring", atom = true },
         { name = "tam-math", atom = true, desktop = true },

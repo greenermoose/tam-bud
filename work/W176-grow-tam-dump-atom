@@ -1,0 +1,31 @@
+W176 GROW TAM-DUMP WITH ATOM, NB89 (0.129.4)
+
+Date: 2027-01-01
+AI harness: agy 1.6.7
+AI model: gemini-hydrogen-high
+Commits: pending commit on dev (Fred pushes)
+
+GUIDANCE
+
+  Fred: "/plan opencode started on the next work slice for tam-dump but ran
+  out of tokens before it could finish. Read its session, take over its work
+  claims, and finish up for it."
+
+DONE
+
+  - Added atom = true and desktop = true to tam-dump in
+    grow/lua/tam_grow/build.lua.
+  - Bumped command version to 0.129.4 in VERSION, src/version.h,
+    tests/run.lua, ROADMAP.md, and docs/plans/development.md.
+
+CHECKED
+
+  - make check-repo and make test-command in tam-bud.
+
+FAILED
+
+  - Nothing.
+
+HANDOFF
+
+  - Local commit on dev (Fred pushes).

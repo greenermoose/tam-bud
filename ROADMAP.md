@@ -4,17 +4,17 @@
 standalone `/usr/bin/tam` and `/usr/share/doc/tamlinux/` on a bare
 rootstock.
 
-- **Current version:** `0.129.3` (branch `dev`)
+- **Current version:** `0.129.4` (branch `dev`)
 - **Progress:** 1 phase in progress (PH01: bootstrap and Guide split)
 - **Versioning:** `VERSION` tracks the program, not repository layout or
   documentation changes. `test` and `main` move only on Fred's word.
 
-**Current Command Version:** `0.129.3`.
+**Current Command Version:** `0.129.4`.
 **Current Corpus Version:** `0.191.0`.
 
 | Branch | Command / corpus |
 | --- | --- |
-| `dev` | 0.129.3 / 0.191.0 |
+| `dev` | 0.129.4 / 0.191.0 |
 
 ## Bear Swamp installation
 
@@ -76,6 +76,7 @@ closed the M1 trial for 0.8.7 with carries to 0.8.9.
 | **0.117.0 command** | Grow builds tam-lets, the dock's applets, when a version pins it | Develop |
 | **0.120.0 command** | Grow measures staged code and payloads and trims Arch builds | Develop |
 | **0.121.0 command** | Grow wires default `tam-balm` console login into `/etc/profile.d/tamlinux.sh` | Develop |
+| **0.129.4 command** | Grow builds `tam-dump` with `atom` and `desktop` for its window (NB89) | Develop |
 | **0.129.3 command** | Answer `g` and `Meta+G` in the User Guide window (NB40) | Develop |
 | **0.129.2 command** | Handle `Ctrl+G` alongside `g` in the `tam` terminal pager (NB40) | Develop |
 | **0.191.0 corpus** | Add offline Guide reference pages (`help/programs/`) for all 20 Tamlinux 0.9 ship and preview programs (NB40) | Develop |
