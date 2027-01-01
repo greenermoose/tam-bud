@@ -2292,3 +2292,4 @@ version, stage promotion and installation remain developer-directed.
 - **2027-01-01:** Command 0.130.0 gives the graphical Guide a dedicated reading-level row, section labels, a combined sidebar, and an optional two-column reader. Desktop builds require tam-atom 0.6.42.
 - **2027-01-01:** Command 0.130.1 moves the graphical Guide breadcrumb into the header, with a sidebar chevron, a direct reading-level menu, and one- and two-column buttons.
 - **2027-01-01:** Command 0.131.0 restyles the graphical Guide (Contents button, breadcrumb links, segmented column control from 1280 wide, sidebar surface, article typography). Needs tam-atom 0.6.43.
+- **2027-01-01:** Command 0.132.0 shows two-column tables as term lists in the graphical Guide and starts wide windows with two columns; the reading level stays a dropdown. Needs libtam 0.65.0.

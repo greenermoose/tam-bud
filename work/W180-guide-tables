@@ -1,0 +1,29 @@
+W180 GUIDE TABLES AND DEFAULT COLUMNS
+
+Date: 2027-01-01
+AI harness: Claude Code 2.1.358
+AI model: claude-sonnet-5-6
+Continues: W179
+
+GUIDANCE
+
+  Asked whether two-column tables should show as bold terms with
+  descriptions underneath (a libtam change), whether the reading level
+  should become a four-part switch, and whether two columns should be the
+  default on wide windows.
+
+  Fred: "1 yes
+  2 no, drop down is better
+  3 yes"
+
+DONE
+
+  - The Guide window shows two-column tables as term lists. The console
+    keeps its columns.
+  - Wide windows (1280 and up) start with two columns.
+  - The reading level stays a dropdown.
+
+HANDOFF
+
+  Build with libtam 0.65.0 and tam-atom 0.6.43. Fred's visual review
+  remains.

@@ -856,6 +856,8 @@ static void guide_setup(struct guide *g, tam_document_t *doc, const char *href,
         free(anchor);
     }
 
+    /* Wide windows start with two columns. */
+    g->prefer_spread = true;
     atom_style(g->win, "flush");
     atom_widget *box = atom_box_add(g->win, ATOM_VERTICAL);
     atom_expand(box, 1, 1);

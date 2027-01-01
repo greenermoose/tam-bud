@@ -1,8 +1,11 @@
 WHATNOW
 
-Updated: 2027-01-01, with command 0.131.0, Guide 0.191.0
+Updated: 2027-01-01, with command 0.132.0, Guide 0.191.0
 
 STATE
+
+  0.132.0 on dev (W180): the Guide window shows two-column tables as term
+  lists and starts wide windows with two columns. Build with libtam 0.65.0.
 
   0.131.0 on dev (W179): the graphical Guide has a labelled Contents
   button, link breadcrumbs, a segmented column control from 1280 wide and

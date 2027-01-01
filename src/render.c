@@ -84,6 +84,9 @@ typedef struct {
     char *text;
     size_t text_len;
     struct tam_render_blocks blocks;
+    /* A table the window shows as a list keeps its styles and links here. */
+    struct tam_render_styles styles;
+    struct tam_render_links links;
 #endif
 } reader_part_t;
 
@@ -1854,6 +1857,8 @@ static void reader_part_free(reader_part_t *part)
 #ifdef TAM_GUIDE_GUI
     free(part->text);
     tam_render_blocks_free(&part->blocks);
+    tam_render_styles_free(&part->styles);
+    tam_render_links_free(&part->links);
 #endif
     table_free(part->table);
     free(part->id);
@@ -1974,6 +1979,42 @@ fail:
     return -1;
 }
 
+#ifdef TAM_GUIDE_GUI
+/* The window shows a two-column table as a list of terms. The console
+ * keeps its columns. Other tables are left as they are. */
+static bool guide_pairs(reader_part_t *part, const char *src, size_t len,
+                        bool manual)
+{
+    static const char open[] = "<table>", shut[] = "</table>";
+    size_t n = sizeof(open) - 1 + len + sizeof(shut) - 1;
+    char *html = malloc(n);
+    if (!html) return false;
+    memcpy(html, open, sizeof(open) - 1);
+    memcpy(html + sizeof(open) - 1, src, len);
+    memcpy(html + sizeof(open) - 1 + len, shut, sizeof(shut) - 1);
+    struct tam_render_buf buf = {0};
+    tam_render_html_reader_lists(&buf, html, n, 72);
+    free(html);
+    bool ok = !buf.oom && (!manual || reader_manual_links(&buf) == 0);
+    bool list = ok && buf.len > 0;
+    for (size_t i = 0; i < buf.blocks.count; i++)
+        if (buf.blocks.items[i].kind == TAM_RENDER_BLOCK_TABLE) list = false;
+    if (list) {
+        part->text = buf.data;
+        part->text_len = buf.len;
+        part->blocks = buf.blocks;
+        part->styles = buf.styles;
+        part->links = buf.links;
+        buf.data = NULL;
+        buf.blocks = (struct tam_render_blocks){0};
+        buf.styles = (struct tam_render_styles){0};
+        buf.links = (struct tam_render_links){0};
+    }
+    tam_render_buf_free(&buf);
+    return ok;
+}
+#endif
+
 static int reader_add_table(reader_layout_t *layout, reader_part_t part,
                             const char *src, size_t len, bool manual)
 {
@@ -2033,6 +2074,9 @@ static int reader_add_table(reader_layout_t *layout, reader_part_t part,
         }
     }
     if (!table->ncols) { reader_part_free(&part); return 0; }
+#ifdef TAM_GUIDE_GUI
+    if (!guide_pairs(&part, src, len, manual)) goto fail;
+#endif
     return reader_part_add(layout, part);
 fail:
     reader_part_free(&part);
@@ -2726,13 +2770,15 @@ static bool guide_html(struct tam_render_buf *b, const reader_part_t *part)
         b->len = len;
         if (!ok) return false;
     }
-    const struct tam_render_styles *styles = tam_html_document_styles(part->html);
+    const struct tam_render_styles *styles = part->html ?
+        tam_html_document_styles(part->html) : &part->styles;
     for (size_t i = 0; i < styles->count; i++) {
         struct tam_render_span span = styles->spans[i];
         if (!tam_render_styles_push(&b->styles, base + span.start, base + span.end,
                                     span.style)) return false;
     }
-    const struct tam_render_links *links = tam_html_document_links(part->html);
+    const struct tam_render_links *links = part->html ?
+        tam_html_document_links(part->html) : &part->links;
     size_t first = b->links.count;
     for (size_t i = 0; i < links->count; i++) {
         struct tam_render_link link = links->items[i];
@@ -2791,18 +2837,26 @@ int tam_guide_project(const tam_document_t *doc, struct tam_render_buf *out,
                 rows[row++] = start;
             continue;
         }
-        if (part->html && !guide_html(out, part)) return -1;
+        if (part->text && !guide_html(out, part)) return -1;
+        /* A list has its own rows: spread the console's rows over it. */
+        size_t first = row, count = 0;
+        if (part->text && !part->html)
+            while (first + count < doc->nlines &&
+                   doc->lines[first + count].logical_block <= i) count++;
         while (row < doc->nlines && doc->lines[row].logical_block <= i) {
             const tam_line_t *line = &doc->lines[row];
             if (part->html) {
                 size_t offset = line->logical_offset / 16;
                 rows[row++] = start + (off_t)(offset < part->text_len ? offset : 0);
+            } else if (part->text) {
+                rows[row] = start + (off_t)((row - first) * part->text_len / count);
+                row++;
             } else {
                 rows[row++] = (off_t)out->len;
                 if (!guide_line(out, line)) return -1;
             }
         }
-        if (!part->html && (off_t)out->len > start &&
+        if (!part->text && (off_t)out->len > start &&
             !guide_block(out, start, part->kind == READER_RULE ?
                          TAM_RENDER_BLOCK_RULE : TAM_RENDER_BLOCK_TABLE, 0)) return -1;
     }

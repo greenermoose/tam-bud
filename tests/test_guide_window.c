@@ -164,8 +164,6 @@ int main(void)
         atom_emit(g.items[0].widget, ATOM_CLICKED);
         assert(g.active == 0 && atom_focused(g.reader));
         if (wide) {
-            assert(!g.spread);
-            atom_emit(g.column_choice[1], ATOM_CLICKED);
             assert(g.spread);
             atom_emit(g.column_choice[0], ATOM_CLICKED);
             assert(!g.spread);
