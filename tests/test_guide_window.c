@@ -151,7 +151,8 @@ int main(void)
         assert(tree(&g, g.tree, &ink) && ink == atom_theme_palette(atom_theme_get(), "primary"));
         assert(tree(&g, g.trunk, &ink) && ink == atom_theme_palette(atom_theme_get(), "accent"));
         assert(!tree(&g, g.trunk + 1, &ink));
-        assert(atom_visible_get(g.flow) == (width >= 1600));
+        bool wide = width * 120 / (i%2 ? 150 : 120) >= 1280;
+        assert(atom_visible_get(g.flow) == wide);
         assert(atom_parent(g.outline) == g.contents);
         assert(atom_visible_get(g.rail) == (width >= 900));
         assert(strstr(atom_status_right_get(g.status), "Nov 26, 2026"));
@@ -162,7 +163,7 @@ int main(void)
         }
         atom_emit(g.items[0].widget, ATOM_CLICKED);
         assert(g.active == 0 && atom_focused(g.reader));
-        if (width >= 1600) {
+        if (wide) {
             assert(!g.spread);
             atom_emit(g.column_choice[1], ATOM_CLICKED);
             assert(g.spread);

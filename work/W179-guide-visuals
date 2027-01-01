@@ -1,0 +1,35 @@
+W179 GUIDE VISUALS
+
+Date: 2027-01-01
+AI harness: Claude Code 2.1.358
+AI model: claude-sonnet-5-6
+Continues: W178
+
+GUIDANCE
+
+  Fred: "Improve the visual appeal and formatting of articles in the User
+  Guide. Use your front-end design skills and make it very pleasant to use
+  and beautiful to behold. Make sure all of the following works and is
+  intuitive from the layout and visual placement of all elements:
+  1) You can show or hide the left rail
+  2) You can click on the pages in the breadcrumb to find your way back
+  3) You can choose the lens (difficulty level) of the content shown (hiding
+  or showing different levels)
+  4) You can choose to display the main text in one or two columns on wide
+  screens so more information fits on one screen without having to scroll
+  Ask of you have questions about how to improve this design."
+
+DONE
+
+  - The sidebar switch is a labelled Contents button above the sidebar.
+  - Breadcrumb links look like links; the current page is highlighted.
+  - One/Two is a segmented control, offered from 1280 wide (was 1600).
+  - The sidebar has its own surface and small section headings.
+  - Articles have a title rule, more line and heading space, and a
+    divider between columns.
+  - Compared offscreen renders of the About page at five window sizes.
+
+HANDOFF
+
+  Build with tam-atom 0.6.43. Two-column tables still draw in monospace.
+  Fred's visual review remains.

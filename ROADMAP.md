@@ -4,17 +4,17 @@
 standalone `/usr/bin/tam` and `/usr/share/doc/tamlinux/` on a bare
 rootstock.
 
-- **Current version:** `0.130.1` (branch `dev`)
+- **Current version:** `0.131.0` (branch `dev`)
 - **Progress:** 1 phase in progress (PH01: bootstrap and Guide split)
 - **Versioning:** `VERSION` tracks the program, not repository layout or
   documentation changes. `test` and `main` move only on Fred's word.
 
-**Current Command Version:** `0.130.1`.
+**Current Command Version:** `0.131.0`.
 **Current Corpus Version:** `0.191.0`.
 
 | Branch | Command / corpus |
 | --- | --- |
-| `dev` | 0.130.1 / 0.191.0 |
+| `dev` | 0.131.0 / 0.191.0 |
 
 ## Bear Swamp installation
 
@@ -76,6 +76,7 @@ closed the M1 trial for 0.8.7 with carries to 0.8.9.
 | **0.117.0 command** | Grow builds tam-lets, the dock's applets, when a version pins it | Develop |
 | **0.120.0 command** | Grow measures staged code and payloads and trims Arch builds | Develop |
 | **0.121.0 command** | Grow wires default `tam-balm` console login into `/etc/profile.d/tamlinux.sh` | Develop |
+| **0.131.0 command** | Graphical Guide visual redesign: Contents button, breadcrumb links, segmented columns, article typography | Develop |
 | **0.130.1 command** | Graphical Guide breadcrumb, reading menu and column controls | Develop |
 | **0.130.0 command** | Reading controls, combined sidebar and optional two-column Guide | Develop |
 | **0.129.4 command** | Grow builds `tam-dump` with `atom` and `desktop` for its window (NB89) | Develop |
