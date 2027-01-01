@@ -1,0 +1,56 @@
+GUIDE WINDOW TITLE
+
+Date: 2026-12-31
+AI harness: Muse Code 1.5.5
+AI model: muse-ember-1.1
+Transcript: Retained privately by the author.
+
+GUIDANCE
+
+Fred: "Add Tamlinux User Guide - to the beginning of the top window
+bar, e.g. Tamlinux User Guide - Program, when showing guide pages.
+Ask if you have questions about this project."
+
+Fred clarified the scope: "Show the Wayland window title, then append
+- and the in-window header subject (just the page title). The end
+effect will be to show Tamlinux User Guide - <header subject>. In
+this case, Tamlinux User Guide - Program."
+
+Fred then approved the plan with: "go"
+
+DONE
+
+  Command 0.129.1 (patch). In the desktop Guide window, show_page()
+  now builds one heading, "Tamlinux User Guide - <page title>", and
+  sets it as both the header subject and the Wayland window title
+  (atom_win_title_set), so the top bar and window lists agree.
+  Untitled pages and titles that already name the guide ("User
+  Guide", "Tamlinux User Guide", "Your Tamlinux User Guide") show
+  plain "Tamlinux User Guide". The heading is cached in struct guide
+  so resize reflows do not re-send an unchanged Wayland title.
+  Corpus <title> values and the terminal pager are unchanged.
+
+  tests/test_guide_window.c asserts the header subject after loading
+  the fixture welcome page ("Tamlinux User Guide - Fixture
+  Welcome"), after navigating to the fixture index page ("...
+  Fixture Guide"), and for an untitled page and a "Your Tamlinux
+  User Guide"-titled page (both plain "Tamlinux User Guide").
+
+  make test-command with ATOM_PREFIX and LIBTAM_PREFIX set to the
+  user install prefix passed, including check-repo at the end.
+  build/tam --version reports command 0.129.1. Not installed.
+
+FAILED
+
+  A live screenshot of the opened window could not be captured:
+  grim reports that the compositor does not support the screen
+  capture protocol. The live window did open and stay up under
+  build/tam show program, but the title text itself is verified by
+  the offscreen assertions, not by a photograph. Fred's visual
+  review remains.
+
+HANDOFF
+
+  Fred to eyeball the top bar in a development build. If he wants
+  the literal prefix even on the guide home page, set_heading() in
+  src/guide_window.c is the one place to change.

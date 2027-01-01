@@ -1,8 +1,13 @@
 WHATNOW
 
-Updated: 2026-12-31, with command 0.129.0, Guide 0.190.2
+Updated: 2026-12-31, with command 0.129.1, Guide 0.190.2
 
 STATE
+  W173 on dev (command 0.129.1). The desktop Guide window title and
+  header subject both read "Tamlinux User Guide - <page title>"
+  (plain "Tamlinux User Guide" for untitled pages and the guide
+  home page); set_heading() in src/guide_window.c is the one place
+  to change. Not installed; Fred's visual review remains.
   W172 on dev. The desktop Guide uses wrapping navigation, a reading
   level chooser, separate search and find, and a page status bar.
   Build with tam-atom 0.6.39. Develop visual review is pending.
@@ -535,6 +540,7 @@ NEXT
 WAITING FOR FRED
 
   Feedback on Tamlinux 0.8.7 fleet verification and the next candidate.
+  Visual check of the 0.129.1 Guide window title (W173); not installed.
 
 WATCH OUT
 
@@ -553,3 +559,7 @@ WATCH OUT
   the 67-page bud-only corpus; set TAM_ALOT_SRC=../tam-alot for the full
   combined corpus. --pipe renders at fixed width 80.
   The full `make test` passes on bosgame as of W62.
+  `tam show` with stdout redirected to a file uses the console
+  pager, not the GUI window; and grim cannot capture tam-pane
+  (no screencopy protocol advertised), so live title checks are
+  offscreen assertions plus Fred's eyes (W173).

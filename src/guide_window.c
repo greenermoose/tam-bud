@@ -29,6 +29,7 @@ struct guide {
     atom_widget *edges[4], *gaps[2], *fields[2], *bars[2], *sections[4];
     atom_widget *right, *toggle, *home, *level_label, *lens, *dialog, *findbar;
     atom_widget *notice, *banner, *all;
+    char *heading;
     struct { off_t offset; atom_widget *widget; } *items;
     size_t count, active;
     int margin, gap;
@@ -263,6 +264,30 @@ static void page_controls(struct guide *g)
     }
 }
 
+/* The window title and the header subject both read
+ * "Tamlinux User Guide - <page title>", or just "Tamlinux User Guide"
+ * when the page has no title or its title already names the guide. */
+static void set_heading(struct guide *g)
+{
+    const char *title = g->nav.doc->title;
+    char *heading = NULL;
+    if (title && *title && strcmp(title, "User Guide") &&
+        strcmp(title, "Tamlinux User Guide") &&
+        strcmp(title, "Your Tamlinux User Guide") &&
+        asprintf(&heading, "Tamlinux User Guide - %s", title) < 0)
+        heading = NULL;
+    if (!heading) heading = strdup("Tamlinux User Guide");
+    if (!heading) return;
+    if (g->heading && !strcmp(g->heading, heading)) {
+        free(heading);
+        return;
+    }
+    free(g->heading);
+    g->heading = heading;
+    atom_win_header_subject_set(g->header, heading);
+    atom_win_title_set(g->win, heading);
+}
+
 static bool show_page(struct guide *g)
 {
     struct tam_render_buf article = {0};
@@ -290,8 +315,7 @@ static bool show_page(struct guide *g)
     size_t top = (size_t)g->nav.top;
     if (g->nav.active_sandbox) top = (size_t)g->nav.cursor_line;
     atom_reader_top_set(g->reader, top > 0 && top < g->nav.doc->nlines ? g->rows[top] : 0);
-    atom_win_header_subject_set(g->header, g->nav.doc->title ?
-                                g->nav.doc->title : "User Guide");
+    set_heading(g);
     atom_disabled_set(g->back, !g->nav.nhistory);
     atom_disabled_set(g->forward, !g->nav.nforward);
     status(g, g->nav.msg);
@@ -828,6 +852,7 @@ static void guide_close(struct guide *g)
     tam_render_buf_free(&g->article);
     free(g->rows);
     free(g->pending_url);
+    free(g->heading);
     pager_free_sandboxes(&g->nav);
     nav_stack_clear(&g->nav.history, &g->nav.nhistory);
     nav_stack_clear(&g->nav.forward, &g->nav.nforward);

@@ -32,6 +32,9 @@ int main(void)
     atom_win_render(g.win);
     assert(atom_focused(g.reader));
     assert(strstr(g.article.data, "Fixture Welcome"));
+    assert(!strcmp(atom_win_header_subject_get(g.header),
+                   "Tamlinux User Guide - Fixture Welcome"));
+    assert(!strcmp(g.heading, "Tamlinux User Guide - Fixture Welcome"));
     assert(!g.narrow && atom_visible_get(g.rail));
 
     key(&g, ATOM_KEY_TAB);
@@ -39,6 +42,8 @@ int main(void)
     assert(!strcmp(g.article.links.items[g.link].url, "index.html"));
     key(&g, ATOM_KEY_ENTER);
     assert(!strcmp(g.nav.cur_href, "index.html"));
+    assert(!strcmp(atom_win_header_subject_get(g.header),
+                   "Tamlinux User Guide - Fixture Guide"));
     key(&g, ATOM_KEY_LEFT);
     assert(!strcmp(g.nav.cur_href, "welcome.html"));
     forward(NULL, &g);
@@ -140,6 +145,31 @@ int main(void)
         atom_win_render(g.win);
         guide_close(&g);
     }
+    const char plain[] = "<p>Plain</p>";
+    g = (struct guide){.win = atom_win_offscreen(690, 760, 120)};
+    assert(g.win);
+    doc = tam_doc_render_html(plain, sizeof(plain) - 1, 72);
+    assert(doc);
+    free(doc->title);
+    doc->title = NULL;
+    guide_setup(&g, doc, "plain.html", &ctx);
+    assert(show_page(&g));
+    assert(!strcmp(atom_win_header_subject_get(g.header), "Tamlinux User Guide"));
+    assert(!strcmp(g.heading, "Tamlinux User Guide"));
+    guide_close(&g);
+
+    g = (struct guide){.win = atom_win_offscreen(690, 760, 120)};
+    assert(g.win);
+    doc = tam_doc_render_html(plain, sizeof(plain) - 1, 72);
+    assert(doc);
+    free(doc->title);
+    doc->title = strdup("Your Tamlinux User Guide");
+    assert(doc->title);
+    guide_setup(&g, doc, "plain.html", &ctx);
+    assert(show_page(&g));
+    assert(!strcmp(atom_win_header_subject_get(g.header), "Tamlinux User Guide"));
+    guide_close(&g);
+
     atom_shutdown();
     char *state = tam_xdg_path(TAM_XDG_STATE, "tam", "level", false);
     if (state) {

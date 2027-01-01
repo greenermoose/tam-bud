@@ -2284,3 +2284,4 @@ version, stage promotion and installation remain developer-directed.
   the same Guide search and navigation. Corpus 0.190.2 updates the
   instructions on the Welcome and index pages for both interfaces.
 - **2026-12-31:** Command 0.129.0 redesigns the desktop Guide with responsive navigation, separate page find and a reading level selector. Desktop builds require tam-atom 0.6.39.
+- **2026-12-31:** Command 0.129.1 (patch): the desktop Guide window title and in-window header subject read `Tamlinux User Guide - <page title>` (plain `Tamlinux User Guide` for untitled pages and the guide home page).
